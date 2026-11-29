@@ -217,7 +217,7 @@ function msgTaskHtml(t) {
 // project's `custChat` and on to the cabinet right away. Every customer message can be sent on: to the internal
 // project chat, into a card's discussion or as a new card «на контроль».
 const custReplies = pid => (Array.isArray(state.projects.get(pid)?.custChat) ? state.projects.get(pid).custChat : []);
-const canCustReply = pid => !!cab?.allowed && !isSpec() && state.projects.has(pid);
+const canCustReply = pid => !!cab?.allowed && A.canUseCabinet(state.me) && state.projects.has(pid);
 function msgCustHtml(pid, list) {
   const items = [...list.map(m => ({ ts: m.ts, m })), ...custReplies(pid).map(r => ({ ts: r.ts, r }))].sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
   const when = ts => `${fmtDate(localTs(ts).slice(0, 10))} ${localTs(ts).slice(11, 16)}`;
@@ -243,7 +243,7 @@ async function msgCustSend() {
   const text = ta.value.trim().slice(0, 2000);
   if (!text) return ta.focus();
   msg.drafts[key] = ''; ta.value = '';
-  const entry = { id: newId(), ts: new Date().toISOString(), user: state.me.name, role: A.ROLES[state.me.role]?.label || '', text };
+  const entry = { id: newId(), ts: new Date().toISOString(), user: state.me.name, role: A.roleLabel(state.me) || '', text };
   if (!await write(op.update('projects', pid, { custChat: [...custReplies(pid), entry].slice(-300) }), null, { undo: false })) {
     if (!msg.drafts[key]) { msg.drafts[key] = text; const cur = document.getElementById('msg-text'); if (cur && !cur.value) cur.value = text; }
     return;
@@ -264,9 +264,9 @@ function msgNewHtml() {
   return `<div class="mc-chat mc-new"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back">←</button>' : ''}<span class="mc-ht"><b>Новый чат</b><span class="hint">личный — с одним человеком, группа — без привязки к проекту</span></span></div>
     <div class="mc-newbody"><div class="seg"><button class="btn sm${msg.newKind !== 'group' ? ' on' : ''}" type="button" data-act="msg-newkind" data-v="direct">Личный</button><button class="btn sm${msg.newKind === 'group' ? ' on' : ''}" type="button" data-act="msg-newkind" data-v="group">Группа</button></div>
     ${msg.newKind === 'group' ? `<div class="f"><label for="mc-title">Название</label><input id="mc-title" maxlength="80" placeholder="Планёрка ГИПов, Котельная — рабочая группа…" value="${esc(msg.newTitle)}"></div><span class="lbl">Участники</span>
-      <div class="mc-pick">${others.map(u => `<label class="chk"><input type="checkbox" data-act="msg-pick" value="${esc(u.id)}"${msg.newPick.has(u.id) ? ' checked' : ''}> ${esc(u.name)} <span class="hint">${esc(A.ROLES[u.role]?.label || '')}</span></label>`).join('')}</div>
+      <div class="mc-pick">${others.map(u => `<label class="chk"><input type="checkbox" data-act="msg-pick" value="${esc(u.id)}"${msg.newPick.has(u.id) ? ' checked' : ''}> ${esc(u.name)} <span class="hint">${esc(A.roleLabel(u) || '')}</span></label>`).join('')}</div>
       <button class="btn primary" type="button" data-act="msg-create">Создать чат${msg.newPick.size ? ` (${msg.newPick.size + 1})` : ''}</button>`
-    : `<div class="mc-list">${others.map(u => `<button class="mc-item" type="button" data-act="msg-direct" data-id="${esc(u.id)}"><span class="mc-ic ava">${esc(initials(u.name))}</span><span class="mc-body"><b>${esc(u.name)}</b><span class="hint">${esc(A.ROLES[u.role]?.label || '')}</span></span></button>`).join('')}</div>`}</div></div>`;
+    : `<div class="mc-list">${others.map(u => `<button class="mc-item" type="button" data-act="msg-direct" data-id="${esc(u.id)}"><span class="mc-ic ava">${esc(initials(u.name))}</span><span class="mc-body"><b>${esc(u.name)}</b><span class="hint">${esc(A.roleLabel(u) || '')}</span></span></button>`).join('')}</div>`}</div></div>`;
 }
 function renderMsg() {
   let root = document.getElementById('msg-root');
@@ -521,7 +521,7 @@ onAct({
     if (!p || !canCustReply(p.id)) return;
     const r = (p.requests || []).find(x => x.id === m.requestId);
     if (!r) return toast('Этого запроса больше нет в проекте.', true);
-    const note = { id: newId(), ts: new Date().toISOString(), user: state.me.name, role: A.ROLES[state.me.role]?.label || '', text: `Срок «${r.title}» продлён до ${fmtDate(m.until)}.` };
+    const note = { id: newId(), ts: new Date().toISOString(), user: state.me.name, role: A.roleLabel(state.me) || '', text: `Срок «${r.title}» продлён до ${fmtDate(m.until)}.` };
     if (!await write(op.update('projects', p.id, { requests: p.requests.map(x => x.id === r.id ? { ...x, due: m.until } : x), custChat: [...custReplies(p.id), note].slice(-300) }), `Срок «${r.title}» → ${fmtDate(m.until)}`)) return;
     if (cab?.published?.[p.id]) await api.cabinetPublish(p.id).catch(() => null);
     toast(`Срок продлён до ${fmtDate(m.until)}, заказчику ответили в чат`);

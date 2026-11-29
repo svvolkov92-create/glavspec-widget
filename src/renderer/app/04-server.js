@@ -97,7 +97,7 @@ async function serverDialog(tab = '') {
       <p class="hint">Адрес: <b>${esc(info.url)}</b> · вы вошли как <b>${esc(info.login)}</b>${info.server?.version ? ` · сервер ${esc(info.server.version)}` : ''}</p>
       ${gip && acc?.ok ? `<h3>Вход в Пульт</h3><p class="hint">Пригласите человека — он введёт код в Пульте (или откроет ссылку на телефоне) и придумает себе пароль. Права — как в «Людях»: деньги и контакты заказчика видит только ГИП, если не отметить иначе.</p>
         <table class="pd-t srv-acc"><thead><tr><th>Кто</th><th>Логин</th><th>Где входил</th><th></th></tr></thead><tbody>
-        ${acc.accounts.map(a => `<tr${a.disabled ? ' class="off"' : ''}><td><b>${esc(a.name)}</b><br><span class="hint">${esc(A.ROLES[a.role]?.label || a.role)}</span></td>
+        ${acc.accounts.map(a => `<tr${a.disabled ? ' class="off"' : ''}><td><b>${esc(a.name)}</b><br><span class="hint">${esc(A.roleLabel(a) || a.role)}</span></td>
           <td>${a.login ? esc(a.login) : '<span class="hint">нет</span>'}${a.disabled ? ' <span class="chip tone-bad">вход отключён</span>' : ''}</td>
           <td class="hint">${devs(a.devices.length)}${a.devices[0] ? `<br>${esc(a.devices.map(d => d.device || 'устройство').join(', ')).slice(0, 80)}` : ''}</td>
           <td class="srv-acts">${a.invite ? `<span class="hint sv-code">код <b class="mono">${esc(a.invite.code)}</b> до ${fmtDate(a.invite.until.slice(0, 10))}</span> ` : ''}

@@ -167,7 +167,7 @@ const msgInMenu = () => !SOLO && menuItems().some(t => t.id === 'msgs');
 
 const state = {
   // Non-deleted records (archived projects included). Deleted ones live in state.trash.
-  projects: new Map(), contractors: new Map(), tasks: new Map(), remarks: new Map(), letters: new Map(), // remarks, letters — 4.22
+  projects: new Map(), contractors: new Map(), tasks: new Map(), remarks: new Map(), letters: new Map(), roles: new Map(), // remarks, letters — 4.22; roles — 4.26
   trash: { projects: [], contractors: [], tasks: [] },
   loaded: false,
   tab: ((t) => (TABS.some(x => x.id === t) ? t : 'overview'))(loadLocal('tab', 'overview')),
@@ -187,6 +187,8 @@ const state = {
   win: { compact: false, clickThrough: false, alwaysOnTop: true, opacity: 0.82 },
   today: todayStr(),
 };
+// 4.26: the access rules read the table «роли × права» from the window's data (the server checks with its own copy).
+A.setRoleSource?.(() => state.roles);
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -311,6 +313,7 @@ function setData(snap) {
   state.depts = new Map((snap.depts || []).filter(d => !d.deletedAt).map(d => [d.id, d]));
   state.remarks = new Map((snap.remarks || []).map(r => [r.id, r]));
   state.letters = new Map((snap.letters || []).map(l => [l.id, l]));
+  state.roles = new Map((snap.roles || []).map(r => [r.id, r]));
   const first = !state.loaded;
   state.loaded = true;
   if (prevMe !== state.me?.id) { mentionSeenTs = null; msg.chatId = SOLO?.kind === 'chat' ? SOLO.id : ''; } // a chat window stays on its chat
@@ -716,7 +719,7 @@ async function serverDialog(tab = '') {
       <p class="hint">Адрес: <b>${esc(info.url)}</b> · вы вошли как <b>${esc(info.login)}</b>${info.server?.version ? ` · сервер ${esc(info.server.version)}` : ''}</p>
       ${gip && acc?.ok ? `<h3>Вход в Пульт</h3><p class="hint">Пригласите человека — он введёт код в Пульте (или откроет ссылку на телефоне) и придумает себе пароль. Права — как в «Людях»: деньги и контакты заказчика видит только ГИП, если не отметить иначе.</p>
         <table class="pd-t srv-acc"><thead><tr><th>Кто</th><th>Логин</th><th>Где входил</th><th></th></tr></thead><tbody>
-        ${acc.accounts.map(a => `<tr${a.disabled ? ' class="off"' : ''}><td><b>${esc(a.name)}</b><br><span class="hint">${esc(A.ROLES[a.role]?.label || a.role)}</span></td>
+        ${acc.accounts.map(a => `<tr${a.disabled ? ' class="off"' : ''}><td><b>${esc(a.name)}</b><br><span class="hint">${esc(A.roleLabel(a) || a.role)}</span></td>
           <td>${a.login ? esc(a.login) : '<span class="hint">нет</span>'}${a.disabled ? ' <span class="chip tone-bad">вход отключён</span>' : ''}</td>
           <td class="hint">${devs(a.devices.length)}${a.devices[0] ? `<br>${esc(a.devices.map(d => d.device || 'устройство').join(', ')).slice(0, 80)}` : ''}</td>
           <td class="srv-acts">${a.invite ? `<span class="hint sv-code">код <b class="mono">${esc(a.invite.code)}</b> до ${fmtDate(a.invite.until.slice(0, 10))}</span> ` : ''}
@@ -1166,7 +1169,7 @@ async function openAbout() {
     ${row('Версия', info.web ? `веб-версия${srv?.version ? ` сервера ${srv.version}` : ''}` : info.version ? `${info.version}${info.platform ? ` (${info.platform})` : ''}` : '—')}
     ${srv ? row('Сервер Пульта', `${srv.name ? srv.name + ' · ' : ''}версия ${srv.version || '—'}`) : row('Данные', 'на этом компьютере')}
     ${state.remote?.url ? row('Адрес', state.remote.url) : ''}
-    ${row('Пользователь', state.me ? `${state.me.name} — ${A.ROLES[state.me.role]?.label || ''}` : '')}
+    ${row('Пользователь', state.me ? `${state.me.name} — ${A.roleLabel(state.me) || ''}` : '')}
     <div class="modal-f"><button class="btn primary" type="button" data-m="close">Закрыть</button>${info.version || srv?.version ? '<button class="btn ghostbtn" type="button" data-m="copy">Скопировать</button>' : ''}</div></div>`;
   document.body.append(root);
   root.addEventListener('click', e => {
@@ -1204,7 +1207,7 @@ function aboutHtml() {
   return `<div class="about-head">${appIconSvg(state.win?.appIcon || 1)}<div><b>Пульт</b><p class="hint">ПМ «Тандем» · управление проектами мастерской</p></div></div>
     ${row('Версия', i.web ? `веб-версия${srv?.version ? ` сервера ${srv.version}` : ''}` : i.version ? `${i.version}${i.platform ? ` (${i.platform})` : ''}` : '—')}
     ${srv ? row('Сервер Пульта', `${srv.name ? srv.name + ' · ' : ''}версия ${srv.version || '—'}`) : row('Данные', 'на этом компьютере')}
-    ${state.remote?.url ? row('Адрес', state.remote.url) : ''}${row('Пользователь', state.me ? `${state.me.name} — ${A.ROLES[state.me.role]?.label || ''}` : '')}`;
+    ${state.remote?.url ? row('Адрес', state.remote.url) : ''}${row('Пользователь', state.me ? `${state.me.name} — ${A.roleLabel(state.me) || ''}` : '')}`;
 }
 function renderSettings() {
   const body = $('#set-body');
@@ -1221,6 +1224,7 @@ function renderSettings() {
       ${cab.local ? `<p class="hint">Работает на этом компьютере · для заказчиков в офисе: ${esc(cab.publicUrl)}</p><button class="btn sm" type="button" data-act="cab-local-stop">Остановить</button><button class="btn ghostbtn sm" type="button" data-act="cab-settings">Подключить к отдельному серверу…</button>`
         : cab.configured ? '<button class="btn sm" type="button" data-act="cab-settings">Изменить подключение…</button>'
         : '<button class="btn primary sm" type="button" data-act="cab-local-start">Запустить на этом компьютере</button><button class="btn ghostbtn sm" type="button" data-act="cab-settings">Подключить к отдельному серверу…</button>'}</section>` : ''}
+    ${rolesSectionHtml()}
     ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}
     ${tipsClosed.size ? `<section class="set-sec" data-sec-id="tips" data-sec-label="Подсказки"><h3>Подсказки</h3><p class="hint">Скрыто подсказок: ${tipsClosed.size}.</p><button class="btn ghostbtn sm" type="button" data-act="tips-reset">Показать снова</button></section>` : ''}`;
   body.insertAdjacentHTML('beforeend', `<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}</section>`);
@@ -1985,7 +1989,7 @@ function viewProjectPage(p) {
   const members = memberIds(p);
   const inTasks = [...new Set(tasks.flatMap(t => [t.ownerId, ...(t.coOwnerIds || [])]))].filter(id => id && state.users.has(id) && !members.includes(id));
   const canEdit = A.canManageCatalog(state.me);
-  const roleOf = u => A.ROLES[u.role]?.label || '';
+  const roleOf = u => A.roleLabel(u) || '';
   const addable = liveUsers().filter(u => !members.includes(u.id)).sort(byName);
   const people = `<section class="panel pt-people"><div class="panel-h"><h3>Участники</h3><span class="meta">${members.length}</span><span class="spacer"></span><span class="hint">из них будет собран чат проекта</span></div>
     <div class="pt-members">${members.map(id => { const u = state.users.get(id); return `<span class="pt-member"><span class="pt-ava">${esc(initials(u.name))}</span><span><b>${esc(u.name)}</b><br><span class="hint">${esc(roleOf(u))}${p.contactId === id ? ' · контакт для заказчика' : ''}</span></span>${canEdit ? `<button class="btn ghostbtn sm" type="button" data-act="member-del" data-id="${esc(id)}" aria-label="Убрать из проекта">✕</button>` : ''}</span>`; }).join('') || '<span class="hint">Пока никого. Добавьте тех, кто так или иначе задействован в проекте.</span>'}</div>
@@ -2266,7 +2270,7 @@ function openAssignBoard(pid) {
   const nowOf = t => ({ ownerId: pending.get(t.id)?.ownerId ?? t.ownerId, contractorId: pending.get(t.id)?.contractorId ?? t.contractorId });
   const misfit = t => { const u = state.users.get(nowOf(t).ownerId); return u ? A.profileGaps(u, t).length > 0 : false; };
   const label = t => { const pl = compPlaceOf(t); return pl ? `${pl.code.replace(code + '-', '') || marksText(t)} · ${pl.title}` : `${marksText(t)}${t.title && t.title !== marksText(t) ? ' · ' + t.title : ''}`; };
-  const chip = (u, kind) => `<div class="ab-person" draggable="true" data-drag="${kind}:${esc(u.id)}" title="${esc(kind === 'u' ? A.profileText(u) : u.specialty || '')}"><span class="pt-ava">${esc(initials(u.name))}</span><span><b>${esc(u.name)}</b><br><span class="hint">${kind === 'u' ? `${esc(A.ROLES[u.role]?.label || '')} · в работе ${load(u.id)}` : esc(u.specialty || 'подрядчик')}</span></span></div>`;
+  const chip = (u, kind) => `<div class="ab-person" draggable="true" data-drag="${kind}:${esc(u.id)}" title="${esc(kind === 'u' ? A.profileText(u) : u.specialty || '')}"><span class="pt-ava">${esc(initials(u.name))}</span><span><b>${esc(u.name)}</b><br><span class="hint">${kind === 'u' ? `${esc(A.roleLabel(u) || '')} · в работе ${load(u.id)}` : esc(u.specialty || 'подрядчик')}</span></span></div>`;
   const draw = () => {
     const changed = pending.size, bad = [...pending.keys()].map(id => state.tasks.get(id)).filter(misfit);
     root.innerHTML = `<div class="modal ab-modal" role="dialog" aria-modal="true" aria-labelledby="abtitle"><div class="tc-head"><h2 id="abtitle">Назначение исполнителей · ${esc(p.name)}</h2><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-m="close" aria-label="Закрыть">✕</button></div>
@@ -2543,7 +2547,7 @@ function msgTaskHtml(t) {
 // project's `custChat` and on to the cabinet right away. Every customer message can be sent on: to the internal
 // project chat, into a card's discussion or as a new card «на контроль».
 const custReplies = pid => (Array.isArray(state.projects.get(pid)?.custChat) ? state.projects.get(pid).custChat : []);
-const canCustReply = pid => !!cab?.allowed && !isSpec() && state.projects.has(pid);
+const canCustReply = pid => !!cab?.allowed && A.canUseCabinet(state.me) && state.projects.has(pid);
 function msgCustHtml(pid, list) {
   const items = [...list.map(m => ({ ts: m.ts, m })), ...custReplies(pid).map(r => ({ ts: r.ts, r }))].sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
   const when = ts => `${fmtDate(localTs(ts).slice(0, 10))} ${localTs(ts).slice(11, 16)}`;
@@ -2569,7 +2573,7 @@ async function msgCustSend() {
   const text = ta.value.trim().slice(0, 2000);
   if (!text) return ta.focus();
   msg.drafts[key] = ''; ta.value = '';
-  const entry = { id: newId(), ts: new Date().toISOString(), user: state.me.name, role: A.ROLES[state.me.role]?.label || '', text };
+  const entry = { id: newId(), ts: new Date().toISOString(), user: state.me.name, role: A.roleLabel(state.me) || '', text };
   if (!await write(op.update('projects', pid, { custChat: [...custReplies(pid), entry].slice(-300) }), null, { undo: false })) {
     if (!msg.drafts[key]) { msg.drafts[key] = text; const cur = document.getElementById('msg-text'); if (cur && !cur.value) cur.value = text; }
     return;
@@ -2590,9 +2594,9 @@ function msgNewHtml() {
   return `<div class="mc-chat mc-new"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back">←</button>' : ''}<span class="mc-ht"><b>Новый чат</b><span class="hint">личный — с одним человеком, группа — без привязки к проекту</span></span></div>
     <div class="mc-newbody"><div class="seg"><button class="btn sm${msg.newKind !== 'group' ? ' on' : ''}" type="button" data-act="msg-newkind" data-v="direct">Личный</button><button class="btn sm${msg.newKind === 'group' ? ' on' : ''}" type="button" data-act="msg-newkind" data-v="group">Группа</button></div>
     ${msg.newKind === 'group' ? `<div class="f"><label for="mc-title">Название</label><input id="mc-title" maxlength="80" placeholder="Планёрка ГИПов, Котельная — рабочая группа…" value="${esc(msg.newTitle)}"></div><span class="lbl">Участники</span>
-      <div class="mc-pick">${others.map(u => `<label class="chk"><input type="checkbox" data-act="msg-pick" value="${esc(u.id)}"${msg.newPick.has(u.id) ? ' checked' : ''}> ${esc(u.name)} <span class="hint">${esc(A.ROLES[u.role]?.label || '')}</span></label>`).join('')}</div>
+      <div class="mc-pick">${others.map(u => `<label class="chk"><input type="checkbox" data-act="msg-pick" value="${esc(u.id)}"${msg.newPick.has(u.id) ? ' checked' : ''}> ${esc(u.name)} <span class="hint">${esc(A.roleLabel(u) || '')}</span></label>`).join('')}</div>
       <button class="btn primary" type="button" data-act="msg-create">Создать чат${msg.newPick.size ? ` (${msg.newPick.size + 1})` : ''}</button>`
-    : `<div class="mc-list">${others.map(u => `<button class="mc-item" type="button" data-act="msg-direct" data-id="${esc(u.id)}"><span class="mc-ic ava">${esc(initials(u.name))}</span><span class="mc-body"><b>${esc(u.name)}</b><span class="hint">${esc(A.ROLES[u.role]?.label || '')}</span></span></button>`).join('')}</div>`}</div></div>`;
+    : `<div class="mc-list">${others.map(u => `<button class="mc-item" type="button" data-act="msg-direct" data-id="${esc(u.id)}"><span class="mc-ic ava">${esc(initials(u.name))}</span><span class="mc-body"><b>${esc(u.name)}</b><span class="hint">${esc(A.roleLabel(u) || '')}</span></span></button>`).join('')}</div>`}</div></div>`;
 }
 function renderMsg() {
   let root = document.getElementById('msg-root');
@@ -2847,7 +2851,7 @@ onAct({
     if (!p || !canCustReply(p.id)) return;
     const r = (p.requests || []).find(x => x.id === m.requestId);
     if (!r) return toast('Этого запроса больше нет в проекте.', true);
-    const note = { id: newId(), ts: new Date().toISOString(), user: state.me.name, role: A.ROLES[state.me.role]?.label || '', text: `Срок «${r.title}» продлён до ${fmtDate(m.until)}.` };
+    const note = { id: newId(), ts: new Date().toISOString(), user: state.me.name, role: A.roleLabel(state.me) || '', text: `Срок «${r.title}» продлён до ${fmtDate(m.until)}.` };
     if (!await write(op.update('projects', p.id, { requests: p.requests.map(x => x.id === r.id ? { ...x, due: m.until } : x), custChat: [...custReplies(p.id), note].slice(-300) }), `Срок «${r.title}» → ${fmtDate(m.until)}`)) return;
     if (cab?.published?.[p.id]) await api.cabinetPublish(p.id).catch(() => null);
     toast(`Срок продлён до ${fmtDate(m.until)}, заказчику ответили в чат`);
@@ -4237,7 +4241,7 @@ function staffCard(u, list) {
   const stat = (k, v, cls = '', title = '') => `<div class="stat ${cls}"${title ? ` title="${title}"` : ''}><span class="k">${k}</span><span class="v">${v}</span></div>`;
   return `<article class="card staff pplcard" data-act="person-open" data-id="${esc(u.id)}"${dropAttr(u)} role="button" tabindex="0" title="Открыть: анкета и чем занят">
     <div class="card-h"><div class="row1 pplcard-row">${avatarHtml(u)}<div class="pc-name"><h3><span class="kicons">${userIcons(u)}</span>${esc(userLabel(u))}</h3>
-      <span class="hint">${esc(u.position || A.ROLES[u.role]?.label || '')}${A.directionLabels(u).length ? ' · ' + esc(A.directionLabels(u).join(', ')) : ''}</span></div>
+      <span class="hint">${esc(u.position || A.roleLabel(u) || '')}${A.directionLabels(u).length ? ' · ' + esc(A.directionLabels(u).join(', ')) : ''}</span></div>
       ${A.isGip(state.me) ? `<button class="btn ghostbtn sm" data-act="open-user" data-id="${esc(u.id)}" type="button">Изменить</button>` : ''}</div>
       <div class="pc-state">${A.isGip(u) ? '' : personStateChip(personState(u))}${ab ? `<span class="chip tone-warn">${esc(A.ABSENCE_KINDS[ab.kind] || 'нет')} ${fmtDate(ab.from)}–${fmtDate(ab.to)}</span>` : ''}${give ? `<span class="chip tone-idle" title="Задания смежникам, которые этот человек ещё не выдал">выдать заданий: ${give}</span>` : ''}</div></div>
     <div class="stats stats5">${stat('Карточек', x.count)}${stat('В работе', x.active)}${stat('Сорвано', x.overdue, x.overdue ? 'bad' : '')}${stat('На проверке', x.review)}${stat('Ждут заданий', wait, wait ? 'waitv' : '', 'Задания от смежников к карточкам этого человека, ещё не выданные')}</div>
@@ -4314,7 +4318,7 @@ function staffList(staff, list) {
     ${staff.map(u => {
       const ct = ownedBy(u.id).filter(t => t.kind !== 'assign'), x = totals(ct), wait = asgWaitingFor(u.id).length, all = ownedByAll(u.id), ft = L.firstTime(all, state.today), th = L.thanksFor(all, u.id);
       const ab = upcomingAbsences(u)[0];
-      return `<tr class="row" data-act="person-open" data-id="${esc(u.id)}"${dropAttr(u)} title="Открыть: анкета и чем занят"><td>${avatarHtml(u, 'sm')}<span class="kicons">${userIcons(u)}</span><b>${esc(userLabel(u))}</b></td><td class="hint">${esc(A.ROLES[u.role]?.label || '')}${u.chiefId && state.users.get(u.chiefId) ? ` · ${esc(state.users.get(u.chiefId).name)}` : ''}</td>
+      return `<tr class="row" data-act="person-open" data-id="${esc(u.id)}"${dropAttr(u)} title="Открыть: анкета и чем занят"><td>${avatarHtml(u, 'sm')}<span class="kicons">${userIcons(u)}</span><b>${esc(userLabel(u))}</b></td><td class="hint">${esc(A.roleLabel(u) || '')}${u.chiefId && state.users.get(u.chiefId) ? ` · ${esc(state.users.get(u.chiefId).name)}` : ''}</td>
         <td class="r num">${x.active || '—'}</td><td class="r num ${x.overdue ? 'neg' : ''}">${x.overdue || '—'}</td><td class="r num">${x.review || '—'}</td><td class="r num">${wait || '—'}</td>
         ${game ? `<td class="r num">${ft.pct === null ? '—' : ft.pct + '%'}</td><td class="r num">${th ? '♥ ' + th : '—'}</td>` : ''}
         <td>${ab ? `<span class="chip tone-warn">${esc(A.ABSENCE_KINDS[ab.kind] || 'нет')} ${fmtDate(ab.from)}–${fmtDate(ab.to)}</span>` : ''}</td>
@@ -4406,11 +4410,11 @@ function orgNodeHtml(n, depth = 0) {
   const h = n.head, total = orgCount(n), subs = n.kids.length;
   const card = `<div class="org-card${mine ? ' mine' : ''}${n.none ? ' none' : ''}">
     <div class="org-name"><b>${esc(n.name)}</b>${mine ? '<span class="chip tone-work">Ваш отдел</span>' : ''}${gip && !n.virtual ? `<button class="btn ghostbtn sm" type="button" data-act="org-edit" data-id="${esc(n.id)}" title="Изменить отдел">✎</button>` : ''}</div>
-    ${h ? `<div class="org-head"><span class="pt-ava">${esc(initials(h.name))}</span><span><b>${esc(h.name)}</b><br><span class="hint">${esc(A.ROLES[h.role]?.label || '')}${A.directionLabels(h).length ? ' · ' + esc(A.directionLabels(h).join(', ')) : ''}</span></span></div>` : n.none ? '' : '<div class="hint org-head">Руководитель не назначен</div>'}
+    ${h ? `<div class="org-head"><span class="pt-ava">${esc(initials(h.name))}</span><span><b>${esc(h.name)}</b><br><span class="hint">${esc(A.roleLabel(h) || '')}${A.directionLabels(h).length ? ' · ' + esc(A.directionLabels(h).join(', ')) : ''}</span></span></div>` : n.none ? '' : '<div class="hint org-head">Руководитель не назначен</div>'}
     <div class="org-foot"><button class="linkbtn" type="button" data-act="org-people" data-id="${esc(n.id)}" aria-expanded="${peopleOpen}">${total} ${plural(total, 'сотрудник', 'сотрудника', 'сотрудников')}</button>
       ${subs ? `<button class="linkbtn" type="button" data-act="org-fold" data-id="${esc(n.id)}" data-open="${open}" aria-expanded="${open}">${subs} ${plural(subs, 'отдел', 'отдела', 'отделов')} ${open ? '▴' : '▾'}</button>` : ''}
       ${gip && !n.none ? `<button class="org-add" type="button" data-act="org-add" data-parent="${esc(n.virtual ? '' : n.id)}" title="Добавить подотдел">+</button>` : ''}</div>
-    ${peopleOpen ? `<div class="org-people">${[h, ...n.people].filter(Boolean).map(u => `<span class="pt-member${u.id === state.me?.id ? ' me' : ''}"><span class="pt-ava">${esc(initials(u.name))}</span><span>${esc(u.name)}<br><span class="hint">${esc(A.ROLES[u.role]?.label || '')}</span></span></span>`).join('') || '<span class="hint">никого</span>'}</div>` : ''}
+    ${peopleOpen ? `<div class="org-people">${[h, ...n.people].filter(Boolean).map(u => `<span class="pt-member${u.id === state.me?.id ? ' me' : ''}"><span class="pt-ava">${esc(initials(u.name))}</span><span>${esc(u.name)}<br><span class="hint">${esc(A.roleLabel(u) || '')}</span></span></span>`).join('') || '<span class="hint">никого</span>'}</div>` : ''}
   </div>`;
   return `<li>${card}${subs && open ? `<ul>${n.kids.map(k => orgNodeHtml(k, depth + 1)).join('')}</ul>` : ''}</li>`;
 }
@@ -4430,7 +4434,7 @@ function askDept(dept = null, parentId = '') {
   const members = new Set(staff.filter(u => dept && u.deptId === dept.id).map(u => u.id));
   const { root, close } = openModal(`<form class="modal org-modal" role="dialog" aria-modal="true" aria-labelledby="org-t" novalidate><h2 id="org-t">${dept ? 'Отдел' : 'Новый отдел'}</h2>
     <div class="f"><label class="req" for="org-name">Название</label><input id="org-name" maxlength="120" value="${esc(d.name)}" placeholder="Отдел инженерных систем"></div>
-    <div class="f"><label for="org-head">Руководитель</label><select id="org-head"><option value="">— не назначен —</option>${staff.map(u => `<option value="${esc(u.id)}"${u.id === d.headId ? ' selected' : ''}>${esc(u.name)} · ${esc(A.ROLES[u.role]?.label || '')}</option>`).join('')}</select></div>
+    <div class="f"><label for="org-head">Руководитель</label><select id="org-head"><option value="">— не назначен —</option>${staff.map(u => `<option value="${esc(u.id)}"${u.id === d.headId ? ' selected' : ''}>${esc(u.name)} · ${esc(A.roleLabel(u) || '')}</option>`).join('')}</select></div>
     <div class="f"><label for="org-parent">Входит в</label><select id="org-parent"><option value="">— верхний уровень —</option>${others.map(x => `<option value="${esc(x.id)}"${x.id === d.parentId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
     <fieldset class="f org-mem"><legend>Сотрудники отдела <span class="hint" id="org-cnt"></span></legend>
       <div class="pick-tools"><input type="search" id="org-find" placeholder="Найти по фамилии" aria-label="Найти сотрудника"><label class="chk"><input type="checkbox" id="org-free"> только без отдела</label></div>
@@ -4576,7 +4580,7 @@ function personPopup(uid) {
       <span class="due ${asgLate(t) ? 'bad' : ''}">${isDate(t.finish) ? fmtDate(t.finish) : '—'}</span></div>`;
   const { root, close } = openModal(`<div class="modal wide-modal person-modal" role="dialog" aria-modal="true" aria-labelledby="optitle">
     <div class="pm-head">${avatarHtml(u, 'big')}<div><h2 id="optitle"><span class="kicons">${userIcons(u)}</span>${esc(u.name)}</h2>
-      <p class="hint">${esc(A.ROLES[u.role]?.label || '')}${A.directionLabels(u).length ? ' · ' + esc(A.directionLabels(u).join(', ')) : ''}</p>${personStateChip(st)}</div></div>
+      <p class="hint">${esc(A.roleLabel(u) || '')}${A.directionLabels(u).length ? ' · ' + esc(A.directionLabels(u).join(', ')) : ''}</p>${personStateChip(st)}</div></div>
     ${profileHtml(u)}
     <h3 class="pm-h">Чем занят</h3>
     ${st.cards.length ? `<div class="op-list">${st.cards.map(cardRow).join('')}</div>`
@@ -4738,7 +4742,7 @@ function viewGantt() {
   const rowsOf = (m, k) => m.get(k) || [];
   const groups = byProject
     ? (m => liveProjects().map(p => ({ key: 'p' + p.id, name: p.name, sub: p.code, tasks: rowsOf(m, p.id) })))(by(t => [t.projectId]))
-    : byOwner ? (m => liveUsers().sort(byName).map(u => ({ key: 'u' + u.id, name: u.name, user: u, sub: A.ROLES[u.role]?.label, tasks: rowsOf(m, u.id) })))(by(t => A.ownersOf(t)))
+    : byOwner ? (m => liveUsers().sort(byName).map(u => ({ key: 'u' + u.id, name: u.name, user: u, sub: A.roleLabel(u), tasks: rowsOf(m, u.id) })))(by(t => A.ownersOf(t)))
     : (m => [...execStaff().map(u => ({ key: 'x' + u.id, name: u.name, sub: 'штатный', tasks: rowsOf(m, 'u:' + u.id) })), ...contractorsArr().map(c => ({ key: 'c' + c.id, name: c.name, tasks: rowsOf(m, 'c:' + c.id) }))])(by(t => {
       const u = executorOf(t)?.u;
       return [...(t.contractorId ? ['c:' + t.contractorId] : []), ...(u ? ['u:' + u.id] : [])];
@@ -5188,7 +5192,7 @@ function viewKanban() {
     const key = 'k:' + (u ? u.id : 'none'), fold = isFolded(key), active = own.filter(t => t.status !== 'done').length;
     const stuck = own.filter(t => t.status === 'review').length;
     return `<section class="kb-lane${fold ? ' folded' : ''}"><header class="kb-lane-h">${foldBtn(key, fold)}<b>${u ? esc(u.name) : 'Без ответственного'}</b>
-      <span class="hint">${u ? esc(A.ROLES[u.role]?.label || '') + ' · ' : ''}в работе ${active}${stuck ? ` · на проверке ${stuck}` : ''}</span></header>
+      <span class="hint">${u ? esc(A.roleLabel(u) || '') + ' · ' : ''}в работе ${active}${stuck ? ` · на проверке ${stuck}` : ''}</span></header>
       ${fold ? '' : `<div class="kb kb-in-lane">${colsOf(own, true)}</div>`}</section>`;
   }).join('');
   return `<div class="filters one-row">
@@ -5259,7 +5263,7 @@ function taskTable(list, { showProject = true, showContractor = true, empty = '�
   const CELL = {
     project: t => `<td>${esc(projectOf(t)?.name || '— проект удалён —')}</td>`,
     marks: t => `<td><div class="sec">${unread(t) ? '<span class="new-dot" title="Новое для вас"></span>' : ''}${marksHtml(t)}${t.title ? `<span class="t">${esc(t.title)}</span>` : ''}</div></td>`,
-    owner: t => { const o = ownerOf(t); return cell('owner', '', o ? `${esc(o.name)}${coOwnersOf(t).length ? ` <span class="chip tone-idle" title="Соисполнители: ${esc(coOwnersOf(t).map(u => u.name).join(', '))}">+${coOwnersOf(t).length}</span>` : ''}<div class="hint role-hint">${esc(A.ROLES[o.role]?.label || '')}</div>${absHits(t).length ? `<div class="due warn" title="${esc(absHits(t).map(A.absenceText).join('; '))}">отпуск/больничный</div>` : ''}${gapsOf(t).length ? `<div class="due ${t.profileOk ? 'warn' : 'bad'}" title="${esc(gapsOf(t).map(x => x.text).join(' '))}">${t.profileOk ? 'не по профилю (подтверждено)' : 'не по профилю'}</div>` : ''}` : '<span class="hint">не назначен</span>'); },
+    owner: t => { const o = ownerOf(t); return cell('owner', '', o ? `${esc(o.name)}${coOwnersOf(t).length ? ` <span class="chip tone-idle" title="Соисполнители: ${esc(coOwnersOf(t).map(u => u.name).join(', '))}">+${coOwnersOf(t).length}</span>` : ''}<div class="hint role-hint">${esc(A.roleLabel(o) || '')}</div>${absHits(t).length ? `<div class="due warn" title="${esc(absHits(t).map(A.absenceText).join('; '))}">отпуск/больничный</div>` : ''}${gapsOf(t).length ? `<div class="due ${t.profileOk ? 'warn' : 'bad'}" title="${esc(gapsOf(t).map(x => x.text).join(' '))}">${t.profileOk ? 'не по профилю (подтверждено)' : 'не по профилю'}</div>` : ''}` : '<span class="hint">не назначен</span>'); },
     contractor: t => { const e = executorOf(t); return cell('contractor', '', e ? execLine(t) : '<span class="hint">не назначен</span>'); },
     start: t => cell('start', 'num', fmtDate(t.start)),
     finish: t => { const tm = timing(t); return cell('finish', '', `<div class="num">${fmtDate(t.finish)}</div><div class="due ${tm.cls}">${esc(tm.text)}</div>${finishExtras(t)}`); },
@@ -6110,7 +6114,7 @@ function execCandidates(marks, onlyFit) {
   const load = { u: id => tasksArr().filter(t => ACTIVE.has(t.status) && (t.execUserId === id || hasOwner(t, id))).length, c: id => tasksArr().filter(t => t.contractorId === id && ACTIVE.has(t.status)).length };
   // `own`: the section is in the person's own directions / specialty — such people come first; the GIP (not limited) after them.
   const ownDir = u => marks.some(m => (u.directions || []).includes(A.directionOfMark(m)?.id));
-  const staff = liveUsers().filter(u => can.has(u.id)).map(u => ({ ref: 'u:' + u.id, name: u.name, sub: `штатный · ${A.ROLES[u.role]?.label || ''}${A.directionLabels(u).length ? ' · ' + A.directionLabels(u).join(', ') : ''}`, fit: !A.profileGaps(u, { sections: marks }).length, own: ownDir(u), n: load.u(u.id) }));
+  const staff = liveUsers().filter(u => can.has(u.id)).map(u => ({ ref: 'u:' + u.id, name: u.name, sub: `штатный · ${A.roleLabel(u) || ''}${A.directionLabels(u).length ? ' · ' + A.directionLabels(u).join(', ') : ''}`, fit: !A.profileGaps(u, { sections: marks }).length, own: ownDir(u), n: load.u(u.id) }));
   const outside = contractorsArr().map(c => { const n = marks.length ? L.matchCount(c, marks) : 0; return { ref: 'c:' + c.id, name: c.name, sub: `внештатный${c.specialty ? ' · ' + c.specialty : ''}`, fit: !marks.length || n > 0, own: n > 0, n: load.c(c.id) }; });
   const all = [...staff, ...outside];
   return (onlyFit && marks.length ? all.filter(x => x.fit) : all).sort((a, b) => (b.own - a.own) || (b.fit - a.fit) || a.n - b.n || a.name.localeCompare(b.name, 'ru'));
@@ -6758,6 +6762,75 @@ onAct({
   'plan-del': ({ el }) => { state.draft.plan.splice(Number(el.dataset.i), 1); renderPlanRows(); renderPlanPreview(); },
   'plan-tpl': ({ el }) => { applyPlanTemplate(el.dataset.tpl); },
 });
+/* ---------- 4.26: «Настройки → Права» — the table «роли × права» ---------- */
+// Columns: the director (all rights, fixed), the built-in ГИП / Главспец / Специалист (tunable) and the roles made on
+// them («зам ГИПа» on «ГИП»). Rows: the rights (access.js PERMS). A right that makes no sense for a base is «—».
+// Kept in the base (collection `roles`), the server checks it for everyone; the director edits it (while there is none — a GIP).
+const ROLE_BASE_LABEL = { gip: 'ГИП', chief: 'Главспец', specialist: 'Специалист' };
+const customRoles = () => [...state.roles.values()].filter(r => !r.deletedAt && !A.ROLES[r.id] && ROLE_BASE_LABEL[r.base]).sort((a, b) => a.label.localeCompare(b.label, 'ru'));
+const peopleWithRole = id => liveUsers().filter(u => (A.ROLES[id] ? u.role === id && !A.customRole(u) : u.roleId === id)).length;
+function rolesSectionHtml() {
+  if (!A.canEditRoles(state.me, liveUsers())) return '';
+  const cols = [{ id: 'director', label: 'Директор', base: 'director' }, ...A.ROLE_BASES.map(b => ({ id: b, label: A.ROLES[b].label, base: b, tuned: state.roles.has(b) })),
+    ...customRoles().map(r => ({ id: r.id, label: r.label, base: r.base, custom: true }))];
+  const perms = Object.fromEntries(cols.map(c => [c.id, c.base === 'director' ? null : A.rolePerms(c.id)]));
+  const head = cols.map(c => `<th class="rt-col"><b>${esc(c.label)}</b><span class="hint">${c.custom ? `на основе: ${esc(ROLE_BASE_LABEL[c.base])}<br>` : ''}людей: ${peopleWithRole(c.id)}</span>
+    ${c.custom ? `<span class="rt-acts"><button class="btn ghostbtn xs" type="button" data-act="role-rename" data-id="${esc(c.id)}" title="Переименовать">✎</button><button class="btn ghostbtn xs" type="button" data-act="role-del" data-id="${esc(c.id)}" title="Удалить роль">✕</button></span>`
+      : c.tuned ? `<span class="rt-acts"><button class="btn ghostbtn xs" type="button" data-act="role-reset" data-id="${esc(c.id)}" title="Вернуть права роли по умолчанию">как было</button></span>` : ''}</th>`).join('');
+  const rows = A.PERMS.map(p => `<tr><th class="rt-perm">${esc(p.label)}${p.hint ? `<span class="hint">${esc(p.hint)}</span>` : ''}</th>${cols.map(c => {
+    if (c.base === 'director') return '<td class="rt-c"><span class="rt-fix" title="У директора есть всё">✓</span></td>';
+    if (!p.bases.includes(c.base)) return '<td class="rt-c"><span class="hint" title="Не подходит этой роли">—</span></td>';
+    return `<td class="rt-c"><input type="checkbox" data-act="role-perm" data-id="${esc(c.id)}" data-key="${p.key}"${perms[c.id][p.key] ? ' checked' : ''} aria-label="${esc(c.label)}: ${esc(p.label)}"></td>`;
+  }).join('')}</tr>`).join('');
+  return `<section class="set-sec" data-sec-id="roles" data-sec-label="Права"><h3>Права ролей</h3>
+    <p class="hint">Роль решает, что человек видит (свои проекты, свою группу, свои карточки), а галки — что он может делать. Изменение действует сразу у всех с этой ролью; сервер проверяет его сам. Роль человеку назначают в «Люди» → «Изменить».</p>
+    <div class="rt-wrap"><table class="rt"><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="rt-foot"><button class="btn sm" type="button" data-act="role-new">+ Новая роль</button><span class="hint">Например, «Зам ГИПа» на основе ГИПа — без людей и денег.</span></div></section>`;
+}
+function roleDoc(id) { const r = state.roles.get(id); if (!r) return { base: id, perms: {} }; const { id: _, ...rest } = r; return { ...rest, perms: { ...(r.perms || {}) } }; }
+async function roleWrite(ops, msgText) { const ok = await write(ops, msgText); if (ok && document.querySelector('.settings-modal')) renderSettings(); return ok; }
+function roleNameDialog(title, value = '', base = '') {
+  return new Promise(resolve => {
+    const { root, q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="rn-t" novalidate><h2 id="rn-t">${esc(title)}</h2>
+      <div class="f"><label for="rn-name">Название</label><input id="rn-name" maxlength="60" value="${esc(value)}" placeholder="Зам ГИПа"></div>
+      ${base ? '' : `<div class="f"><label for="rn-base">На основе</label><select id="rn-base">${A.ROLE_BASES.map(b => `<option value="${b}">${esc(ROLE_BASE_LABEL[b])}</option>`).join('')}</select>
+        <span class="hint">Основа решает, что человек видит: ГИП — проекты; главспец — свою группу; специалист — свои карточки. Права сначала копируются с основы.</span></div>`}
+      <div class="err" id="rn-err" hidden></div><div class="modal-f"><button class="btn primary" type="submit">Сохранить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`, { onClose: resolve, dismissed: null });
+    q('#rn-name').focus();
+    q('form').addEventListener('submit', e => {
+      e.preventDefault(); e.stopPropagation();
+      const name = q('#rn-name').value.trim();
+      if (!name) return modalErr(root, '#rn-err', 'Укажите название роли.', '#rn-name');
+      if ([...Object.values(A.ROLES).map(x => x.label), ...customRoles().filter(r => r.label !== value).map(r => r.label)].some(l => l.toLowerCase() === name.toLowerCase())) return modalErr(root, '#rn-err', 'Роль с таким названием уже есть.', '#rn-name');
+      close({ name, base: base || q('#rn-base').value });
+    });
+  });
+}
+
+onAct({
+  'role-perm': ({ el }) => {
+    const id = el.dataset.id, doc = roleDoc(id);
+    doc.perms[el.dataset.key] = el.checked;
+    const label = A.ROLES[id]?.label || doc.label;
+    roleWrite(op.set('roles', id, { ...doc, updatedAt: new Date().toISOString() }), `Права роли «${label}» изменены`);
+  },
+  'role-new': async () => {
+    const r = await roleNameDialog('Новая роль');
+    if (!r) return;
+    const id = newId();
+    await roleWrite(op.set('roles', id, { label: r.name, base: r.base, perms: A.rolePerms(r.base), createdAt: new Date().toISOString() }), `Роль «${r.name}» создана — назначьте её людям в «Люди» → «Изменить»`);
+  },
+  'role-rename': async ({ id }) => {
+    const doc = roleDoc(id), r = await roleNameDialog('Переименовать роль', doc.label, doc.base);
+    if (r) await roleWrite(op.set('roles', id, { ...doc, label: r.name }), 'Роль переименована');
+  },
+  'role-del': async ({ id }) => {
+    const n = peopleWithRole(id);
+    if (n) return toast(`У роли людей: ${n}. Сначала назначьте им другую роль в «Люди».`, true);
+    await roleWrite(op.del('roles', id), `Роль «${state.roles.get(id)?.label || ''}» удалена`);
+  },
+  'role-reset': ({ id }) => { roleWrite(op.del('roles', id), `Права роли «${A.ROLES[id]?.label}» — как было`); },
+});
 /* ---------- roles: header markup, user switch, team ---------- */
 // data-role-hide="spec" — hidden from specialists; "gip" — shown to the GIP only.
 function roleAllows(spec) {
@@ -6767,7 +6840,7 @@ function roleAllows(spec) {
 }
 const liveUsers = () => [...(state.users?.values() || [])];
 const usersByRole = r => liveUsers().filter(u => u.role === r).sort(byName);
-const userTag = u => `${A.ROLES[u.role]?.label || ''}${A.directionLabels(u).length ? ' · ' + A.directionLabels(u).join(', ') : ''}`;
+const userTag = u => `${A.roleLabel(u) || ''}${A.directionLabels(u).length ? ' · ' + A.directionLabels(u).join(', ') : ''}`;
 
 function setUserMenu(open) {
   const menu = $('#user-menu');
@@ -6899,7 +6972,9 @@ function openUser(id, role = 'specialist', chiefId = '') {
     body: `${id ? '' : kindSwitch('staff')}<div class="fgrid">
       <div class="f wide"><label class="req" for="u-name">Имя</label><input id="u-name" name="name" value="${esc(u.name || '')}" maxlength="120" placeholder="Иванов И. И."></div>
       <div class="f"><label for="u-role">Роль</label><select id="u-role" name="role"${id === state.me.id ? ' disabled' : ''}>
-        ${Object.entries(A.ROLES).map(([r, x]) => `<option value="${r}"${u.role === r ? ' selected' : ''}>${x.label}</option>`).join('')}</select></div>
+        ${Object.entries(A.ROLES).map(([r, x]) => `<option value="${r}"${u.role === r && !A.customRole(u) ? ' selected' : ''}>${x.label}</option>`).join('')}
+        ${customRoles().length ? `<optgroup label="Свои роли (Настройки → Права)">${customRoles().map(r => `<option value="r:${esc(r.id)}"${A.customRole(u)?.id === r.id ? ' selected' : ''}>${esc(r.label)}</option>`).join('')}</optgroup>` : ''}</select></div>
+      <p class="hint wide" id="u-role-custom" hidden></p>
       <p class="hint wide" data-for-role="director">Директор видит все проекты, деньги и людей, назначает других директоров.</p>
       <p class="hint wide" data-for-role="gip">ГИП видит свои проекты и проекты без ГИПа полностью, чужие — только если его пригласили участником (без договора и денег). Людей, контрагентов и сервер ведёт наравне с директором.</p>
       <div class="f" data-for-role="specialist"><label for="u-chief">Главспец</label><select id="u-chief" name="chiefId">
@@ -6928,14 +7003,19 @@ function openUser(id, role = 'specialist', chiefId = '') {
   markClean();
   if (!id) $('#u-name').focus();
 }
+// 4.26: a role of the table («Зам ГИПа») is «r:<id>» in the list; the person gets its base as `role` and its id as `roleId`.
+const roleChoice = v => (String(v || '').startsWith('r:') ? { role: state.roles.get(v.slice(2))?.base || '', roleId: v.slice(2) } : { role: v || '', roleId: '' });
 function syncUserForm() {
-  const role = $('#u-role')?.value;
+  const pick = roleChoice($('#u-role')?.value), role = pick.role;
+  const note = $('#u-role-custom');
+  if (note) { note.hidden = !pick.roleId; note.textContent = pick.roleId ? `Видит как ${ROLE_BASE_LABEL[role] || ''}; что может делать — «Настройки → Права».` : ''; }
   $$('[data-for-role]').forEach(el => { el.hidden = !el.dataset.forRole.split(' ').includes(role); });
 }
 async function submitUser() {
   const { id } = state.drawer;
-  const role = id === state.me.id ? state.me.role : val('role');
-  const data = { name: val('name'), role, directions: $$('input[name="dir"]:checked').map(i => i.value), phone: val('phone'), email: val('email'), messenger: val('messenger'), birthday: isDate(val('birthday')) ? val('birthday') : '', position: val('position'), hireDate: isDate(val('hireDate')) ? val('hireDate') : '' };
+  const pick = id === state.me.id ? { role: state.me.role, roleId: state.me.roleId || '' } : roleChoice(val('role'));
+  const role = pick.role;
+  const data = { name: val('name'), role, roleId: pick.roleId, directions: $$('input[name="dir"]:checked').map(i => i.value), phone: val('phone'), email: val('email'), messenger: val('messenger'), birthday: isDate(val('birthday')) ? val('birthday') : '', position: val('position'), hireDate: isDate(val('hireDate')) ? val('hireDate') : '' };
   if (!data.name) return formError('Укажите имя сотрудника.', '', 'name');
   if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return formError('Проверьте адрес почты.', '', 'email');
   if (!A.ROLES[role]) return formError('Выберите роль.', '', 'role');
@@ -9017,7 +9097,7 @@ function phDay() {
     <div class="ph-kpis">${kpis}${kpis2}</div>
     <div class="ph-h3">Сначала это</div>${first.join('') || '<p class="ph-empty">Ничего срочного — всё по плану.</p>'}
     ${work.length ? `<div class="ph-h3">Мои карточки <span>${mine.length}</span></div><div class="ph-card ph-rows">${work.map(workRow).join('')}</div>` : ''}
-    ${idle.length ? `<div class="ph-h3">Свободны или без задач</div><div class="ph-people">${idle.slice(0, 12).map(u => `<button class="ph-pp" type="button" data-act="ph-assign" data-id="${esc(u.id)}">${avatarHtml(u, 'sm')}<b>${esc(surnameOf(u.name))}</b><small>${esc(A.directionLabels(u).join(', ') || A.ROLES[u.role]?.label || '')}</small></button>`).join('')}</div>` : ''}` };
+    ${idle.length ? `<div class="ph-h3">Свободны или без задач</div><div class="ph-people">${idle.slice(0, 12).map(u => `<button class="ph-pp" type="button" data-act="ph-assign" data-id="${esc(u.id)}">${avatarHtml(u, 'sm')}<b>${esc(surnameOf(u.name))}</b><small>${esc(A.directionLabels(u).join(', ') || A.roleLabel(u) || '')}</small></button>`).join('')}</div>` : ''}` };
 }
 
 /* ---- Проверка: one card after another, accept or return with a remark ---- */
@@ -9201,7 +9281,7 @@ function phLetters() {
 }
 function phPeople() {
   const list = liveUsers().sort(byName);
-  return { title: 'Люди', sub: `${list.length}`, body: `<div class="ph-card ph-rows">${list.map(u => { const st = personState(u); return `<button class="ph-row" type="button" data-act="person-open" data-id="${esc(u.id)}">${avatarHtml(u, 'sm')}<span class="mn"><b>${esc(u.name)}</b><small>${esc(u.position || A.ROLES[u.role]?.label || '')}</small></span>${personStateChip(st)}</button>`; }).join('')}</div>` };
+  return { title: 'Люди', sub: `${list.length}`, body: `<div class="ph-card ph-rows">${list.map(u => { const st = personState(u); return `<button class="ph-row" type="button" data-act="person-open" data-id="${esc(u.id)}">${avatarHtml(u, 'sm')}<span class="mn"><b>${esc(u.name)}</b><small>${esc(u.position || A.roleLabel(u) || '')}</small></span>${personStateChip(st)}</button>`; }).join('')}</div>` };
 }
 
 /* ---- the frame: a header, the screen, the menu at the bottom ---- */

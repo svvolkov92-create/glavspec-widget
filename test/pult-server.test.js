@@ -65,7 +65,7 @@ test('pult server: setup, invitations, rights, conflicts, live updates, files', 
     assert.equal((await s.call('GET', '/api/view')).status, 401);
 
     // Versions of the exchange: an older Пульт is told to update (and writes nothing); the server says its own.
-    assert.equal((await s.call('GET', '/api/hello')).body.protocol, 2);
+    assert.equal((await s.call('GET', '/api/hello')).body.protocol, 3);
     // 4.22: a Пульт of protocol 1 (4.21 and older) would edit the old copies of remarks and letters — refused too.
     const old = await s.call('POST', '/api/rpc', { fn: 'write', args: [[]] }, gip, { 'X-Pult-Protocol': '1' });
     assert.equal(old.status, 426);
@@ -81,7 +81,7 @@ test('pult server: setup, invitations, rights, conflicts, live updates, files', 
     assert.equal((await s.call('GET', '/api/update/file', null, gip)).body.length, exe.length);
 
     const gv = (await s.call('GET', '/api/view', null, gip)).body;
-    assert.equal(gv.server.protocol, 2);
+    assert.equal(gv.server.protocol, 3);
     assert.equal(gv.server.pult.version, '4.8.0');
     assert.equal(gv.data.tasks.length, 3);
     assert.equal(gv.data.projects.find(p => p.id === 'p1').contract.no, '47-П', 'the GIP sees the contract');
@@ -285,4 +285,33 @@ test('pult server: the customer cabinet on the shared base', async () => {
     const page = await fetch(`http://127.0.0.1:${cabPort}/login`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `login=zakazchik&password=${encodeURIComponent(made.password)}`, redirect: 'manual' });
     assert.ok([302, 303].includes(page.status), 'customer login works: ' + page.status);
   } finally { app.close(); app.server.closeAllConnections?.(); await new Promise(r => app.server.close(r)); }
+});
+
+test('4.26: the server enforces the table «роли × права» (a «Зам ГИПа» without people and money)', async () => {
+  const s = await start();
+  try {
+    const data = JSON.parse(JSON.stringify(DATA));
+    data.users['u-zam'] = { name: 'Петров П.', role: 'gip', directions: [], createdAt: now };
+    const gip = (await s.call('POST', '/api/setup', { code: s.app.acc.setupCode, login: 'volkov', password: 'secret123', userId: 'u-gip', data })).body.token;
+    const w = (tok, ops) => s.rpc(tok, 'write', ops, {});
+    // no director yet: the GIP keeps the table
+    assert.equal((await w(gip, [{ type: 'set', col: 'roles', id: 'zam', data: { label: 'Зам ГИПа', base: 'gip', perms: { allProjects: true, users: false, money: false, customerMoney: false, deleteTasks: false, dataTools: false } } }])).ok, true);
+    assert.equal((await w(gip, [{ type: 'update', col: 'users', id: 'u-zam', data: { roleId: 'zam' } }])).ok, true);
+    const inv = await s.rpc(gip, 'inviteCreate', 'u-zam');
+    const zam = (await s.call('POST', '/api/join', { code: inv.code, login: 'petrov', password: 'petrov-pass-1' })).body.token;
+    const view = (await s.call('GET', '/api/view', null, zam)).body;
+    assert.equal(view.data.roles.find(r => r.id === 'zam').label, 'Зам ГИПа', 'everyone gets the table');
+    assert.equal(view.data.tasks.find(t => t.id === 't1').budget, undefined, 'no card money');
+    assert.equal(view.data.projects.find(p => p.id === 'p1').contract, undefined, 'no customer contract');
+    assert.equal((await s.rpc(zam, 'inviteCreate', 'u-spec')).ok, false, 'no invitations');
+    assert.equal((await s.rpc(zam, 'accounts')).ok, false, 'no logins list');
+    assert.equal((await w(zam, [{ type: 'delete', col: 'tasks', id: 't2' }])).ok, false, 'no deleting cards');
+    assert.equal((await w(zam, [{ type: 'update', col: 'tasks', id: 't2', data: { budget: 1 } }])).ok, false, 'no money');
+    assert.equal((await w(zam, [{ type: 'update', col: 'tasks', id: 't2', data: { finish: '2026-12-15' } }])).ok, true, 'dates are his');
+    assert.equal((await w(zam, [{ type: 'set', col: 'roles', id: 'zam', data: { label: 'Зам ГИПа', base: 'gip', perms: {} } }])).ok, false, 'he does not edit the table');
+    assert.equal((await w(zam, [{ type: 'update', col: 'users', id: 'u-zam', data: { roleId: '' } }])).ok, false, 'nor his own role');
+    // the table changed — at once, no restart
+    assert.equal((await w(gip, [{ type: 'set', col: 'roles', id: 'zam', data: { label: 'Зам ГИПа', base: 'gip', perms: { allProjects: true, users: true } } }])).ok, true);
+    assert.equal((await s.rpc(zam, 'accounts')).ok, true, 'opened by the table');
+  } finally { await s.stop(); }
 });

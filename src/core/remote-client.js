@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, Object.assign(createRemote, {
   // The version of the exchange with the server. Raise it when a change needs both sides new; the server's
   // MIN_CLIENT (server/pult-server.js) says which Пульты it still accepts, MIN_SERVER — which servers this Пульт needs.
-  PROTOCOL: 2, MIN_SERVER: 2, // 2 (4.22): remarks and letters in collections of their own
+  PROTOCOL: 3, MIN_SERVER: 3, // 2 (4.22): remarks and letters in collections of their own; 3 (4.26): the table «роли × права» (an older server does not enforce it)
 }));
 function createRemote(deps) {
   'use strict';

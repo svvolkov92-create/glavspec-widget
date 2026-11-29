@@ -43,7 +43,7 @@ module.exports = function cabinetOnBase({ cfg, store, core, asUser, inTurnAs, A,
   });
 
   // Contacts of customers (their logins, phones) — the GIP, or a chief the GIP gave «видит контакты заказчика».
-  const contacts = u => A.isGip(u) || !!u?.canSeeContacts;
+  const contacts = u => A.canSeeContacts(u); // 4.26: from the roles table (GIP by default, a chief with the tick)
   // The customer's page is the same whoever presses the button: it is built as the GIP sees the project. Built as a
   // chief (who sees no money, not every card) it would differ — and the next sync would send it again, back and forth.
   const gipId = () => Object.keys(acc.byUser).find(id => A.isGip(store.data.users[id]) && !store.data.users[id]?.deletedAt && !acc.byUser[id].disabled);
@@ -75,7 +75,7 @@ module.exports = function cabinetOnBase({ cfg, store, core, asUser, inTurnAs, A,
   function call(me, fn, args) {
     const f = Object.prototype.hasOwnProperty.call(ALLOWED, fn) ? ALLOWED[fn] : null; // not «constructor», «toString»…
     if (!f) return { ok: false, message: 'Эта настройка кабинета на сервере не нужна.' };
-    if (['sync', 'publish', 'unpublish'].includes(fn) && (!me.user || A.isSpecialist(me.user))) return { ok: false, message: 'Кабинетом заказчика управляют ГИП и главспецы.' };
+    if (['sync', 'publish', 'unpublish'].includes(fn) && (!me.user || !A.canUseCabinet(me.user))) return { ok: false, message: 'Кабинетом заказчика управляют ГИП и главспецы.' };
     if (CONTACTS.has(fn) && !contacts(me.user)) return { ok: false, message: 'Заказчиков и их контакты видит ГИП (или тот, кому он открыл контакты).' };
     return f(...(args || []));
   }

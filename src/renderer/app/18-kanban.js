@@ -77,7 +77,7 @@ function viewKanban() {
     const key = 'k:' + (u ? u.id : 'none'), fold = isFolded(key), active = own.filter(t => t.status !== 'done').length;
     const stuck = own.filter(t => t.status === 'review').length;
     return `<section class="kb-lane${fold ? ' folded' : ''}"><header class="kb-lane-h">${foldBtn(key, fold)}<b>${u ? esc(u.name) : 'Без ответственного'}</b>
-      <span class="hint">${u ? esc(A.ROLES[u.role]?.label || '') + ' · ' : ''}в работе ${active}${stuck ? ` · на проверке ${stuck}` : ''}</span></header>
+      <span class="hint">${u ? esc(A.roleLabel(u) || '') + ' · ' : ''}в работе ${active}${stuck ? ` · на проверке ${stuck}` : ''}</span></header>
       ${fold ? '' : `<div class="kb kb-in-lane">${colsOf(own, true)}</div>`}</section>`;
   }).join('');
   return `<div class="filters one-row">

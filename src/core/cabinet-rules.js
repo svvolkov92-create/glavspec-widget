@@ -14,7 +14,7 @@
   const currentUser = () => deps.currentUser();
   const userView = () => deps.userView();
   const changed = () => (deps.changed || (() => {}))();
-  const canUse = me => !!me && !A.isSpecialist(me);
+  const canUse = me => !!me && (A.canUseCabinet ? A.canUseCabinet(me) : !A.isSpecialist(me)); // 4.26: the right «Кабинет заказчика»
 
   // What the cabinet gets for a project: the same customer-safe model as the HTML page, built from the full
   // project record and the cards the current user sees. null when the user may not publish it.

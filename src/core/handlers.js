@@ -11,6 +11,8 @@
   const { store, journal, settings, A, Composition, diffBatch, StoreError, TRASH_DAYS = 30 } = deps;
   const L = deps.L;
   const changed = deps.changed || (() => {});
+  // 4.26: the rules read the table «роли × права» straight from the base.
+  if (A.setRoleSource) A.setRoleSource(() => store.data.roles);
 
   function currentUser() {
     const users = store.snapshot().users.filter(u => !u.deletedAt);

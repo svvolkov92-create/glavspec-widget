@@ -13,11 +13,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.8.1';
+const VERSION = '1.9.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
-const PROTOCOL = 2, MIN_CLIENT = 2;
+const PROTOCOL = 3, MIN_CLIENT = 2; // 3 (4.26): the roles table; older Пульты still work (the server enforces it)
 const UPDATE_MAX = 300 * 1024 * 1024;
 const LIB = fs.existsSync(path.join(__dirname, 'lib')) ? path.join(__dirname, 'lib') : path.join(__dirname, '..', 'src');
 const SC = require(path.join(LIB, 'core', 'store-core.js'));

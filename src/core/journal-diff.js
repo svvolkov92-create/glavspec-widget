@@ -26,6 +26,7 @@ function titleOf(col, doc, ctx) {
     const what = col === 'remarks' ? `Замечание ${doc.n || ''}${doc.mark ? ' · ' + doc.mark : ''}` : `${doc.dir === 'in' ? 'Вх.' : 'Исх.'} ${doc.seq || ''} · ${doc.subject || ''}`;
     return `${what}${p ? ' · ' + p.name : ''}`;
   }
+  if (col === 'roles') return `Роль «${doc.label || ({ gip: 'ГИП', chief: 'Главспец', specialist: 'Специалист' }[doc.base] || doc.base || '')}»`;
   return doc.name || '';
 }
 
@@ -85,6 +86,10 @@ const FIELDS = {
     date: ['Дата', date], corr: ['Корреспондент', v => v || '—'], subject: ['Тема', v => v || '—'], body: ['Текст', () => 'изменён'],
     status: ['Состояние', v => ({ new: 'зарегистрировано', answer: 'нужен ответ', done: 'отработано', draft: 'черновик', sent: 'отправлено' }[v] || v || '—')],
     due: ['Ответить до', date], files: ['Вложения', v => (Array.isArray(v) ? `${v.length}` : '0')],
+  },
+  // 4.26: the table «роли × права».
+  roles: {
+    label: ['Название', v => v || '—'], perms: ['Права', () => 'изменены'],
   },
   contractors: {
     name: ['ФИО', v => v || '—'], specialty: ['Специализация', v => v || '—'], phone: ['Телефон', v => v || '—'],

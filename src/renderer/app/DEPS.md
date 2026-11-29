@@ -11,13 +11,13 @@
 | 03-dialogs | 01-core (16), 12-messages (1), 22-card (1), 27-users-team (1), 29-focus-tour-notify (1), 30-project-customer (3), 32-cabinet (1) |
 | 04-server | 01-core (13), 03-dialogs (3), 05-card-widgets (1), 15-counterparties (1), 22-card (1), 29-focus-tour-notify (1), 37-phone (1), 38-events (1) |
 | 05-card-widgets | 01-core (33), 02-render (1), 03-dialogs (2), 06-settings (1), 10-tabs (2), 12-messages (3), 15-people (2), 18-kanban (1), 20-filters-usage-help (1), 22-card (4), 23-card-who (1), 25-card-talk (2), 29-focus-tour-notify (2), 38-events (1) |
-| 06-settings | 01-core (29), 02-render (1), 05-card-widgets (4), 08-overview (1), 10-tabs (2), 22-card (1), 29-focus-tour-notify (1), 32-cabinet (2), 34-file-menu (3), 38-events (1) |
+| 06-settings | 01-core (29), 02-render (1), 05-card-widgets (4), 08-overview (1), 10-tabs (2), 22-card (1), 27-roles (1), 29-focus-tour-notify (1), 32-cabinet (2), 34-file-menu (3), 38-events (1) |
 | 07-my-day | 01-core (21), 02-render (1), 05-card-widgets (1), 06-settings (1), 08-overview (3), 12-messages (3), 13-assignments (1), 13-expertise (2), 13-project-data (1), 18-kanban (1), 22-card (1), 23-card-who (1), 25-card-talk (1), 27-users-team (1), 29-focus-tour-notify (1), 30-project-customer (2) |
 | 08-overview | 01-core (27), 02-render (2), 06-settings (12), 09-project-page (1), 12-messages (6), 14-projects (3), 20-filters-usage-help (2), 22-card (2), 27-users-team (1), 29-focus-tour-notify (1), 32-cabinet (1) |
 | 09-project-page | 01-core (20), 02-render (1), 05-card-widgets (2), 08-overview (4), 10-tabs (3), 12-messages (8), 13-assignments (1), 13-expertise (1), 13-project-data (5), 14-projects (3), 19-task-list (1), 27-users-team (1), 33-project-forms (1), 36-search (1), 37-phone (1) |
 | 10-tabs | 01-core (21), 02-render (2), 05-card-widgets (1), 06-settings (1), 09-project-page (1), 12-messages (8), 20-filters-usage-help (1), 22-card (1), 29-focus-tour-notify (1) |
 | 11-assign | 01-core (12), 05-card-widgets (1), 09-project-page (1), 12-messages (1), 13-project-data (1), 22-card (1), 24-card-marks (1), 27-users-team (1) |
-| 12-messages | 01-core (28), 03-dialogs (3), 05-card-widgets (1), 08-overview (1), 09-project-page (1), 10-tabs (5), 13-project-data (1), 22-card (2), 25-card-talk (2), 27-users-team (1), 29-focus-tour-notify (2), 32-cabinet (6), 33-project-forms (1), 38-events (1) |
+| 12-messages | 01-core (27), 03-dialogs (3), 05-card-widgets (1), 08-overview (1), 09-project-page (1), 10-tabs (5), 13-project-data (1), 22-card (2), 25-card-talk (2), 27-users-team (1), 29-focus-tour-notify (2), 32-cabinet (6), 33-project-forms (1), 38-events (1) |
 | 13-assignments | 01-core (20), 02-render (1), 03-dialogs (1), 05-card-widgets (3), 12-messages (2), 29-focus-tour-notify (1), 34-file-menu (1) |
 | 13-expertise | 01-core (20), 02-render (1), 03-dialogs (1), 05-card-widgets (1), 12-messages (2), 13-project-data (1), 26-card-panels (1), 27-users-team (1), 29-focus-tour-notify (1) |
 | 13-project-data | 01-core (21), 02-render (1), 03-dialogs (2), 05-card-widgets (2), 12-messages (1), 22-card (1), 26-card-panels (3), 29-focus-tour-notify (1), 38-events (1) |
@@ -36,7 +36,8 @@
 | 24-card-marks | 01-core (8), 05-card-widgets (3), 09-project-page (1), 22-card (4), 23-card-who (2) |
 | 25-card-talk | 01-core (18), 05-card-widgets (1), 12-messages (1), 22-card (3), 23-card-who (4), 24-card-marks (1), 26-card-panels (1), 29-focus-tour-notify (1), 38-events (1) |
 | 26-card-panels | 01-core (30), 05-card-widgets (2), 22-card (2), 23-card-who (1), 24-card-marks (1), 29-focus-tour-notify (1), 30-project-customer (1), 33-project-forms (1), 38-events (2) |
-| 27-users-team | 01-core (29), 02-render (3), 04-server (1), 08-overview (2), 12-messages (1), 14-projects (1), 15-people (1), 20-filters-usage-help (1), 22-card (6), 29-focus-tour-notify (1), 33-project-forms (1), 34-file-menu (1), 37-phone (2) |
+| 27-roles | 01-core (9), 03-dialogs (2), 06-settings (1), 12-messages (1), 22-card (1), 27-users-team (1), 29-focus-tour-notify (1) |
+| 27-users-team | 01-core (29), 02-render (3), 04-server (1), 08-overview (2), 12-messages (1), 14-projects (1), 15-people (1), 20-filters-usage-help (1), 22-card (6), 27-roles (2), 29-focus-tour-notify (1), 33-project-forms (1), 34-file-menu (1), 37-phone (2) |
 | 28-weekly-absences | 01-core (23), 03-dialogs (2), 05-card-widgets (1), 25-card-talk (1), 29-focus-tour-notify (1), 34-file-menu (1), 38-events (1) |
 | 29-focus-tour-notify | 01-core (15), 02-render (1), 05-card-widgets (2), 08-overview (1), 10-tabs (1), 12-messages (1), 34-file-menu (1) |
 | 30-project-customer | 01-core (24), 03-dialogs (1), 07-my-day (1), 08-overview (1), 13-project-data (3), 22-card (1), 27-users-team (1), 32-cabinet (1), 33-project-forms (2), 34-file-menu (1), 37-phone (1) |

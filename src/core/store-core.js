@@ -9,7 +9,7 @@
 
 // depts — org structure (4.1), orgs — counterparties (4.9), remarks — the expertise's remarks and letters — the project
 // letters (4.22: moved out of the project record, each with its projectId).
-const COLLECTIONS = ['projects', 'contractors', 'tasks', 'users', 'chats', 'depts', 'orgs', 'remarks', 'letters'];
+const COLLECTIONS = ['projects', 'contractors', 'tasks', 'users', 'chats', 'depts', 'orgs', 'remarks', 'letters', 'roles']; // roles — 4.26
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_DOC_BYTES = 256 * 1024;
 
@@ -22,7 +22,7 @@ function isPlainObject(v) {
 const byteLength = s => new TextEncoder().encode(s).length;
 
 function emptyData() {
-  return { version: 1, projects: {}, contractors: {}, tasks: {}, users: {}, chats: {}, depts: {}, orgs: {}, remarks: {}, letters: {} };
+  return { version: 1, projects: {}, contractors: {}, tasks: {}, users: {}, chats: {}, depts: {}, orgs: {}, remarks: {}, letters: {}, roles: {} };
 }
 
 // Parsed data.json → the data set; unknown or broken collections become empty. Throws if the root is not an object.

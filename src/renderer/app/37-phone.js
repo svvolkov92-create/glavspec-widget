@@ -71,7 +71,7 @@ function phDay() {
     <div class="ph-kpis">${kpis}${kpis2}</div>
     <div class="ph-h3">Сначала это</div>${first.join('') || '<p class="ph-empty">Ничего срочного — всё по плану.</p>'}
     ${work.length ? `<div class="ph-h3">Мои карточки <span>${mine.length}</span></div><div class="ph-card ph-rows">${work.map(workRow).join('')}</div>` : ''}
-    ${idle.length ? `<div class="ph-h3">Свободны или без задач</div><div class="ph-people">${idle.slice(0, 12).map(u => `<button class="ph-pp" type="button" data-act="ph-assign" data-id="${esc(u.id)}">${avatarHtml(u, 'sm')}<b>${esc(surnameOf(u.name))}</b><small>${esc(A.directionLabels(u).join(', ') || A.ROLES[u.role]?.label || '')}</small></button>`).join('')}</div>` : ''}` };
+    ${idle.length ? `<div class="ph-h3">Свободны или без задач</div><div class="ph-people">${idle.slice(0, 12).map(u => `<button class="ph-pp" type="button" data-act="ph-assign" data-id="${esc(u.id)}">${avatarHtml(u, 'sm')}<b>${esc(surnameOf(u.name))}</b><small>${esc(A.directionLabels(u).join(', ') || A.roleLabel(u) || '')}</small></button>`).join('')}</div>` : ''}` };
 }
 
 /* ---- Проверка: one card after another, accept or return with a remark ---- */
@@ -255,7 +255,7 @@ function phLetters() {
 }
 function phPeople() {
   const list = liveUsers().sort(byName);
-  return { title: 'Люди', sub: `${list.length}`, body: `<div class="ph-card ph-rows">${list.map(u => { const st = personState(u); return `<button class="ph-row" type="button" data-act="person-open" data-id="${esc(u.id)}">${avatarHtml(u, 'sm')}<span class="mn"><b>${esc(u.name)}</b><small>${esc(u.position || A.ROLES[u.role]?.label || '')}</small></span>${personStateChip(st)}</button>`; }).join('')}</div>` };
+  return { title: 'Люди', sub: `${list.length}`, body: `<div class="ph-card ph-rows">${list.map(u => { const st = personState(u); return `<button class="ph-row" type="button" data-act="person-open" data-id="${esc(u.id)}">${avatarHtml(u, 'sm')}<span class="mn"><b>${esc(u.name)}</b><small>${esc(u.position || A.roleLabel(u) || '')}</small></span>${personStateChip(st)}</button>`; }).join('')}</div>` };
 }
 
 /* ---- the frame: a header, the screen, the menu at the bottom ---- */

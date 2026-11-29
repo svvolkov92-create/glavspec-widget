@@ -57,6 +57,61 @@
   const SPECIALIST_FIELDS = ['status', 'history', 'milestones', 'note', 'timeLog', 'files'];
 
   const roleOf = u => (u && ROLES[u.role] ? u.role : null);
+
+  // 4.26: the table «роли × права». Every role keeps its base (director / gip / chief / specialist) — the base decides
+  // WHAT a person sees (own projects, own group, own cards); the table decides what he may DO with it. The built-in roles
+  // may be tuned (a record in `roles` with the base's id), new ones made on a base («зам ГИПа» on «ГИП»): a person gets
+  // `roleId`, his `role` stays the base. Nothing in the table — everything as before 4.26.
+  //   bases: the bases where the right makes sense (elsewhere it is off and not shown); the director has all, fixed.
+  const PERMS = [
+    { key: 'allProjects', label: 'Видит все проекты', hint: 'не только свои и куда пригласили', bases: ['gip'], def: { gip: false } },
+    { key: 'customerMoney', label: 'Договор, оплаты и счета заказчика', hint: 'в своих проектах', bases: ['gip'], def: { gip: true } },
+    { key: 'money', label: 'Бюджет и оплаты карточек', hint: 'главспецу можно открыть и галкой в карточке человека', bases: ['gip', 'chief', 'specialist'], def: { gip: true, chief: false, specialist: false } },
+    { key: 'contacts', label: 'Заказчики и их контакты', hint: 'контрагенты, кабинет; главспецу — и галкой в карточке человека', bases: ['gip', 'chief', 'specialist'], def: { gip: true, chief: false, specialist: false } },
+    { key: 'createTasks', label: 'Создаёт карточки', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
+    { key: 'editTasks', label: 'Меняет сроки, разделы и исполнителей карточек', hint: 'без права — только статус, контрольные точки и примечание', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
+    { key: 'deleteTasks', label: 'Удаляет карточки', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
+    { key: 'catalog', label: 'Ведёт проекты и внештатных', hint: 'создаёт и меняет проекты, замечания, письма', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
+    { key: 'cabinet', label: 'Кабинет заказчика', hint: 'публикация, ответы заказчику', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
+    { key: 'users', label: 'Люди и входы', hint: 'состав команды, роли, приглашения и пароли', bases: ['gip'], def: { gip: true } },
+    { key: 'orgStructure', label: 'Оргструктура', hint: 'отделы и руководители', bases: ['gip'], def: { gip: true } },
+    { key: 'dataTools', label: 'Импорт, копии базы, восстановление', bases: ['gip'], def: { gip: true } },
+  ];
+  const PERM_BY = Object.fromEntries(PERMS.map(p => [p.key, p]));
+  const ROLE_BASES = ['gip', 'chief', 'specialist']; // a new role is made on one of these; the director is not tuned
+  let roleSource = () => null;
+  // Where the table is: the window and the server pass a getter (the live `roles` collection).
+  const setRoleSource = fn => { roleSource = typeof fn === 'function' ? fn : () => null; };
+  const roleTable = () => { const t = roleSource(); return t instanceof Map ? Object.fromEntries(t) : Array.isArray(t) ? Object.fromEntries(t.map(r => [r.id, r])) : t && typeof t === 'object' ? t : {}; };
+  const customRole = u => { const r = u?.roleId && roleTable()[u.roleId]; return r && !r.deletedAt && !ROLES[u.roleId] && r.base === u.role ? r : null; };
+  function can(u, key) {
+    const base = roleOf(u), perm = PERM_BY[key];
+    if (!base || !perm) return false;
+    if (base === 'director') return true;
+    if (!perm.bases.includes(base)) return false;
+    const t = roleTable();
+    for (const r of [customRole(u), t[base]]) if (r && !r.deletedAt && typeof r.perms?.[key] === 'boolean') return r.perms[key];
+    return !!perm.def[base];
+  }
+  // The rights of a role as the table shows them (a built-in id or a custom role's id).
+  function rolePerms(roleId) {
+    const t = roleTable(), r = t[roleId], base = ROLES[roleId] ? roleId : r?.base;
+    return Object.fromEntries(PERMS.map(p => [p.key, can({ role: base, roleId: ROLES[roleId] ? '' : roleId }, p.key)]));
+  }
+  const roleLabel = u => customRole(u)?.label || ROLES[u?.role]?.label || '';
+  // The table is kept by the director; while there is none — by a GIP with «Люди и входы» (as the director's role is given).
+  const canEditRoles = (user, users) => isDirector(user) || (isGipOnly(user) && can(user, 'users') && !liveUsers(users || []).some(isDirector));
+  function roleDataError(id, r, users) {
+    if (!r) {
+      if (ROLES[id]) return null; // a built-in role back to its defaults
+      return liveUsers(users).some(u => u.roleId === id) ? 'У этой роли есть люди — сначала назначьте им другую роль.' : null;
+    }
+    if (ROLES[id] ? r.base !== id || id === 'director' : !ROLE_BASES.includes(r.base)) return 'Роль повреждена.';
+    if (!ROLES[id] && (typeof r.label !== 'string' || !r.label.trim() || r.label.length > 60)) return 'Название роли — от 1 до 60 знаков.';
+    if (!ROLES[id] && Object.values(roleTable()).some(x => x !== r && !x.deletedAt && x.label && x.label.trim().toLowerCase() === r.label.trim().toLowerCase() && x !== roleTable()[id])) return 'Роль с таким названием уже есть.';
+    if (r.perms !== undefined && (!r.perms || typeof r.perms !== 'object' || Object.entries(r.perms).some(([k, v]) => !PERM_BY[k] || typeof v !== 'boolean'))) return 'Права роли повреждены.';
+    return null;
+  }
   const isDirector = u => roleOf(u) === 'director';
   // «ГИП» in the rules below means the managing roles: a GIP or the director.
   const isGip = u => roleOf(u) === 'gip' || isDirector(u);
@@ -65,7 +120,7 @@
   // project: sees and works in it, without the customer's contract and the cards' money; null — not his.
   function projectRole(user, p) {
     if (!user || !p || !isGip(user)) return null;
-    if (isDirector(user) || !p.gipId || p.gipId === user.id) return 'own';
+    if (isDirector(user) || can(user, 'allProjects') || !p.gipId || p.gipId === user.id) return 'own';
     return Array.isArray(p.members) && p.members.includes(user.id) ? 'member' : null;
   }
   const findProject = (projects, id) => (!projects || !id ? null : projects instanceof Map ? projects.get(id) || null
@@ -77,11 +132,11 @@
     const p = findProject(projects, task.projectId);
     return p ? projectRole(user, p) : 'own';
   }
-  const seesProjectMoney = (user, p) => isGip(user) && (!p || projectRole(user, p) === 'own');
+  const seesProjectMoney = (user, p) => isGip(user) && can(user, 'customerMoney') && (!p || projectRole(user, p) === 'own');
   const canSeeTaskMoney = (user, task, projects) => canSeeMoney(user) && taskProjectRole(user, task, projects) === 'own';
   const isChief = u => roleOf(u) === 'chief';
   const isSpecialist = u => roleOf(u) === 'specialist';
-  const titleFor = u => (roleOf(u) ? ROLES[u.role].title : 'Пульт');
+  const titleFor = u => (customRole(u) ? `Пульт · ${customRole(u).label}` : roleOf(u) ? ROLES[u.role].title : 'Пульт');
   const directionLabels = u => DIRECTIONS.filter(d => (u?.directions || []).includes(d.id)).map(d => d.label);
 
   const asList = users => (users instanceof Map ? [...users.values()] : Array.isArray(users) ? users : Object.entries(users || {}).map(([id, u]) => ({ ...u, id })));
@@ -120,12 +175,14 @@
     return `${user.name} не подходит по специальности для ${gaps.map(g => g.mark).join(', ')} (нужно направление «${dirs}»). ${user.name} делает: ${profileText(user)}.`;
   }
 
-  const canSeeMoney = u => isGip(u) || (isChief(u) && !!u.canSeeBudget);
-  const canCreateTasks = u => isGip(u) || isChief(u);
-  const canManageCatalog = u => isGip(u) || isChief(u);   // projects and outside contractors
-  const canManageUsers = u => isGip(u);
-  const canUseDataTools = u => isGip(u);                   // import, backup, restore
-  const canEditTaskFields = u => isGip(u) || isChief(u);   // dates, marks, owner, contractor…
+  // 4.26: from the table «роли × права» (the defaults are the rules before 4.26).
+  const canSeeMoney = u => can(u, 'money') || (isChief(u) && !!u.canSeeBudget);
+  const canCreateTasks = u => can(u, 'createTasks');
+  const canManageCatalog = u => can(u, 'catalog');       // projects and outside contractors
+  const canManageUsers = u => can(u, 'users');
+  const canUseDataTools = u => can(u, 'dataTools');      // import, backup, restore
+  const canEditTaskFields = u => can(u, 'editTasks');    // dates, marks, owner, contractor…
+  const canUseCabinet = u => can(u, 'cabinet');
 
   // Counterparties (4.9): one catalogue of companies with roles. Customers and their contacts — the GIP and a chief with
   // «видит заказчиков и их контакты»; contractors and suppliers with their contracts — the GIP and a chief with the budget.
@@ -133,20 +190,22 @@
   const ORG_ROLES = { customer: 'Заказчик', contractor: 'Подрядчик', supplier: 'Поставщик' };
   const orgRoles = o => (Array.isArray(o?.roles) ? o.roles.filter(r => ORG_ROLES[r]) : []);
   const isCustomerOrg = o => orgRoles(o).includes('customer');
-  const canSeeContacts = u => isGip(u) || (isChief(u) && !!u.canSeeContacts);
+  const canSeeContacts = u => can(u, 'contacts') || (isChief(u) && !!u.canSeeContacts);
+  // The whole counterparty catalogue as before 4.26: a GIP with both the contacts and the money.
+  const fullOrgs = u => isGip(u) && canSeeContacts(u) && canSeeMoney(u);
   const canSeeOrgs = u => canSeeContacts(u) || canSeeMoney(u);
   const ORG_BASE = ['name', 'roles'];
   const ORG_CARD = ['fullName', 'director', 'regCheckedAt', 'regStatus', 'inn', 'kpp', 'ogrn', 'address', 'phone', 'email', 'site', 'requisites', 'contacts', 'note', 'createdAt', 'createdBy', 'deletedAt'];
   // Whether `user` works with the whole card of `o` (contacts, requisites), and the fields open to them; null — all (GIP).
   function orgCard(user, o) {
-    if (isGip(user)) return true;
+    if (fullOrgs(user)) return true;
     const c = isCustomerOrg(o), w = orgRoles(o).some(r => r !== 'customer');
     return (c && canSeeContacts(user)) || (w && canSeeMoney(user)) || (!c && !w && canSeeOrgs(user));
   }
   // Contracts of a contractor or supplier: the budget people. A customer's contract is the project's «Договор» — the GIP's.
-  const canSeeOrgContracts = (user, o) => isGip(user) || (canSeeMoney(user) && !isCustomerOrg(o));
+  const canSeeOrgContracts = (user, o) => fullOrgs(user) || (canSeeMoney(user) && !isCustomerOrg(o));
   function orgFields(user, o) {
-    if (isGip(user)) return null;
+    if (fullOrgs(user)) return null;
     if (!orgCard(user, o)) return [];
     return [...ORG_BASE, ...ORG_CARD, ...(canSeeOrgContracts(user, o) ? ['contracts'] : [])];
   }
@@ -229,7 +288,8 @@
     const seen = new Set(projects.map(p => p.id));
     const remarks = (snapshot.remarks || []).filter(r => seen.has(r.projectId));
     const letters = (snapshot.letters || []).filter(l => seen.has(l.projectId));
-    return { projects, contractors, tasks, users, chats, depts, orgs, remarks, letters };
+    const roles = (snapshot.roles || []).filter(r => !r.deletedAt);
+    return { projects, contractors, tasks, users, chats, depts, orgs, remarks, letters, roles };
   }
   // A non-GIP saves the plan without the hidden «Договор» row: keep the stored one.
   function keepHiddenPhases(user, before, data) {
@@ -346,6 +406,7 @@
       // The director's role is given and taken by a director; while there is none, by a GIP (to appoint the first one).
       const director = liveUsers(users).some(u => isDirector(u) && u.id !== id);
       if ((before?.role === 'director' || after?.role === 'director') && before?.role !== after?.role && !isDirector(user) && director) return 'Роль «Директор» назначает директор.';
+      if (after?.roleId && !customRole({ ...after })) return 'Роль не найдена или не подходит — выберите роль заново.';
       if (canManageUsers(user)) return userDataError(after);
       const target = before && { ...before, id }, keys = before && after ? changedKeys(before, after).filter(k => k !== 'updatedAt') : [];
       if (before && after && keys.every(k => k === 'absences') && canEditAbsences(user, target)) return null;
@@ -357,10 +418,11 @@
       if (before && after && user.id === id) return 'Должность, дату приёма, роль и направления меняет ГИП.';
       return 'Состав команды меняет только ГИП.';
     }
-    if (col === 'depts') return isGip(user) ? null : 'Оргструктуру ведёт ГИП.';
+    if (col === 'depts') return can(user, 'orgStructure') ? null : 'Оргструктуру ведёт ГИП.';
+    if (col === 'roles') return !canEditRoles(user, users) ? 'Права ролей настраивает директор (пока директора нет — ГИП).' : roleDataError(id, after, users);
     if (col === 'remarks' || col === 'letters') return docWriteError(user, col, before, after, projects);
     if (col === 'orgs') {
-      if (isGip(user)) return orgDataError(after);
+      if (fullOrgs(user)) return orgDataError(after);
       if (!canSeeOrgs(user)) return 'Контрагентов ведёт ГИП и те, кому открыты заказчики или бюджет.';
       if (!after) return 'Контрагента насовсем удаляет ГИП.';
       const was = orgRoles(before), now = orgRoles(after);
@@ -398,15 +460,21 @@
       const r = Number(after.readiness);
       if (!Number.isInteger(r) || r < 1 || r > 90) return 'Готовность в работе — целое число от 1 до 90 %.';
     }
+    // 4.26: the rights of the role (the table) for every base.
+    if (!before && after && !canCreateTasks(user)) return isSpecialist(user) ? 'Специалист не создаёт карточки — их спускает главспец или ГИП.' : 'Вашей роли не открыто создание карточек.';
+    // Deleting is «в корзину» (deletedAt) as well as the final removal; taking a card back from the trash too.
+    if (before && (!after || !!after.deletedAt !== !!before.deletedAt) && !can(user, 'deleteTasks')) return isSpecialist(user) ? 'Специалист не удаляет карточки.' : 'Вашей роли не открыто удаление карточек.';
+    if (before && after && !isSpecialist(user) && !canEditTaskFields(user) && changedKeys(before, after).some(k => k !== 'updatedAt' && !SPECIALIST_FIELDS.includes(k) && !['comments', 'notify', 'seen', 'readiness', 'timeLog', 'deletedAt'].includes(k)))
+      return 'Вашей роли открыты только статус, контрольные точки и примечание карточек.';
     if (isGip(user)) {
       const was = before ? taskProjectRole(user, before, projects) : 'own', now = after ? taskProjectRole(user, after, projects) : 'own';
       if (!was || !now) return 'Эта карточка — в проекте другого ГИПа.';
       if ((was !== 'own' || now !== 'own') && changedKeys(before, after).some(k => MONEY_FIELDS.includes(k))) return 'Бюджет карточек чужого проекта ведёт его ГИП.';
+      if (!canSeeMoney(user) && changedKeys(before, after).some(k => MONEY_FIELDS.includes(k))) return 'Нет доступа к бюджету и оплатам.';
       return null;
     }
     if (before && !canSeeTask(user, before, users)) return 'Эта карточка вне вашей зоны доступа.';
-    if (!before && !canCreateTasks(user)) return 'Специалист не создаёт карточки — их спускает главспец или ГИП.';
-    if (!after) return isSpecialist(user) ? 'Специалист не удаляет карточки.' : null;
+    if (!after) return null; // deletion is checked above
     const keys = changedKeys(before, after);
     if (!canSeeMoney(user) && keys.some(k => MONEY_FIELDS.includes(k))) return 'Нет доступа к бюджету и оплатам.';
 
@@ -467,6 +535,7 @@
   return {
     ROLES, ABSENCE_KINDS, absencesOf, absenceHits, absenceText, isUnread, lastActivity, reviewersOf, canEditAbsences, DIRECTIONS, MONEY_FIELDS, SPECIALIST_FIELDS,
     roleOf, isGip, isDirector, isGipOnly, projectRole, seesProjectMoney, canSeeTaskMoney, isChief, isSpecialist, titleFor, directionLabels,
+    PERMS, ROLE_BASES, setRoleSource, roleTable, can, rolePerms, roleLabel, customRole, canEditRoles, roleDataError, canUseCabinet,
     SELF_FIELDS, userDataError, photoOf,
     teamIds, canSeeMoney, canCreateTasks, canManageCatalog, canManageUsers, canUseDataTools, canEditTaskFields,
     ORG_ROLES, orgRoles, isCustomerOrg, canSeeContacts, canSeeOrgs, orgCard, canSeeOrgContracts, orgView,

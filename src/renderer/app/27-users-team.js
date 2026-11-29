@@ -7,7 +7,7 @@ function roleAllows(spec) {
 }
 const liveUsers = () => [...(state.users?.values() || [])];
 const usersByRole = r => liveUsers().filter(u => u.role === r).sort(byName);
-const userTag = u => `${A.ROLES[u.role]?.label || ''}${A.directionLabels(u).length ? ' · ' + A.directionLabels(u).join(', ') : ''}`;
+const userTag = u => `${A.roleLabel(u) || ''}${A.directionLabels(u).length ? ' · ' + A.directionLabels(u).join(', ') : ''}`;
 
 function setUserMenu(open) {
   const menu = $('#user-menu');
@@ -139,7 +139,9 @@ function openUser(id, role = 'specialist', chiefId = '') {
     body: `${id ? '' : kindSwitch('staff')}<div class="fgrid">
       <div class="f wide"><label class="req" for="u-name">Имя</label><input id="u-name" name="name" value="${esc(u.name || '')}" maxlength="120" placeholder="Иванов И. И."></div>
       <div class="f"><label for="u-role">Роль</label><select id="u-role" name="role"${id === state.me.id ? ' disabled' : ''}>
-        ${Object.entries(A.ROLES).map(([r, x]) => `<option value="${r}"${u.role === r ? ' selected' : ''}>${x.label}</option>`).join('')}</select></div>
+        ${Object.entries(A.ROLES).map(([r, x]) => `<option value="${r}"${u.role === r && !A.customRole(u) ? ' selected' : ''}>${x.label}</option>`).join('')}
+        ${customRoles().length ? `<optgroup label="Свои роли (Настройки → Права)">${customRoles().map(r => `<option value="r:${esc(r.id)}"${A.customRole(u)?.id === r.id ? ' selected' : ''}>${esc(r.label)}</option>`).join('')}</optgroup>` : ''}</select></div>
+      <p class="hint wide" id="u-role-custom" hidden></p>
       <p class="hint wide" data-for-role="director">Директор видит все проекты, деньги и людей, назначает других директоров.</p>
       <p class="hint wide" data-for-role="gip">ГИП видит свои проекты и проекты без ГИПа полностью, чужие — только если его пригласили участником (без договора и денег). Людей, контрагентов и сервер ведёт наравне с директором.</p>
       <div class="f" data-for-role="specialist"><label for="u-chief">Главспец</label><select id="u-chief" name="chiefId">
@@ -168,14 +170,19 @@ function openUser(id, role = 'specialist', chiefId = '') {
   markClean();
   if (!id) $('#u-name').focus();
 }
+// 4.26: a role of the table («Зам ГИПа») is «r:<id>» in the list; the person gets its base as `role` and its id as `roleId`.
+const roleChoice = v => (String(v || '').startsWith('r:') ? { role: state.roles.get(v.slice(2))?.base || '', roleId: v.slice(2) } : { role: v || '', roleId: '' });
 function syncUserForm() {
-  const role = $('#u-role')?.value;
+  const pick = roleChoice($('#u-role')?.value), role = pick.role;
+  const note = $('#u-role-custom');
+  if (note) { note.hidden = !pick.roleId; note.textContent = pick.roleId ? `Видит как ${ROLE_BASE_LABEL[role] || ''}; что может делать — «Настройки → Права».` : ''; }
   $$('[data-for-role]').forEach(el => { el.hidden = !el.dataset.forRole.split(' ').includes(role); });
 }
 async function submitUser() {
   const { id } = state.drawer;
-  const role = id === state.me.id ? state.me.role : val('role');
-  const data = { name: val('name'), role, directions: $$('input[name="dir"]:checked').map(i => i.value), phone: val('phone'), email: val('email'), messenger: val('messenger'), birthday: isDate(val('birthday')) ? val('birthday') : '', position: val('position'), hireDate: isDate(val('hireDate')) ? val('hireDate') : '' };
+  const pick = id === state.me.id ? { role: state.me.role, roleId: state.me.roleId || '' } : roleChoice(val('role'));
+  const role = pick.role;
+  const data = { name: val('name'), role, roleId: pick.roleId, directions: $$('input[name="dir"]:checked').map(i => i.value), phone: val('phone'), email: val('email'), messenger: val('messenger'), birthday: isDate(val('birthday')) ? val('birthday') : '', position: val('position'), hireDate: isDate(val('hireDate')) ? val('hireDate') : '' };
   if (!data.name) return formError('Укажите имя сотрудника.', '', 'name');
   if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return formError('Проверьте адрес почты.', '', 'email');
   if (!A.ROLES[role]) return formError('Выберите роль.', '', 'role');
