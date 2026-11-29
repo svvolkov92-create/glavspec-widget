@@ -1,4 +1,4 @@
-// The Rust core of «Пульт главспеца»: the files. data.json (atomic writes, a copy before the first change
+// The Rust core of «Пульт»: the files. data.json (atomic writes, a copy before the first change
 // of the day, protection against another program writing the same file), settings.json and journal.jsonl.
 // What is written is decided by the shared JavaScript rules (src/core); this layer only keeps the files safe.
 use serde_json::{json, ser::PrettyFormatter, Serializer, Value};

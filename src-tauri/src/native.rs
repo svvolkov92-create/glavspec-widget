@@ -49,7 +49,7 @@ pub fn notify_actions(app: AppHandle, body: String, open: String, buttons: Vec<T
         let id = app.config().identifier.clone();
         let handle = app.clone();
         let default = format!("open|{open}");
-        let mut toast = Toast::new(&id).title("Пульт главспеца").text1(&body).duration(Duration::Short);
+        let mut toast = Toast::new(&id).title("Пульт").text1(&body).duration(Duration::Short);
         for b in &buttons {
             toast = toast.add_button(&b.label, &b.action);
         }

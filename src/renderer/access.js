@@ -81,7 +81,7 @@
   const canSeeTaskMoney = (user, task, projects) => canSeeMoney(user) && taskProjectRole(user, task, projects) === 'own';
   const isChief = u => roleOf(u) === 'chief';
   const isSpecialist = u => roleOf(u) === 'specialist';
-  const titleFor = u => (roleOf(u) ? ROLES[u.role].title : 'Пульт главспеца');
+  const titleFor = u => (roleOf(u) ? ROLES[u.role].title : 'Пульт');
   const directionLabels = u => DIRECTIONS.filter(d => (u?.directions || []).includes(d.id)).map(d => d.label);
 
   const asList = users => (users instanceof Map ? [...users.values()] : Array.isArray(users) ? users : Object.entries(users || {}).map(([id, u]) => ({ ...u, id })));

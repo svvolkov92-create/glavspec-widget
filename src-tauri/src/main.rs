@@ -1,4 +1,4 @@
-// «Пульт главспеца» 4.0 on Tauri: the unchanged interface, the shared JavaScript rules (src/core) and this Rust
+// «Пульт» 4.0 on Tauri: the unchanged interface, the shared JavaScript rules (src/core) and this Rust
 // core for the files, the tray and the system. The data folder is the one of 3.x: %APPDATA%\GlavspecWidget.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -135,7 +135,7 @@ fn main() {
             native::snap_layouts, native::notify_actions
         ])
         .build(tauri::generate_context!())
-        .expect("Пульт главспеца не запустился")
+        .expect("Пульт не запустился")
         // The built-in cabinet server is a child process: it stops with the app.
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {

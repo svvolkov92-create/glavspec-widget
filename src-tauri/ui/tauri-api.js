@@ -11,7 +11,7 @@
   const LogicalPosition = (T.dpi && T.dpi.LogicalPosition) || T.window.LogicalPosition;
   const { invoke } = T.core;
   // Same values as src/main.js.
-  const APP_TITLE = 'Пульт главспеца';
+  const APP_TITLE = 'Пульт';
   const FULL_DEFAULT = { width: 1080, height: 700 }, COMPACT_DEFAULT = { width: 360, height: 440 };
   const MIN = { full: { width: 560, height: 360 }, compact: { width: 280, height: 200 } };
   const LEVELS = { top: 'Поверх всех окон', normal: 'Обычное окно', desktop: 'На рабочем столе' };

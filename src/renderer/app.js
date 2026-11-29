@@ -1162,7 +1162,7 @@ async function openAbout() {
   const row = (k, v) => (v ? `<div class="about-row"><span class="hint">${k}</span><b>${esc(v)}</b></div>` : '');
   const root = document.createElement('div');
   root.className = 'modal-back about-modal';
-  root.innerHTML = `<div class="modal about" role="dialog" aria-modal="true" aria-labelledby="about-t"><div class="about-head">${appIconSvg(state.win?.appIcon || 1)}<div><h2 id="about-t">Пульт главспеца</h2><p class="hint">ПМ «Тандем» · управление проектами мастерской</p></div></div>
+  root.innerHTML = `<div class="modal about" role="dialog" aria-modal="true" aria-labelledby="about-t"><div class="about-head">${appIconSvg(state.win?.appIcon || 1)}<div><h2 id="about-t">Пульт</h2><p class="hint">ПМ «Тандем» · управление проектами мастерской</p></div></div>
     ${row('Версия', info.web ? `веб-версия${srv?.version ? ` сервера ${srv.version}` : ''}` : info.version ? `${info.version}${info.platform ? ` (${info.platform})` : ''}` : '—')}
     ${srv ? row('Сервер Пульта', `${srv.name ? srv.name + ' · ' : ''}версия ${srv.version || '—'}`) : row('Данные', 'на этом компьютере')}
     ${state.remote?.url ? row('Адрес', state.remote.url) : ''}
@@ -1201,7 +1201,7 @@ let setCat = loadLocal('setCat', 'view'), setAbout = {};
 function aboutHtml() {
   const i = setAbout, srv = state.remote?.server;
   const row = (k, v) => (v ? `<div class="about-row"><span class="hint">${k}</span><b>${esc(v)}</b></div>` : '');
-  return `<div class="about-head">${appIconSvg(state.win?.appIcon || 1)}<div><b>Пульт главспеца</b><p class="hint">ПМ «Тандем» · управление проектами мастерской</p></div></div>
+  return `<div class="about-head">${appIconSvg(state.win?.appIcon || 1)}<div><b>Пульт</b><p class="hint">ПМ «Тандем» · управление проектами мастерской</p></div></div>
     ${row('Версия', i.web ? `веб-версия${srv?.version ? ` сервера ${srv.version}` : ''}` : i.version ? `${i.version}${i.platform ? ` (${i.platform})` : ''}` : '—')}
     ${srv ? row('Сервер Пульта', `${srv.name ? srv.name + ' · ' : ''}версия ${srv.version || '—'}`) : row('Данные', 'на этом компьютере')}
     ${state.remote?.url ? row('Адрес', state.remote.url) : ''}${row('Пользователь', state.me ? `${state.me.name} — ${A.ROLES[state.me.role]?.label || ''}` : '')}`;

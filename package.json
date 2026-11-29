@@ -1,8 +1,8 @@
 {
   "name": "glavspec-widget",
-  "productName": "Пульт главспеца",
-  "version": "4.25.0",
-  "description": "Пульт главспеца (Tauri) и Сервер Пульта: карточки разделов, сроки, исполнители, кабинет заказчика",
+  "productName": "Пульт",
+  "version": "4.25.1",
+  "description": "Пульт (Tauri) и Сервер Пульта: карточки разделов, сроки, исполнители, кабинет заказчика",
   "private": true,
   "scripts": {
     "test": "node --test \"test/*.test.js\""

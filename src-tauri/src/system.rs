@@ -67,7 +67,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let icon = Image::from_bytes(include_bytes!("../icons/tray.png"))?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
-        .tooltip("Пульт главспеца")
+        .tooltip("Пульт")
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| match event {
             // 4.1.1 (item 35): a left click opens the «Сегодня» mini panel next to the clock; the window places it.
@@ -139,7 +139,7 @@ pub fn tray_set(app: AppHandle, items: Vec<TrayItem>, tooltip: String) -> Result
 // A Windows notification; false when Windows does not show it (notifications switched off).
 #[tauri::command]
 pub fn notify(app: AppHandle, body: String) -> bool {
-    app.notification().builder().title("Пульт главспеца").body(body).show().is_ok()
+    app.notification().builder().title("Пульт").body(body).show().is_ok()
 }
 
 #[tauri::command]

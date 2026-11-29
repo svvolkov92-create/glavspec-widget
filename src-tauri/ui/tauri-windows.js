@@ -106,7 +106,7 @@
       }
       const opts = {
         url: `index.html?w=${encodeURIComponent(`${spec.kind}:${spec.id}`)}`,
-        title: `${String(spec.title || '').slice(0, 80) || (spec.kind === 'project' ? 'Проект' : 'Чат')} — Пульт главспеца`,
+        title: `${String(spec.title || '').slice(0, 80) || (spec.kind === 'project' ? 'Проект' : 'Чат')} — Пульт`,
         width: size.width, height: size.height, minWidth: 360, minHeight: 280,
         decorations: false, transparent: true, resizable: true, focus: true,
         dragDropEnabled: false, // HTML drag and drop in the page (tabs, kanban) needs this off on Windows
@@ -122,7 +122,7 @@
       // Dropped outside the window: the new one appears under the cursor, its title bar where the tab was let go.
       if (Number.isFinite(spec.x) && Number.isFinite(spec.y)) { opts.x = Math.max(0, Math.round(spec.x - 140)); opts.y = Math.max(0, Math.round(spec.y - 18)); }
       if (spec.kind === 'tray') {
-        Object.assign(opts, await trayAt(), { title: 'Сегодня — Пульт главспеца', resizable: false, alwaysOnTop: true, skipTaskbar: true, minWidth: undefined, minHeight: undefined, transparent: false });
+        Object.assign(opts, await trayAt(), { title: 'Сегодня — Пульт', resizable: false, alwaysOnTop: true, skipTaskbar: true, minWidth: undefined, minHeight: undefined, transparent: false });
       }
       return new Promise(resolve => {
         const w = new T.webviewWindow.WebviewWindow(label, opts);

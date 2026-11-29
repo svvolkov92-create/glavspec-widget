@@ -188,7 +188,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   nextPath = 'D:\\Копии';
   fsMem['D:\\Копии\\.keep'] = Buffer.from('');
   const ra = await js(() => window.api.autoBackupSet(false));
-  check('automatic copy: folder chosen, first copy written', ra.ok && Object.keys(fsMem).some(k => /^D:\\Копии\\Пульт главспеца — автокопия \d{4}-\d\d-\d\d\.json$/.test(k)) && disk.settings.autoBackupDir === 'D:\\Копии', JSON.stringify(ra));
+  check('automatic copy: folder chosen, first copy written', ra.ok && Object.keys(fsMem).some(k => /^D:\\Копии\\Пульт — автокопия \d{4}-\d\d-\d\d\.json$/.test(k)) && disk.settings.autoBackupDir === 'D:\\Копии', JSON.stringify(ra));
   nextPath = null;
   const rn = await js(() => window.api.exportReport('xlsx', { type: 'all' }));
   check('cancel in the dialog → nothing written', rn.canceled === true);
@@ -652,7 +652,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // System: the window starts hidden and is shown at its saved place; the tray menu; compact; levels; hide.
   const w0 = await js(() => window.__win);
   check('window shown at its saved place', w0.visible && w0.calls.includes('show') && w0.x === 200 && w0.width === 1200, JSON.stringify(w0));
-  check('tray menu sent', Array.isArray(disk.tray?.items) && disk.tray.items.some(i => i.id === 'quit') && /Пульт главспеца/.test(disk.tray.tooltip), JSON.stringify(disk.tray?.items?.map(i => i.id)));
+  check('tray menu sent', Array.isArray(disk.tray?.items) && disk.tray.items.some(i => i.id === 'quit') && /^Пульт/.test(disk.tray.tooltip), JSON.stringify(disk.tray?.items?.map(i => i.id)));
   await js(() => window.__emit('tray:action', 'compact')); await wait(500);
   const w1 = await js(() => window.__win);
   check('tray: compact mode — small window, own min size, full bounds kept', disk.settings.compact === true && w1.width === 360 && w1.min.width === 280 && disk.settings.fullBounds.width === 1200, JSON.stringify({ w1, c: disk.settings.compact }));

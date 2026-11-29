@@ -33,7 +33,7 @@
     const join = (/#join=([A-Za-z0-9]+)/.exec(location.hash) || [])[1] || '';
     let box = document.getElementById('web-login');
     if (!box) { box = document.createElement('div'); box.id = 'web-login'; document.body.append(box); }
-    box.innerHTML = `<form class="wl-card" novalidate><img src="brand/tandem-logo.svg" alt="" class="wl-logo"><h1>Пульт главспеца</h1>
+    box.innerHTML = `<form class="wl-card" novalidate><img src="brand/tandem-logo.svg" alt="" class="wl-logo"><h1>Пульт</h1>
       <p class="wl-sub">${join ? 'Приглашение в общую базу: придумайте логин и пароль.' : 'Вход в общую базу команды'}</p>
       ${note ? `<p class="wl-note">${note}</p>` : ''}
       ${join ? `<label>Код приглашения<input name="code" value="${join}" autocomplete="off"></label>` : ''}
@@ -132,7 +132,7 @@
     notifyMe: async (text, target) => {
       if (document.visibilityState === 'visible' || typeof Notification === 'undefined') return false;
       if (Notification.permission !== 'granted') return false;
-      const n = new Notification('Пульт главспеца', { body: text, icon: 'brand/tandem-logo.svg', tag: target || 'pult' });
+      const n = new Notification('Пульт', { body: text, icon: 'brand/tandem-logo.svg', tag: target || 'pult' });
       n.onclick = () => { window.focus(); window.AppBridge?.openTarget?.(target); };
       return true;
     },

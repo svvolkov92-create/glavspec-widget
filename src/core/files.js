@@ -270,7 +270,7 @@
   async function backupSave() {
     if (noTools()) return { ok: false, message: 'Импорт и резервные копии доступны только ГИПу.' };
     const stamp = L.todayStr();
-    const file = await io.saveDialog({ title: 'Сохранить резервную копию', defaultPath: io.join(await startDir('backupDir'), `Пульт главспеца — копия ${stamp}.json`),
+    const file = await io.saveDialog({ title: 'Сохранить резервную копию', defaultPath: io.join(await startDir('backupDir'), `Пульт — копия ${stamp}.json`),
       filters: [{ name: 'Резервная копия', extensions: ['json'] }] });
     if (!file) return { canceled: true };
     try {
@@ -322,8 +322,9 @@
     try {
       if (!(await io.exists(dir))) throw new Error('папка недоступна (флешка не вставлена или сеть отключена)');
       const payload = { format: 'glavspec-backup', version: 1, app: appVersion, createdAt: new Date().toISOString(), auto: true, data: store.data };
-      await io.writeFile(io.join(dir, `Пульт главспеца — автокопия ${day}.json`), JSON.stringify(payload));
-      const old = (await io.listDir(dir)).filter(f => /^Пульт главспеца — автокопия \d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
+      await io.writeFile(io.join(dir, `Пульт — автокопия ${day}.json`), JSON.stringify(payload));
+      const old = (await io.listDir(dir)).filter(f => /^Пульт( главспеца)? — автокопия \d{4}-\d{2}-\d{2}\.json$/.test(f))
+        .sort((a, b) => a.slice(-15).localeCompare(b.slice(-15))); // by date: copies of the old name («Пульт главспеца — …») count too
       for (const f of old.slice(0, Math.max(0, old.length - 14))) await io.remove(io.join(dir, f));
       settings.set({ autoBackupLast: day });
       autoBackupError = '';
