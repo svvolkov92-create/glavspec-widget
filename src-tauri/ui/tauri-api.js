@@ -401,6 +401,8 @@
     cabinetCustomerCreate: async c => (await ready()).cabinet.customerCreate(c),
     cabinetCustomerUpdate: async (id, patch) => (await ready()).cabinet.customerUpdate(id, patch),
     cabinetCustomerDelete: async id => (await ready()).cabinet.customerDelete(id),
+    cabinetLegal: async () => (await ready()).cabinet.legal(),
+    cabinetLegalSave: async l => (await ready()).cabinet.legalSave(l),
     cabinetRead: async (ids, read) => (await ready()).cabinet.read(ids, read),
     cabinetOpen: async projectId => (await ready()).cabinet.open(projectId),
     // Requisites by INN: the Сервер Пульта asks DaData with the team's key (server/pult-server.js, /api/party).

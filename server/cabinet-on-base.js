@@ -69,6 +69,8 @@ module.exports = function cabinetOnBase({ cfg, store, core, asUser, inTurnAs, A,
       return rules.customerUpdate(id, { ...patch, projectIds: [...new Set([...had.filter(p => !seen.has(p)), ...visibleOnly(patch.projectIds)])] });
     },
     customerDelete: id => rules.customerDelete(id),
+    legal: () => rules.legal(),
+    legalSave: l => rules.legalSave(l),
     read: (ids, isRead) => rules.read(ids, isRead),
   };
   const CONTACTS = new Set(['customers', 'customerCreate', 'customerUpdate', 'customerDelete']);
@@ -76,6 +78,8 @@ module.exports = function cabinetOnBase({ cfg, store, core, asUser, inTurnAs, A,
     const f = Object.prototype.hasOwnProperty.call(ALLOWED, fn) ? ALLOWED[fn] : null; // not «constructor», «toString»…
     if (!f) return { ok: false, message: 'Эта настройка кабинета на сервере не нужна.' };
     if (['sync', 'publish', 'unpublish'].includes(fn) && (!me.user || !A.canUseCabinet(me.user))) return { ok: false, message: 'Кабинетом заказчика управляют ГИП и главспецы.' };
+    if (fn === 'legal' && (!me.user || !A.canUseCabinet(me.user))) return { ok: false, message: 'Кабинетом заказчика управляют ГИП и главспецы.' };
+    if (fn === 'legalSave' && (!me.user || !A.isGip(me.user))) return { ok: false, message: 'Сведения об операторе меняет ГИП или директор.' };
     if (CONTACTS.has(fn) && !contacts(me.user)) return { ok: false, message: 'Заказчиков и их контакты видит ГИП (или тот, кому он открыл контакты).' };
     return f(...(args || []));
   }

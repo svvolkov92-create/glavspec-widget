@@ -298,3 +298,71 @@ test('4.25: «Нужно время», «Пригласить коллегу», 
     assert.match((await t.web('POST', '/c/answer', { csrf: c2, project: 'p1', request: 'r2', decision: 'approve' })).location, /ok=noaccess/);
   } finally { await t.stop(); }
 });
+
+test('4.27: the consent with two ticks, the policy page, requisites through the team API', async () => {
+  const t = await start();
+  try {
+    assert.equal((await t.api('PUT', '/projects/p1', { model })).ok, true);
+    const created = await t.api('POST', '/customers', { name: 'Иван <b>Заказчиков</b>', login: 'ivan', projectIds: ['p1'] });
+    // Not filled in: no consent asked, no policy page, nothing in the login page.
+    assert.equal((await t.web('GET', '/policy')).status, 404);
+    assert.doesNotMatch((await t.web('GET', '/login')).text, /Политика/);
+    await t.web('POST', '/login', { login: 'ivan', password: created.password });
+    assert.equal((await t.web('GET', '/p/p1')).status, 200);
+    assert.doesNotMatch((await t.web('GET', '/p/p1')).text, /Согласие на обработку/);
+
+    const empty = await t.api('GET', '/legal');
+    assert.equal(empty.ready, false);
+    assert.ok(empty.fields.some(f => f.key === 'operator') && empty.fields.some(f => f.key === 'inn'));
+    const saved = await t.api('PUT', '/legal', { legal: { operator: 'ООО «Тандем»', inn: '7700000000', email: 'pd@tandem.ru', address: 'Москва', junk: 'x', retention: '<script>x</script>' } });
+    assert.equal(saved.ready, true);
+    assert.equal(saved.legal.rev, 1);
+    assert.equal(saved.legal.junk, undefined, 'only the known fields are kept');
+    assert.equal((await t.api('PUT', '/legal', { legal: { operator: 'ООО «Тандем»' } })).legal.rev, 1, 'nothing changed — the same edition');
+
+    // The policy is public; the login page links it; scripts in the requisites are escaped.
+    const pol = await t.web('GET', '/policy');
+    assert.equal(pol.status, 200);
+    assert.match(pol.text, /Политика обработки персональных данных/);
+    assert.match(pol.text, /ООО «Тандем»/);
+    assert.match(pol.text, /ИНН 7700000000/);
+    assert.match(pol.text, /152-ФЗ/);
+    assert.doesNotMatch(pol.text, /<script>x/);
+    assert.match((await t.web('GET', '/login')).text, /href="\/policy"/);
+
+    // The logged-in customer now meets the consent instead of the project.
+    const gate = await t.web('GET', '/p/p1');
+    assert.equal(gate.status, 200);
+    assert.match(gate.text, /Согласие на обработку персональных данных/);
+    assert.match(gate.text, /name="pd"/);
+    assert.match(gate.text, /name="policy"/);
+    assert.match(gate.text, /Иван &lt;b&gt;Заказчиков/, 'the name is escaped');
+    assert.doesNotMatch(gate.text, /ТУ 630 кВт/, 'nothing of the project before the consent');
+    const csrf = csrfOf(gate.text);
+    assert.equal((await t.web('POST', '/c/call', { csrf, project: 'p1', text: '' })).location, '/', 'no messages before the consent');
+    assert.equal((await t.api('GET', '/inbox?after=0')).messages.length, 0);
+    assert.equal((await t.web('POST', '/c/consent', { csrf: 'forged', pd: '1', policy: '1' })).status, 403);
+    const one = await t.web('POST', '/c/consent', { csrf, pd: '1' });
+    assert.equal(one.status, 400, 'both ticks are needed');
+    assert.match(one.text, /обе галки/);
+    assert.equal((await t.web('POST', '/c/consent', { csrf, pd: '1', policy: '1' })).location, '/');
+    assert.match((await t.web('GET', '/p/p1')).text, /ТУ 630 кВт/, 'the project opens after the consent');
+    const cust = (await t.api('GET', '/customers')).customers[0];
+    assert.equal(cust.consent.current, true);
+    assert.ok(cust.consent.at);
+    assert.equal(t.s.store.data.consentLog.length, 1);
+    assert.equal(t.s.store.data.consentLog[0].login, 'ivan');
+
+    // A change of requisites: everyone confirms again.
+    assert.equal((await t.api('PUT', '/legal', { legal: { email: 'law@tandem.ru' } })).legal.rev, 2);
+    assert.equal((await t.api('GET', '/customers')).customers[0].consent.current, false);
+    const again = await t.web('GET', '/p/p1');
+    assert.match(again.text, /Условия обновились/);
+    assert.match(again.text, /law@tandem\.ru/);
+    await t.web('POST', '/c/consent', { csrf, pd: '1', policy: '1' });
+    assert.match((await t.web('GET', '/p/p1')).text, /ТУ 630 кВт/);
+    // Logging out stays possible from the consent page.
+    await t.api('PUT', '/legal', { legal: { phone: '+7 495 000-00-00' } });
+    assert.equal((await t.web('POST', '/logout', { csrf })).location, '/login');
+  } finally { await t.stop(); }
+});

@@ -159,6 +159,12 @@
     return cabinet.updateCustomer(String(id), allowed);
   });
   const customerDelete = id => call(() => cabinet.deleteCustomer(String(id)));
+  // 4.27: the requisites of the consent and the policy — company data: the GIP (or the director) changes them.
+  const legal = () => call(async () => { const r = await cabinet.legal(); return { legal: r.legal, ready: r.ready, fields: r.fields }; });
+  const legalSave = (l = {}) => (A.isGip(currentUser()) ? call(async () => {
+    const r = await cabinet.saveLegal(Object.fromEntries(Object.entries(l || {}).map(([k, v]) => [String(k).slice(0, 40), String(v ?? '').slice(0, 300)])));
+    return { legal: r.legal, ready: r.ready, fields: r.fields };
+  }) : { ok: false, message: 'Сведения об операторе меняет ГИП или директор.' });
   function read(ids, isRead = true) {
     if (!canUse(currentUser())) return { ok: false };
     cabinet.markRead((Array.isArray(ids) ? ids : []).map(String), isRead !== false);
@@ -172,5 +178,5 @@
     return { ok: true };
   }
 
-  return { model, view, sync, call, localStart, localStop, configure, publish, unpublish, customers, customerCreate, customerUpdate, customerDelete, read, open, canUse };
+  return { model, view, sync, call, localStart, localStop, configure, publish, unpublish, customers, customerCreate, customerUpdate, customerDelete, legal, legalSave, read, open, canUse };
 });

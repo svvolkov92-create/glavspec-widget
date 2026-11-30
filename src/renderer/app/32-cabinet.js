@@ -58,7 +58,7 @@ function renderCabinetBox() {
     <h4>Кто видит проект</h4>
     ${state.orgs?.get(state.projects.get(id)?.customerId) ? `<p class="hint">Заказчик из каталога — ${esc(state.orgs.get(state.projects.get(id).customerId).name)}: входы его контактных лиц и все его проекты — в <button class="linkbtn" type="button" data-act="open-org" data-id="${esc(state.projects.get(id).customerId)}">карточке организации</button>.</p>` : ''}
     ${cabLoadErr ? `<p class="neg">${esc(cabLoadErr)} <button class="linkbtn" type="button" data-act="cab-reload">Повторить</button></p>` : !cabCustomers ? '<p class="hint">Загружаем…</p>' : ''}
-    ${linked.length ? `<div class="cab-people">${linked.map(c => `<div class="cab-person"><div class="grow"><b>${esc(c.name)}</b> <span class="hint">${esc(c.login)}</span>${c.disabled ? ' <span class="chip tone-bad">вход закрыт</span>' : ''}<br><span class="hint">${c.lastLoginAt ? 'последний вход ' + cabTime(c.lastLoginAt) : 'ещё не входил'}</span></div>
+    ${linked.length ? `<div class="cab-people">${linked.map(c => `<div class="cab-person"><div class="grow"><b>${esc(c.name)}</b> <span class="hint">${esc(c.login)}</span>${c.disabled ? ' <span class="chip tone-bad">вход закрыт</span>' : ''}<br><span class="hint">${c.lastLoginAt ? 'последний вход ' + cabTime(c.lastLoginAt) : 'ещё не входил'}${c.consent ? ` · согласие ${c.consent.current ? '' : '(прежняя редакция) '}${cabTime(c.consent.at)}` : ''}</span></div>
       <div class="acts"><button class="btn ghostbtn sm" type="button" data-act="cab-reset" data-id="${esc(c.id)}">Новый пароль</button><button class="btn ghostbtn sm" type="button" data-act="cab-toggle" data-id="${esc(c.id)}">${c.disabled ? 'Открыть вход' : 'Закрыть вход'}</button><button class="btn ghostbtn sm" type="button" data-act="cab-unlink" data-id="${esc(c.id)}">Убрать из проекта</button></div></div>`).join('')}</div>`
       : cabCustomers ? '<p class="hint">Пока никто. Добавьте представителя заказчика — программа создаст логин и пароль.</p>' : ''}
     ${cabCustomers ? `<div class="row-in cab-add"><input id="cab-name" placeholder="Имя: Иванов Иван, ООО «Заказчик»" maxlength="120"><input id="cab-login" placeholder="Логин: ivanov" maxlength="80"><button class="btn sm" type="button" data-act="cab-add">Открыть доступ</button></div>
@@ -154,6 +154,36 @@ function openCabinetSettings() {
   root.querySelector('form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); save(root.querySelector('#c-url').value.trim(), root.querySelector('#c-key').value.trim()); });
 }
 
+// 4.27: «Согласие и политика» — the operator's requisites; the cabinet builds both documents from them and asks every
+// customer's person to tick two boxes after the login (again after any change here).
+async function openLegalSettings() {
+  const r = await api.cabinetLegal();
+  if (!r?.ok) return toast(r?.message || 'Кабинет не ответил', true);
+  const canEdit = A.isGip(state.me), L = r.legal || {}, site = cab?.publicUrl || cab?.url || '';
+  const { root, close } = openModal(`<form class="modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="lg-t" novalidate><h2 id="lg-t">Согласие и политика</h2>
+    <p class="hint">Из этих сведений кабинет собирает «Политику обработки персональных данных» и «Согласие на обработку персональных данных» (152-ФЗ). Заказчик при входе отмечает две галки; без них кабинет не откроется. Текст — шаблон: покажите его юристу.</p>
+    <p class="${r.ready ? 'hint' : 'warnv'}">${r.ready ? `Включено: форма согласия показывается при входе${L.updatedAt ? ` · редакция от ${fmtDate(L.updatedAt.slice(0, 10))}` : ''}.${site ? ` Политика: <code>${esc(site)}/policy</code>` : ''}` : 'Пока выключено: заполните хотя бы оператора, ИНН и e-mail.'}</p>
+    <div class="lg-grid">${r.fields.map(f => `<div class="f"><label for="lg-${esc(f.key)}">${esc(f.label)}</label><input id="lg-${esc(f.key)}" data-k="${esc(f.key)}" maxlength="${Number(f.max) || 200}" value="${esc(L[f.key] || '')}"${f.example ? ` placeholder="${esc(f.example)}"` : ''}${canEdit ? '' : ' disabled'}></div>`).join('')}</div>
+    <p class="hint">После сохранения изменений все представители заказчика подтвердят согласие заново — при следующем входе.</p>
+    <div class="err" id="lg-err" hidden></div>
+    <div class="modal-f">${canEdit ? '<button class="btn primary" type="submit">Сохранить</button>' : '<span class="hint">Меняет ГИП или директор.</span>'}<button class="btn" type="button" data-m="cancel">Закрыть</button></div></form>`);
+  root.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault(); e.stopPropagation();
+    if (!canEdit) return;
+    const legal = Object.fromEntries([...root.querySelectorAll('[data-k]')].map(i => [i.dataset.k, i.value.trim()]));
+    if (legal.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(legal.email)) return modalErr(root, '#lg-err', 'E-mail не похож на адрес почты.', '#lg-email');
+    if (legal.inn && !/^\d{10}(\d{2})?$/.test(legal.inn)) return modalErr(root, '#lg-err', 'ИНН — 10 цифр у организации или 12 у ИП.', '#lg-inn');
+    if (legal.ogrn && !/^\d{13}(\d{2})?$/.test(legal.ogrn)) return modalErr(root, '#lg-err', 'ОГРН — 13 цифр (ОГРНИП — 15).', '#lg-ogrn');
+    const btn = root.querySelector('button[type=submit]'); btn.disabled = true;
+    const x = await api.cabinetLegalSave(legal);
+    btn.disabled = false;
+    if (!x?.ok) return modalErr(root, '#lg-err', x?.message || 'Не сохранилось.');
+    close();
+    cabCustomers = null; loadCabCustomers(true);
+    toast(x.ready ? 'Сохранено: заказчики увидят форму согласия при следующем входе' : 'Сохранено. Форма согласия включится, когда будут оператор, ИНН и e-mail');
+  });
+}
+
 // Working documentation rows: chips toggle a suggested mark for a section; own rows; order.
 const rdItem = id => (state.draft.composition.rd || []).find(x => x.id === id);
 const rdNew = (pdId, mark = '', title = '') => ({ id: Composition.newId(), pdId, mark, title, on: true, code: '', tom: '', note: '', ownerId: '', contractorId: '', taskId: '' });
@@ -165,6 +195,7 @@ const TC_SECS = [['stages', 'Этапы'], ['source', 'Исходные данн
 onAct({
   'cab-remark': ({ id }) => { cabRemark(id); },
   'cab-settings': () => { openCabinetSettings(); },
+  'cab-legal': () => { openLegalSettings(); },
   'cab-local-start': ({ el }) => { el.disabled = true; el.textContent = 'Запускаем…'; api.cabinetLocalStart().then(r => { if (!r.ok) { toast(r.message, true); el.disabled = false; el.textContent = 'Запустить кабинет на этом компьютере'; return; } cabCustomers = null; cabLoadErr = ''; toast(`Кабинет запущен${r.lan[0] ? ` · адрес для заказчиков: ${r.lan[0]}` : ''}`); }); },
   'cab-local-stop': () => { api.cabinetLocalStop().then(r => { if (r.ok) { cabCustomers = null; toast('Кабинет на этом компьютере остановлен. Данные сохранены — при новом запуске всё вернётся.'); } }); },
   'cab-publish': () => { cabPublish(); },

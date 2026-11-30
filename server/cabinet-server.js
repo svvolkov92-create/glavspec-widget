@@ -13,10 +13,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 // Shared code: in the repository it lives in ../src, in the server package in ./lib.
 const LIB = fs.existsSync(path.join(__dirname, 'lib')) ? path.join(__dirname, 'lib') : path.join(__dirname, '..', 'src');
 const { renderPage, renderProjects, meetingIcs } = require(path.join(LIB, 'report', 'customer.js'));
+const { LEGAL_FIELDS, legalVersion, legalReady, cleanLegal, policyHtml, consentHtml } = require(path.join(LIB, 'report', 'legal.js'));
 const ASSETS = {
   logo: path.join(LIB, 'renderer', 'brand', 'tandem-logo.svg'),
   golos: path.join(LIB, 'renderer', 'fonts', 'GolosText.ttf'),
@@ -169,12 +170,25 @@ function createServer(cfgIn = {}) {
 label{display:block;font-size:12px;color:#5E6673;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
 input{width:100%;border:1px solid #DFE4EA;border-radius:3px;padding:10px;font:inherit}button{margin-top:16px;width:100%;background:#F26A1F;color:#fff;border:0;border-radius:3px;padding:11px;font:inherit;font-weight:700;cursor:pointer}
 .err{color:#B3261E;margin:10px 0 0}.mu{color:#5E6673;font-size:13px}a.pr{display:block;background:#fff;border:1px solid #DFE4EA;border-radius:4px;padding:14px 16px;margin-bottom:10px;text-decoration:none;color:inherit}
-a.pr b{display:block;font-size:16px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.top form button{width:auto;margin:0;background:#fff;color:#1D1E21;border:1px solid #DFE4EA;padding:6px 12px}
+a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font-size:16px;margin:18px 0 6px}.doc p{margin:0 0 8px}
+.cons .txt{max-height:46vh;overflow:auto;border:1px solid #DFE4EA;border-radius:3px;padding:12px 14px;margin:6px 0 14px;font-size:14px}.cons .txt h1{font-size:17px}
+.ck{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px;text-transform:none;letter-spacing:0;font-weight:400;color:#1D1E21}.ck input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:#F26A1F}
+.foot{margin-top:14px;font-size:13px;color:#5E6673}.foot a{color:inherit}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.top form button{width:auto;margin:0;background:#fff;color:#1D1E21;border:1px solid #DFE4EA;padding:6px 12px}
 </style></head><body><div class="wrap"><div class="logo">${logoSvg}</div>${body}</div></body></html>`;
   const loginPage = (err = '', login = '') => shell(cfg.title, `<form class="card" method="post" action="/login"><h1>${esc(cfg.title)}</h1>
     <label for="l">Логин</label><input id="l" name="login" autocomplete="username" required maxlength="80" value="${esc(login)}" autofocus>
     <label for="p">Пароль</label><input id="p" name="password" type="password" autocomplete="current-password" required maxlength="200">
-    <button type="submit">Войти</button>${err ? `<p class="err">${esc(err)}</p>` : ''}<p class="mu">Логин и пароль выдаёт главный инженер проекта.</p></form>`);
+    <button type="submit">Войти</button>${err ? `<p class="err">${esc(err)}</p>` : ''}<p class="mu">Логин и пароль выдаёт главный инженер проекта.</p></form>
+    ${legalReady(D().legal) ? '<p class="foot"><a href="/policy">Политика обработки персональных данных</a></p>' : ''}`);
+  // 4.27: the consent with two ticks — asked after the login while it was not given to the current wording.
+  const needsConsent = c => legalReady(D().legal) && c.consent?.version !== legalVersion(D().legal);
+  const consentPage = (s, err = '') => shell(cfg.title, `<form class="card cons" method="post" action="/c/consent"><input type="hidden" name="csrf" value="${esc(s.csrf)}">
+    <h1>${s.customer.consent ? 'Условия обновились' : 'Перед входом'}</h1><p class="mu">${s.customer.consent ? 'Оператор изменил сведения о себе или условия обработки — подтвердите согласие ещё раз.' : 'Кабинет хранит ваше имя, контакты и сообщения по проекту. Для этого нужно ваше согласие.'}</p>
+    <div class="txt">${consentHtml(D().legal, s.customer.name)}</div>
+    <label class="ck"><input type="checkbox" name="pd" value="1" required> <span>Даю согласие на обработку моих персональных данных на условиях, изложенных выше</span></label>
+    <label class="ck"><input type="checkbox" name="policy" value="1" required> <span>Ознакомлен(а) с <a href="/policy" target="_blank" rel="noopener">Политикой обработки персональных данных</a></span></label>
+    <button type="submit">Продолжить</button>${err ? `<p class="err">${esc(err)}</p>` : ''}</form>
+    <form method="post" action="/logout" class="foot"><input type="hidden" name="csrf" value="${esc(s.csrf)}">Не согласны? <button type="submit" style="width:auto;margin:0;padding:0;background:none;color:inherit;text-decoration:underline;font-weight:400">Выйти</button> — данные не будут обрабатываться, доступ к кабинету останется закрыт.</form>`);
   const visibleProjects = c => (c.projectIds || []).map(id => D().projects[id]).filter(Boolean);
 
   /* ----- team API (desktop app) ----- */
@@ -185,7 +199,8 @@ a.pr b{display:block;font-size:16px}.top{display:flex;justify-content:space-betw
   // 4.25: a customer's person may see less: «hide» — sections closed to him (the GIP sets it when opening the login).
   const HIDE_KEYS = ['docs', 'q', 'chat', 'finance'];
   const hideOf = v => (Array.isArray(v) ? HIDE_KEYS.filter(k => v.includes(k)) : []);
-  const publicCustomer = c => ({ id: c.id, name: c.name, login: c.login, role: c.role || '', hide: hideOf(c.hide), projectIds: c.projectIds || [], disabled: !!c.disabled, createdAt: c.createdAt, lastLoginAt: c.lastLoginAt || null });
+  const publicCustomer = c => ({ id: c.id, name: c.name, login: c.login, role: c.role || '', hide: hideOf(c.hide), projectIds: c.projectIds || [], disabled: !!c.disabled, createdAt: c.createdAt, lastLoginAt: c.lastLoginAt || null,
+    consent: c.consent ? { at: c.consent.at, current: c.consent.version === legalVersion(D().legal) } : null });
   function validModel(id, m) {
     if (!m || typeof m !== 'object' || !m.project || m.project.id !== id) return 'Данные проекта повреждены.';
     if (JSON.stringify(m).length > 1_500_000) return 'Слишком большой проект.';
@@ -269,6 +284,13 @@ a.pr b{display:block;font-size:16px}.top{display:flex;justify-content:space-betw
         return json(res, 200, { ok: true });
       }
     }
+    // 4.27: the operator's requisites for the consent and the policy.
+    if (parts[0] === 'legal') {
+      if (req.method === 'PUT') { D().legal = cleanLegal(body?.legal, D().legal || {}); store.save(); }
+      else if (req.method !== 'GET') return json(res, 405, { ok: false, message: 'Нет такого действия.' });
+      const L = D().legal || {};
+      return json(res, 200, { ok: true, legal: L, ready: legalReady(L), version: legalVersion(L), fields: Object.entries(LEGAL_FIELDS).map(([key, f]) => ({ key, ...f })) });
+    }
     if (parts[0] === 'inbox' && req.method === 'GET') {
       const after = Number(url.searchParams.get('after') || 0);
       return json(res, 200, { ok: true, messages: D().inbox.filter(m => m.seq > after).slice(0, 500), seq: D().seq });
@@ -308,6 +330,10 @@ a.pr b{display:block;font-size:16px}.top{display:flex;justify-content:space-betw
       if (p === '/health') return json(res, 200, { ok: true });
 
       if (p === '/login' && req.method === 'GET') return send(res, 200, loginPage());
+      if ((p === '/policy' || p === '/consent') && req.method === 'GET') {
+        if (!legalReady(D().legal)) return send(res, 404, shell(cfg.title, '<div class="card"><p>Документ ещё не заполнен оператором.</p></div>'));
+        return send(res, 200, shell(cfg.title, `<div class="card doc">${p === '/policy' ? policyHtml(D().legal, req.headers.host || '') : consentHtml(D().legal)}</div><p class="foot"><a href="/">← В кабинет</a></p>`));
+      }
       if (p === '/login' && req.method === 'POST') {
         if (!sameOrigin(req)) return send(res, 403, loginPage('Форма отправлена не с этого сайта.'));
         const f = parseForm(await readBody(req, 8_000));
@@ -325,6 +351,17 @@ a.pr b{display:block;font-size:16px}.top{display:flex;justify-content:space-betw
         const f = parseForm(await readBody(req, 16_000));
         if (!safeEqual(f.csrf || '', s.csrf)) return send(res, 403, 'Устаревшая форма — обновите страницу.', 'text/plain; charset=utf-8');
         if (p === '/logout') { delete D().sessions[s.sid]; store.save(); return redirect(res, '/login', { 'Set-Cookie': 'cab=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0' }); }
+        if (p === '/c/consent') {
+          if (!legalReady(D().legal)) return redirect(res, '/');
+          if (f.pd !== '1' || f.policy !== '1') return send(res, 400, consentPage(s, 'Отметьте обе галки — без согласия кабинет не откроется.'));
+          const at = new Date().toISOString(), version = legalVersion(D().legal), ip = clientIp(req);
+          s.customer.consent = { version, at, ip };
+          (D().consentLog ||= []).push({ customerId: s.customerId, login: s.customer.login, name: s.customer.name, version, at, ip, ua: str(req.headers['user-agent'], 200) });
+          if (D().consentLog.length > 5000) D().consentLog.splice(0, D().consentLog.length - 5000);
+          store.save();
+          return redirect(res, '/');
+        }
+        if (needsConsent(s.customer)) return redirect(res, '/');
         const pid = str(f.project, 60), m = D().projects[pid];
         if (!m || !(s.customer.projectIds || []).includes(pid)) return send(res, 404, 'Проект не найден.', 'text/plain; charset=utf-8');
         const text = str(f.text, 2000);
@@ -395,6 +432,7 @@ a.pr b{display:block;font-size:16px}.top{display:flex;justify-content:space-betw
         }
         return send(res, 404, 'Нет такого адреса.', 'text/plain; charset=utf-8');
       }
+      if (needsConsent(s.customer)) return send(res, 200, consentPage(s));
       const list = visibleProjects(s.customer);
       if (p === '/') {
         if (list.length === 1) return redirect(res, `/p/${encodeURIComponent(list[0].project.id)}`);

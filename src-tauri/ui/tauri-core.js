@@ -339,6 +339,7 @@
       },
       publish: id => cab('publish', id), unpublish: id => cab('unpublish', id), customers: () => cab('customers'),
       customerCreate: c => cab('customerCreate', c), customerUpdate: (id, p) => cab('customerUpdate', id, p), customerDelete: id => cab('customerDelete', id),
+      legal: () => cab('legal'), legalSave: l => cab('legalSave', l),
       read: async (ids, isRead) => { const r = await cab('read', ids, isRead); onCabinet?.(); return r; },
       configure: async () => ({ ok: false, message: 'Кабинет работает на Сервере Пульта — настраивать ничего не нужно.' }),
       localStart: async () => ({ ok: false, message: 'Кабинет работает на Сервере Пульта.' }), localStop: async () => ({ ok: true }),
@@ -353,7 +354,7 @@
     };
     return ctx;
   }
-  const APP_VERSION = '4.26.0';
+  const APP_VERSION = '4.27.0';
   // Sign in / join / move the base (no ctx yet, or switching from the local file).
   const server = {
     async signIn({ url, login, password, code }) {

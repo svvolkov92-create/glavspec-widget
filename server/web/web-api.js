@@ -100,7 +100,7 @@
     cabinetGet: () => C('cabinet', 'view'), onCabinet: cb => { cabListeners.push(cb); return () => {}; },
     cabinetSync: () => C('cabinet', 'sync'), cabinetPublish: id => C('cabinet', 'publish', id), cabinetUnpublish: id => C('cabinet', 'unpublish', id),
     cabinetCustomers: () => C('cabinet', 'customers'), cabinetCustomerCreate: c => C('cabinet', 'customerCreate', c), cabinetCustomerUpdate: (id, p) => C('cabinet', 'customerUpdate', id, p),
-    cabinetCustomerDelete: id => C('cabinet', 'customerDelete', id), cabinetRead: async (ids, r) => { const x = await C('cabinet', 'read', ids, r); const v = await C('cabinet', 'view'); for (const cb of cabListeners) cb(v); return x; },
+    cabinetCustomerDelete: id => C('cabinet', 'customerDelete', id), cabinetLegal: () => C('cabinet', 'legal'), cabinetLegalSave: l => C('cabinet', 'legalSave', l), cabinetRead: async (ids, r) => { const x = await C('cabinet', 'read', ids, r); const v = await C('cabinet', 'view'); for (const cb of cabListeners) cb(v); return x; },
     cabinetOpen: async pid => { const v = await C('cabinet', 'view'); if (v?.publicUrl) window.open(pid ? `${v.publicUrl}/p/${encodeURIComponent(pid)}` : v.publicUrl, '_blank', 'noopener'); return { ok: !!v?.publicUrl }; },
     cabinetConfigure: desktopOnly('Кабинет работает на сервере — настраивать ничего не нужно'),
     // Files

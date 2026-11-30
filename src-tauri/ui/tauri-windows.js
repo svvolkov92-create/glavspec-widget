@@ -63,7 +63,13 @@
     'windowOpen', 'windowMain', 'windowDock', 'onWindowMain', 'setCompact', 'setClickThrough', 'hoverUnlock', 'setAlwaysOnTop']);
   function host({ known, focus }) {
     const open = new Set(), mainListeners = [];
-    listen('sat:hello', ({ from }) => { if (from) open.add(from); });
+    // 4.26.1: a window that says hello gets the current data and look at once — a window whose first request
+    // was lost (the main window was reloading or busy) no longer hangs on «Загружаем данные…».
+    listen('sat:hello', async ({ from }) => {
+      if (!from) return;
+      open.add(from);
+      try { emit('sat:state', await known.getWindowState()); emit('sat:data', (await known.getData()).data); } catch { /* it asks itself */ }
+    });
     listen('sat:bye', ({ from }) => open.delete(from));
     emit('sat:who', {}); // after a reload of the main window the open ones introduce themselves again
     listen('sat:call', async ({ from, id, method, args }) => {
@@ -149,20 +155,26 @@
       if (ok) p.resolve(result); else p.fail(error);
     });
     // Reading calls fail loudly; changes answer { ok: false, message } like the main window's own refusals.
-    const call = (method, args, { strict = false } = {}) => new Promise((resolve, reject) => {
+    // `retry`: a reading call is asked again every 3 s (the main window may have missed it while reloading) and
+    // fails after 45 s instead of waiting ten minutes.
+    const call = (method, args, { strict = false, retry = false } = {}) => new Promise((resolve, reject) => {
       const id = ++seq;
-      const fail = msg => (strict ? reject(new Error(msg)) : resolve({ ok: false, message: msg }));
-      pending.set(id, { resolve, fail });
-      emit('sat:call', { from: LABEL, id, method, args });
+      let again = null;
+      const fail = msg => { clearInterval(again); (strict ? reject(new Error(msg)) : resolve({ ok: false, message: msg })); };
+      pending.set(id, { resolve: v => { clearInterval(again); resolve(v); }, fail });
+      const ask = () => emit('sat:call', { from: LABEL, id, method, args });
+      ask();
+      if (retry) again = setInterval(() => { if (pending.has(id)) ask(); }, 3000);
       // Long enough for a file dialog the user is looking at.
-      setTimeout(() => { if (pending.delete(id)) fail('Главное окно Пульта не отвечает.'); }, 10 * 60 * 1000);
+      setTimeout(() => { if (pending.delete(id)) fail('Главное окно Пульта не отвечает.'); }, retry ? 45 * 1000 : 10 * 60 * 1000);
     });
     const hello = () => emit('sat:hello', { from: LABEL });
     T.core.invoke('app_icon', { variant: null }).catch(() => {}); // 4.10: the icon picked in «Окно → Значок»
     hello();
     listen('sat:who', hello);
     window.addEventListener('beforeunload', () => emit('sat:bye', { from: LABEL }));
-    listen('sat:data', view => dataCbs.forEach(cb => cb(view)));
+    let lastData = null; // data pushed before the page subscribed (the answer to hello may come before app.js runs)
+    listen('sat:data', view => { lastData = view; dataCbs.forEach(cb => cb(view)); });
     listen('sat:cabinet', v => cabCbs.forEach(cb => cb(v)));
 
     // The look comes from the main window's settings; size, maximized and the rest belong to this window.
@@ -205,9 +217,9 @@
     const close = () => { emit('sat:bye', { from: LABEL }); return win.close(); };
     const sub = list => cb => { list.push(cb); return () => list.splice(list.indexOf(cb), 1); };
     const known = {
-      getData: async () => ({ ...(await call('getData', [], { strict: true })), warning: null }), // the main window already said it
-      getWindowState: async () => { if (!shared) takeShared(await call('getWindowState', [], { strict: true })); return own(); },
-      onData: sub(dataCbs), onCabinet: sub(cabCbs), onWindowState: sub(winCbs),
+      getData: async () => ({ ...(await call('getData', [], { strict: true, retry: true })), warning: null }), // the main window already said it
+      getWindowState: async () => { if (!shared) takeShared(await call('getWindowState', [], { strict: true, retry: true })); return own(); },
+      onData: cb => { const off = sub(dataCbs)(cb); if (lastData) setTimeout(() => cb(lastData), 0); return off; }, onCabinet: sub(cabCbs), onWindowState: sub(winCbs),
       minimize: () => win.minimize(),
       setMaximized: async on => { (on ? await win.maximize() : await win.unmaximize()); pushOwn(); },
       hide: /^sat-tray-/.test(LABEL) ? () => win.hide() : close, // ✕ and Alt+F4 close a separate window; the main one stays

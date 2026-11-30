@@ -117,6 +117,9 @@ class Cabinet {
   createCustomer(c) { return this.request('POST', '/customers', c); }
   updateCustomer(id, patch) { return this.request('PATCH', '/customers/' + encodeURIComponent(id), patch); }
   deleteCustomer(id) { return this.request('DELETE', '/customers/' + encodeURIComponent(id)); }
+  // 4.27: the operator's requisites for «Согласие» and «Политика» (cabinet-server 1.5+).
+  legal() { return this.request('GET', '/legal'); }
+  saveLegal(legal) { return this.request('PUT', '/legal', { legal }); }
 
   // Takes new messages from the server inbox; returns only the new ones.
   async poll() {

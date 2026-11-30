@@ -36,6 +36,8 @@ api.onOpenTask?.(id => { if (state.tasks.has(id)) openTask(id); });
     if (warning) toast(warning, true);
     api.cabinetGet?.().then(setCab).catch(() => {});
   } catch (e) {
-    $('#app').innerHTML = `<section class="empty"><h2>Не удалось загрузить данные</h2><p class="hint">${esc(e?.message || e)}</p></section>`;
+    if (state.loaded) return; // a separate window already got the data pushed by the main one
+    $('#app').innerHTML = `<section class="empty"><h2>Не удалось загрузить данные</h2><p class="hint">${esc(e?.message || e)}</p><p><button class="btn" type="button" id="boot-retry">Повторить</button></p></section>`;
+    $('#boot-retry')?.addEventListener('click', () => location.reload());
   }
 })();

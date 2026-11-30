@@ -21,9 +21,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0' });
   // Tauri events between windows: every page of the context gets every event; window opening is queued for the test.
   const opened = [], closed = [];
+  let lostCalls = 0;
   await ctx.exposeBinding('__bus', (_s, name, payload) => {
     if (name === '__open') { opened.push(payload); return; }
     if (name === '__close') { closed.push(payload); return; }
+    if (name === 'sat:call' && lostCalls > 0) { lostCalls--; return; } // 4.26.1: a request the main window never heard
     for (const pg of ctx.pages()) pg.evaluate(([n, x]) => window.__emit?.(n, x), [name, payload]).catch(() => {});
   });
   await ctx.exposeBinding('__rust', async (_s, cmd, args) => {
@@ -302,6 +304,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     check('4.1.1: no errors in the panel', terr.length === 0, terr.join(' | '));
     await tp.screenshot({ path: require('os').tmpdir() + '/tauri-ui-tray-panel.png' }).catch(() => {});
     await tp.close();
+    // 4.26.1: the panel's first requests are lost (the main window was busy) — it still loads, not «Загружаем данные…» forever.
+    lostCalls = 2;
+    const tp2 = await ctx.newPage(); await tp2.setViewportSize({ width: 380, height: 520 });
+    await tp2.goto('http://127.0.0.1:8766/' + o.opts.url); await wait(1500);
+    check('4.26.1: the tray panel loads even when its first requests are lost', await tp2.evaluate(() => !!document.querySelector('.tp .tp-h') && !/Загружаем данные/.test(document.body.innerText)), await tp2.evaluate(() => document.body.innerText.slice(0, 120)));
+    lostCalls = 0; await tp2.close();
     check('4.1.1: taskbar number is set without errors', typeof (await js(() => typeof window.api.setBadge)) === 'string' && (await js(() => window.api.setBadge(3).then(r => typeof r))) === 'boolean');
     // A file from Explorer dropped on a Kanban card.
     await js(() => document.querySelector('[data-act="tab"][data-id="kanban"]').click()); await wait(300);
