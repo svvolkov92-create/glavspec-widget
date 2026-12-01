@@ -108,7 +108,7 @@ app.on('browser-window-created', (_e, win) => {
         await click('[data-act="msg-back"]').catch(() => {}); await wait(200);
         if (!(await js(`!!document.querySelector('.mc-tabs')`))) { await click('[data-act="msg-open"]'); await wait(300); }
         const tabs = await js(`[...document.querySelectorAll('.mc-tab')].map(b => b.dataset.v).join()`);
-        check('sections: Все, Проекты, Задачи, Прочие, @ (no customers without a cabinet)', tabs === 'all,proj,task,other,at', tabs);
+        check('sections: Все, Ждут ответа (4.30), Проекты, Задачи, Прочие, @ (no customers without a cabinet)', tabs === 'all,wait,proj,task,other,at', tabs);
         await click('.mc-tab[data-v="task"]'); await wait(200);
         const keys = await js(`[...document.querySelectorAll('.mc-list [data-act="msg-chat"]')].map(b => b.dataset.id)`);
         check('«Задачи» lists card discussions', keys.length >= 1 && keys.every(k => k.startsWith('t:')) && keys.includes('t:demo-t3'), keys.join());
