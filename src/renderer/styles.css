@@ -2088,6 +2088,12 @@ tbody tr.row:hover td.more-c .card-more, tbody tr.row td.more-c .card-more:focus
 .ai-brief .ai-brief-b { display: grid; gap: 4px; padding: 4px 2px }
 .ai-brief .ai-brief-b p { margin: 0 }
 .ai-draft { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) }
+/* 4.32: the card's tabs share the class «dtab» with the document tabs of the window (41-windows): there they are
+   230 px wide with 96 px minimum, which made long card tab names run into each other. In the card — as wide as the text. */
+.dtabs { overflow-x: auto; scrollbar-width: none }
+.dtabs .dtab { flex: none; min-width: 0; height: auto; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; display: inline-flex; gap: 4px }
+.dtabs .dtab:hover { background: none; color: var(--ink) }
+.dtabs .dtab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent) }
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }
