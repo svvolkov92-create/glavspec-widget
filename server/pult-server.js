@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.12.0';
+const VERSION = '1.13.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -604,6 +604,36 @@ function createServer(cfgIn = {}) {
         const b = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}') || {};
         try {
           const a = await ai.ask([{ role: 'user', content: `${String(b.text || 'Ответь одним предложением: ты на связи?').slice(0, 500)} /no_think` }], { timeout: 90_000, maxTokens: 200 });
+          return json(res, 200, { ok: true, text: a.replace(/<think>[\s\S]*?<\/think>/gi, '').trim() });
+        } catch (e) { return json(res, 200, { ok: false, message: e.message }); }
+      }
+
+      /* --- 4.31: a draft of the reply to a customer (from the customer's own page and chat) and the GIP's brief --- */
+      if ((p === '/api/ai/draft' || p === '/api/ai/brief') && req.method === 'POST') {
+        const RAG = require(path.join(LIB, 'core', 'ai-rag.js'));
+        const user = store.data.users[me.userId];
+        const b = JSON.parse((await readBody(req, 128 * 1024)).toString('utf8') || '{}') || {};
+        const today = L.todayStr();
+        let messages;
+        if (p === '/api/ai/brief') {
+          if (!A.isGip(user)) return json(res, 403, { ok: false, message: 'Обзор ИИ — для ГИПа.' });
+          const facts = (Array.isArray(b.facts) ? b.facts : []).map(String).filter(Boolean).slice(0, 60);
+          if (!facts.length) return json(res, 200, { ok: true, text: '' });
+          messages = RAG.briefPrompt({ facts, today });
+        } else {
+          if (!cabinet) return json(res, 200, { ok: false, message: 'Кабинет заказчика на этом сервере не включён.' });
+          if (!A.canUseCabinet(user)) return json(res, 403, { ok: false, message: 'Отвечают заказчикам ГИП и главспецы.' });
+          const pid = safeId(b.projectId);
+          const m = pid && await asUser(me.userId, () => (projectVisible(me.userId, pid) ? cabinet.rules.model(pid) : null));
+          if (!m) return json(res, 404, { ok: false, message: 'Проект не найден.' });
+          const inbox = cabinet.inner.store.data.inbox.filter(x => x.projectId === pid && ['chat', 'question', 'answer', 'urgent'].includes(x.kind)).map(x => ({ ts: x.ts, text: x.text, who: 'customer' }));
+          const chat = [...(m.chat || []), ...inbox].sort((x, y) => String(x.ts).localeCompare(String(y.ts)));
+          const text = String(b.text || '').slice(0, 2000);
+          const pieces = RAG.search(RAG.chunksFromModel({ ...m, chat }, today), text, 8);
+          messages = RAG.draftPrompt({ company: cfg.aiCompany || 'проектной мастерской', pieces, message: text, customer: String(b.customer || '').slice(0, 120), today });
+        }
+        try {
+          const a = await ai.ask(messages, { timeout: 120_000, maxTokens: 600 });
           return json(res, 200, { ok: true, text: a.replace(/<think>[\s\S]*?<\/think>/gi, '').trim() });
         } catch (e) { return json(res, 200, { ok: false, message: e.message }); }
       }

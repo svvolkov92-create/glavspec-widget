@@ -249,9 +249,11 @@ function renderPage(m, { today, logoSvg = '', fontBase64 = '', fontName = 'Golos
   const closedBox = p.closed ? `<div class="closed-bar">${ic('lock')}<div class="grow"><b>Проект завершён — только просмотр.</b> <span class="mu">Документы, план и история остаются, вопросы и ответы по нему закрыты.</span>
     ${cabinet ? (asked ? `<p class="sent">✓ Запрос на повторное открытие отправлен ${esc(L.fmtDate(String(asked.ts).slice(0, 10)))} — ГИП ответит.</p>`
       : `<details class="inl"><summary class="btn sm pri">Запросить повторное открытие</summary><form class="fm" method="post" action="${base}/c/reopen"><input type="hidden" name="csrf" value="${esc(cabinet.csrf)}"><input type="hidden" name="project" value="${esc(p.id)}"><textarea name="text" maxlength="2000" placeholder="Что нужно сделать: изменения, новые требования, замечания экспертизы"></textarea><button class="btn pri" type="submit">Отправить ГИПу</button></form></details>`) : ''}</div></div>` : '';
+  // 4.31: «Нужно от вас» first — what the customer has to do is the first thing he sees.
   const home = `<section class="pg" id="home">
+    ${needCard ? `<div class="need-top">${needCard}</div>` : ''}
     <div class="hero"><div class="hero-l">${heroLeft}${meetLine}</div><div class="hero-r">${show.plan ? gantt(false) + `<a class="allplan" href="#plan">Весь план работ →</a>` : ''}</div></div>
-    ${needCard || protoCard || docsCard ? `<div class="g3">${needCard}${protoCard}${docsCard}</div>` : ''}
+    ${protoCard || docsCard ? `<div class="g3">${protoCard}${docsCard}</div>` : ''}
     ${adviceBar}</section>`;
 
   /* ---------- План работ ---------- */
@@ -312,7 +314,7 @@ function renderPage(m, { today, logoSvg = '', fontBase64 = '', fontName = 'Golos
   // 4.29: «Спросить ИИ» — the team's assistant answers at once from the project's data; «Не помогло» passes it to the GIP.
   const ai = cab && cabinet.ai ? cabinet.ai : null;
   const aiItem = x => `<div class="aiq"><div class="aiu"><b>Вы:</b> ${esc(x.q)}</div>${x.status === 'wait' ? '<div class="aia mu">ИИ думает… страница обновится сама</div>'
-    : x.status === 'done' ? `<div class="aia">${esc(x.a)}</div>${x.fb === 'ok' ? '<p class="mu small">Отмечено: помогло</p>' : `<div class="aifb">${form('/c/ai-fb', `<input type="hidden" name="id" value="${esc(x.id)}"><input type="hidden" name="v" value="ok">`, 'Помогло', 'inl')}${form('/c/ai-fb', `<input type="hidden" name="id" value="${esc(x.id)}"><input type="hidden" name="v" value="no">`, 'Не помогло — спросить ГИПа', 'inl alt')}</div>`}`
+    : x.status === 'done' ? `<div class="aia">${esc(x.a)}</div>${x.src?.length ? `<p class="aisrc mu">Подробнее: ${x.src.map(s => `<a href="#${esc(s.tab)}">${esc(s.label)}</a>`).join(' · ')}</p>` : ''}${x.fb === 'ok' ? '<p class="mu small">Отмечено: помогло</p>' : `<div class="aifb">${form('/c/ai-fb', `<input type="hidden" name="id" value="${esc(x.id)}"><input type="hidden" name="v" value="ok">`, 'Помогло', 'inl')}${form('/c/ai-fb', `<input type="hidden" name="id" value="${esc(x.id)}"><input type="hidden" name="v" value="no">`, 'Не помогло — спросить ГИПа', 'inl alt')}</div>`}`
     : `<div class="aia mu">${x.a ? `${esc(x.a)}<br>` : ''}${esc(x.note || 'Вопрос передан ГИПу')} — ответ придёт в «Вопросы» или в чат.</div>`}</div>`;
   const aiBox = ai ? `<section class="card sky aibox" id="ai"><div class="lbl ac"><i class="dot ac"></i>Спросить ИИ-помощника</div>
       <p class="mu small">Отвечает сразу по данным проекта. Если ответа нет или он не помог — вопрос уйдёт ГИПу.</p>
@@ -510,7 +512,7 @@ textarea,input[name=text]{width:100%;border:1px solid var(--ln);background:var(-
 .ms.done i{background:var(--slate)}.ms:not(.done) i{background:var(--s);border:1.5px solid var(--slate)}.ms.up i{background:var(--ac);border-color:var(--ac);box-shadow:0 0 0 3px var(--acl)}.ms.up,.ms.up b{color:var(--act)}.ms.alt{top:46px}.ms.end{transform:translateX(calc(-100% + 6px));text-align:right}.ms.end i{margin-left:auto}
 .plist{display:none}
 /* home cards */
-.aibox textarea{min-height:70px}.aiq{border-top:1px solid var(--ln);padding-top:10px;display:grid;gap:6px}.aiu{font-size:14px}.aia{white-space:pre-wrap;font-size:14px;background:var(--s);border:1px solid var(--ln);padding:10px}.aifb{display:flex;flex-wrap:wrap;gap:8px}.fm.inl{display:inline-flex;margin:0}.fm.inl .btn{min-height:34px;padding:4px 12px}.fm.inl.alt .btn{background:transparent;color:inherit}
+.need-top{margin-bottom:16px}.need-top .card.need{border-width:2px}.aisrc{font-size:12.5px}.aisrc a{color:var(--act)}.aibox textarea{min-height:70px}.aiq{border-top:1px solid var(--ln);padding-top:10px;display:grid;gap:6px}.aiu{font-size:14px}.aia{white-space:pre-wrap;font-size:14px;background:var(--s);border:1px solid var(--ln);padding:10px}.aifb{display:flex;flex-wrap:wrap;gap:8px}.fm.inl{display:inline-flex;margin:0}.fm.inl .btn{min-height:34px;padding:4px 12px}.fm.inl.alt .btn{background:transparent;color:inherit}
 .files{list-style:none;margin:0;padding:0;display:grid;gap:4px}.files li{font-size:14px}.files a{color:var(--act);font-weight:600}.files .fth{display:block;margin-bottom:4px}.files .fth img{display:block;max-width:160px;max-height:120px;border:1px solid var(--line,#DFE4EA);border-radius:3px;object-fit:cover}.approve{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}.approve .fm{margin:0}.need{background:var(--acs);border-color:var(--acl)}.req{display:flex;flex-direction:column;gap:10px;align-items:flex-start}.req h3{font-size:19px}.req .btn{align-self:flex-start}.req.more{border-top:1px solid var(--acl);padding-top:12px}.req.more .row{width:100%;align-items:center}
 .proto{color:var(--act);font-weight:600;text-decoration:underline;text-underline-offset:3px}.li{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--ln2);font-size:13.5px}.li b{white-space:nowrap}.li span{display:flex;gap:10px;align-items:baseline}.li .dot{transform:translateY(-1px)}
 .doc{padding:4px 0 10px;border-bottom:1px solid var(--ln2)}.doc:last-child{border:0}.doc .mu{font-size:12px}

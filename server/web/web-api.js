@@ -129,6 +129,8 @@
     aiInfo: async () => { await readyP; const s = await remote.call('aiStatus'); return { ...s, canNode: false }; },
     aiCustomer: async on => { await readyP; return remote.call('aiCustomer', !!on); },
     aiTest: async text => { await readyP; return remote.aiTest(text); },
+    aiDraft: async (pid, text, customer) => { await readyP; return remote.aiDraft(pid, text, customer); },
+    aiBrief: async facts => { await readyP; return remote.aiBrief(facts); },
     serverCall: async (fn, ...args) => (['accounts', 'inviteCreate', 'accountDisable', 'accountReset', 'passwordChange', 'signOutOthers', 'partyKeySet'].includes(fn) ? C(fn, ...args) : { ok: false, message: 'Неизвестная команда.' }),
     serverResolve: (i, keep) => readyP.then(() => remote.resolve(i, keep)),
     serverDisconnect: async () => { LS.set('token', null); LS.set('cache', null); location.reload(); return { ok: true }; },

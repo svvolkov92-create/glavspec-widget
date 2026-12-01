@@ -1402,7 +1402,7 @@ function viewDay() {
     ...notStarted.map(t => row('не начат', 'idle', t, `<button class="btn primary sm" type="button" data-act="cm-quick" data-q="start" data-id="${esc(t.id)}">▶ Начать</button>`)),
   ];
   return `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>
-    <div class="day-kpis">${kpis}</div>
+    <div class="day-kpis">${kpis}</div>${aiBriefHtml()}
     <div class="day-cols"><section class="panel"><div class="panel-h"><h3>Сначала это</h3></div><div class="day-list">${first.join('') || '<p class="hint day-empty">Ничего срочного — всё по плану.</p>'}</div></section>
       <section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('') || `<p class="hint day-empty">${spec ? 'Карточек пока нет — их выдаёт главспец или ГИП.' : 'Лично на вас карточек нет.'}</p>`}</div></section></div></section>`;
 }
@@ -1499,6 +1499,47 @@ onAct({
   'tp-task': ({ el, id }) => { api.windowMain?.({ kind: 'task', id: el.dataset.id }); api.hide?.(); },
   'tp-main': ({ el, id }) => { const c = [...state.chats.values()].find(x => msgUnread(x).length); api.windowMain?.(el.dataset.v === 'msg' && c ? { kind: 'chat', id: c.id } : { kind: 'main', id: el.dataset.v === 'day' ? 'day' : 'open' }); api.hide?.(); },
 });
+
+/* ---------- 4.31: «Обзор ИИ на сегодня» for the GIP — the Пульт counts the facts, the team's neural network picks the main ---------- */
+let aiBrief = { day: '', text: '', error: '', loading: false, ...(loadLocal('aiBrief', {}) || {}), loading: false };
+function aiFacts() {
+  const a = attention(), today = state.today, out = [];
+  const who = t => executorOf(t)?.name || state.users.get(t.ownerId)?.name || 'не назначен';
+  const name = t => `${marksText(t)} — ${projectOf(t)?.name || ''}`;
+  for (const t of a.overdue.slice(0, 15)) out.push(`Срок сорван на ${dayNum(today) - dayNum(t.finish)} дн.: ${name(t)}, исполнитель ${who(t)}`);
+  for (const t of a.review.slice(0, 10)) out.push(`Ждёт проверки ГИПа: ${name(t)}, сдал ${who(t)}`);
+  for (const t of (a.blocked || []).slice(0, 8)) out.push(`Под угрозой из-за смежников: ${name(t)}`);
+  for (const t of quietList(tasksArr()).slice(0, 10)) out.push(`Нет движения ${dayNum(today) - dayNum(A.lastActivity(t).slice(0, 10))} дн.: ${name(t)}, исполнитель ${who(t)}`);
+  for (const t of (a.week || []).filter(x => !timing(x).overdue).slice(0, 8)) out.push(`Сдача на этой неделе (${fmtDate(t.finish)}): ${name(t)}`);
+  for (const { p, d, left } of dayDocs().slice(0, 6)) out.push(left < 0 ? `Документ истёк: ${d.title} — ${p.name}` : `Документ истекает через ${left} дн.: ${d.title} — ${p.name}`);
+  for (const p of liveProjects()) for (const r of p.requests || []) if (!r.done && isDate(r.due) && r.due < today) out.push(`Заказчик просрочил запрос «${r.title}» (срок был ${fmtDate(r.due)}) — ${p.name}`);
+  const custWait = new Map();
+  for (const m of cab?.messages || []) if (!m.read && m.kind !== 'ai') custWait.set(m.projectId, (custWait.get(m.projectId) || 0) + 1);
+  for (const [pid, n] of custWait) out.push(`Заказчик ждёт ответа: ${n} сообщ. — ${state.projects.get(pid)?.name || ''}`);
+  const idle = idlePeople();
+  if (idle.length) out.push(`Без работы: ${idle.map(u => u.name).join(', ')}`);
+  return out;
+}
+function loadAiBrief(force = false) {
+  if (!api.aiBrief || aiBrief.loading || (!force && aiBrief.day === state.today && aiBrief.text)) return;
+  aiBrief = { ...aiBrief, loading: true, error: '' };
+  const day = state.today;
+  api.aiBrief(aiFacts()).then(r => {
+    if (r?.noServer) { aiBrief = { ...aiBrief, noServer: true, loading: false }; return; } // the file on this computer: no AI, nothing to redraw
+    aiBrief = r?.ok ? { day, text: r.text || 'Ничего срочного — всё по плану.', error: '', loading: false } : { day: '', text: aiBrief.text, error: r?.message || 'ИИ не ответил', loading: false };
+    saveLocal('aiBrief', { day: aiBrief.day, text: aiBrief.text }); // «no server» is not kept: after connecting it is asked again
+    if (state.tab === 'day') renderNow();
+  }).catch(e => { aiBrief = { ...aiBrief, loading: false, error: e?.message || 'ИИ не ответил' }; if (state.tab === 'day') renderNow(); });
+}
+function aiBriefHtml() {
+  if (!api.aiBrief || !A.isGip(state.me) || aiBrief.noServer) return '';
+  if ((aiBrief.day !== state.today || !aiBrief.text) && !aiBrief.loading && !aiBrief.error) setTimeout(() => loadAiBrief(), 0);
+  const lines = String(aiBrief.text || '').split('\n').map(x => x.trim()).filter(Boolean);
+  return `<section class="panel ai-brief"><div class="panel-h"><h3>✦ Обзор ИИ на сегодня</h3><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="ai-brief"${aiBrief.loading ? ' disabled' : ''}>${aiBrief.loading ? 'ИИ готовит…' : 'Обновить'}</button></div>
+    <div class="ai-brief-b">${aiBrief.loading && !lines.length ? '<p class="hint">ИИ читает сроки, проверки и сообщения…</p>' : ''}${lines.map(l => `<p>${esc(l)}</p>`).join('')}
+    ${aiBrief.error ? `<p class="hint">${esc(aiBrief.error)} Обзор появится, когда компьютер с нейросетью будет на связи («Настройки → ИИ»).</p>` : ''}</div></section>`;
+}
+onAct({ 'ai-brief': () => { loadAiBrief(true); renderNow(); } });
 /* ---------- views ---------- */
 // 54: an empty list says what to do next — reset the filters, or create the first card.
 function tasksEmpty() {
@@ -2631,6 +2672,7 @@ function msgCustHtml(pid, list) {
     ${m.requestTitle || m.meetingTitle || m.to ? `<div class="hint">${esc(m.requestTitle || m.meetingTitle || '')}${m.to ? ` → ${esc(m.to)}` : ''}</div>` : ''}<div class="chat-text">${esc(m.text || '')}</div>
     ${m.kind === 'extend' && m.until && canCustReply(pid) ? `<div class="cust-acts"><button class="btn primary xs" type="button" data-act="cust-extend" data-id="${esc(m.id)}" title="Перенести срок запроса и ответить заказчику в чат">Продлить до ${fmtDate(m.until)}</button></div>` : ''}
     ${m.kind === 'invite' && m.invite ? `<div class="hint">Что увидит: ${esc(CUST_SEE.filter(([k]) => m.invite.see.includes(k)).map(x => x[1]).join(', ') || 'только главную')}</div>${canCustReply(pid) ? `<div class="cust-acts"><button class="btn primary xs" type="button" data-act="cust-invite" data-id="${esc(m.id)}" title="Создать вход в кабинет — логин и пароль покажем здесь">Открыть вход</button></div>` : ''}` : ''}
+    ${can && api.aiDraft && ['question', 'urgent', 'chat', 'answer', 'call'].includes(m.kind) ? `<div class="cust-acts"><button class="btn xs ai-draft" type="button" data-act="cust-draft" data-id="${esc(m.id)}" title="ИИ напишет черновик ответа по данным проекта — вы поправите и отправите">✦ Черновик ответа от ИИ</button></div>` : ''}
     ${state.projects.has(pid) ? `<div class="cust-acts"><button class="btn ghostbtn xs" type="button" data-act="cust-fwd" data-id="${esc(m.id)}" title="Переслать в чат проекта — для команды, заказчик его не видит">Во внутренний</button><button class="btn ghostbtn xs" type="button" data-act="cust-card" data-id="${esc(m.id)}" title="Добавить в обсуждение карточки">В карточку</button><button class="btn ghostbtn xs" type="button" data-act="cust-ctl" data-id="${esc(m.id)}" title="Новая карточка с ответственным и сроком">На контроль</button></div>` : ''}</div>`).join('');
   const name = state.projects.get(pid)?.name || list.at(-1)?.projectName || 'Проект';
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку">←</button>' : ''}<span class="mc-ic cust">З</span><span class="mc-ht"><b>${esc(name)}</b><span class="hint">чат с заказчиком · через кабинет</span></span>
@@ -2880,7 +2922,22 @@ const taskCounts = list => ({ work: list.filter(t => ['in_progress', 'revision']
 const auxBlock = (...a) => ptBlock(...a).replace('class="panel pt-block', 'class="panel pt-block pt-aux');
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
+// 4.31: «Черновик ответа от ИИ» — the team's neural network writes a draft from the customer's own page and chat; the
+// GIP reads, corrects and sends it (nothing goes to the customer by itself).
+async function custDraft(el, id) {
+  const m = cab?.messages.find(x => x.id === id), pid = m?.projectId;
+  if (!m || !canCustReply(pid)) return;
+  el.disabled = true; const was = el.textContent; el.textContent = 'ИИ пишет…';
+  const r = await api.aiDraft(pid, m.text || m.requestTitle || '', m.customerName || '').catch(e => ({ ok: false, message: e?.message }));
+  el.disabled = false; el.textContent = was;
+  if (!r?.ok || !r.text) return toast(r?.message || 'ИИ не написал черновик', true);
+  const key = 'c:' + pid, ta = document.getElementById('msg-text');
+  msg.drafts[key] = r.text;
+  if (ta && msg.chatId === key) { ta.value = r.text; ta.focus(); ta.setSelectionRange(r.text.length, r.text.length); }
+  toast('Черновик в поле ответа — проверьте, поправьте и отправьте. Пометки в [скобках] — для вас.');
+}
 onAct({
+  'cust-draft': ({ el, id }) => { custDraft(el, id); },
   'msg-open-any': () => { msgOpen(); },
   'msg-open': () => { msgOpen(); },
   'msg-close': () => { msgClose(); },
@@ -5863,7 +5920,7 @@ function openTask(id, preset = {}, tab = 'main') {
     wide: true,
     nav: navHtml,
     head: isNew ? '' : taskStrip(t),
-    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" data-act="dtab" data-id="${k}" aria-selected="${k === tab}">${l}${badge(k)}</button>`).join('')}<span class="spacer"></span><button class="linkbtn fold-subs" type="button" data-act="card-fold-all" title="Свернуть или развернуть все блоки карточки">Свернуть блоки</button></div>
+    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" data-act="dtab" data-id="${k}" aria-selected="${k === tab}">${l}${badge(k)}</button>`).join('')}<button class="fold-subs" type="button" data-act="card-fold-all" title="Свернуть блоки карточки" aria-label="Свернуть блоки карточки"></button></div>
       <div class="dpanel" data-panel="main" ${tab === 'main' ? '' : 'hidden'}>${taskMainPanel(t, isNew)}</div>
       <div class="dpanel" data-panel="time" ${tab === 'time' ? '' : 'hidden'}>${taskTimePanel(t, isNew)}</div>
       ${canMoney() ? `<div class="dpanel" data-panel="money" ${tab === 'money' ? '' : 'hidden'}>${taskMoneyPanel(t, isNew)}</div>` : ''}
@@ -6852,7 +6909,7 @@ function applyCardFolds() {
   }
   const all = document.querySelectorAll('.drawer .sub > h3');
   const btn = document.querySelector('.drawer .fold-subs');
-  if (btn) { btn.hidden = !all.length; btn.textContent = [...all].every(h => cardFolded.has(subTitle(h))) ? 'Развернуть блоки' : 'Свернуть блоки'; }
+  if (btn) { const folded = [...all].every(h => cardFolded.has(subTitle(h))); btn.hidden = !all.length; btn.classList.toggle('on', folded); btn.title = folded ? 'Развернуть блоки карточки' : 'Свернуть блоки карточки'; btn.setAttribute('aria-label', btn.title); }
 }
 new MutationObserver(() => { if (!foldQueued) { foldQueued = true; requestAnimationFrame(applyCardFolds); } }).observe(document.body, { childList: true, subtree: true });
 function toggleSub(h) {
@@ -8155,7 +8212,7 @@ function renderCabinetBox() {
     <h4>Кто видит проект</h4>
     ${state.orgs?.get(state.projects.get(id)?.customerId) ? `<p class="hint">Заказчик из каталога — ${esc(state.orgs.get(state.projects.get(id).customerId).name)}: входы его контактных лиц и все его проекты — в <button class="linkbtn" type="button" data-act="open-org" data-id="${esc(state.projects.get(id).customerId)}">карточке организации</button>.</p>` : ''}
     ${cabLoadErr ? `<p class="neg">${esc(cabLoadErr)} <button class="linkbtn" type="button" data-act="cab-reload">Повторить</button></p>` : !cabCustomers ? '<p class="hint">Загружаем…</p>' : ''}
-    ${linked.length ? `<div class="cab-people">${linked.map(c => `<div class="cab-person"><div class="grow"><b>${esc(c.name)}</b> <span class="hint">${esc(c.login)}</span>${c.disabled ? ' <span class="chip tone-bad">вход закрыт</span>' : ''}<br><span class="hint">${c.lastLoginAt ? 'последний вход ' + cabTime(c.lastLoginAt) : 'ещё не входил'}${c.consent ? ` · согласие ${c.consent.current ? '' : '(прежняя редакция) '}${cabTime(c.consent.at)}` : ''}</span></div>
+    ${linked.length ? `<div class="cab-people">${linked.map(c => `<div class="cab-person"><div class="grow"><b>${esc(c.name)}</b> <span class="hint">${esc(c.login)}</span>${c.disabled ? ' <span class="chip tone-bad">вход закрыт</span>' : ''}<br><span class="hint">${c.lastLoginAt ? 'последний вход ' + cabTime(c.lastLoginAt) : 'ещё не входил'}${c.consent ? ` · согласие ${c.consent.current ? '' : '(прежняя редакция) '}${cabTime(c.consent.at)}` : ''}${c.push ? ` · <span title="Получает уведомления об ответах и новых запросах">🔔 уведомления</span>` : ''}</span></div>
       <div class="acts"><button class="btn ghostbtn sm" type="button" data-act="cab-reset" data-id="${esc(c.id)}">Новый пароль</button><button class="btn ghostbtn sm" type="button" data-act="cab-toggle" data-id="${esc(c.id)}">${c.disabled ? 'Открыть вход' : 'Закрыть вход'}</button><button class="btn ghostbtn sm" type="button" data-act="cab-unlink" data-id="${esc(c.id)}">Убрать из проекта</button></div></div>`).join('')}</div>`
       : cabCustomers ? '<p class="hint">Пока никто. Добавьте представителя заказчика — программа создаст логин и пароль.</p>' : ''}
     ${cabCustomers ? `<div class="row-in cab-add"><input id="cab-name" placeholder="Имя: Иванов Иван, ООО «Заказчик»" maxlength="120"><input id="cab-login" placeholder="Логин: ivanov" maxlength="80"><button class="btn sm" type="button" data-act="cab-add">Открыть доступ</button></div>

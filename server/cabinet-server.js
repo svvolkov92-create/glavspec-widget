@@ -13,10 +13,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 // Shared code: in the repository it lives in ../src, in the server package in ./lib.
 const LIB = fs.existsSync(path.join(__dirname, 'lib')) ? path.join(__dirname, 'lib') : path.join(__dirname, '..', 'src');
 const { renderPage, renderProjects, meetingIcs } = require(path.join(LIB, 'report', 'customer.js'));
+const WebPush = require(path.join(__dirname, 'web-push.js'));
 const { LEGAL_FIELDS, legalVersion, legalReady, cleanLegal, policyHtml, consentHtml } = require(path.join(LIB, 'report', 'legal.js'));
 const ASSETS = {
   logo: path.join(LIB, 'renderer', 'brand', 'tandem-logo.svg'),
@@ -114,6 +115,32 @@ function createServer(cfgIn = {}) {
   if (!D().secrets.teamKey) { D().secrets.teamKey = cfg.teamKey || token(32); store.save(true); }
   if (cfg.teamKey && D().secrets.teamKey !== cfg.teamKey) { D().secrets.teamKey = cfg.teamKey; store.save(true); }
 
+  // 4.32: the keys for Web Push (VAPID), made once.
+  if (!D().secrets.vapid) { D().secrets.vapid = WebPush.makeVapidKeys(); store.save(true); }
+  const pushSubject = () => cfg.pushSubject || (D().legal?.email ? `mailto:${D().legal.email}` : 'mailto:push@pult.local');
+  // What the customers of a project are told after a publication: new replies of the team in the chat, new requests.
+  function pushNews(id, before, after) {
+    if (!before) return; // the first publication: nothing is «new» for the customer yet
+    const chatOld = new Set((before.chat || []).map(x => x.id)), reqOld = new Set((before.project?.requests || []).map(x => x.id));
+    const chat = (after.chat || []).filter(x => x.id && !chatOld.has(x.id) && x.text);
+    const reqs = (after.project?.requests || []).filter(x => x.id && !reqOld.has(x.id) && x.title && !x.done);
+    if (!chat.length && !reqs.length) return;
+    const name = after.project?.name || 'Проект';
+    for (const c of Object.values(D().customers)) {
+      if (c.disabled || !(c.projectIds || []).includes(id)) continue;
+      const hide = hideOf(c.hide);
+      const msg = chat.length && !hide.includes('chat') ? { title: `${name}: ответ команды`, body: `${chat.at(-1).user ? chat.at(-1).user + ': ' : ''}${String(chat.at(-1).text).slice(0, 140)}`, url: `/p/${encodeURIComponent(id)}#chat` }
+        : reqs.length && !hide.includes('q') ? { title: `${name}: нужно от вас`, body: reqs.map(r => r.title).join('; ').slice(0, 160), url: `/p/${encodeURIComponent(id)}#home` } : null;
+      if (msg) pushTo(c.id, msg);
+    }
+  }
+  async function pushTo(customerId, msg) {
+    const subs = (D().push ||= {})[customerId] || [];
+    for (const sub of [...subs]) {
+      const r = await WebPush.send(sub, msg, { vapid: D().secrets.vapid, subject: pushSubject(), fetchImpl: cfg.pushFetch || fetch });
+      if (r.gone) { D().push[customerId] = (D().push[customerId] || []).filter(x => x.endpoint !== sub.endpoint); store.save(); }
+    }
+  }
   const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: cfg.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const logoSvg = fs.existsSync(ASSETS.logo) ? fs.readFileSync(ASSETS.logo, 'utf8') : '';
   const fontFile = cfg.font === 'montserrat' ? ASSETS.montserrat : ASSETS.golos;
@@ -129,7 +156,7 @@ function createServer(cfgIn = {}) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; script-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; script-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     if (cfg.tls) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
     for (const [k, v] of Object.entries(extra)) res.setHeader(k, v);
   }
@@ -175,6 +202,8 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
 .ck{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px;text-transform:none;letter-spacing:0;font-weight:400;color:#1D1E21}.ck input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:#F26A1F}
 .foot{margin-top:14px;font-size:13px;color:#5E6673}.foot a{color:inherit}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.top form button{width:auto;margin:0;background:#fff;color:#1D1E21;border:1px solid #DFE4EA;padding:6px 12px}
 </style></head><body><div class="wrap"><div class="logo">${logoSvg}</div>${body}</div></body></html>`;
+  // 4.32: «Получать уведомления» — shown by /push.js only where the browser can, and until it is on.
+  const pushBar = (s, html) => html.replace('</body>', `<button id="push-on" type="button" hidden data-key="${esc(D().secrets.vapid.publicKey)}" data-csrf="${esc(s.csrf)}" style="position:fixed;left:16px;bottom:84px;z-index:50;border:1px solid #F26A1F;background:#fff;color:#1D1E21;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.12)">🔔 Получать уведомления</button><script src="/push.js" defer></script></body>`);
   const loginPage = (err = '', login = '') => shell(cfg.title, `<form class="card" method="post" action="/login"><h1>${esc(cfg.title)}</h1>
     <label for="l">Логин</label><input id="l" name="login" autocomplete="username" required maxlength="80" value="${esc(login)}" autofocus>
     <label for="p">Пароль</label><input id="p" name="password" type="password" autocomplete="current-password" required maxlength="200">
@@ -200,7 +229,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
   const HIDE_KEYS = ['docs', 'q', 'chat', 'finance'];
   const hideOf = v => (Array.isArray(v) ? HIDE_KEYS.filter(k => v.includes(k)) : []);
   const publicCustomer = c => ({ id: c.id, name: c.name, login: c.login, role: c.role || '', hide: hideOf(c.hide), projectIds: c.projectIds || [], disabled: !!c.disabled, createdAt: c.createdAt, lastLoginAt: c.lastLoginAt || null,
-    consent: c.consent ? { at: c.consent.at, current: c.consent.version === legalVersion(D().legal) } : null });
+    consent: c.consent ? { at: c.consent.at, current: c.consent.version === legalVersion(D().legal) } : null, push: (D().push?.[c.id] || []).length });
   function validModel(id, m) {
     if (!m || typeof m !== 'object' || !m.project || m.project.id !== id) return 'Данные проекта повреждены.';
     if (JSON.stringify(m).length > 1_500_000) return 'Слишком большой проект.';
@@ -246,8 +275,10 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
       if (req.method === 'PUT') {
         const err = validModel(id, body?.model);
         if (err) return json(res, 400, { ok: false, message: err });
+        const before = D().projects[id];
         D().projects[id] = { ...body.model, receivedAt: new Date().toISOString() };
         store.save();
+        pushNews(id, before, body.model);
         return json(res, 200, { ok: true });
       }
       if (req.method === 'DELETE') { delete D().projects[id]; dropProjectFiles(safeId(id) || '_'); store.save(); return json(res, 200, { ok: true }); }
@@ -316,7 +347,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
       .then(text => {
         const a = RAG.cleanAnswer(text);
         if (!a) return toGip('ИИ не нашёл ответа в данных проекта — вопрос передан ГИПу');
-        item.a = a; item.status = 'done';
+        item.a = a; item.status = 'done'; item.src = RAG.sourceLinks(pieces.slice(1));
         addMessage(s, pid, 'ai', `Вопрос: ${item.q}\nОтвет ИИ: ${a}`, null, { aiId: item.id });
       })
       .catch(() => toGip('ИИ не смог ответить — вопрос передан ГИПу'))
@@ -349,6 +380,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
       if (p === '/logo.svg' || p === '/icon.svg') return send(res, 200, p === '/logo.svg' ? logoSvg : ICON, 'image/svg+xml', { 'Cache-Control': 'public, max-age=86400' });
       if (p === '/manifest.webmanifest') return send(res, 200, JSON.stringify({ name: cfg.title, short_name: 'Кабинет', start_url: '/', display: 'standalone', background_color: '#F2F4F7', theme_color: '#F26A1F', lang: 'ru', icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }] }), 'application/manifest+json');
       if (p === '/sw.js') return send(res, 200, SW, 'text/javascript; charset=utf-8', { 'Service-Worker-Allowed': '/' });
+      if (p === '/push.js') return send(res, 200, PUSH_JS, 'text/javascript; charset=utf-8', { 'Cache-Control': 'no-cache' });
       if (p === '/sw-register.js') return send(res, 200, "if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});", 'text/javascript; charset=utf-8');
       if (p === '/health') return json(res, 200, { ok: true });
 
@@ -385,6 +417,16 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
           return redirect(res, '/');
         }
         if (needsConsent(s.customer)) return redirect(res, '/');
+        // 4.32: the browser's push subscription (from /push.js); up to 5 devices per person.
+        if (p === '/c/push') {
+          const endpoint = str(f.endpoint, 1000), p256dh = str(f.p256dh, 200), auth = str(f.auth, 100);
+          if (!/^https:\/\//.test(endpoint) || !p256dh || !auth) return json(res, 400, { ok: false });
+          const list = ((D().push ||= {})[s.customerId] ||= []).filter(x => x.endpoint !== endpoint);
+          list.push({ endpoint, keys: { p256dh, auth }, at: new Date().toISOString() });
+          D().push[s.customerId] = list.slice(-5);
+          store.save();
+          return json(res, 200, { ok: true });
+        }
         const pid = str(f.project, 60), m = D().projects[pid];
         if (!m || !(s.customer.projectIds || []).includes(pid)) return send(res, 404, 'Проект не найден.', 'text/plain; charset=utf-8');
         const text = str(f.text, 2000);
@@ -489,8 +531,8 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         if (list.length === 1) return redirect(res, `/p/${encodeURIComponent(list[0].project.id)}`);
         // 4.25: «Мои проекты» by stage of life, with what waits for the customer on each.
         const items = list.map(x => ({ m: forCustomer(x, s.customer), sent: D().sent[s.customerId]?.[x.project.id] || {} }));
-        return send(res, 200, renderProjects(items, { today: today(), logoSvg, fontName, fontUrl: '/font.ttf', cabinet: { csrf: s.csrf, base: '', customerName: s.customer.name, title: cfg.title === 'Кабинет заказчика' ? 'Мой Тандем' : cfg.title } })
-          .replace('</head>', '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#F26A1F"><link rel="icon" href="/icon.svg"><script src="/sw-register.js" defer></script></head>'));
+        return send(res, 200, pushBar(s, renderProjects(items, { today: today(), logoSvg, fontName, fontUrl: '/font.ttf', cabinet: { csrf: s.csrf, base: '', customerName: s.customer.name, title: cfg.title === 'Кабинет заказчика' ? 'Мой Тандем' : cfg.title } })
+          .replace('</head>', '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#F26A1F"><link rel="icon" href="/icon.svg"><script src="/sw-register.js" defer></script></head>')));
       }
       // A file attached to a request of a project this customer sees.
       const fm = p.match(/^\/p\/([^/]+)\/f\/([^/]+)$/);
@@ -543,7 +585,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         const aiThinking = aiItems.some(x => x.status === 'wait');
         const html = renderPage(forCustomer(m, s.customer), { today: today(), logoSvg, fontName, fontUrl: '/font.ttf', cabinet: { csrf: s.csrf, base: '', flash, sent: D().sent[s.customerId]?.[pid] || {}, customerName: s.customer.name, projects: list.length, messages, chat: hidden.includes('chat') ? null : chat, decisions, extend, people, invites, hide: hidden, ai: cfg.ai && !hidden.includes('q') ? { on: cfg.ai.available(), items: aiItems } : null, title: cfg.title === 'Кабинет заказчика' ? 'Мой Тандем' : cfg.title } })
           .replace('</head>', `<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#F26A1F"><link rel="icon" href="/icon.svg"><script src="/sw-register.js" defer></script>${aiThinking ? `<meta http-equiv="refresh" content="4;url=/p/${encodeURIComponent(pid)}#ai">` : ''}</head>`);
-        return send(res, 200, html);
+        return send(res, 200, pushBar(s, html));
       }
       return send(res, 404, shell(cfg.title, '<div class="card"><p>Страница не найдена.</p><p><a href="/">← Мои проекты</a></p></div>'));
     } catch (e) {
@@ -573,7 +615,32 @@ function sniffViewable(b) {
 // 4.10 (69): «Т из Ганта», variant №1 — the same icon as the Пульт (tools/make-icons.js).
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#F26A1F"/><rect x="12" y="14" width="40" height="9" rx="2" fill="#FFFFFF"/><rect x="25" y="27" width="12" height="7" rx="2" fill="#FFFFFF"/><rect x="29" y="38" width="12" height="7" rx="2" fill="#FFFFFF" opacity=".85"/><rect x="25" y="49" width="12" height="5" rx="2" fill="#FFFFFF" opacity=".7"/></svg>';
 // Network-first service worker: makes the cabinet installable on a phone; nothing is cached for offline use.
-const SW = "self.addEventListener('install', e => self.skipWaiting()); self.addEventListener('activate', e => self.clients.claim()); self.addEventListener('fetch', () => {});";
+const SW = "self.addEventListener('install', e => self.skipWaiting()); self.addEventListener('activate', e => self.clients.claim()); self.addEventListener('fetch', () => {});"
+  // 4.32: a push message → a notification; a click opens the page it is about.
+  + "self.addEventListener('push', e => { let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data && e.data.text() }; } e.waitUntil(self.registration.showNotification(d.title || 'Мой Тандем', { body: d.body || '', icon: '/icon.svg', badge: '/icon.svg', data: { url: d.url || '/' } })); });"
+  + "self.addEventListener('notificationclick', e => { e.notification.close(); const url = (e.notification.data && e.notification.data.url) || '/'; e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => { for (const c of list) if ('focus' in c) { c.navigate(url); return c.focus(); } return self.clients.openWindow(url); })); });";
+// 4.32: the button «Получать уведомления»: asks the browser, subscribes, gives the subscription to the cabinet.
+const PUSH_JS = `(() => {
+  const b = document.getElementById('push-on');
+  if (!b || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window) || Notification.permission === 'denied') return;
+  const toBytes = s => { const t = (s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(t), c => c.charCodeAt(0)); };
+  const save = sub => { const j = sub.toJSON(); return fetch('/c/push', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ csrf: b.dataset.csrf, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }) }); };
+  navigator.serviceWorker.ready.then(async reg => {
+    const had = await reg.pushManager.getSubscription();
+    if (had && Notification.permission === 'granted') { save(had).catch(() => {}); return; }
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        if (await Notification.requestPermission() !== 'granted') { b.textContent = 'Уведомления запрещены в браузере'; return; }
+        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(b.dataset.key) });
+        await save(sub);
+        b.textContent = '🔔 Уведомления включены';
+        setTimeout(() => { b.hidden = true; }, 2500);
+      } catch (e) { b.textContent = 'Не удалось включить уведомления'; b.disabled = false; }
+    });
+  });
+})();`;
 
 module.exports = { createServer, hashPassword, checkPassword, newPassword, VERSION };
 

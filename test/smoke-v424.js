@@ -80,7 +80,7 @@ app.on('browser-window-created', (_e, win) => {
         await openThread();
         const th = await text('#mc-msgs');
         check('thread: the chat message and the one on control', th.includes('Фото ворот пришлём завтра') && th.includes('Когда будет решение по трубам?') && th.includes('Вопрос на контроле'), th.slice(0, 200));
-        check('reply box and the three actions', await js(`!!document.querySelector('#msg-text') && document.querySelectorAll('.cust-acts button').length === 6`));
+        check('reply box and the three actions (+ 4.31 «Черновик ответа от ИИ»)', await js(`!!document.querySelector('#msg-text') && document.querySelectorAll('.cust-acts button:not(.ai-draft)').length === 6 && document.querySelectorAll('.cust-acts .ai-draft').length === 2`));
         await shot('424-01-thread');
         await setVal('#msg-text', 'Решение по трубам — в «Решениях», до пятницы.');
         await click('[data-act="mc-send"]'); await wait(1500);

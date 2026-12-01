@@ -232,6 +232,7 @@ function msgCustHtml(pid, list) {
     ${m.requestTitle || m.meetingTitle || m.to ? `<div class="hint">${esc(m.requestTitle || m.meetingTitle || '')}${m.to ? ` → ${esc(m.to)}` : ''}</div>` : ''}<div class="chat-text">${esc(m.text || '')}</div>
     ${m.kind === 'extend' && m.until && canCustReply(pid) ? `<div class="cust-acts"><button class="btn primary xs" type="button" data-act="cust-extend" data-id="${esc(m.id)}" title="Перенести срок запроса и ответить заказчику в чат">Продлить до ${fmtDate(m.until)}</button></div>` : ''}
     ${m.kind === 'invite' && m.invite ? `<div class="hint">Что увидит: ${esc(CUST_SEE.filter(([k]) => m.invite.see.includes(k)).map(x => x[1]).join(', ') || 'только главную')}</div>${canCustReply(pid) ? `<div class="cust-acts"><button class="btn primary xs" type="button" data-act="cust-invite" data-id="${esc(m.id)}" title="Создать вход в кабинет — логин и пароль покажем здесь">Открыть вход</button></div>` : ''}` : ''}
+    ${can && api.aiDraft && ['question', 'urgent', 'chat', 'answer', 'call'].includes(m.kind) ? `<div class="cust-acts"><button class="btn xs ai-draft" type="button" data-act="cust-draft" data-id="${esc(m.id)}" title="ИИ напишет черновик ответа по данным проекта — вы поправите и отправите">✦ Черновик ответа от ИИ</button></div>` : ''}
     ${state.projects.has(pid) ? `<div class="cust-acts"><button class="btn ghostbtn xs" type="button" data-act="cust-fwd" data-id="${esc(m.id)}" title="Переслать в чат проекта — для команды, заказчик его не видит">Во внутренний</button><button class="btn ghostbtn xs" type="button" data-act="cust-card" data-id="${esc(m.id)}" title="Добавить в обсуждение карточки">В карточку</button><button class="btn ghostbtn xs" type="button" data-act="cust-ctl" data-id="${esc(m.id)}" title="Новая карточка с ответственным и сроком">На контроль</button></div>` : ''}</div>`).join('');
   const name = state.projects.get(pid)?.name || list.at(-1)?.projectName || 'Проект';
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку">←</button>' : ''}<span class="mc-ic cust">З</span><span class="mc-ht"><b>${esc(name)}</b><span class="hint">чат с заказчиком · через кабинет</span></span>
@@ -481,7 +482,22 @@ const taskCounts = list => ({ work: list.filter(t => ['in_progress', 'revision']
 const auxBlock = (...a) => ptBlock(...a).replace('class="panel pt-block', 'class="panel pt-block pt-aux');
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
+// 4.31: «Черновик ответа от ИИ» — the team's neural network writes a draft from the customer's own page and chat; the
+// GIP reads, corrects and sends it (nothing goes to the customer by itself).
+async function custDraft(el, id) {
+  const m = cab?.messages.find(x => x.id === id), pid = m?.projectId;
+  if (!m || !canCustReply(pid)) return;
+  el.disabled = true; const was = el.textContent; el.textContent = 'ИИ пишет…';
+  const r = await api.aiDraft(pid, m.text || m.requestTitle || '', m.customerName || '').catch(e => ({ ok: false, message: e?.message }));
+  el.disabled = false; el.textContent = was;
+  if (!r?.ok || !r.text) return toast(r?.message || 'ИИ не написал черновик', true);
+  const key = 'c:' + pid, ta = document.getElementById('msg-text');
+  msg.drafts[key] = r.text;
+  if (ta && msg.chatId === key) { ta.value = r.text; ta.focus(); ta.setSelectionRange(r.text.length, r.text.length); }
+  toast('Черновик в поле ответа — проверьте, поправьте и отправьте. Пометки в [скобках] — для вас.');
+}
 onAct({
+  'cust-draft': ({ el, id }) => { custDraft(el, id); },
   'msg-open-any': () => { msgOpen(); },
   'msg-open': () => { msgOpen(); },
   'msg-close': () => { msgClose(); },

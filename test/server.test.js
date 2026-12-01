@@ -393,3 +393,79 @@ test('4.28: «смотреть» — PDF and pictures inline only when the bytes
     assert.match((await t.web('GET', '/p/p1/f/fpdf')).headers.get('content-disposition'), /^attachment/, 'without view — a download, as before');
   } finally { await t.stop(); }
 });
+
+test('4.32: push — a subscription, a new reply of the team is sent encrypted (RFC 8291) with a VAPID signature', async () => {
+  const crypto = require('node:crypto');
+  const WebPush = require('../server/web-push.js');
+  // The browser's side: its keys and a decryption of what the push service gets.
+  const ua = crypto.createECDH('prime256v1'); ua.generateKeys();
+  const auth = crypto.randomBytes(16);
+  const decrypt = body => {
+    const salt = body.subarray(0, 16), idlen = body[20], asPublic = body.subarray(21, 21 + idlen), ct = body.subarray(21 + idlen);
+    const ecdh = ua.computeSecret(asPublic);
+    const ikm = Buffer.from(crypto.hkdfSync('sha256', ecdh, auth, Buffer.concat([Buffer.from('WebPush: info\0'), ua.getPublicKey(), asPublic]), 32));
+    const cek = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16));
+    const nonce = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12));
+    const d = crypto.createDecipheriv('aes-128-gcm', cek, nonce); d.setAuthTag(ct.subarray(-16));
+    const plain = Buffer.concat([d.update(ct.subarray(0, -16)), d.final()]);
+    assert.equal(plain.at(-1), 2, 'the last record delimiter');
+    return JSON.parse(plain.subarray(0, -1).toString());
+  };
+  const sent = [];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cab-push-'));
+  const s = createServer({ dataDir: dir, port: 0, host: '127.0.0.1', configFile: path.join(dir, 'none.json'),
+    pushFetch: async (url, o) => { sent.push({ url, headers: o.headers, body: o.body }); return { status: url.includes('gone') ? 410 : 201 }; } });
+  await new Promise(r => s.server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${s.server.address().port}`, key = s.teamKey();
+  const api = async (method, p, body) => (await fetch(base + '/api/team' + p, { method, headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })).json();
+  let cookie = '';
+  const web = async (method, p, form) => {
+    const r = await fetch(base + p, { method, redirect: 'manual', headers: { ...(cookie ? { Cookie: cookie } : {}), ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) }, body: form ? new URLSearchParams(form).toString() : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    return { status: r.status, text: await r.text(), headers: r.headers };
+  };
+  try {
+    await api('PUT', '/projects/p1', { model });
+    const c = await api('POST', '/customers', { name: 'И', login: 'i', projectIds: ['p1'] });
+    await web('POST', '/login', { login: 'i', password: c.password });
+    const page = await web('GET', '/p/p1');
+    assert.match(page.text, /id="push-on"[^>]+data-key="[A-Za-z0-9_-]{87}"/, 'the button with the server key');
+    assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/);
+    assert.match((await web('GET', '/push.js')).text, /pushManager\.subscribe/);
+    assert.match((await web('GET', '/sw.js')).text, /showNotification/);
+    const csrf = page.text.match(/name="csrf" value="([^"]+)"/)[1];
+    const sub = { endpoint: 'https://push.example.ru/send/abc', p256dh: ua.getPublicKey('base64url'), auth: auth.toString('base64url') };
+    assert.equal((await web('POST', '/c/push', { csrf, ...sub })).status, 200);
+    assert.equal((await web('POST', '/c/push', { csrf: 'forged', ...sub })).status, 403);
+    assert.equal((await web('POST', '/c/push', { csrf, ...sub, endpoint: 'http://evil/x' })).status, 400, 'only https push services');
+    await web('POST', '/c/push', { csrf, endpoint: 'https://push.example.ru/gone/1', p256dh: sub.p256dh, auth: sub.auth });
+
+    // Re-published without news: nothing. A new reply of the team: a push to every device of the customer.
+    await api('PUT', '/projects/p1', { model });
+    assert.equal(sent.length, 0);
+    await api('PUT', '/projects/p1', { model: { ...model, chat: [{ id: 'm1', ts: '2026-12-01T10:00:00Z', user: 'Волков С.В.', role: 'ГИП', text: 'ТУ получили, спасибо!' }] } });
+    await new Promise(r => setTimeout(r, 200));
+    const ok = sent.find(x => x.url === sub.endpoint);
+    assert.ok(ok, JSON.stringify(sent.map(x => x.url)));
+    assert.equal(ok.headers['Content-Encoding'], 'aes128gcm');
+    const msg = decrypt(ok.body);
+    assert.equal(msg.title, 'ЖК «Тест»: ответ команды');
+    assert.match(msg.body, /Волков С\.В\.: ТУ получили/);
+    assert.equal(msg.url, '/p/p1#chat');
+    // VAPID: a JWT signed by the key the page gave to the browser, for the push service's origin.
+    const [, t, k] = ok.headers.Authorization.match(/^vapid t=([^,]+), k=(.+)$/);
+    const [h, claims, sig] = t.split('.');
+    assert.equal(JSON.parse(Buffer.from(claims, 'base64url')).aud, 'https://push.example.ru');
+    const raw = Buffer.from(k, 'base64url');
+    const pub = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: raw.subarray(1, 33).toString('base64url'), y: raw.subarray(33).toString('base64url') }, format: 'jwk' });
+    assert.ok(crypto.verify('sha256', Buffer.from(`${h}.${claims}`), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url')));
+    // The dead subscription (410) is forgotten.
+    assert.deepEqual(s.store.data.push[c.customer.id].map(x => x.endpoint), [sub.endpoint]);
+    // A new request to the customer: «нужно от вас».
+    sent.length = 0;
+    await api('PUT', '/projects/p1', { model: { ...model, chat: [{ id: 'm1', ts: '2026-12-01T10:00:00Z', user: 'Волков С.В.', text: 'ТУ получили, спасибо!' }], project: { ...model.project, requests: [...model.project.requests, { id: 'r2', title: 'Опросный лист', due: '2026-12-20' }] } } });
+    await new Promise(r => setTimeout(r, 200));
+    assert.equal(decrypt(sent[0].body).title, 'ЖК «Тест»: нужно от вас');
+    assert.ok(WebPush.encrypt('x', { keys: { p256dh: sub.p256dh, auth: sub.auth } }).length > 86);
+  } finally { await new Promise(r => { s.store.flush(); s.server.close(r); }); }
+});

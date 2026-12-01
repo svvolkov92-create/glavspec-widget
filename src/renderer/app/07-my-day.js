@@ -46,7 +46,7 @@ function viewDay() {
     ...notStarted.map(t => row('не начат', 'idle', t, `<button class="btn primary sm" type="button" data-act="cm-quick" data-q="start" data-id="${esc(t.id)}">▶ Начать</button>`)),
   ];
   return `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>
-    <div class="day-kpis">${kpis}</div>
+    <div class="day-kpis">${kpis}</div>${aiBriefHtml()}
     <div class="day-cols"><section class="panel"><div class="panel-h"><h3>Сначала это</h3></div><div class="day-list">${first.join('') || '<p class="hint day-empty">Ничего срочного — всё по плану.</p>'}</div></section>
       <section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('') || `<p class="hint day-empty">${spec ? 'Карточек пока нет — их выдаёт главспец или ГИП.' : 'Лично на вас карточек нет.'}</p>`}</div></section></div></section>`;
 }
@@ -143,3 +143,44 @@ onAct({
   'tp-task': ({ el, id }) => { api.windowMain?.({ kind: 'task', id: el.dataset.id }); api.hide?.(); },
   'tp-main': ({ el, id }) => { const c = [...state.chats.values()].find(x => msgUnread(x).length); api.windowMain?.(el.dataset.v === 'msg' && c ? { kind: 'chat', id: c.id } : { kind: 'main', id: el.dataset.v === 'day' ? 'day' : 'open' }); api.hide?.(); },
 });
+
+/* ---------- 4.31: «Обзор ИИ на сегодня» for the GIP — the Пульт counts the facts, the team's neural network picks the main ---------- */
+let aiBrief = { day: '', text: '', error: '', loading: false, ...(loadLocal('aiBrief', {}) || {}), loading: false };
+function aiFacts() {
+  const a = attention(), today = state.today, out = [];
+  const who = t => executorOf(t)?.name || state.users.get(t.ownerId)?.name || 'не назначен';
+  const name = t => `${marksText(t)} — ${projectOf(t)?.name || ''}`;
+  for (const t of a.overdue.slice(0, 15)) out.push(`Срок сорван на ${dayNum(today) - dayNum(t.finish)} дн.: ${name(t)}, исполнитель ${who(t)}`);
+  for (const t of a.review.slice(0, 10)) out.push(`Ждёт проверки ГИПа: ${name(t)}, сдал ${who(t)}`);
+  for (const t of (a.blocked || []).slice(0, 8)) out.push(`Под угрозой из-за смежников: ${name(t)}`);
+  for (const t of quietList(tasksArr()).slice(0, 10)) out.push(`Нет движения ${dayNum(today) - dayNum(A.lastActivity(t).slice(0, 10))} дн.: ${name(t)}, исполнитель ${who(t)}`);
+  for (const t of (a.week || []).filter(x => !timing(x).overdue).slice(0, 8)) out.push(`Сдача на этой неделе (${fmtDate(t.finish)}): ${name(t)}`);
+  for (const { p, d, left } of dayDocs().slice(0, 6)) out.push(left < 0 ? `Документ истёк: ${d.title} — ${p.name}` : `Документ истекает через ${left} дн.: ${d.title} — ${p.name}`);
+  for (const p of liveProjects()) for (const r of p.requests || []) if (!r.done && isDate(r.due) && r.due < today) out.push(`Заказчик просрочил запрос «${r.title}» (срок был ${fmtDate(r.due)}) — ${p.name}`);
+  const custWait = new Map();
+  for (const m of cab?.messages || []) if (!m.read && m.kind !== 'ai') custWait.set(m.projectId, (custWait.get(m.projectId) || 0) + 1);
+  for (const [pid, n] of custWait) out.push(`Заказчик ждёт ответа: ${n} сообщ. — ${state.projects.get(pid)?.name || ''}`);
+  const idle = idlePeople();
+  if (idle.length) out.push(`Без работы: ${idle.map(u => u.name).join(', ')}`);
+  return out;
+}
+function loadAiBrief(force = false) {
+  if (!api.aiBrief || aiBrief.loading || (!force && aiBrief.day === state.today && aiBrief.text)) return;
+  aiBrief = { ...aiBrief, loading: true, error: '' };
+  const day = state.today;
+  api.aiBrief(aiFacts()).then(r => {
+    if (r?.noServer) { aiBrief = { ...aiBrief, noServer: true, loading: false }; return; } // the file on this computer: no AI, nothing to redraw
+    aiBrief = r?.ok ? { day, text: r.text || 'Ничего срочного — всё по плану.', error: '', loading: false } : { day: '', text: aiBrief.text, error: r?.message || 'ИИ не ответил', loading: false };
+    saveLocal('aiBrief', { day: aiBrief.day, text: aiBrief.text }); // «no server» is not kept: after connecting it is asked again
+    if (state.tab === 'day') renderNow();
+  }).catch(e => { aiBrief = { ...aiBrief, loading: false, error: e?.message || 'ИИ не ответил' }; if (state.tab === 'day') renderNow(); });
+}
+function aiBriefHtml() {
+  if (!api.aiBrief || !A.isGip(state.me) || aiBrief.noServer) return '';
+  if ((aiBrief.day !== state.today || !aiBrief.text) && !aiBrief.loading && !aiBrief.error) setTimeout(() => loadAiBrief(), 0);
+  const lines = String(aiBrief.text || '').split('\n').map(x => x.trim()).filter(Boolean);
+  return `<section class="panel ai-brief"><div class="panel-h"><h3>✦ Обзор ИИ на сегодня</h3><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="ai-brief"${aiBrief.loading ? ' disabled' : ''}>${aiBrief.loading ? 'ИИ готовит…' : 'Обновить'}</button></div>
+    <div class="ai-brief-b">${aiBrief.loading && !lines.length ? '<p class="hint">ИИ читает сроки, проверки и сообщения…</p>' : ''}${lines.map(l => `<p>${esc(l)}</p>`).join('')}
+    ${aiBrief.error ? `<p class="hint">${esc(aiBrief.error)} Обзор появится, когда компьютер с нейросетью будет на связи («Настройки → ИИ»).</p>` : ''}</div></section>`;
+}
+onAct({ 'ai-brief': () => { loadAiBrief(true); renderNow(); } });

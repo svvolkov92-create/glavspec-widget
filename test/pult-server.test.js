@@ -385,6 +385,7 @@ test('4.29: the AI node — the customer asks the assistant, unknown and «не 
     assert.match(page.text, /Проект уйдёт в экспертизу по плану 15\.03\.2027\./);
     assert.doesNotMatch(page.text, /ищу/, 'the reasoning block is cut off');
     assert.doesNotMatch(page.text, /http-equiv="refresh"/, 'answered: no more refreshing');
+    assert.match(page.text, /Подробнее: <a href="#plan">План работ<\/a>/, '4.31: where in the cabinet the answer comes from');
     // What the model got: the stages of the project, and never the money closed from the customer's page.
     const sent = JSON.stringify(seen.find(m => /экспертиз/i.test(m.at(-1).content)));
     assert.match(sent, /Экспертиза: 15\.03\.2027/);
@@ -402,6 +403,17 @@ test('4.29: the AI node — the customer asks the assistant, unknown and «не 
     await web('POST', '/c/ai', { csrf, project: 'p1', text: 'Какая завтра погода?' });
     assert.ok(await waitFor(() => app.cabinet.inner.store.data.aiq.p1.at(-1).status === 'gip'));
     assert.match(app.cabinet.inner.store.data.inbox.at(-1).aiNote, /не нашёл ответа/);
+
+    // 4.31: a draft of the GIP's reply (from the customer's page) and the GIP's brief — through the same node.
+    const draft = await post('/api/ai/draft', { projectId: 'p1', text: 'Когда проект пойдёт на экспертизу?', customer: 'Петров П.' }, gip);
+    assert.equal(draft.ok, true, JSON.stringify(draft));
+    assert.match(draft.text, /15\.03\.2027/);
+    assert.match(seen.at(-1)[0].content, /черновик ответа от лица ГИПа/);
+    assert.equal((await post('/api/ai/draft', { projectId: 'nope', text: 'x' }, gip)).ok, false);
+    const brief = await post('/api/ai/brief', { facts: ['Срок сорван на 3 дн.: КР — Цех, исполнитель Орлов Д.'] }, gip);
+    assert.equal(brief.ok, true, JSON.stringify(brief));
+    assert.match(seen.at(-1)[1].content, /Срок сорван на 3 дн/);
+    assert.equal((await fetch(base + '/api/ai/brief', { method: 'POST', headers: { 'X-Pult-Protocol': '3', 'Content-Type': 'application/json', Authorization: 'Bearer ' + chief }, body: '{"facts":["x"]}' })).status, 403, 'the brief is the GIP\'s');
 
     // The GIP switches the assistant off in the cabinet; the node stays.
     await rpc(gip, 'aiCustomer', false);

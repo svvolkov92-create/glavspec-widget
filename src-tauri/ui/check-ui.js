@@ -870,6 +870,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         await js(() => { document.querySelector('#ai-q').value = 'Ты на связи?'; document.querySelector('[data-act="ai-test"]').click(); }); await wait(2500);
         check('4.29: «Проверить» goes server → node → model and back', await js(() => /Ответ: Да, на связи \(qwen3:8b\)\./.test(document.querySelector('#ai-a')?.textContent || '')), await js(() => document.querySelector('#ai-a')?.textContent));
         await p.screenshot({ path: require('os').tmpdir() + '/tauri-ui-ai.png' }).catch(() => {});
+        // 4.31: «Обзор ИИ на сегодня» in «Мой день» — made by itself once a day.
+        await js(() => document.querySelector('.settings-modal [data-m="close"]')?.click()); await wait(200);
+        await js(() => localStorage.removeItem('glavspec.aiBrief'));
+        await js(() => document.querySelector('[data-act="tab"][data-id="day"]').click()); await wait(3000);
+        const brief = await js(() => document.querySelector('.ai-brief')?.textContent.replace(/\s+/g, ' ') || '');
+        check('4.31: «Обзор ИИ на сегодня» in «Мой день»', /Обзор ИИ на сегодня/.test(brief) && /Да, на связи/.test(brief), brief.slice(0, 160));
+        await js(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'ai'; document.body.append(b); b.click(); b.remove(); }); await wait(900);
         await js(() => document.querySelector('[data-act="ai-node-off"]').click()); await wait(1200);
         check('4.29: «Отключить ИИ-узел совсем»', !disk.settings.aiNodeKey && await js(() => /не включён/.test(document.querySelector('#ai-box')?.textContent || '')));
         await js(() => document.querySelector('.settings-modal [data-m="close"]')?.click()); await wait(200);

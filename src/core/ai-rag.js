@@ -98,6 +98,23 @@ function search(chunks, question, k = 6) {
   return first ? [first, ...best] : best;
 }
 
+// 4.31: where in the cabinet the found pieces are — «Подробнее: План работ · Документация» under the answer.
+/** @type {[RegExp, string, string][]} */
+const SOURCE_TABS = [[/^Этапы|^Контрольные/, 'plan', 'План работ'], [/^Запрос/, 'q', 'Вопросы'], [/^Исходные/, 'ird', 'Исходные данные'], [/^Сроки действия/, 'home', 'Главная'],
+  [/документация/i, 'docs', 'Документация'], [/^Встречи|^Протокол/, 'meet', 'Встречи и протоколы'], [/^Паспорт|^Экспертиза/, 'pass', 'Паспорт объекта'],
+  [/^Договор/, 'finance', 'Договор и финансы'], [/^Переписка/, 'chat', 'Чат проекта']];
+/** @param {{ title: string }[]} pieces @returns {{ tab: string, label: string }[]} */
+function sourceLinks(pieces) {
+  /** @type {{ tab: string, label: string }[]} */
+  const out = [];
+  for (const c of pieces) {
+    const hit = SOURCE_TABS.find(([re]) => re.test(c.title));
+    if (hit && !out.some(x => x.tab === hit[1])) out.push({ tab: hit[1], label: hit[2] });
+    if (out.length >= 2) break;
+  }
+  return out;
+}
+
 const NO_ANSWER = 'НЕТ ОТВЕТА';
 /**
  * The request to the model: the rules, the found pieces, the question. Qwen3: «/no_think» — an answer without a long reasoning.
@@ -112,6 +129,28 @@ function customerPrompt({ company = 'проектной мастерской', p
   const ctx = pieces.map((c, i) => `[${i + 1}] ${c.title}\n${c.text}`).join('\n\n');
   return [{ role: 'system', content: sys }, { role: 'user', content: `Сведения о проекте:\n${ctx}\n\nВопрос заказчика: ${String(question).slice(0, 1500)} /no_think` }];
 }
+/**
+ * 4.31: a draft of the GIP's reply to a customer — the GIP reads and corrects it before sending.
+ * @param {{ company?: string, pieces: { title: string, text: string }[], message: string, customer?: string, today: string }} o
+ */
+function draftPrompt({ company = 'проектной мастерской', pieces, message, customer = '', today }) {
+  const sys = [`Ты помогаешь главному инженеру проекта (ГИП) ${company} ответить заказчику. Сегодня ${fmt(today)}.`,
+    'Напиши черновик ответа от лица ГИПа: по-русски, вежливо, по делу, 2–5 предложений, без приветствий-шаблонов и подписи.',
+    'Опирайся только на сведения о проекте ниже. Не придумывай сроков, сумм и обещаний.',
+    'Если сведений не хватает, вставь в текст пометку в квадратных скобках для ГИПа, например: [уточнить срок у смежника].'].join('\n');
+  const ctx = pieces.map((c, i) => `[${i + 1}] ${c.title}\n${c.text}`).join('\n\n');
+  return [{ role: 'system', content: sys }, { role: 'user', content: `Сведения о проекте:\n${ctx}\n\nСообщение заказчика${customer ? ` (${customer})` : ''}: ${String(message).slice(0, 2000)} /no_think` }];
+}
+/**
+ * 4.31: the morning brief of the GIP from the facts the Пульт counted (overdue, quiet cards, customers waiting…).
+ * @param {{ facts: string[], today: string }} o
+ */
+function briefPrompt({ facts, today }) {
+  const sys = [`Ты — помощник главного инженера проекта. Сегодня ${fmt(today)}.`,
+    'Из фактов ниже выбери главное на сегодня и напиши 3–5 коротких пунктов (каждый с новой строки, начиная с «• »): что сделать и почему.',
+    'Группируй похожее (один проект, один исполнитель, одно направление). Без вступлений и выводов. Не добавляй фактов, которых нет в списке.'].join('\n');
+  return [{ role: 'system', content: sys }, { role: 'user', content: `Факты:\n${facts.slice(0, 60).map(f => '- ' + String(f).slice(0, 300)).join('\n')} /no_think` }];
+}
 /** The model's text without the reasoning block; '' when it said it does not know. @param {string} text */
 function cleanAnswer(text) {
   const t = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^\s*<think>[\s\S]*$/i, '').trim();
@@ -119,4 +158,4 @@ function cleanAnswer(text) {
   return t.slice(0, 3000);
 }
 
-module.exports = { chunksFromModel, terms, search, customerPrompt, cleanAnswer, NO_ANSWER };
+module.exports = { chunksFromModel, terms, search, customerPrompt, draftPrompt, briefPrompt, cleanAnswer, sourceLinks, NO_ANSWER };

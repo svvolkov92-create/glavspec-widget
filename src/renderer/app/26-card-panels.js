@@ -298,7 +298,7 @@ function applyCardFolds() {
   }
   const all = document.querySelectorAll('.drawer .sub > h3');
   const btn = document.querySelector('.drawer .fold-subs');
-  if (btn) { btn.hidden = !all.length; btn.textContent = [...all].every(h => cardFolded.has(subTitle(h))) ? 'Развернуть блоки' : 'Свернуть блоки'; }
+  if (btn) { const folded = [...all].every(h => cardFolded.has(subTitle(h))); btn.hidden = !all.length; btn.classList.toggle('on', folded); btn.title = folded ? 'Развернуть блоки карточки' : 'Свернуть блоки карточки'; btn.setAttribute('aria-label', btn.title); }
 }
 new MutationObserver(() => { if (!foldQueued) { foldQueued = true; requestAnimationFrame(applyCardFolds); } }).observe(document.body, { childList: true, subtree: true });
 function toggleSub(h) {

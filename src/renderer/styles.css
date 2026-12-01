@@ -2064,7 +2064,10 @@ tbody tr.row:hover td.more-c .card-more, tbody tr.row td.more-c .card-more:focus
 .drawer .sub.folded > h3.sub-fold::before { transform: rotate(-90deg) }
 .drawer .sub.folded > :not(h3) { display: none !important }
 .drawer .sub.folded { gap: 0 }
-.dtabs .fold-subs { font-size: 12px; margin-left: auto; align-self: center }
+.dtabs .fold-subs { flex: none; margin-left: auto; align-self: center; width: 26px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer }
+.dtabs .fold-subs::before { content: '⌃'; display: block; font-size: 14px; line-height: 1 }
+.dtabs .fold-subs.on::before { content: '⌄' }
+.dtabs .fold-subs:hover { border-color: var(--line); color: var(--ink) }
 /* 4.30: «Сводка» — the blocks in one order, «⠿» to drag, «✕» to hide (shown on hover) */
 .ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; align-items: start }
 .ov-blk { position: relative; min-width: 0; transition: transform .05s }
@@ -2080,6 +2083,11 @@ tbody tr.row:hover td.more-c .card-more, tbody tr.row td.more-c .card-more:focus
 .ov-blk.ov-before::before { top: -10px }
 .ov-blk.ov-after::after { bottom: -10px }
 @media (max-width: 700px) { .ov-grid { grid-template-columns: minmax(0, 1fr) } }
+/* 4.31: ИИ — «Обзор на сегодня» and «Черновик ответа» */
+.ai-brief { margin: 12px 0 }
+.ai-brief .ai-brief-b { display: grid; gap: 4px; padding: 4px 2px }
+.ai-brief .ai-brief-b p { margin: 0 }
+.ai-draft { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) }
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }

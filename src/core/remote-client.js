@@ -264,6 +264,10 @@ function createRemote(deps) {
   }
 
   /* ---------- 4.29: «Проверить ИИ» — the server asks the model through the AI node ---------- */
+  async function aiPost(path, body) {
+    try { return await request('POST', path, body, { timeout: 130000 }); }
+    catch (e) { return { ok: false, message: e.auth ? e.message : `Сервер Пульта: ${e.message}` }; }
+  }
   async function aiTest(text) {
     try { return await request('POST', '/api/ai/test', { text }, { timeout: 100000 }); }
     catch (e) { return { ok: false, message: e.auth ? e.message : `Сервер Пульта: ${e.message}` }; }
@@ -271,6 +275,7 @@ function createRemote(deps) {
 
   return {
     state, call, resolve, refresh, upload, download, uploadUpdate, downloadUpdate, party, aiTest,
+    aiDraft: (projectId, text, customer) => aiPost('/api/ai/draft', { projectId, text, customer }), aiBrief: facts => aiPost('/api/ai/brief', { facts }),
     view: () => state.view,
     status: () => ({ online: state.online, pending: state.queue.length, conflicts: state.conflicts.length, failed: state.failed.splice(0), lastError: state.lastError, server: state.server, url: base, authLost: state.authLost, outdated: state.outdated }),
     start() { stopped = false; loop(); },

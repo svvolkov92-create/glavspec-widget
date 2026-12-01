@@ -426,6 +426,8 @@
     aiNodeLeave: async () => { const c = await ready(); return c.ai ? c.ai.leave() : { ok: false }; },
     aiCustomer: async on => { const c = await ready(); return c.remote ? c.remote.call('aiCustomer', !!on) : { ok: false }; },
     aiTest: async text => { const c = await ready(); return c.remote ? c.remote.aiTest(text) : { ok: false, message: 'Нужен Сервер Пульта.' }; },
+    aiDraft: async (pid, text, customer) => { const c = await ready(); return c.remote ? c.remote.aiDraft(pid, text, customer) : { ok: false, message: 'ИИ работает через Сервер Пульта.' }; },
+    aiBrief: async facts => { const c = await ready(); return c.remote ? c.remote.aiBrief(facts) : { ok: false, noServer: true }; },
 
     getWindowState: async () => { await startLook(); return windowState(); },
     onWindowState: cb => { winListeners.push(cb); return () => winListeners.splice(winListeners.indexOf(cb), 1); },
