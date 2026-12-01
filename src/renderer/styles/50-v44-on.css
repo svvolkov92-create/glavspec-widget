@@ -256,3 +256,8 @@ body.alt-hints [data-alt-key]::after { content: attr(data-alt-key); position: ab
 .fv-body:has(.fv-img.zoom) { place-items: start }
 .fv-pdf { width: 100%; height: 100%; border: 0; background: #fff }
 .fv-wait { padding: 24px; text-align: center }
+/* 4.29: «Настройки → ИИ» */
+#ai-box { display: grid; gap: 10px }
+.ai-st { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.ai-node { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px }
+.ai-node .row-in input:first-child { flex: 2 }

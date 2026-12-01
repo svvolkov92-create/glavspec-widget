@@ -182,6 +182,79 @@
     return rules;
   }
 
+  /* ---------- 4.29: the AI node — this computer serves the team's neural network (server/ai-hub.js) ---------- */
+  // The model runs here (Ollama, LM Studio, llama.cpp — the OpenAI-like /v1/chat/completions); the server cannot reach
+  // this computer, so the node asks the server for questions (a long wait) and sends the answers back. HTTP through
+  // Rust (no browser CORS), the node key kept encrypted (DPAPI).
+  function aiNodeOf({ settings, serverUrl, remote }) {
+    const st = { on: false, state: 'off', error: '', served: 0, last: '' };
+    let gen = 0;
+    const http = (method, url, headers, body, timeoutMs) => invoke('http_request', { method, url, headers, body: body == null ? null : JSON.stringify(body), timeoutMs });
+    const conf = () => ({ url: String(settings.get('aiModelUrl') || 'http://127.0.0.1:11434/v1').replace(/\/+$/, ''), model: String(settings.get('aiModel') || 'qwen3:8b') });
+    const set = patch => { Object.assign(st, patch); }; // the settings read it when shown — no redraw of the whole window
+    async function model(messages, options = {}) {
+      const c = conf();
+      const r = await http('POST', `${c.url}/chat/completions`, { 'Content-Type': 'application/json' },
+        { model: c.model, messages, stream: false, temperature: options.temperature ?? 0.3, max_tokens: options.maxTokens || 700 }, 180_000);
+      if (r.status !== 200) throw new Error(`нейросеть ответила ${r.status}: ${String(r.body).slice(0, 160)}`);
+      const text = JSON.parse(r.body)?.choices?.[0]?.message?.content;
+      if (typeof text !== 'string') throw new Error('нейросеть вернула пустой ответ');
+      return text;
+    }
+    async function loop(my) {
+      const key = await unprotect(settings.get('aiNodeKey'));
+      const head = () => ({ Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', 'X-AI-Model': encodeURIComponent(conf().model), 'X-AI-Node': encodeURIComponent('Пульт ' + APP_VERSION) }); // headers are ASCII
+      let pause = 0, first = true;
+      while (my === gen) {
+        if (pause) { await new Promise(r => setTimeout(r, pause)); if (my !== gen) return; }
+        try {
+          const r = await http('GET', `${serverUrl}/api/ai/next${first ? '?wait=0' : ''}`, head(), null, 40_000); // the first one at once: «на связи»
+          first = false;
+          if (r.status === 401) { set({ state: 'error', error: 'Сервер не принял ключ узла — включите узел заново.' }); pause = 60_000; continue; }
+          if (r.status !== 200) throw new Error(`сервер ответил ${r.status}`);
+          const job = JSON.parse(r.body)?.job;
+          if (st.state !== 'ready') set({ state: 'ready', error: '' });
+          pause = 0;
+          if (!job) continue;
+          set({ state: 'busy' });
+          let answer;
+          try { answer = { id: job.id, text: await model(job.messages, job.options) }; st.served++; }
+          catch (e) { answer = { id: job.id, error: String(e?.message || e) }; set({ error: `Нейросеть: ${answer.error}` }); }
+          await http('POST', `${serverUrl}/api/ai/result`, head(), answer, 20_000).catch(() => {});
+          set({ state: 'ready', last: new Date().toISOString() });
+        } catch (e) {
+          set({ state: 'error', error: `Нет связи с сервером: ${String(e?.message || e).slice(0, 160)}` });
+          pause = Math.min(60_000, (pause || 2_000) * 2);
+        }
+      }
+    }
+    const start = () => { if (!settings.get('aiNodeKey')) return; gen++; st.on = true; set({ state: 'starting', error: '' }); loop(gen); };
+    const stopLoop = () => { gen++; st.on = false; set({ state: 'off' }); };
+    if (settings.get('aiNodeKey')) setTimeout(start, 3000);
+    return {
+      status: () => ({ ...st, ...conf() }),
+      // Turn on: the server gives a new key (the GIP's right), the model is checked first.
+      async enable({ url, model: name } = {}) {
+        settings.set({ aiModelUrl: String(url || '').trim() || 'http://127.0.0.1:11434/v1', aiModel: String(name || '').trim() || 'qwen3:8b' });
+        try { await model([{ role: 'user', content: 'Ответь одним словом: да /no_think' }], { maxTokens: 30 }); }
+        catch (e) { return { ok: false, message: `Нейросеть на этом компьютере не отвечает (${conf().url}, модель ${conf().model}): ${e.message}` }; }
+        const r = await remote.call('aiNodeOn');
+        if (!r?.ok) return r;
+        settings.set({ aiNodeKey: await protect(r.key) });
+        start();
+        return { ok: true };
+      },
+      async disable() {
+        const r = await remote.call('aiNodeOff');
+        settings.set({ aiNodeKey: '' });
+        stopLoop();
+        return r?.ok ? { ok: true } : r;
+      },
+      // Stop serving on this computer only (the key on the server stays: another computer may hold it).
+      leave() { settings.set({ aiNodeKey: '' }); stopLoop(); return { ok: true }; },
+    };
+  }
+
   /* ---------- «Сервер Пульта»: the shared base (src/core/remote-client.js) ---------- */
   const unprotect = async stored => {
     const s = String(stored || '');
@@ -352,14 +425,15 @@
       model: () => null, canUse: u => !!u && !window.Access.isSpecialist(u),
     };
     remote.start();
+    const ai = aiNodeOf({ settings, serverUrl: srv.url, remote });
     const ctx = {
-      core, chats, files, cabinet, store, settings, remote, flush: async () => ({ ok: true }),
+      core, chats, files, cabinet, store, settings, remote, ai, flush: async () => ({ ok: true }),
       get warning() { return authLost ? `Сервер Пульта: ${authLost}` : null; },
       status: () => ({ ...remote.status(), login: srv.login, authLost, app: APP_VERSION }),
     };
     return ctx;
   }
-  const APP_VERSION = '4.28.0';
+  const APP_VERSION = '4.29.0';
   // Sign in / join / move the base (no ctx yet, or switching from the local file).
   const server = {
     async signIn({ url, login, password, code }) {

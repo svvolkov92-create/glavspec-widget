@@ -414,6 +414,18 @@
       return c.remote.party(inns);
     },
     openDadata: () => invoke('open_url', { url: 'https://dadata.ru/api/' }),
+    // 4.29: the team's neural network on the Сервер Пульта; this computer may be its «AI node».
+    aiInfo: async () => {
+      const c = await ready();
+      if (!c.remote) return { ok: false, noServer: true, message: 'ИИ работает через Сервер Пульта — подключите Пульт к нему.' };
+      const s = await c.remote.call('aiStatus');
+      return { ...s, here: c.ai.status(), canNode: true };
+    },
+    aiNodeEnable: async o => { const c = await ready(); return c.ai ? c.ai.enable(o) : { ok: false, message: 'Нужен Сервер Пульта.' }; },
+    aiNodeDisable: async () => { const c = await ready(); return c.ai ? c.ai.disable() : { ok: false }; },
+    aiNodeLeave: async () => { const c = await ready(); return c.ai ? c.ai.leave() : { ok: false }; },
+    aiCustomer: async on => { const c = await ready(); return c.remote ? c.remote.call('aiCustomer', !!on) : { ok: false }; },
+    aiTest: async text => { const c = await ready(); return c.remote ? c.remote.aiTest(text) : { ok: false, message: 'Нужен Сервер Пульта.' }; },
 
     getWindowState: async () => { await startLook(); return windowState(); },
     onWindowState: cb => { winListeners.push(cb); return () => winListeners.splice(winListeners.indexOf(cb), 1); },

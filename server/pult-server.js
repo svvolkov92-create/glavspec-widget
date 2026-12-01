@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -231,6 +231,9 @@ function createServer(cfgIn = {}) {
     },
   });
 
+  // 4.29: the team's own neural network (a local model on an office computer), reached through an «AI node».
+  const ai = require('./ai-hub.js')({ dataDir: cfg.dataDir });
+
   // 65: the Пульт installer the GIP put on the server (version, size, SHA-256 — the Пульт checks the file by it).
   const updDir = path.join(cfg.dataDir, 'updates');
   function pultUpdate() {
@@ -400,6 +403,22 @@ function createServer(cfgIn = {}) {
       saveAcc();
       return RPC.inviteCreate(me, userId);
     },
+    // 4.29: the AI node. Status for everyone; turning on / off and the cabinet's assistant — the GIP.
+    aiStatus: () => ({ ok: true, ...ai.status() }),
+    aiNodeOn: me => {
+      if (!A.isGip(store.data.users[me.userId])) return { ok: false, message: 'ИИ-узел включает ГИП.' };
+      return { ok: true, key: ai.newKey() };
+    },
+    aiNodeOff: me => {
+      if (!A.isGip(store.data.users[me.userId])) return { ok: false, message: 'ИИ-узел отключает ГИП.' };
+      ai.dropKey();
+      return { ok: true };
+    },
+    aiCustomer: (me, on) => {
+      if (!A.isGip(store.data.users[me.userId])) return { ok: false, message: 'Помощника в кабинете включает ГИП.' };
+      ai.setCustomer(on);
+      return { ok: true, ...ai.status() };
+    },
     partyKeySet: async (me, k) => {
       if (!A.isGip(store.data.users[me.userId])) return { ok: false, message: 'Ключ DaData вводит ГИП.' };
       const r = await party.setKey(k);
@@ -450,7 +469,7 @@ function createServer(cfgIn = {}) {
   const projectVisible = (userId, pid) => viewOf(userId).projects.some(p => p.id === pid);
 
   /* ----- the customer cabinet on this base ----- */
-  const cabinet = cfg.cabinetPort ? require('./cabinet-on-base.js')({ cfg, store, core, asUser, inTurnAs, A, L, LIB, attachDir, acc }) : null;
+  const cabinet = cfg.cabinetPort ? require('./cabinet-on-base.js')({ cfg, store, core, asUser, inTurnAs, A, L, LIB, attachDir, acc, ai }) : null;
   RPC.cabinet = cabinet ? (me, fn, ...args) => cabinet.call(me, fn, args) : () => ({ ok: false, allowed: false, message: 'Кабинет заказчика на этом сервере не включён.' });
 
   /* ----- web client ----- */
@@ -483,6 +502,7 @@ function createServer(cfgIn = {}) {
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     try {
       if (p === '/healthz') return json(res, 200, { ok: true, version: VERSION });
+      if (await ai.route(req, res, p, { json, readBody })) return; // 4.29: the AI node (its own key, not a person's session)
       // An old Пульт (no header — the first version of the exchange) is told to update instead of writing.
       if (p.startsWith('/api/') && p !== '/api/hello' && Number(req.headers['x-pult-protocol'] ?? 1) < MIN_CLIENT) {
         return json(res, 426, { ok: false, outdated: true, message: `Пульт устарел для сервера ${VERSION} — обновите Пульт.` });
@@ -566,7 +586,7 @@ function createServer(cfgIn = {}) {
 
       if (p === '/api/view') {
         const data = await asUser(me.userId, () => core.userView());
-        return json(res, 200, { ok: true, rev: store.rev, data, server: { name: cfg.name, version: VERSION, protocol: PROTOCOL, cabinetUrl: cfg.cabinetUrl || '', pult: pultUpdate(), party: !!partyKey } });
+        return json(res, 200, { ok: true, rev: store.rev, data, server: { name: cfg.name, version: VERSION, protocol: PROTOCOL, cabinetUrl: cfg.cabinetUrl || '', pult: pultUpdate(), party: !!partyKey, ai: { online: ai.online(), customer: ai.customerOn() } } });
       }
 
       /* --- 4.9.2: requisites by INN (up to 50 at a time) for those who work with counterparties --- */
@@ -576,6 +596,16 @@ function createServer(cfgIn = {}) {
         const inns = Array.isArray(b.inns) ? b.inns.map(String).filter(x => /^\d{10}$|^\d{12}$/.test(x)) : [];
         if (!inns.length || inns.length > 50) return json(res, 400, { ok: false, message: 'Нужно от 1 до 50 ИНН за раз.' });
         return json(res, 200, { ok: true, results: await party.findMany(inns) });
+      }
+
+      /* --- 4.29: «Проверить ИИ» — one question straight to the model, outside the queue of rules (it waits) --- */
+      if (p === '/api/ai/test' && req.method === 'POST') {
+        if (!A.isGip(store.data.users[me.userId])) return json(res, 403, { ok: false, message: 'Проверяет ГИП.' });
+        const b = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}') || {};
+        try {
+          const a = await ai.ask([{ role: 'user', content: `${String(b.text || 'Ответь одним предложением: ты на связи?').slice(0, 500)} /no_think` }], { timeout: 90_000, maxTokens: 200 });
+          return json(res, 200, { ok: true, text: a.replace(/<think>[\s\S]*?<\/think>/gi, '').trim() });
+        } catch (e) { return json(res, 200, { ok: false, message: e.message }); }
       }
 
       /* --- 65: the new Пульт for Windows, put here by the GIP; every Пульт offers «Обновить» --- */

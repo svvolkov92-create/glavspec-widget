@@ -125,6 +125,10 @@
     // «Сервер Пульта»
     serverInfo: async () => { await readyP; return { mode: 'server', ...remote.status(), login: LS.get('login'), web: true, conflicts: remote.state.conflicts.map((x, i) => ({ i, at: x.at, list: x.list })) }; },
     partyLookup: async inns => { await readyP; return remote.party(inns); },
+    // 4.29: the neural network — status, the cabinet's assistant, a check; the node itself runs only in the Windows Пульт.
+    aiInfo: async () => { await readyP; const s = await remote.call('aiStatus'); return { ...s, canNode: false }; },
+    aiCustomer: async on => { await readyP; return remote.call('aiCustomer', !!on); },
+    aiTest: async text => { await readyP; return remote.aiTest(text); },
     serverCall: async (fn, ...args) => (['accounts', 'inviteCreate', 'accountDisable', 'accountReset', 'passwordChange', 'signOutOthers', 'partyKeySet'].includes(fn) ? C(fn, ...args) : { ok: false, message: 'Неизвестная команда.' }),
     serverResolve: (i, keep) => readyP.then(() => remote.resolve(i, keep)),
     serverDisconnect: async () => { LS.set('token', null); LS.set('cache', null); location.reload(); return { ok: true }; },

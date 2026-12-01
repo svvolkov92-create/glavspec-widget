@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 // Shared code: in the repository it lives in ../src, in the server package in ./lib.
 const LIB = fs.existsSync(path.join(__dirname, 'lib')) ? path.join(__dirname, 'lib') : path.join(__dirname, '..', 'src');
 const { renderPage, renderProjects, meetingIcs } = require(path.join(LIB, 'report', 'customer.js'));
@@ -299,7 +299,30 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
   }
 
   /* ----- customer side ----- */
-  const KINDS = { answer: 'Ответ на запрос', call: 'Просьба перезвонить', urgent: 'Горящий вопрос', question: 'Вопрос', meeting: 'Перенос встречи', reopen: 'Просьба открыть проект снова', chat: 'Сообщение в чате', extend: 'Просьба продлить срок', invite: 'Пригласить коллегу' };
+  // 4.29: the assistant (cfg.ai = { available(), ask(messages) } — the Сервер Пульта gives it; a cabinet on its own has none).
+  const RAG = cfg.ai ? require(path.join(LIB, 'core', 'ai-rag.js')) : null;
+  const aiOf = pid => ((D().aiq ||= {})[pid] ||= []);
+  function aiAsk(s, pid, item) {
+    const m = forCustomer(D().projects[pid], s.customer);
+    // The chat as the customer sees it: the team's replies (in the model) and the messages of the customer's people.
+    const chat = [...(m.chat || []), ...D().inbox.filter(x => x.projectId === pid && (x.kind === 'chat' || x.viaChat)).map(x => ({ ts: x.ts, text: x.text, who: 'customer' }))]
+      .sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
+    const pieces = RAG.search(RAG.chunksFromModel({ ...m, chat }, today()), item.q);
+    const toGip = note => {
+      item.status = 'gip'; item.note = note;
+      addMessage(s, pid, 'question', item.q, null, { to: m.contact?.name || '', viaAi: true, aiNote: note });
+    };
+    cfg.ai.ask(RAG.customerPrompt({ company: cfg.aiCompany || 'проектной мастерской', pieces, question: item.q, today: today() }))
+      .then(text => {
+        const a = RAG.cleanAnswer(text);
+        if (!a) return toGip('ИИ не нашёл ответа в данных проекта — вопрос передан ГИПу');
+        item.a = a; item.status = 'done';
+        addMessage(s, pid, 'ai', `Вопрос: ${item.q}\nОтвет ИИ: ${a}`, null, { aiId: item.id });
+      })
+      .catch(() => toGip('ИИ не смог ответить — вопрос передан ГИПу'))
+      .finally(() => store.save());
+  }
+  const KINDS = { answer: 'Ответ на запрос', call: 'Просьба перезвонить', urgent: 'Горящий вопрос', question: 'Вопрос', meeting: 'Перенос встречи', reopen: 'Просьба открыть проект снова', chat: 'Сообщение в чате', extend: 'Просьба продлить срок', invite: 'Пригласить коллегу', ai: 'Ответ ИИ заказчику' };
   // 4.25: a model without what is closed to this person (the page is built from it, so nothing closed leaks into it).
   function forCustomer(m, c) {
     const hide = hideOf(c.hide);
@@ -375,7 +398,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
           return back('reopen');
         }
         const hidden = hideOf(s.customer.hide);
-        if ((hidden.includes('q') && ['/c/answer', '/c/question', '/c/extend'].includes(p)) || (hidden.includes('chat') && p === '/c/chat')) return back('noaccess');
+        if ((hidden.includes('q') && ['/c/answer', '/c/question', '/c/extend', '/c/ai', '/c/ai-fb'].includes(p)) || (hidden.includes('chat') && p === '/c/chat')) return back('noaccess');
         // 4.25: «Нужно время» — a request to move the deadline of something sent to the customer.
         if (p === '/c/extend') {
           const r = (m.project.requests || []).find(x => x.id === f.request);
@@ -413,6 +436,34 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
           if (f.control === '1') addMessage(s, pid, 'question', text, null, { to: m.contact?.name || '', viaChat: true });
           else addMessage(s, pid, 'chat', text);
           return back(f.control === '1' ? 'control' : 'chat', '#chat');
+        }
+        // 4.29: a question to the assistant; without it (the node is off) — straight to the GIP.
+        if (p === '/c/ai') {
+          if (!cfg.ai) return back('noaccess');
+          if (!text) return back('empty', '#ai');
+          const hourAgo = new Date(Date.now() - 3600e3).toISOString();
+          if (aiOf(pid).filter(x => x.customerId === s.customerId && x.ts > hourAgo).length >= 15) return back('slow', '#ai');
+          const item = { id: token(9), customerId: s.customerId, name: s.customer.name, q: text.slice(0, 1500), a: '', status: 'wait', ts: new Date().toISOString() };
+          aiOf(pid).push(item);
+          if (aiOf(pid).length > 300) aiOf(pid).splice(0, aiOf(pid).length - 300);
+          if (!cfg.ai.available()) {
+            item.status = 'gip'; item.note = 'Помощник сейчас недоступен — вопрос передан ГИПу';
+            addMessage(s, pid, 'question', item.q, null, { to: m.contact?.name || '', viaAi: true, aiNote: item.note });
+            return back('aigip', '#ai');
+          }
+          store.save();
+          aiAsk(s, pid, item);
+          return back('aiwait', '#ai');
+        }
+        if (p === '/c/ai-fb') {
+          const item = aiOf(pid).find(x => x.id === f.id && x.customerId === s.customerId);
+          if (!item || item.status !== 'done' || item.fb) return back('', '#ai');
+          item.fb = f.v === 'ok' ? 'ok' : 'no';
+          if (item.fb === 'no') {
+            item.status = 'gip'; item.note = 'Ответ ИИ не помог — вопрос передан ГИПу';
+            addMessage(s, pid, 'question', `${item.q}\n\n(Ответ ИИ не помог: «${item.a.slice(0, 600)}»)`, null, { to: m.contact?.name || '', viaAi: true });
+          } else store.save();
+          return back(item.fb === 'no' ? 'aigip' : 'aiok', '#ai');
         }
         if (p === '/c/call') { addMessage(s, pid, 'call', text || 'Перезвоните, пожалуйста'); return back('call'); }
         if (p === '/c/urgent') { if (!text) return back('empty'); addMessage(s, pid, 'urgent', text); return back('urgent', '#q'); }
@@ -475,7 +526,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
       if (mm) {
         const pid = decodeURIComponent(mm[1]), m = D().projects[pid];
         if (!m || !(s.customer.projectIds || []).includes(pid)) return send(res, 404, shell(cfg.title, '<div class="card"><p>Проект не найден.</p><p><a href="/">← Мои проекты</a></p></div>'));
-        const flash = { answer: 'Ответ отправлен главному инженеру проекта.', call: 'Просьба перезвонить отправлена.', urgent: 'Вопрос отправлен — ГИП увидит его сразу.', question: 'Вопрос отправлен.', meeting: 'Просьба перенести встречу отправлена.', empty: 'Напишите текст сообщения.', reopen: 'Запрос отправлен ГИПу — он ответит.', closed: 'Проект завершён: писать по нему нельзя, можно запросить повторное открытие.', extend: 'Просьба продлить срок отправлена ГИПу.', nodate: 'Укажите новую дату — позже сегодняшней.', invite: 'Приглашение отправлено ГИПу: он откроет вход и передаст коллеге логин и пароль.', noname: 'Укажите имя коллеги.', noaccess: 'Этот раздел вам закрыт — его открывает ГИП.', chat: 'Сообщение отправлено.', control: 'Сообщение отправлено и поставлено на контроль — появится в «Вопросах».', slow: 'Слишком много сообщений подряд — подождите минуту.' }[url.searchParams.get('ok')] || '';
+        const flash = { answer: 'Ответ отправлен главному инженеру проекта.', call: 'Просьба перезвонить отправлена.', urgent: 'Вопрос отправлен — ГИП увидит его сразу.', question: 'Вопрос отправлен.', meeting: 'Просьба перенести встречу отправлена.', empty: 'Напишите текст сообщения.', reopen: 'Запрос отправлен ГИПу — он ответит.', closed: 'Проект завершён: писать по нему нельзя, можно запросить повторное открытие.', extend: 'Просьба продлить срок отправлена ГИПу.', nodate: 'Укажите новую дату — позже сегодняшней.', invite: 'Приглашение отправлено ГИПу: он откроет вход и передаст коллеге логин и пароль.', noname: 'Укажите имя коллеги.', noaccess: 'Этот раздел вам закрыт — его открывает ГИП.', chat: 'Сообщение отправлено.', control: 'Сообщение отправлено и поставлено на контроль — появится в «Вопросах».', slow: 'Слишком много сообщений подряд — подождите минуту.', aiwait: 'Вопрос задан — ИИ отвечает.', aigip: 'Вопрос передан ГИПу — он ответит в «Вопросах» или в чате.', aiok: 'Спасибо! Отмечено, что ответ помог.' }[url.searchParams.get('ok')] || '';
         // What this customer sent on this project: shown in «Вопросы» (newest first).
         const messages = D().inbox.filter(x => x.customerId === s.customerId && x.projectId === pid).slice(-40).reverse().map(x => ({ kind: x.kind, text: x.text, to: x.to || '', requestTitle: x.requestTitle || '', decision: x.decision || '', ts: x.ts }));
         // 4.24: the project chat of all the customer's people (the team's replies come in the published model) and the decisions made.
@@ -488,8 +539,10 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         const monthAgo = new Date(Date.now() - 30 * 864e5).toISOString();
         const invites = ofProject.filter(x => x.kind === 'invite' && x.ts > monthAgo && x.invite && !people.some(c => c.name === x.invite.name)).map(x => ({ name: x.invite.name, role: x.invite.role || '', by: x.customerName || '' }));
         const hidden = hideOf(s.customer.hide);
-        const html = renderPage(forCustomer(m, s.customer), { today: today(), logoSvg, fontName, fontUrl: '/font.ttf', cabinet: { csrf: s.csrf, base: '', flash, sent: D().sent[s.customerId]?.[pid] || {}, customerName: s.customer.name, projects: list.length, messages, chat: hidden.includes('chat') ? null : chat, decisions, extend, people, invites, hide: hidden, title: cfg.title === 'Кабинет заказчика' ? 'Мой Тандем' : cfg.title } })
-          .replace('</head>', '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#F26A1F"><link rel="icon" href="/icon.svg"><script src="/sw-register.js" defer></script></head>');
+        const aiItems = cfg.ai && !hidden.includes('q') ? aiOf(pid).filter(x => x.customerId === s.customerId).slice(-8).reverse() : [];
+        const aiThinking = aiItems.some(x => x.status === 'wait');
+        const html = renderPage(forCustomer(m, s.customer), { today: today(), logoSvg, fontName, fontUrl: '/font.ttf', cabinet: { csrf: s.csrf, base: '', flash, sent: D().sent[s.customerId]?.[pid] || {}, customerName: s.customer.name, projects: list.length, messages, chat: hidden.includes('chat') ? null : chat, decisions, extend, people, invites, hide: hidden, ai: cfg.ai && !hidden.includes('q') ? { on: cfg.ai.available(), items: aiItems } : null, title: cfg.title === 'Кабинет заказчика' ? 'Мой Тандем' : cfg.title } })
+          .replace('</head>', `<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#F26A1F"><link rel="icon" href="/icon.svg"><script src="/sw-register.js" defer></script>${aiThinking ? `<meta http-equiv="refresh" content="4;url=/p/${encodeURIComponent(pid)}#ai">` : ''}</head>`);
         return send(res, 200, html);
       }
       return send(res, 404, shell(cfg.title, '<div class="card"><p>Страница не найдена.</p><p><a href="/">← Мои проекты</a></p></div>'));

@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-module.exports = function cabinetOnBase({ cfg, store, core, asUser, inTurnAs, A, L, LIB, acc }) {
+module.exports = function cabinetOnBase({ cfg, store, core, asUser, inTurnAs, A, L, LIB, acc, ai = null }) {
   const { createServer } = require('./cabinet-server.js');
   const { Cabinet, normalizeUrl, isLocalHost, KINDS } = require(path.join(LIB, 'cabinet.js'));
   const { pageModel } = require(path.join(LIB, 'report', 'customer.js'));
@@ -15,7 +15,9 @@ module.exports = function cabinetOnBase({ cfg, store, core, asUser, inTurnAs, A,
   const createFiles = require(path.join(LIB, 'core', 'files.js'));
 
   const cabDir = path.join(cfg.dataDir, 'cabinet');
-  const inner = createServer({ dataDir: cabDir, port: cfg.cabinetPort, host: '127.0.0.1', trustProxy: true, title: cfg.cabinetTitle || 'Мой Тандем', configFile: path.join(cabDir, 'config.json') });
+  const inner = createServer({ dataDir: cabDir, port: cfg.cabinetPort, host: '127.0.0.1', trustProxy: true, title: cfg.cabinetTitle || 'Мой Тандем', configFile: path.join(cabDir, 'config.json'),
+    // 4.29: the assistant in the cabinet, when the AI node is on and the GIP did not switch it off.
+    ai: ai ? { available: () => ai.customerOn(), ask: (messages, o) => ai.ask(messages, o) } : null, aiCompany: cfg.aiCompany || '' });
   inner.server.listen(cfg.cabinetPort, '127.0.0.1');
   const innerUrl = `http://127.0.0.1:${cfg.cabinetPort}`;
   const client = new Cabinet(path.join(cfg.dataDir, 'cabinet-client'), { url: () => innerUrl, key: () => inner.teamKey() });

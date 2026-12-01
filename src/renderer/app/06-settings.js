@@ -68,6 +68,7 @@ function renderSettings() {
         : '<button class="btn primary sm" type="button" data-act="cab-local-start">Запустить на этом компьютере</button><button class="btn ghostbtn sm" type="button" data-act="cab-settings">Подключить к отдельному серверу…</button>'}
       ${cab.configured ? '<div class="cab-row"><button class="btn ghostbtn sm" type="button" data-act="cab-legal">Согласие и политика…</button><span class="hint">галки «согласие на обработку данных» и «политика» при входе заказчика</span></div>' : ''}</section>` : ''}
     ${rolesSectionHtml()}
+    ${aiSectionHtml()}
     ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}
     ${tipsClosed.size ? `<section class="set-sec" data-sec-id="tips" data-sec-label="Подсказки"><h3>Подсказки</h3><p class="hint">Скрыто подсказок: ${tipsClosed.size}.</p><button class="btn ghostbtn sm" type="button" data-act="tips-reset">Показать снова</button></section>` : ''}`;
   body.insertAdjacentHTML('beforeend', `<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}</section>`);
@@ -77,6 +78,7 @@ function renderSettings() {
   const navEl = $('#set-nav');
   if (navEl) navEl.innerHTML = secs.map(x => `<button class="set-cat${x.dataset.secId === setCat ? ' on' : ''}" type="button" data-act="set-cat" data-v="${x.dataset.secId}" aria-current="${x.dataset.secId === setCat}">${esc(x.dataset.secLabel)}</button>`).join('');
   body.scrollTop = top;
+  fillAiBox(); // 4.29: its state comes from the server
 }
 // «⚙ Столбцы» opens right next to the table; headers can also be dragged to a new place.
 let colsOpen = false;

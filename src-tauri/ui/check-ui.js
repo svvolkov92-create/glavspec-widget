@@ -851,6 +851,30 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         check('4.9.2: the liquidated ИП is marked in the base and in the list', o2.regStatus === 'ликвидирована' && await js(() => /ликвидирована/.test(document.querySelector('.org-t')?.textContent || '')), JSON.stringify(o2));
       } finally { globalThis.fetch = realFetch; }
     }
+    // 4.29: «Настройки → ИИ»: this computer becomes the AI node (a stand-in model on this machine), «Проверить».
+    {
+      const model = http.createServer((q, res) => { let b = ''; q.on('data', c => { b += c; }); q.on('end', () => {
+        const m = JSON.parse(b || '{}'); res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ choices: [{ message: { content: `<think>…</think>Да, на связи (${m.model}).` } }] })); }); });
+      await new Promise(r => model.listen(8792, '127.0.0.1', r));
+      try {
+        await js(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'ai'; document.body.append(b); b.click(); b.remove(); }); await wait(900);
+        check('4.29: «ИИ» in the settings — not on the line yet', await js(() => /не на связи/.test(document.querySelector('#ai-box')?.textContent || '') && !!document.querySelector('[data-act="ai-node-on"]')), await js(() => document.querySelector('#ai-box')?.textContent?.slice(0, 160)));
+        await js(() => { document.querySelector('#ai-url').value = 'http://127.0.0.1:1/v1'; document.querySelector('[data-act="ai-node-on"]').click(); }); await wait(1500);
+        check('4.29: a model that does not answer — not turned on', !disk.settings.aiNodeKey);
+        await js(() => { document.querySelector('#ai-url').value = 'http://127.0.0.1:8792/v1'; document.querySelector('#ai-model').value = 'qwen3:8b'; document.querySelector('[data-act="ai-node-on"]').click(); }); await wait(3000);
+        check('4.29: this computer serves the AI (the key kept protected)', String(disk.settings.aiNodeKey || '').startsWith('dpapi:') && disk.settings.aiModel === 'qwen3:8b', JSON.stringify(disk.settings.aiModelUrl));
+        await js(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'ai'; document.body.append(b); b.click(); b.remove(); }); await wait(1200);
+        const box = await js(() => (document.querySelector('#ai-box')?.textContent || '').replace(/\s+/g, ' '));
+        check('4.29: on the line, the node ready', /на связи/.test(box) && /ждёт вопросов|отвечает/.test(box), box.slice(0, 200));
+        await js(() => { document.querySelector('#ai-q').value = 'Ты на связи?'; document.querySelector('[data-act="ai-test"]').click(); }); await wait(2500);
+        check('4.29: «Проверить» goes server → node → model and back', await js(() => /Ответ: Да, на связи \(qwen3:8b\)\./.test(document.querySelector('#ai-a')?.textContent || '')), await js(() => document.querySelector('#ai-a')?.textContent));
+        await p.screenshot({ path: require('os').tmpdir() + '/tauri-ui-ai.png' }).catch(() => {});
+        await js(() => document.querySelector('[data-act="ai-node-off"]').click()); await wait(1200);
+        check('4.29: «Отключить ИИ-узел совсем»', !disk.settings.aiNodeKey && await js(() => /не включён/.test(document.querySelector('#ai-box')?.textContent || '')));
+        await js(() => document.querySelector('.settings-modal [data-m="close"]')?.click()); await wait(200);
+      } finally { model.close(); }
+    }
     // The user picker: no switching on the server.
     await js(() => document.querySelector('#btn-user').click()); await wait(200);
     check('server: no switching between people', await js(() => !document.querySelector('#user-menu [data-act="switch-user"]') && !!document.querySelector('#user-menu [data-act="server"]')));
@@ -859,8 +883,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await js(() => window.api.serverDisconnect()); await wait(1800);
     check('server: disconnect → the local file again', !disk.settings.server && await js(() => !document.querySelector('#srv-chip') || document.querySelector('#srv-chip').hidden));
     await down();
-    // While the server was switched off on purpose, the browser logs the refused connections.
-    for (let i = errs.length - 1; i >= 0; i--) if (/ERR_CONNECTION_REFUSED/.test(errs[i])) errs.splice(i, 1);
+    // While the server was switched off on purpose, the browser logs the refused (or cut, for a waiting request) connections.
+    for (let i = errs.length - 1; i >= 0; i--) if (/ERR_CONNECTION_(REFUSED|RESET)/.test(errs[i])) errs.splice(i, 1);
   }
   check('no page errors', errs.length === 0, errs.join(' | '));
   console.log(log.join('\n')); process.exitCode = log.some(l => l.startsWith('FAIL')) ? 1 : 0;

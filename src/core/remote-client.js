@@ -263,8 +263,14 @@ function createRemote(deps) {
     catch (e) { return { ok: false, message: e.auth ? e.message : `Сервер Пульта: ${e.message}` }; }
   }
 
+  /* ---------- 4.29: «Проверить ИИ» — the server asks the model through the AI node ---------- */
+  async function aiTest(text) {
+    try { return await request('POST', '/api/ai/test', { text }, { timeout: 100000 }); }
+    catch (e) { return { ok: false, message: e.auth ? e.message : `Сервер Пульта: ${e.message}` }; }
+  }
+
   return {
-    state, call, resolve, refresh, upload, download, uploadUpdate, downloadUpdate, party,
+    state, call, resolve, refresh, upload, download, uploadUpdate, downloadUpdate, party, aiTest,
     view: () => state.view,
     status: () => ({ online: state.online, pending: state.queue.length, conflicts: state.conflicts.length, failed: state.failed.splice(0), lastError: state.lastError, server: state.server, url: base, authLost: state.authLost, outdated: state.outdated }),
     start() { stopped = false; loop(); },

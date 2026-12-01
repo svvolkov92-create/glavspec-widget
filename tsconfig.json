@@ -19,6 +19,7 @@
     "src/core/store-core.js",
     "src/core/cabinet-rules.js",
     "src/core/handlers.js",
+    "src/core/ai-rag.js",
     "types/pult.d.ts"
   ]
 }

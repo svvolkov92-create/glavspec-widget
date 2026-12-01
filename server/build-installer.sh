@@ -7,7 +7,7 @@ OUT=dist/PultServer
 STAGE=$(mktemp -d)
 P="$STAGE/pult-server"
 mkdir -p "$P/lib" "$OUT"
-cp server/pult-server.js server/cabinet-server.js server/cabinet-on-base.js "$P/"
+cp server/pult-server.js server/cabinet-server.js server/cabinet-on-base.js server/ai-hub.js "$P/"
 cp -r server/web "$P/web"
 # The shared code the server runs (rules, interface for the web version, customer page, cabinet client).
 for d in core renderer report; do cp -r "src/$d" "$P/lib/$d"; done

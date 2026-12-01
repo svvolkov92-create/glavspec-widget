@@ -309,9 +309,18 @@ function renderPage(m, { today, logoSvg = '', fontBase64 = '', fontName = 'Golos
       <div class="burnbox">${ic('fire')}<div class="grow"><b>Нужно срочно?</b><p class="mu">Горящий вопрос — ГИП увидит его сразу</p></div>${pop('Горящий', 'pri sm', form('/c/urgent', '<textarea name="text" required maxlength="2000" placeholder="Опишите вопрос — ГИП увидит его сразу"></textarea>', 'Отправить ГИПу'))}</div>
       <p class="mu small">Ответ придёт от специалиста по телефону или почте.</p></section>`
     : `<section class="card"><div class="lbl">Задать вопрос</div><p class="mu">Вопросы по проекту — главному инженеру проекта.</p>${mailHref() ? `<a class="btn pri" href="${mailHref('вопрос')}">Написать ГИПу</a>` : ''}${contact?.phone ? `<a class="btn" href="tel:${esc(contact.phone)}">${ic('phone')}${esc(contact.phone)}</a>` : ''}</section>`;
+  // 4.29: «Спросить ИИ» — the team's assistant answers at once from the project's data; «Не помогло» passes it to the GIP.
+  const ai = cab && cabinet.ai ? cabinet.ai : null;
+  const aiItem = x => `<div class="aiq"><div class="aiu"><b>Вы:</b> ${esc(x.q)}</div>${x.status === 'wait' ? '<div class="aia mu">ИИ думает… страница обновится сама</div>'
+    : x.status === 'done' ? `<div class="aia">${esc(x.a)}</div>${x.fb === 'ok' ? '<p class="mu small">Отмечено: помогло</p>' : `<div class="aifb">${form('/c/ai-fb', `<input type="hidden" name="id" value="${esc(x.id)}"><input type="hidden" name="v" value="ok">`, 'Помогло', 'inl')}${form('/c/ai-fb', `<input type="hidden" name="id" value="${esc(x.id)}"><input type="hidden" name="v" value="no">`, 'Не помогло — спросить ГИПа', 'inl alt')}</div>`}`
+    : `<div class="aia mu">${x.a ? `${esc(x.a)}<br>` : ''}${esc(x.note || 'Вопрос передан ГИПу')} — ответ придёт в «Вопросы» или в чат.</div>`}</div>`;
+  const aiBox = ai ? `<section class="card sky aibox" id="ai"><div class="lbl ac"><i class="dot ac"></i>Спросить ИИ-помощника</div>
+      <p class="mu small">Отвечает сразу по данным проекта. Если ответа нет или он не помог — вопрос уйдёт ГИПу.</p>
+      ${ai.on ? form('/c/ai', '<textarea name="text" required maxlength="1500" placeholder="Например: когда проект уйдёт в экспертизу?"></textarea>', 'Спросить ИИ') : '<p class="mu">Помощник сейчас недоступен — задайте вопрос ГИПу.</p>'}
+      ${(ai.items || []).map(aiItem).join('')}</section>` : '';
   const qPage = `<section class="pg" id="q"><span id="q-wait" class="anchor"></span><span id="q-tandem" class="anchor"></span><span id="q-answered" class="anchor"></span>
     ${H('Вопросы', 'и ответы', 'У каждого вопроса есть ответственный и срок', `<div class="seg qf"><a href="#q" class="all">Все · ${qItems.length}</a><a href="#q-wait" class="f-wait">Ждут вас · ${nQ('wait')}</a>${cab ? `<a href="#q-tandem" class="f-tandem">Ждут «Тандем» · ${nQ('tandem')}</a><a href="#q-answered" class="f-answered">Отвеченные · ${nQ('answered')}</a>` : ''}</div>`)}
-    <div class="g2 wide"><div class="stack ql">${qItems.map(x => x.html).join('') || '<section class="card"><p class="mu">Открытых вопросов нет.</p></section>'}</div>${askBox}</div></section>`;
+    <div class="g2 wide"><div class="stack ql">${qItems.map(x => x.html).join('') || '<section class="card"><p class="mu">Открытых вопросов нет.</p></section>'}</div>${aiBox ? `<div class="stack">${aiBox}${askBox}</div>` : askBox}</div></section>`;
 
   /* ---------- 4.24: Чат проекта (cabinet only) ---------- */
   // Newest first in the markup, shown bottom-up (column-reverse): the page opens at the latest message without scripts.
@@ -501,6 +510,7 @@ textarea,input[name=text]{width:100%;border:1px solid var(--ln);background:var(-
 .ms.done i{background:var(--slate)}.ms:not(.done) i{background:var(--s);border:1.5px solid var(--slate)}.ms.up i{background:var(--ac);border-color:var(--ac);box-shadow:0 0 0 3px var(--acl)}.ms.up,.ms.up b{color:var(--act)}.ms.alt{top:46px}.ms.end{transform:translateX(calc(-100% + 6px));text-align:right}.ms.end i{margin-left:auto}
 .plist{display:none}
 /* home cards */
+.aibox textarea{min-height:70px}.aiq{border-top:1px solid var(--ln);padding-top:10px;display:grid;gap:6px}.aiu{font-size:14px}.aia{white-space:pre-wrap;font-size:14px;background:var(--s);border:1px solid var(--ln);padding:10px}.aifb{display:flex;flex-wrap:wrap;gap:8px}.fm.inl{display:inline-flex;margin:0}.fm.inl .btn{min-height:34px;padding:4px 12px}.fm.inl.alt .btn{background:transparent;color:inherit}
 .files{list-style:none;margin:0;padding:0;display:grid;gap:4px}.files li{font-size:14px}.files a{color:var(--act);font-weight:600}.files .fth{display:block;margin-bottom:4px}.files .fth img{display:block;max-width:160px;max-height:120px;border:1px solid var(--line,#DFE4EA);border-radius:3px;object-fit:cover}.approve{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}.approve .fm{margin:0}.need{background:var(--acs);border-color:var(--acl)}.req{display:flex;flex-direction:column;gap:10px;align-items:flex-start}.req h3{font-size:19px}.req .btn{align-self:flex-start}.req.more{border-top:1px solid var(--acl);padding-top:12px}.req.more .row{width:100%;align-items:center}
 .proto{color:var(--act);font-weight:600;text-decoration:underline;text-underline-offset:3px}.li{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--ln2);font-size:13.5px}.li b{white-space:nowrap}.li span{display:flex;gap:10px;align-items:baseline}.li .dot{transform:translateY(-1px)}
 .doc{padding:4px 0 10px;border-bottom:1px solid var(--ln2)}.doc:last-child{border:0}.doc .mu{font-size:12px}

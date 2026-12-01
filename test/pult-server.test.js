@@ -315,3 +315,99 @@ test('4.26: the server enforces the table «роли × права» (a «Зам
     assert.equal((await s.rpc(zam, 'accounts')).ok, true, 'opened by the table');
   } finally { await s.stop(); }
 });
+
+test('4.29: the AI node — the customer asks the assistant, unknown and «не помогло» go to the GIP', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pult-ai-'));
+  const cabPort = 20000 + Math.floor(Math.random() * 20000);
+  const app = createServer({ dataDir: dir, host: '127.0.0.1', configFile: path.join(dir, 'none.json'), cabinetPort: cabPort, cabinetUrl: 'https://kabinet.example.ru' });
+  await new Promise(r => app.server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${app.server.address().port}`, cab = `http://127.0.0.1:${cabPort}`;
+  const post = async (p, body, tok, extra = {}) => (await fetch(base + p, { method: 'POST', headers: { 'X-Pult-Protocol': '3', 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}), ...extra }, body: JSON.stringify(body) })).json();
+  const rpc = (tok, fn, ...args) => post('/api/rpc', { fn, args }, tok);
+  let cookie = '';
+  const web = async (method, p, form) => {
+    const r = await fetch(cab + p, { method, redirect: 'manual', headers: { ...(cookie ? { Cookie: cookie } : {}), ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) }, body: form ? new URLSearchParams(form).toString() : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    return { status: r.status, location: r.headers.get('location'), text: await r.text() };
+  };
+  // A stand-in for the office computer: takes questions, answers from what it was given.
+  let nodeOn = true;
+  const seen = [];
+  async function node(key) {
+    while (nodeOn) {
+      const r = await fetch(base + '/api/ai/next', { headers: { Authorization: 'Bearer ' + key, 'X-AI-Model': 'qwen3:8b' } }).then(x => x.json()).catch(() => null);
+      const job = r?.job;
+      if (!job) continue;
+      const user = job.messages.at(-1).content;
+      seen.push(job.messages);
+      const text = /экспертиз/i.test(user) && /Экспертиза: 15\.03\.2027/.test(user) ? '<think>ищу</think>Проект уйдёт в экспертизу по плану 15.03.2027.'
+        : /погода/i.test(user) ? 'НЕТ ОТВЕТА' : 'да';
+      await fetch(base + '/api/ai/result', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: job.id, text }) });
+    }
+  }
+  const waitFor = async (fn, ms = 3000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await new Promise(r => setTimeout(r, 50)); } return false; };
+  try {
+    await new Promise(r => setTimeout(r, 200));
+    const gip = (await post('/api/setup', { code: app.acc.setupCode, login: 'volkov', password: 'secret123', userId: 'u-gip', data: DATA })).token;
+    const inv = await rpc(gip, 'inviteCreate', 'u-chief');
+    const chief = (await post('/api/join', { code: inv.code, login: 'orlov', password: 'orlov-pass-1' })).token;
+    await rpc(gip, 'write', [{ type: 'update', col: 'projects', id: 'p1', data: { status: 'p', phases: [{ key: 'p', start: '2026-10-01', finish: '2027-03-01', done: '' }, { key: 'expertise', start: '2027-03-15', finish: '2027-05-15', done: '' }] } }], {});
+    await rpc(gip, 'cabinet', 'publish', 'p1');
+    const made = await rpc(gip, 'cabinet', 'customerCreate', { name: 'Петров П.', login: 'petrov', projectIds: ['p1'] });
+
+    // Nothing on: the node key is the GIP's to give; a wrong key is refused.
+    assert.equal((await rpc(chief, 'aiNodeOn')).ok, false);
+    assert.equal((await fetch(base + '/api/ai/next', { headers: { Authorization: 'Bearer nope' } })).status, 401);
+    assert.equal((await rpc(gip, 'aiStatus')).online, false);
+
+    // The node is off: the question goes straight to the GIP.
+    await web('POST', '/login', { login: 'petrov', password: made.password });
+    let page = await web('GET', '/p/p1');
+    assert.match(page.text, /Спросить ИИ-помощника/);
+    assert.match(page.text, /Помощник сейчас недоступен/);
+    const csrf = page.text.match(/name="csrf" value="([^"]+)"/)[1];
+    assert.equal((await web('POST', '/c/ai', { csrf, project: 'p1', text: 'Когда экспертиза?' })).location, '/p/p1?ok=aigip#ai');
+    let inbox = app.cabinet.inner.store.data.inbox;
+    assert.equal(inbox.at(-1).kind, 'question');
+    assert.equal(inbox.at(-1).viaAi, true);
+
+    // The GIP turns this computer into the node: the model answers from the project's data.
+    const on = await rpc(gip, 'aiNodeOn');
+    assert.ok(on.ok && on.key, JSON.stringify(on));
+    node(on.key);
+    assert.ok(await waitFor(async () => (await rpc(gip, 'aiStatus')).online), 'the node is online');
+    assert.equal((await post('/api/ai/test', { text: 'Ты на связи?' }, gip)).text, 'да');
+    assert.equal((await post('/api/ai/test', { text: 'x' }, chief)).ok, false, 'only the GIP checks');
+
+    assert.equal((await web('POST', '/c/ai', { csrf, project: 'p1', text: 'Когда проект уйдёт в экспертизу?' })).location, '/p/p1?ok=aiwait#ai');
+    assert.ok(await waitFor(() => app.cabinet.inner.store.data.aiq.p1.at(-1).status === 'done'), JSON.stringify(app.cabinet.inner.store.data.aiq));
+    page = await web('GET', '/p/p1');
+    assert.match(page.text, /Проект уйдёт в экспертизу по плану 15\.03\.2027\./);
+    assert.doesNotMatch(page.text, /ищу/, 'the reasoning block is cut off');
+    assert.doesNotMatch(page.text, /http-equiv="refresh"/, 'answered: no more refreshing');
+    // What the model got: the stages of the project, and never the money closed from the customer's page.
+    const sent = JSON.stringify(seen.find(m => /экспертиз/i.test(m.at(-1).content)));
+    assert.match(sent, /Экспертиза: 15\.03\.2027/);
+    assert.doesNotMatch(sent, /500 ?000|500000/, 'no card budgets in the request');
+    inbox = app.cabinet.inner.store.data.inbox;
+    assert.equal(inbox.at(-1).kind, 'ai', 'the GIP sees every answer of the assistant');
+
+    // «Не помогло» → a question to the GIP with the assistant's answer.
+    const id = app.cabinet.inner.store.data.aiq.p1.at(-1).id;
+    assert.equal((await web('POST', '/c/ai-fb', { csrf, project: 'p1', id, v: 'no' })).location, '/p/p1?ok=aigip#ai');
+    assert.equal(app.cabinet.inner.store.data.inbox.at(-1).kind, 'question');
+    assert.match(app.cabinet.inner.store.data.inbox.at(-1).text, /Ответ ИИ не помог/);
+
+    // The model does not know → straight to the GIP.
+    await web('POST', '/c/ai', { csrf, project: 'p1', text: 'Какая завтра погода?' });
+    assert.ok(await waitFor(() => app.cabinet.inner.store.data.aiq.p1.at(-1).status === 'gip'));
+    assert.match(app.cabinet.inner.store.data.inbox.at(-1).aiNote, /не нашёл ответа/);
+
+    // The GIP switches the assistant off in the cabinet; the node stays.
+    await rpc(gip, 'aiCustomer', false);
+    assert.match((await web('GET', '/p/p1')).text, /Помощник сейчас недоступен/);
+    const off = await rpc(gip, 'aiNodeOff');
+    assert.ok(off.ok);
+    assert.equal((await fetch(base + '/api/ai/next', { headers: { Authorization: 'Bearer ' + on.key } })).status, 401, 'the old key is dead');
+  } finally { nodeOn = false; app.close(); app.server.closeAllConnections?.(); await new Promise(r => app.server.close(r)); }
+});
