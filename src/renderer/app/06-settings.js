@@ -25,9 +25,10 @@ function openSettings(sec = '') {
   setViewMenu(false);
   let root = document.querySelector('.settings-modal');
   if (!root) {
+    setQuery = ''; // a fresh window — no search left from last time
     root = document.createElement('div');
     root.className = 'modal-back settings-modal';
-    root.innerHTML = `<div class="modal wide-modal settings" role="dialog" aria-modal="true" aria-labelledby="stitle"><h2 id="stitle">Настройки</h2><div class="set-wrap"><nav class="set-nav" id="set-nav" aria-label="Разделы настроек"></nav><div id="set-body"></div></div>
+    root.innerHTML = `<div class="modal wide-modal settings" role="dialog" aria-modal="true" aria-labelledby="stitle"><h2 id="stitle">Настройки</h2><div class="set-wrap"><div class="set-side"><input id="set-q" type="search" placeholder="Найти настройку…" aria-label="Найти настройку" value="${esc(setQuery)}"><nav class="set-nav" id="set-nav" aria-label="Разделы настроек"></nav></div><div id="set-body"></div></div>
       <div class="modal-f"><button class="btn primary" type="button" data-m="close">Готово</button><button class="btn ghostbtn" type="button" data-act="about">О программе</button><span class="hint">Настройки вида хранятся на этом компьютере.</span></div></div>`;
     document.body.append(root);
     root.addEventListener('click', e => {
@@ -51,6 +52,8 @@ function aboutHtml() {
     ${srv ? row('Сервер Пульта', `${srv.name ? srv.name + ' · ' : ''}версия ${srv.version || '—'}`) : row('Данные', 'на этом компьютере')}
     ${state.remote?.url ? row('Адрес', state.remote.url) : ''}${row('Пользователь', state.me ? `${state.me.name} — ${A.roleLabel(state.me) || ''}` : '')}`;
 }
+let setQuery = '';
+document.addEventListener('input', e => { if (e.target.id === 'set-q') { setQuery = e.target.value; renderSettings(); } });
 function renderSettings() {
   const body = $('#set-body');
   if (!body) return;
@@ -74,9 +77,14 @@ function renderSettings() {
   body.insertAdjacentHTML('beforeend', `<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}</section>`);
   const secs = [...body.querySelectorAll('.set-sec[data-sec-id]')];
   if (!secs.some(x => x.dataset.secId === setCat)) setCat = 'view';
-  secs.forEach(x => { x.hidden = x.dataset.secId !== setCat; });
+  // 4.30: «Найти настройку…» — only the sections with these words; the first of them is opened.
+  const q = setQuery.trim().toLowerCase().replace(/ё/g, 'е');
+  const found = q ? secs.filter(x => (x.dataset.secLabel + ' ' + x.textContent).toLowerCase().replace(/ё/g, 'е').includes(q)) : secs;
+  const cur = found.some(x => x.dataset.secId === setCat) ? setCat : found[0]?.dataset.secId || '';
+  secs.forEach(x => { x.hidden = x.dataset.secId !== cur; });
   const navEl = $('#set-nav');
-  if (navEl) navEl.innerHTML = secs.map(x => `<button class="set-cat${x.dataset.secId === setCat ? ' on' : ''}" type="button" data-act="set-cat" data-v="${x.dataset.secId}" aria-current="${x.dataset.secId === setCat}">${esc(x.dataset.secLabel)}</button>`).join('');
+  if (navEl) navEl.innerHTML = found.map(x => `<button class="set-cat${x.dataset.secId === cur ? ' on' : ''}" type="button" data-act="set-cat" data-v="${x.dataset.secId}" aria-current="${x.dataset.secId === cur}">${esc(x.dataset.secLabel)}</button>`).join('')
+    || '<p class="hint set-none">Ничего не нашлось</p>';
   body.scrollTop = top;
   fillAiBox(); // 4.29: its state comes from the server
 }

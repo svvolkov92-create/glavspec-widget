@@ -249,7 +249,7 @@ function openTask(id, preset = {}, tab = 'main') {
     wide: true,
     nav: navHtml,
     head: isNew ? '' : taskStrip(t),
-    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" data-act="dtab" data-id="${k}" aria-selected="${k === tab}">${l}${badge(k)}</button>`).join('')}</div>
+    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" data-act="dtab" data-id="${k}" aria-selected="${k === tab}">${l}${badge(k)}</button>`).join('')}<span class="spacer"></span><button class="linkbtn fold-subs" type="button" data-act="card-fold-all" title="Свернуть или развернуть все блоки карточки">Свернуть блоки</button></div>
       <div class="dpanel" data-panel="main" ${tab === 'main' ? '' : 'hidden'}>${taskMainPanel(t, isNew)}</div>
       <div class="dpanel" data-panel="time" ${tab === 'time' ? '' : 'hidden'}>${taskTimePanel(t, isNew)}</div>
       ${canMoney() ? `<div class="dpanel" data-panel="money" ${tab === 'money' ? '' : 'hidden'}>${taskMoneyPanel(t, isNew)}</div>` : ''}

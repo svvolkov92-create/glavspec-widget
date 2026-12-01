@@ -283,3 +283,38 @@ onAct({
   'plan-del': ({ el }) => { state.draft.plan.splice(Number(el.dataset.i), 1); renderPlanRows(); renderPlanPreview(); },
   'plan-tpl': ({ el }) => { applyPlanTemplate(el.dataset.tpl); },
 });
+
+/* ---------- 4.30: blocks of the card fold by their title (remembered), «Свернуть блоки» — all at once ---------- */
+const cardFolded = new Set(loadLocal('cardFold', []));
+const subTitle = h => h.textContent.trim().replace(/\s+\d+$/, '');
+let foldQueued = false;
+function applyCardFolds() {
+  foldQueued = false;
+  for (const h of document.querySelectorAll('.drawer .sub > h3')) {
+    const sub = h.parentElement, on = cardFolded.has(subTitle(h));
+    if (!h.hasAttribute('tabindex')) { h.tabIndex = 0; h.setAttribute('role', 'button'); h.classList.add('sub-fold'); }
+    h.setAttribute('aria-expanded', String(!on));
+    sub.classList.toggle('folded', on);
+  }
+  const all = document.querySelectorAll('.drawer .sub > h3');
+  const btn = document.querySelector('.drawer .fold-subs');
+  if (btn) { btn.hidden = !all.length; btn.textContent = [...all].every(h => cardFolded.has(subTitle(h))) ? 'Развернуть блоки' : 'Свернуть блоки'; }
+}
+new MutationObserver(() => { if (!foldQueued) { foldQueued = true; requestAnimationFrame(applyCardFolds); } }).observe(document.body, { childList: true, subtree: true });
+function toggleSub(h) {
+  const k = subTitle(h);
+  if (cardFolded.has(k)) cardFolded.delete(k); else cardFolded.add(k);
+  saveLocal('cardFold', [...cardFolded]);
+  applyCardFolds();
+}
+document.addEventListener('click', e => { const h = e.target.closest?.('.drawer .sub > h3'); if (h) toggleSub(h); });
+document.addEventListener('keydown', e => { const h = e.target.closest?.('.drawer .sub > h3'); if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleSub(h); } });
+onAct({
+  'card-fold-all': () => {
+    const titles = [...document.querySelectorAll('.drawer .sub > h3')].map(subTitle);
+    const fold = !titles.every(k => cardFolded.has(k));
+    for (const k of titles) { if (fold) cardFolded.add(k); else cardFolded.delete(k); }
+    saveLocal('cardFold', [...cardFolded]);
+    applyCardFolds();
+  },
+});

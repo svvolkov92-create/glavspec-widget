@@ -35,6 +35,8 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act, id = el.dataset.id;
+  const denied = actDenied(act); // 4.30: a right the role does not have — said at once, nothing is tried
+  if (denied) { e.preventDefault(); toast(denied, true); return; }
   track(act === 'tab' ? 'tab:' + id : 'act:' + act);
   ACTIONS.get(act)?.({ e, el, id, act });
 });

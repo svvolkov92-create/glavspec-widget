@@ -931,7 +931,7 @@ function sortTh(key, label, cls = '') {
   return `<th class="sortable ${cls} ${on ? 'sorted' : ''}" aria-sort="${aria}"><button type="button" data-act="sort" data-key="${key}" title="Сортировать">${label}<span class="sort-ind" aria-hidden="true">${on ? (s.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
 }
 
-const EDIT_HINT = 'Двойной щелчок — изменить прямо в таблице';
+const EDIT_HINT = '✎ или двойной щелчок — изменить прямо в таблице';
 
 /* ---------- editing a card's dates and fields outside the card form ---------- */
 // Asks why the deadline moves; resolves to {reason, note} or null when cancelled.
@@ -1139,6 +1139,7 @@ onAct({
   'open-task': ({ e, el, id }) => {
     closeCardMenu();
     // On an editable table cell wait a moment: a second click turns this into inline editing.
+    if (el.matches('tr.row') && e.target.closest('.ced')) { clearTimeout(openTimer); startCellEdit(e.target.closest('td[data-edit]')); return; }
     if (el.matches('tr.row') && e.target.closest('td[data-edit]')) {
       clearTimeout(openTimer);
       openTimer = setTimeout(() => openTask(id), 260);
@@ -1147,6 +1148,8 @@ onAct({
     if (state.win.compact) { api.setCompact(false); state.win.compact = false; }
     openTask(id);
   },
+  // 4.30 (53): «⋯» on every card (Kanban, tables) — the same menu as the right click, for those who do not know it.
+  'card-more': ({ e, el, id }) => { e.stopPropagation(); const t = state.tasks.get(id); if (!t) return; const r = el.getBoundingClientRect(); openCardMenu(t, r.left, r.bottom + 2); },
   'col-move': ({ el }) => { moveCol(el.dataset.id, Number(el.dataset.dir)); },
   'cols-reset': () => { setColPrefs({ order: COLS.map(c => c.id), hidden: [] }); },
   'cm-quick': ({ el, act }) => { const t = state.tasks.get(el.dataset.id); if (t) cardMenuAct(act, t, el); },
@@ -1183,9 +1186,10 @@ function openSettings(sec = '') {
   setViewMenu(false);
   let root = document.querySelector('.settings-modal');
   if (!root) {
+    setQuery = ''; // a fresh window — no search left from last time
     root = document.createElement('div');
     root.className = 'modal-back settings-modal';
-    root.innerHTML = `<div class="modal wide-modal settings" role="dialog" aria-modal="true" aria-labelledby="stitle"><h2 id="stitle">Настройки</h2><div class="set-wrap"><nav class="set-nav" id="set-nav" aria-label="Разделы настроек"></nav><div id="set-body"></div></div>
+    root.innerHTML = `<div class="modal wide-modal settings" role="dialog" aria-modal="true" aria-labelledby="stitle"><h2 id="stitle">Настройки</h2><div class="set-wrap"><div class="set-side"><input id="set-q" type="search" placeholder="Найти настройку…" aria-label="Найти настройку" value="${esc(setQuery)}"><nav class="set-nav" id="set-nav" aria-label="Разделы настроек"></nav></div><div id="set-body"></div></div>
       <div class="modal-f"><button class="btn primary" type="button" data-m="close">Готово</button><button class="btn ghostbtn" type="button" data-act="about">О программе</button><span class="hint">Настройки вида хранятся на этом компьютере.</span></div></div>`;
     document.body.append(root);
     root.addEventListener('click', e => {
@@ -1209,6 +1213,8 @@ function aboutHtml() {
     ${srv ? row('Сервер Пульта', `${srv.name ? srv.name + ' · ' : ''}версия ${srv.version || '—'}`) : row('Данные', 'на этом компьютере')}
     ${state.remote?.url ? row('Адрес', state.remote.url) : ''}${row('Пользователь', state.me ? `${state.me.name} — ${A.roleLabel(state.me) || ''}` : '')}`;
 }
+let setQuery = '';
+document.addEventListener('input', e => { if (e.target.id === 'set-q') { setQuery = e.target.value; renderSettings(); } });
 function renderSettings() {
   const body = $('#set-body');
   if (!body) return;
@@ -1232,9 +1238,14 @@ function renderSettings() {
   body.insertAdjacentHTML('beforeend', `<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}</section>`);
   const secs = [...body.querySelectorAll('.set-sec[data-sec-id]')];
   if (!secs.some(x => x.dataset.secId === setCat)) setCat = 'view';
-  secs.forEach(x => { x.hidden = x.dataset.secId !== setCat; });
+  // 4.30: «Найти настройку…» — only the sections with these words; the first of them is opened.
+  const q = setQuery.trim().toLowerCase().replace(/ё/g, 'е');
+  const found = q ? secs.filter(x => (x.dataset.secLabel + ' ' + x.textContent).toLowerCase().replace(/ё/g, 'е').includes(q)) : secs;
+  const cur = found.some(x => x.dataset.secId === setCat) ? setCat : found[0]?.dataset.secId || '';
+  secs.forEach(x => { x.hidden = x.dataset.secId !== cur; });
   const navEl = $('#set-nav');
-  if (navEl) navEl.innerHTML = secs.map(x => `<button class="set-cat${x.dataset.secId === setCat ? ' on' : ''}" type="button" data-act="set-cat" data-v="${x.dataset.secId}" aria-current="${x.dataset.secId === setCat}">${esc(x.dataset.secLabel)}</button>`).join('');
+  if (navEl) navEl.innerHTML = found.map(x => `<button class="set-cat${x.dataset.secId === cur ? ' on' : ''}" type="button" data-act="set-cat" data-v="${x.dataset.secId}" aria-current="${x.dataset.secId === cur}">${esc(x.dataset.secLabel)}</button>`).join('')
+    || '<p class="hint set-none">Ничего не нашлось</p>';
   body.scrollTop = top;
   fillAiBox(); // 4.29: its state comes from the server
 }
@@ -1680,23 +1691,25 @@ function viewOverview() {
     ['milestones', 'Сорваны контрольные точки', a.milestones, '', sideMilestone],
     ...(canMoney() ? [['pay', 'Пора платить', a.pay, '', sidePay], ['noact', 'Принято, но акт не подписан', a.noAct, '', sideNoAct]] : []),
   ];
+  // 4.30: every block of the overview — the panels, «Выполнение», «Аналитика», the customers', «Проекты» — in one order,
+  // dragged by «⠿» and hidden by «✕» right on the page (or with the right click on its title).
   const byKey = new Map(defs.map(d => [d[0], d]));
-  const shown = ovOrder(defs.map(d => d[0])).filter(k => !ovPrefs.hidden.includes(k)).map(k => byKey.get(k)).filter(d => d[2].length || d[3]);
-  const projectsHidden = ovPrefs.hidden.includes('projects');
+  const projectsBlock = () => `<section class="panel${isFolded('o:projects') ? ' folded' : ''}"><div class="panel-h">${foldBtn('o:projects', isFolded('o:projects'))}<h3>Проекты</h3><span class="meta">${projects.length}</span></div>
+    ${isFolded('o:projects') ? '' : `<div class="tablewrap"><table><thead><tr><th>Проект</th><th>Стадия</th><th>${game ? 'Цель: разделы приняты' : 'Разделы приняты'}</th><th>Сорвано</th><th>На проверке</th>${canMoney() ? '<th class="r">Бюджет</th><th class="r">Оплачено</th><th class="r">Остаток</th>' : ''}</tr></thead>
+    <tbody>${projRows || '<tr class="empty-row"><td colspan="8">Проектов пока нет.</td></tr>'}</tbody></table></div>`}</section>`;
+  const WIDE = { progress: () => (A.isGip(state.me) ? progressDashboard(list) : kpiStrip(list)), analytics: () => (isSpec() ? '' : analyticsPanel(list)), cabinet: () => cabinetInbox(), customer: () => customerAlerts(), projects: projectsBlock };
+  const blockHtml = k => {
+    if (WIDE[k]) return WIDE[k]();
+    const d = byKey.get(k);
+    return d && (d[2].length || d[3]) ? panelK(...d) : '';
+  };
+  const blocks = ovOrder(ovAllKeys()).filter(k => !ovPrefs.hidden.includes(k)).map(k => [k, blockHtml(k)]).filter(([, h]) => h);
   // Hidden by default (or by the user) but not empty: say so, so nothing urgent slips by unnoticed.
   const hiddenWithCards = defs.filter(d => ovPrefs.hidden.includes(d[0]) && d[2].length);
+  const tools = k => `<span class="ov-tools"><button class="ov-grip" type="button" data-ov-grip="${k}" title="Перетащите, чтобы переставить блок" aria-label="Переставить блок">⠿</button><button type="button" data-act="ov-hide" data-id="${k}" title="Скрыть блок (вернуть — «⚙ Панели» или строка внизу)" aria-label="Скрыть блок">✕</button></span>`;
   return `<div class="ov-bar">${ovMenu()}</div>
-  ${A.isGip(state.me) && !ovPrefs.hidden.includes('progress') ? '' : kpiStrip(list)}
-  ${A.isGip(state.me) && !ovPrefs.hidden.includes('progress') ? progressDashboard(list) : ''}
-  ${shown.length ? `<div class="two">${shown.map(([key, title, items, emptyText, side, extra]) => panelK(key, title, items, emptyText, side, extra)).join('')}</div>` : ''}
-  ${isSpec() ? '' : analyticsPanel(list)}
-  ${cabinetInbox()}
-  ${customerAlerts()}
-  ${hiddenWithCards.length ? `<div class="ov-hidden hint">Скрытые панели, в которых есть карточки: ${hiddenWithCards.map(([k, t, items]) => `<button class="linkbtn" type="button" data-act="ov-show" data-id="${k}" title="Показать панель в сводке">${esc(t)} (${items.length})</button>`).join(', ')}
-    · <button class="linkbtn" type="button" data-act="ov-show-all">показать все</button></div>` : ''}
-  ${projectsHidden ? '' : `<section class="panel${isFolded('o:projects') ? ' folded' : ''}"><div class="panel-h">${foldBtn('o:projects', isFolded('o:projects'))}<h3>Проекты</h3><span class="meta">${projects.length}</span></div>
-    ${isFolded('o:projects') ? '' : `<div class="tablewrap"><table><thead><tr><th>Проект</th><th>Стадия</th><th>${game ? 'Цель: разделы приняты' : 'Разделы приняты'}</th><th>Сорвано</th><th>На проверке</th>${canMoney() ? '<th class="r">Бюджет</th><th class="r">Оплачено</th><th class="r">Остаток</th>' : ''}</tr></thead>
-    <tbody>${projRows || '<tr class="empty-row"><td colspan="8">Проектов пока нет.</td></tr>'}</tbody></table></div>`}</section>`}`;
+  <div class="ov-grid">${blocks.map(([k, h]) => `<div class="ov-blk${WIDE[k] ? ' wide' : ''}" data-ov-key="${k}">${tools(k)}${h}</div>`).join('')}</div>
+  ${hiddenWithCards.length || ovPrefs.hidden.some(k => WIDE[k]) ? `<div class="ov-hidden hint">${hiddenWithCards.length ? `Скрытые панели, в которых есть карточки: ${hiddenWithCards.map(([k, t, items]) => `<button class="linkbtn" type="button" data-act="ov-show" data-id="${k}" title="Показать панель в сводке">${esc(t)} (${items.length})</button>`).join(', ')} · ` : `Скрыто блоков: ${ovPrefs.hidden.filter(k => ovAllKeys().includes(k)).length} · `}<button class="linkbtn" type="button" data-act="ov-show-all">показать все</button></div>` : ''}`;
 }
 // Customer side of projects: documents running out (within «напомнить за N дн.») and overdue requests to the customer.
 function customerAlerts() {
@@ -1717,7 +1730,7 @@ function customerAlerts() {
 }
 // Overview layout: panel order and hidden panels, per computer. Folding uses the shared «folded» set (o:key).
 const OV_TITLES = { overdue: 'Срок сорван', soon: 'Сдача в ближайшие 14 дней', new: 'Новое для вас', review: 'Ждут вашей проверки', absence: 'Отпуск/больничный на сроке',
-  quiet: 'Тишина по карточкам', progress: 'Выполнение (дашборд)', profile: 'Не по профилю', blocked: 'Под угрозой из-за смежников', milestones: 'Сорваны контрольные точки', pay: 'Пора платить', noact: 'Акт не подписан', projects: 'Проекты (таблица)' };
+  quiet: 'Тишина по карточкам', progress: 'Выполнение (дашборд)', profile: 'Не по профилю', blocked: 'Под угрозой из-за смежников', milestones: 'Сорваны контрольные точки', pay: 'Пора платить', noact: 'Акт не подписан', analytics: 'Аналитика', cabinet: 'От заказчиков', customer: 'Заказчик: сроки документов и запросы', projects: 'Проекты (таблица)' };
 let ovPrefs = { order: [], hidden: [], ...loadLocal('overview', {}) };
 // 2.5: a shorter overview by default — the rest is switched on in «Настройки → Панели сводки».
 const OV_DEFAULT_HIDDEN = ['absence', 'quiet', 'profile', 'blocked', 'milestones', 'pay', 'noact'];
@@ -1732,15 +1745,17 @@ function ovMenu() {
   return `<button class="btn ghostbtn sm" type="button" data-act="settings" data-sec="ov" title="Какие панели показывать и в каком порядке">⚙ Панели</button>`;
 }
 const ovKeys = () => Object.keys(OV_TITLES).filter(k => !['projects', 'progress'].includes(k) && (canMoney() || !['pay', 'noact'].includes(k)));
+// 4.30: all the blocks in one order (the old order of the page: «Выполнение» first, the customers' and «Проекты» last).
+const ovAllKeys = () => ['progress', ...ovKeys().filter(k => !['analytics', 'cabinet', 'customer'].includes(k)), 'analytics', 'cabinet', 'customer', 'projects'].filter((k, i, a) => a.indexOf(k) === i);
 function ovRowsHtml() {
-  const keys = ovOrder(ovKeys());
+  const keys = ovOrder(ovAllKeys());
   const row = (k, i, n) => `<div class="cols-row"><label class="chk"><input type="checkbox" data-act="ov-toggle" data-id="${k}"${ovPrefs.hidden.includes(k) ? '' : ' checked'}> ${OV_TITLES[k] || k}</label><span class="spacer"></span>${
     i >= 0 ? `<button class="btn ghostbtn sm" type="button" data-act="ov-move" data-id="${k}" data-dir="-1"${i ? '' : ' disabled'}>↑</button><button class="btn ghostbtn sm" type="button" data-act="ov-move" data-id="${k}" data-dir="1"${i < n - 1 ? '' : ' disabled'}>↓</button>` : ''}</div>`;
-  return `<p class="hint">Пустые панели прячутся сами. Свернуть панель — стрелка ▾ у её названия.</p>${keys.map((k, i) => row(k, i, keys.length)).join('')}${A.isGip(state.me) ? row('progress', -1, 0) : ''}${row('projects', -1, 0)}
+  return `<p class="hint">Пустые панели прячутся сами. Свернуть панель — стрелка ▾ у её названия.</p>${keys.map((k, i) => row(k, i, keys.length)).join('')}
     <button class="btn ghostbtn sm" type="button" data-act="ov-reset">Как было</button>`;
 }
 function moveOv(id, dir) {
-  const keys = ovOrder(ovKeys()), i = keys.indexOf(id), j = i + dir;
+  const keys = ovOrder(ovAllKeys()), i = keys.indexOf(id), j = i + dir;
   if (i < 0 || j < 0 || j >= keys.length) return;
   [keys[i], keys[j]] = [keys[j], keys[i]];
   setOvPrefs({ order: keys });
@@ -1798,9 +1813,60 @@ onAct({
   'show-more': ({ el }) => { shownLimits.set(el.dataset.key, Number(el.dataset.shown) + Number(el.dataset.step)); renderNow(); },
   'ov-move': ({ el }) => { moveOv(el.dataset.id, Number(el.dataset.dir)); },
   'ov-show': ({ el }) => { setOvPrefs({ hidden: ovPrefs.hidden.filter(k => k !== el.dataset.id) }); },
-  'ov-show-all': () => { setOvPrefs({ hidden: ovPrefs.hidden.filter(k => k === 'projects' && ovPrefs.hidden.includes('projects')) }); },
+  'ov-show-all': () => { setOvPrefs({ hidden: [] }); },
+  'ov-hide': ({ id }) => { setOvPrefs({ hidden: [...new Set([...ovPrefs.hidden, id])] }); toast(`«${OV_TITLES[id] || id}» скрыт — вернуть: «⚙ Панели» или «показать все» внизу сводки`); },
   'ov-reset': () => { setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN] }); },
 });
+
+/* ---------- 4.30: a block of the overview is dragged by «⠿» (with the pointer — smooth, no HTML drag and drop) ---------- */
+let ovDrag = null;
+document.addEventListener('pointerdown', e => {
+  const grip = e.target.closest?.('[data-ov-grip]');
+  if (!grip || e.button !== 0) return;
+  e.preventDefault();
+  const blk = grip.closest('.ov-blk');
+  ovDrag = { key: grip.dataset.ovGrip, blk, x: e.clientX, y: e.clientY, moved: false, target: null, after: false };
+  grip.setPointerCapture?.(e.pointerId);
+});
+document.addEventListener('pointermove', e => {
+  if (!ovDrag) return;
+  if (!ovDrag.moved && Math.hypot(e.clientX - ovDrag.x, e.clientY - ovDrag.y) < 5) return;
+  ovDrag.moved = true;
+  ovDrag.blk.classList.add('ov-dragging');
+  ovDrag.blk.style.transform = `translate(${e.clientX - ovDrag.x}px, ${e.clientY - ovDrag.y}px)`;
+  $$('.ov-blk.ov-before, .ov-blk.ov-after').forEach(b => b.classList.remove('ov-before', 'ov-after'));
+  const over = [...document.querySelectorAll('.ov-blk')].find(b => { if (b === ovDrag.blk) return false; const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+  ovDrag.target = over?.dataset.ovKey || null;
+  if (over) { const r = over.getBoundingClientRect(); ovDrag.after = e.clientY > r.top + r.height / 2; over.classList.add(ovDrag.after ? 'ov-after' : 'ov-before'); }
+});
+function ovDrop() {
+  if (!ovDrag) return;
+  const d = ovDrag; ovDrag = null;
+  d.blk.classList.remove('ov-dragging'); d.blk.style.transform = '';
+  $$('.ov-blk.ov-before, .ov-blk.ov-after').forEach(b => b.classList.remove('ov-before', 'ov-after'));
+  if (!d.moved || !d.target || d.target === d.key) return;
+  const order = ovOrder(ovAllKeys()).filter(k => k !== d.key);
+  order.splice(order.indexOf(d.target) + (d.after ? 1 : 0), 0, d.key);
+  setOvPrefs({ order });
+}
+document.addEventListener('pointerup', ovDrop);
+document.addEventListener('pointercancel', ovDrop);
+// The right click on a block's title: hide it, set the panels up, everything as it was.
+document.addEventListener('contextmenu', e => {
+  const blk = e.target.closest?.('.ov-blk');
+  if (!blk || !e.target.closest('.panel-h, .pg-h, h3') || e.target.closest('input, textarea, select')) return;
+  e.preventDefault();
+  document.getElementById('ov-menu')?.remove();
+  const m = document.createElement('div');
+  m.className = 'menu card-menu'; m.id = 'ov-menu'; m.setAttribute('role', 'menu');
+  const k = blk.dataset.ovKey;
+  m.innerHTML = `<div class="cm-h"><b>${esc(OV_TITLES[k] || k)}</b></div><button role="menuitem" type="button" data-act="ov-hide" data-id="${k}">Скрыть блок</button><button role="menuitem" type="button" data-act="settings" data-sec="ov">Настроить сводку…</button><button role="menuitem" type="button" data-act="ov-reset">Как было</button>`;
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = `${Math.min(e.clientX, innerWidth - r.width - 6)}px`; m.style.top = `${Math.min(e.clientY, innerHeight - r.height - 6)}px`;
+});
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('#ov-menu')) document.getElementById('ov-menu')?.remove(); }, true);
+document.addEventListener('click', e => { if (e.target.closest?.('#ov-menu button')) setTimeout(() => document.getElementById('ov-menu')?.remove(), 0); });
 /* ---------- project page: summary, participants, tasks grouped by the composition ---------- */
 // Every switched-on section of the composition is a task. Missing tasks are made when the project is saved;
 // an existing card of the project with the same mark (or the same title) is linked instead of a duplicate.
@@ -2367,7 +2433,9 @@ function msgTotals() {
 }
 /* Messenger threads. One list for everything that is written to the user: chats (project, personal, group),
    card discussions and messages from customers. Key: a chat id, «t:<task id>» or «c:<project id>». */
-const MSG_SECTIONS = [['all', 'Все'], ['cust', 'От заказчиков'], ['proj', 'Проекты'], ['task', 'Задачи'], ['other', 'Прочие'], ['at', '@']];
+// 4.30: «Ждут ответа» — where the next word is mine: a personal chat whose last message is not mine, an unread
+// @-mention, an unread card discussion, an unread message of a customer (not the assistant's answers).
+const MSG_SECTIONS = [['all', 'Все'], ['wait', 'Ждут ответа'], ['cust', 'От заказчиков'], ['proj', 'Проекты'], ['task', 'Задачи'], ['other', 'Прочие'], ['at', '@']];
 const taskUnreadN = t => { if (!unread(t)) return 0; const me = state.me?.id, seen = t.seen?.[me] || ''; return Math.max(1, (t.comments || []).filter(c => c.userId !== me && c.ts > seen).length); };
 const custMsgs = pid => (cab?.allowed ? cab.messages.filter(m => m.projectId === pid) : []);
 function msgThread(key) {
@@ -2381,12 +2449,13 @@ function msgThreads() {
   for (const c of chatsAll()) {
     const last = (c.messages || []).at(-1);
     out.push({ key: c.id, sec: c.kind === 'project' ? 'proj' : 'other', title: chatTitle(c), icon: chatIcon(c), last: last?.ts || '', unread: msgUnread(c).length, at: msgMentions(c).length,
+      wait: !!last && last.userId !== me && (c.kind === 'direct' || msgMentions(c).length > 0),
       prev: last ? `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(last.text.slice(0, 80))}` : `<span class="hint">${c.kind === 'project' ? 'чат проекта · сообщений нет' : 'сообщений нет'}</span>` });
   }
   for (const t of state.tasks.values()) {
     const last = (t.comments || []).at(-1);
     if (!last) continue;
-    out.push({ key: 't:' + t.id, sec: 'task', title: `${marksText(t) || t.title || 'Карточка'} · ${projectOf(t)?.name || ''}`, icon: '<span class="mc-ic task">✎</span>', last: last.ts, unread: taskUnreadN(t), at: 0,
+    out.push({ key: 't:' + t.id, sec: 'task', title: `${marksText(t) || t.title || 'Карточка'} · ${projectOf(t)?.name || ''}`, icon: '<span class="mc-ic task">✎</span>', last: last.ts, unread: taskUnreadN(t), at: 0, wait: last.userId !== me && taskUnreadN(t) > 0,
       prev: `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(last.text).slice(0, 80))}` });
   }
   if (cab?.allowed) {
@@ -2396,7 +2465,7 @@ function msgThreads() {
       const last = list.reduce((a, b) => (b.ts > a.ts ? b : a));
       const urgent = list.some(m => !m.read && m.kind === 'urgent');
       out.push({ key: 'c:' + pid, sec: 'cust', title: state.projects.get(pid)?.name || last.projectName || 'Проект', icon: `<span class="mc-ic cust${urgent ? ' urgent' : ''}">З</span>`, last: last.ts,
-        unread: list.filter(m => !m.read).length, at: 0, urgent, prev: `${esc(last.customerName || 'Заказчик')}: ${esc(CAB_KINDS[last.kind] || '')}${last.text ? ' — ' + esc(last.text.slice(0, 60)) : ''}` });
+        unread: list.filter(m => !m.read).length, at: 0, urgent, wait: list.some(m => !m.read && m.kind !== 'ai'), prev: `${esc(last.customerName || 'Заказчик')}: ${esc(CAB_KINDS[last.kind] || '')}${last.text ? ' — ' + esc(last.text.slice(0, 60)) : ''}` });
     }
   }
   return out;
@@ -2487,13 +2556,13 @@ function msgListHtml() {
   const all = msgThreads(), pins = msgPins();
   const sections = MSG_SECTIONS.filter(([k]) => k !== 'cust' || all.some(t => t.sec === 'cust'));
   if (!sections.some(([k]) => k === msg.filter)) msg.filter = 'all';
-  const count = k => (k === 'at' ? all.reduce((a, t) => a + t.at, 0) : all.filter(t => k === 'all' || t.sec === k).reduce((a, t) => a + t.unread, 0));
+  const count = k => (k === 'at' ? all.reduce((a, t) => a + t.at, 0) : k === 'wait' ? all.filter(t => t.wait).length : all.filter(t => k === 'all' || t.sec === k).reduce((a, t) => a + t.unread, 0));
   const tabs = `<div class="mc-tabs" role="tablist">${sections.map(([k, l]) => { const n = count(k); return `<button class="mc-tab${msg.filter === k ? ' on' : ''}" type="button" role="tab" aria-selected="${msg.filter === k}" data-act="msg-filter" data-v="${k}">${l}${n ? `<i>${n}</i>` : ''}</button>`; }).join('')}</div>`;
   if (msg.filter === 'at') {
     const hits = chatsAll().flatMap(c => (c.messages || []).filter(m => (m.mentions || []).includes(state.me?.id)).map(m => ({ c, m }))).sort((a, b) => b.m.ts.localeCompare(a.m.ts)).slice(0, 60);
     return tabs + `<div class="mc-list">${hits.map(({ c, m }) => `<button class="mc-item${m.ts > (c.seen?.[state.me.id] || '') ? ' unread' : ''}" type="button" data-act="msg-chat" data-id="${esc(c.id)}">${chatIcon(c)}<span class="mc-body"><span class="mc-top"><b>${esc(chatTitle(c))}</b><span class="hint">${timeOf(localTs(m.ts))}</span></span><span class="mc-prev">${esc(surnameOf(m.user))}: ${msgText(m.text.slice(0, 120), c, true)}</span></span></button>`).join('') || '<p class="hint mc-empty">Вас пока не упоминали.</p>'}</div>`;
   }
-  const list = all.filter(t => msg.filter === 'all' || t.sec === msg.filter)
+  const list = all.filter(t => msg.filter === 'all' || (msg.filter === 'wait' ? t.wait : t.sec === msg.filter))
     .sort((a, b) => (b.urgent && b.unread ? 1 : 0) - (a.urgent && a.unread ? 1 : 0) || b.last.localeCompare(a.last) || a.title.localeCompare(b.title, 'ru'));
   const drag = canDetach() ? ' draggable="true" data-doc="chat"' : '';
   const item = t => `<div class="mc-row"><button class="mc-item${t.unread ? ' unread' : ''}${msg.chatId === t.key ? ' sel' : ''}" type="button" data-act="msg-chat" data-id="${esc(t.key)}"${drag}${drag ? ` data-doc-id="${esc(t.key)}" title="${esc(t.title)} — перетащите за пределы окна, чтобы открыть отдельно"` : ''}>${t.icon}<span class="mc-body"><span class="mc-top"><b>${esc(t.title)}</b><span class="hint">${t.last ? timeOf(localTs(t.last)) : ''}</span></span>
@@ -2501,7 +2570,7 @@ function msgListHtml() {
     <button class="mc-pin${pins.has(t.key) ? ' on' : ''}" type="button" data-act="msg-pin" data-id="${esc(t.key)}" aria-pressed="${pins.has(t.key)}" title="${pins.has(t.key) ? 'Открепить' : 'Закрепить сверху'}">${icon('pin')}</button></div>`;
   const pinned = list.filter(t => pins.has(t.key)), rest = list.filter(t => !pins.has(t.key));
   const withMsg = rest.filter(t => t.last), empty = rest.filter(t => !t.last);
-  const emptyText = { all: 'Сообщений пока нет.', cust: 'От заказчиков сообщений нет.', proj: 'Чатов проектов нет.', task: 'Обсуждений в карточках пока нет. Они появляются, когда в карточке пишут во вкладке «Обсуждение».', other: 'Личных и групповых чатов нет. «+ Новый чат» — создать.' }[msg.filter];
+  const emptyText = { all: 'Сообщений пока нет.', wait: 'Все ответы даны — ждущих вас сообщений нет.', cust: 'От заказчиков сообщений нет.', proj: 'Чатов проектов нет.', task: 'Обсуждений в карточках пока нет. Они появляются, когда в карточке пишут во вкладке «Обсуждение».', other: 'Личных и групповых чатов нет. «+ Новый чат» — создать.' }[msg.filter];
   return tabs + `<div class="mc-list">${pinned.length ? `<div class="mc-sep">Закреплённые</div>${pinned.map(item).join('')}${withMsg.length || empty.length ? '<div class="mc-sep">Остальные</div>' : ''}` : ''}${withMsg.map(item).join('')}${empty.length ? `<div class="mc-sep">Без сообщений</div>${empty.map(item).join('')}` : ''}${list.length ? '' : `<p class="hint mc-empty">${emptyText}</p>`}</div>`;
 }
 function msgChatHtml(c) {
@@ -5137,7 +5206,7 @@ function kanbanCard(t) {
   const wait = irdWaitOf(t);
   return `<article class="kb-card ${c ? '' : 'noexec'} ${tm.overdue ? 'late' : ''}" draggable="true" data-kb-id="${esc(t.id)}" data-act="open-task" data-id="${esc(t.id)}" role="button" tabindex="0"
       title="${esc(p?.name || '')}${t.title ? ' · ' + esc(t.title) : ''}\n${c ? '' : 'Исполнитель не назначен. '}Перетащите карточку в другую колонку, чтобы сменить статус">
-    <div class="kb-top">${marksHtml(t)}${tm.overdue ? '<span class="chip tone-bad">срок сорван</span>' : ''}${wait.length ? `<span class="chip tone-warn kb-wait" title="Ждёт исходные данные: ${esc(irdWaitText(wait))}">ждёт ИД</span>` : ''}</div>
+    <div class="kb-top"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с карточкой (или правый щелчок)" aria-label="Действия с карточкой"></button>${marksHtml(t)}${tm.overdue ? '<span class="chip tone-bad">срок сорван</span>' : ''}${wait.length ? `<span class="chip tone-warn kb-wait" title="Ждёт исходные данные: ${esc(irdWaitText(wait))}">ждёт ИД</span>` : ''}</div>
     ${v.proj ? `<div class="kb-proj">${esc(p?.name || '—')}${t.title ? ` · ${esc(t.title)}` : ''}</div>` : ''}
     ${v.who ? `<div class="kb-who">${c ? execLine(t) : '<b class="kb-noexec">нет исполнителя</b>'}</div>` : ''}
     ${v.due ? `<div class="kb-foot"><span class="due ${tm.cls}">${esc(tm.text)}</span><span class="num hint">${fmtDate(t.finish)}</span></div>` : ''}
@@ -5261,7 +5330,8 @@ function taskTable(list, { showProject = true, showContractor = true, empty = '�
   const showMoney = canMoney(), edit = canEditFields(), showOwner = !isSpec();
   const cols = colOrder().filter(c => !colPrefs.hidden.includes(c.id) || c.fixed)
     .filter(c => (c.id !== 'project' || showProject) && (c.id !== 'contractor' || showContractor) && (c.id !== 'owner' || showOwner) && (!c.money || showMoney));
-  const cell = (field, cls, inner) => `<td class="${cls}"${edit || field === 'status' ? ` data-edit="${field}" title="${EDIT_HINT}"` : ''}>${inner}</td>`;
+  // 4.30: an editable cell shows «✎» on hover — one click edits it (a double click on the cell does too).
+  const cell = (field, cls, inner) => (edit || field === 'status' ? `<td class="${cls}" data-edit="${field}" title="${EDIT_HINT}">${inner}<button class="ced" type="button" tabindex="-1" aria-label="Изменить"></button></td>` : `<td class="${cls}">${inner}</td>`);
   const HEAD = { project: () => sortTh('project', 'Проект'), marks: () => sortTh('marks', 'Разделы'), owner: () => sortTh('owner', 'Ответственный'),
     contractor: () => sortTh('contractor', 'Исполнитель'), start: () => sortTh('start', 'Старт'), finish: () => sortTh('finish', 'Финиш'),
     status: () => sortTh('status', 'Статус'), ready: () => sortTh('ready', 'Готовность'), budget: () => sortTh('budget', 'Бюджет', 'r'), paid: () => sortTh('paid', 'Оплачено', 'r'), rest: () => sortTh('rest', 'Остаток', 'r') };
@@ -5281,9 +5351,9 @@ function taskTable(list, { showProject = true, showContractor = true, empty = '�
   const lim = limitOf(limitKey, tall ? 150 : 15), shown = list.slice(0, lim);
   const pick = select && state.bulk;
   const allOn = pick && shown.length && shown.every(t => state.bulk.has(t.id));
-  const head = `<tr>${pick ? `<th class="bulk-c"><input type="checkbox" data-act="bulk-all" aria-label="Выбрать все показанные"${allOn ? ' checked' : ''} data-ids="${esc(shown.map(t => t.id).join(' '))}"></th>` : ''}${cols.map(c => HEAD[c.id]().replace('<th', `<th draggable="true" data-col="${c.id}"`)).join('')}</tr>`;
-  const rows = list.length ? shown.map(t => `<tr class="row${pick && state.bulk.has(t.id) ? ' picked' : ''}" data-act="open-task" data-id="${esc(t.id)}">${pick ? `<td class="bulk-c"><input type="checkbox" data-act="bulk-pick" data-id="${esc(t.id)}"${state.bulk.has(t.id) ? ' checked' : ''} aria-label="Выбрать"></td>` : ''}${cols.map(c => CELL[c.id](t)).join('')}</tr>`).join('')
-    : `<tr class="empty-row"><td colspan="${cols.length + (pick ? 1 : 0)}">${esc(empty)}${emptyActs ? ` <span class="empty-acts">${emptyActs}</span>` : ''}</td></tr>`;
+  const head = `<tr>${pick ? `<th class="bulk-c"><input type="checkbox" data-act="bulk-all" aria-label="Выбрать все показанные"${allOn ? ' checked' : ''} data-ids="${esc(shown.map(t => t.id).join(' '))}"></th>` : ''}${cols.map(c => HEAD[c.id]().replace('<th', `<th draggable="true" data-col="${c.id}"`)).join('')}<th class="more-c" aria-label="Действия"></th></tr>`;
+  const rows = list.length ? shown.map(t => `<tr class="row${pick && state.bulk.has(t.id) ? ' picked' : ''}" data-act="open-task" data-id="${esc(t.id)}">${pick ? `<td class="bulk-c"><input type="checkbox" data-act="bulk-pick" data-id="${esc(t.id)}"${state.bulk.has(t.id) ? ' checked' : ''} aria-label="Выбрать"></td>` : ''}${cols.map(c => CELL[c.id](t)).join('')}<td class="more-c"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с карточкой (или правый щелчок)" aria-label="Действия с карточкой"></button></td></tr>`).join('')
+    : `<tr class="empty-row"><td colspan="${cols.length + 1 + (pick ? 1 : 0)}">${esc(empty)}${emptyActs ? ` <span class="empty-acts">${emptyActs}</span>` : ''}</td></tr>`;
   const more = moreBtn(limitKey, list.length, shown.length, tall ? 300 : 100);
   return `<div class="tablewrap${tall ? ' tall' : ''}"><table><thead>${head}</thead><tbody>${rows}</tbody></table>${more ? `<div class="more-row">${more}</div>` : ''}</div>`;
 }
@@ -5793,7 +5863,7 @@ function openTask(id, preset = {}, tab = 'main') {
     wide: true,
     nav: navHtml,
     head: isNew ? '' : taskStrip(t),
-    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" data-act="dtab" data-id="${k}" aria-selected="${k === tab}">${l}${badge(k)}</button>`).join('')}</div>
+    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" data-act="dtab" data-id="${k}" aria-selected="${k === tab}">${l}${badge(k)}</button>`).join('')}<span class="spacer"></span><button class="linkbtn fold-subs" type="button" data-act="card-fold-all" title="Свернуть или развернуть все блоки карточки">Свернуть блоки</button></div>
       <div class="dpanel" data-panel="main" ${tab === 'main' ? '' : 'hidden'}>${taskMainPanel(t, isNew)}</div>
       <div class="dpanel" data-panel="time" ${tab === 'time' ? '' : 'hidden'}>${taskTimePanel(t, isNew)}</div>
       ${canMoney() ? `<div class="dpanel" data-panel="money" ${tab === 'money' ? '' : 'hidden'}>${taskMoneyPanel(t, isNew)}</div>` : ''}
@@ -6767,6 +6837,41 @@ onAct({
   'plan-del': ({ el }) => { state.draft.plan.splice(Number(el.dataset.i), 1); renderPlanRows(); renderPlanPreview(); },
   'plan-tpl': ({ el }) => { applyPlanTemplate(el.dataset.tpl); },
 });
+
+/* ---------- 4.30: blocks of the card fold by their title (remembered), «Свернуть блоки» — all at once ---------- */
+const cardFolded = new Set(loadLocal('cardFold', []));
+const subTitle = h => h.textContent.trim().replace(/\s+\d+$/, '');
+let foldQueued = false;
+function applyCardFolds() {
+  foldQueued = false;
+  for (const h of document.querySelectorAll('.drawer .sub > h3')) {
+    const sub = h.parentElement, on = cardFolded.has(subTitle(h));
+    if (!h.hasAttribute('tabindex')) { h.tabIndex = 0; h.setAttribute('role', 'button'); h.classList.add('sub-fold'); }
+    h.setAttribute('aria-expanded', String(!on));
+    sub.classList.toggle('folded', on);
+  }
+  const all = document.querySelectorAll('.drawer .sub > h3');
+  const btn = document.querySelector('.drawer .fold-subs');
+  if (btn) { btn.hidden = !all.length; btn.textContent = [...all].every(h => cardFolded.has(subTitle(h))) ? 'Развернуть блоки' : 'Свернуть блоки'; }
+}
+new MutationObserver(() => { if (!foldQueued) { foldQueued = true; requestAnimationFrame(applyCardFolds); } }).observe(document.body, { childList: true, subtree: true });
+function toggleSub(h) {
+  const k = subTitle(h);
+  if (cardFolded.has(k)) cardFolded.delete(k); else cardFolded.add(k);
+  saveLocal('cardFold', [...cardFolded]);
+  applyCardFolds();
+}
+document.addEventListener('click', e => { const h = e.target.closest?.('.drawer .sub > h3'); if (h) toggleSub(h); });
+document.addEventListener('keydown', e => { const h = e.target.closest?.('.drawer .sub > h3'); if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleSub(h); } });
+onAct({
+  'card-fold-all': () => {
+    const titles = [...document.querySelectorAll('.drawer .sub > h3')].map(subTitle);
+    const fold = !titles.every(k => cardFolded.has(k));
+    for (const k of titles) { if (fold) cardFolded.add(k); else cardFolded.delete(k); }
+    saveLocal('cardFold', [...cardFolded]);
+    applyCardFolds();
+  },
+});
 /* ---------- 4.28: pictures and PDF open in the window (preview); thumbnails of pictures in lists ---------- */
 // Other files (DWG, Word, Excel…) open as before: in their program on the computer, downloaded in the web version.
 const VIEW_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', pdf: 'application/pdf' };
@@ -6966,6 +7071,39 @@ onAct({
   },
   'role-reset': ({ id }) => { roleWrite(op.del('roles', id), `Права роли «${A.ROLES[id]?.label}» — как было`); },
 });
+
+/* ---------- 4.30: what the person may not do is seen before pressing — grey, with the reason ---------- */
+// The buttons that need a right of the table «роли × права». The server (and the core) refuse anyway; this only tells it
+// in advance. A button hidden by its own screen stays hidden — this touches only those shown.
+const ACT_PERM = {
+  'new-task': 'createTasks',
+  'bulk-trash': 'deleteTasks',
+  'bulk-shift': 'editTasks', 'bulk-owner': 'editTasks', 'bulk-contr': 'editTasks', 'cm-plus1': 'editTasks', 'cm-assign': 'editTasks', 'move-task': 'editTasks',
+  'new-project': 'catalog', 'new-contractor': 'catalog', 'archive': 'catalog', 'unarchive': 'catalog', 'member-add': 'catalog', 'member-del': 'catalog',
+  'rvi-new': 'catalog', 'ex-new': 'catalog', 'ex-cycle-new': 'catalog', 'let-new': 'catalog',
+  'new-user': 'users', 'org-add': 'orgStructure',
+  'import': 'dataTools', 'do-import': 'dataTools', 'backup-save': 'dataTools', 'backup-restore': 'dataTools', 'delete-all-projects': 'dataTools',
+  'cab-publish': 'cabinet', 'cab-unpublish': 'cabinet', 'cab-add': 'cabinet',
+};
+const ACT_SEL = Object.keys(ACT_PERM).map(a => `[data-act="${a}"]`).join(',');
+function noRightText(key) {
+  const p = A.PERMS.find(x => x.key === key);
+  const who = liveUsers().some(u => u.role === 'director') ? 'директор' : 'ГИП';
+  return `Нет права «${p?.label || key}» у роли «${A.roleLabel(state.me) || 'вашей'}». Права ролей меняет ${who}: «Настройки → Права».`;
+}
+// Is this action closed to me? '' — open.
+const actDenied = act => (state.me && ACT_PERM[act] && !A.can(state.me, ACT_PERM[act]) ? noRightText(ACT_PERM[act]) : '');
+let rightsQueued = false;
+function markRights() {
+  rightsQueued = false;
+  if (!state.me) return;
+  for (const el of document.querySelectorAll(ACT_SEL)) {
+    const why = actDenied(el.dataset.act);
+    if (why && !el.classList.contains('no-right')) { el.classList.add('no-right'); el.setAttribute('aria-disabled', 'true'); el.dataset.why = why; el.title = why; }
+    else if (!why && el.classList.contains('no-right')) { el.classList.remove('no-right'); el.removeAttribute('aria-disabled'); delete el.dataset.why; el.removeAttribute('title'); }
+  }
+}
+new MutationObserver(() => { if (!rightsQueued) { rightsQueued = true; requestAnimationFrame(markRights); } }).observe(document.body, { childList: true, subtree: true });
 /* ---------- roles: header markup, user switch, team ---------- */
 // data-role-hide="spec" — hidden from specialists; "gip" — shown to the GIP only.
 function roleAllows(spec) {
@@ -9543,6 +9681,8 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act, id = el.dataset.id;
+  const denied = actDenied(act); // 4.30: a right the role does not have — said at once, nothing is tried
+  if (denied) { e.preventDefault(); toast(denied, true); return; }
   track(act === 'tab' ? 'tab:' + id : 'act:' + act);
   ACTIONS.get(act)?.({ e, el, id, act });
 });

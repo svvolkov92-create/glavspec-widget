@@ -100,7 +100,7 @@ function sortTh(key, label, cls = '') {
   return `<th class="sortable ${cls} ${on ? 'sorted' : ''}" aria-sort="${aria}"><button type="button" data-act="sort" data-key="${key}" title="Сортировать">${label}<span class="sort-ind" aria-hidden="true">${on ? (s.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
 }
 
-const EDIT_HINT = 'Двойной щелчок — изменить прямо в таблице';
+const EDIT_HINT = '✎ или двойной щелчок — изменить прямо в таблице';
 
 /* ---------- editing a card's dates and fields outside the card form ---------- */
 // Asks why the deadline moves; resolves to {reason, note} or null when cancelled.
@@ -308,6 +308,7 @@ onAct({
   'open-task': ({ e, el, id }) => {
     closeCardMenu();
     // On an editable table cell wait a moment: a second click turns this into inline editing.
+    if (el.matches('tr.row') && e.target.closest('.ced')) { clearTimeout(openTimer); startCellEdit(e.target.closest('td[data-edit]')); return; }
     if (el.matches('tr.row') && e.target.closest('td[data-edit]')) {
       clearTimeout(openTimer);
       openTimer = setTimeout(() => openTask(id), 260);
@@ -316,6 +317,8 @@ onAct({
     if (state.win.compact) { api.setCompact(false); state.win.compact = false; }
     openTask(id);
   },
+  // 4.30 (53): «⋯» on every card (Kanban, tables) — the same menu as the right click, for those who do not know it.
+  'card-more': ({ e, el, id }) => { e.stopPropagation(); const t = state.tasks.get(id); if (!t) return; const r = el.getBoundingClientRect(); openCardMenu(t, r.left, r.bottom + 2); },
   'col-move': ({ el }) => { moveCol(el.dataset.id, Number(el.dataset.dir)); },
   'cols-reset': () => { setColPrefs({ order: COLS.map(c => c.id), hidden: [] }); },
   'cm-quick': ({ el, act }) => { const t = state.tasks.get(el.dataset.id); if (t) cardMenuAct(act, t, el); },

@@ -67,3 +67,36 @@ onAct({
   },
   'role-reset': ({ id }) => { roleWrite(op.del('roles', id), `Права роли «${A.ROLES[id]?.label}» — как было`); },
 });
+
+/* ---------- 4.30: what the person may not do is seen before pressing — grey, with the reason ---------- */
+// The buttons that need a right of the table «роли × права». The server (and the core) refuse anyway; this only tells it
+// in advance. A button hidden by its own screen stays hidden — this touches only those shown.
+const ACT_PERM = {
+  'new-task': 'createTasks',
+  'bulk-trash': 'deleteTasks',
+  'bulk-shift': 'editTasks', 'bulk-owner': 'editTasks', 'bulk-contr': 'editTasks', 'cm-plus1': 'editTasks', 'cm-assign': 'editTasks', 'move-task': 'editTasks',
+  'new-project': 'catalog', 'new-contractor': 'catalog', 'archive': 'catalog', 'unarchive': 'catalog', 'member-add': 'catalog', 'member-del': 'catalog',
+  'rvi-new': 'catalog', 'ex-new': 'catalog', 'ex-cycle-new': 'catalog', 'let-new': 'catalog',
+  'new-user': 'users', 'org-add': 'orgStructure',
+  'import': 'dataTools', 'do-import': 'dataTools', 'backup-save': 'dataTools', 'backup-restore': 'dataTools', 'delete-all-projects': 'dataTools',
+  'cab-publish': 'cabinet', 'cab-unpublish': 'cabinet', 'cab-add': 'cabinet',
+};
+const ACT_SEL = Object.keys(ACT_PERM).map(a => `[data-act="${a}"]`).join(',');
+function noRightText(key) {
+  const p = A.PERMS.find(x => x.key === key);
+  const who = liveUsers().some(u => u.role === 'director') ? 'директор' : 'ГИП';
+  return `Нет права «${p?.label || key}» у роли «${A.roleLabel(state.me) || 'вашей'}». Права ролей меняет ${who}: «Настройки → Права».`;
+}
+// Is this action closed to me? '' — open.
+const actDenied = act => (state.me && ACT_PERM[act] && !A.can(state.me, ACT_PERM[act]) ? noRightText(ACT_PERM[act]) : '');
+let rightsQueued = false;
+function markRights() {
+  rightsQueued = false;
+  if (!state.me) return;
+  for (const el of document.querySelectorAll(ACT_SEL)) {
+    const why = actDenied(el.dataset.act);
+    if (why && !el.classList.contains('no-right')) { el.classList.add('no-right'); el.setAttribute('aria-disabled', 'true'); el.dataset.why = why; el.title = why; }
+    else if (!why && el.classList.contains('no-right')) { el.classList.remove('no-right'); el.removeAttribute('aria-disabled'); delete el.dataset.why; el.removeAttribute('title'); }
+  }
+}
+new MutationObserver(() => { if (!rightsQueued) { rightsQueued = true; requestAnimationFrame(markRights); } }).observe(document.body, { childList: true, subtree: true });

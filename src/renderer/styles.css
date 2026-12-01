@@ -2033,6 +2033,53 @@ body.alt-hints [data-alt-key]::after { content: attr(data-alt-key); position: ab
 .ai-st { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
 .ai-node { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px }
 .ai-node .row-in input:first-child { flex: 2 }
+/* 4.30: «✎» in an editable cell — one click edits */
+td[data-edit] { position: relative }
+td[data-edit] .ced { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: none; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 4px; width: 22px; height: 22px; padding: 0; font-size: 12px; line-height: 1; cursor: pointer }
+tbody tr.row td[data-edit]:hover .ced { display: block }
+td[data-edit] .ced::before { content: "✎" }
+td[data-edit] .ced:hover { color: var(--accent); border-color: var(--accent) }
+td[data-edit]:has(.cell-edit) .ced { display: none }
+/* 4.30: a button the role has no right for: grey, the reason in the tooltip and in a message on click */
+.no-right { opacity: .45; cursor: not-allowed !important; filter: grayscale(1) }
+/* 4.30 (53): «⋯» — the card's actions, the same everywhere */
+.card-more { border: 1px solid transparent; background: transparent; color: var(--muted); border-radius: 4px; width: 24px; height: 22px; padding: 0; line-height: 1; font-size: 16px; cursor: pointer; flex: none }
+.card-more::before { content: "⋯" }
+.card-more:hover, .card-more:focus-visible { border-color: var(--line); background: var(--surface); color: var(--ink) }
+.kb-top { position: relative }
+.kb-card .card-more { position: absolute; right: 0; top: -2px; opacity: 0 }
+.kb-card:hover .card-more, .kb-card:focus-within .card-more { opacity: 1 }
+th.more-c, td.more-c { width: 28px; padding: 0 2px !important }
+tbody tr.row td.more-c .card-more { opacity: 0 }
+tbody tr.row:hover td.more-c .card-more, tbody tr.row td.more-c .card-more:focus-visible { opacity: 1 }
+/* 4.30: «Найти настройку…» above the sections */
+.settings .set-side { display: flex; flex-direction: column; gap: 8px; min-height: 0; border-right: 1px solid var(--line); padding-right: 10px }
+.settings .set-side .set-nav { border-right: 0; padding-right: 0; min-height: 0 }
+.settings #set-q { width: 100% }
+.set-none { padding: 6px 2px }
+@media (max-width: 640px) { .settings .set-side { border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 6px } }
+/* 4.30: card blocks fold by their title */
+.drawer .sub > h3.sub-fold { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px }
+.drawer .sub > h3.sub-fold::before { content: '▾'; font-size: 11px; transition: transform .15s }
+.drawer .sub.folded > h3.sub-fold::before { transform: rotate(-90deg) }
+.drawer .sub.folded > :not(h3) { display: none !important }
+.drawer .sub.folded { gap: 0 }
+.dtabs .fold-subs { font-size: 12px; margin-left: auto; align-self: center }
+/* 4.30: «Сводка» — the blocks in one order, «⠿» to drag, «✕» to hide (shown on hover) */
+.ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; align-items: start }
+.ov-blk { position: relative; min-width: 0; transition: transform .05s }
+.ov-blk.wide { grid-column: 1 / -1 }
+.ov-blk > .panel, .ov-blk > section { margin: 0 }
+.ov-tools { position: absolute; top: -10px; right: 10px; z-index: 3; display: none; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1px; box-shadow: var(--shadow) }
+.ov-blk:hover > .ov-tools, .ov-blk:focus-within > .ov-tools, .ov-blk.ov-dragging > .ov-tools { display: flex }
+.ov-tools button { border: 0; background: transparent; color: var(--muted); width: 24px; height: 20px; padding: 0; border-radius: 4px; cursor: pointer; font-size: 12px; line-height: 1 }
+.ov-tools button:hover { background: var(--sunk); color: var(--ink) }
+.ov-tools .ov-grip { cursor: grab; touch-action: none }
+.ov-blk.ov-dragging { z-index: 20; opacity: .85; box-shadow: var(--shadow); cursor: grabbing; pointer-events: none }
+.ov-blk.ov-before::before, .ov-blk.ov-after::after { content: ''; position: absolute; left: 0; right: 0; height: 3px; background: var(--accent); border-radius: 2px }
+.ov-blk.ov-before::before { top: -10px }
+.ov-blk.ov-after::after { bottom: -10px }
+@media (max-width: 700px) { .ov-grid { grid-template-columns: minmax(0, 1fr) } }
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }

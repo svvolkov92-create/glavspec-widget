@@ -190,23 +190,25 @@ function viewOverview() {
     ['milestones', 'Сорваны контрольные точки', a.milestones, '', sideMilestone],
     ...(canMoney() ? [['pay', 'Пора платить', a.pay, '', sidePay], ['noact', 'Принято, но акт не подписан', a.noAct, '', sideNoAct]] : []),
   ];
+  // 4.30: every block of the overview — the panels, «Выполнение», «Аналитика», the customers', «Проекты» — in one order,
+  // dragged by «⠿» and hidden by «✕» right on the page (or with the right click on its title).
   const byKey = new Map(defs.map(d => [d[0], d]));
-  const shown = ovOrder(defs.map(d => d[0])).filter(k => !ovPrefs.hidden.includes(k)).map(k => byKey.get(k)).filter(d => d[2].length || d[3]);
-  const projectsHidden = ovPrefs.hidden.includes('projects');
+  const projectsBlock = () => `<section class="panel${isFolded('o:projects') ? ' folded' : ''}"><div class="panel-h">${foldBtn('o:projects', isFolded('o:projects'))}<h3>Проекты</h3><span class="meta">${projects.length}</span></div>
+    ${isFolded('o:projects') ? '' : `<div class="tablewrap"><table><thead><tr><th>Проект</th><th>Стадия</th><th>${game ? 'Цель: разделы приняты' : 'Разделы приняты'}</th><th>Сорвано</th><th>На проверке</th>${canMoney() ? '<th class="r">Бюджет</th><th class="r">Оплачено</th><th class="r">Остаток</th>' : ''}</tr></thead>
+    <tbody>${projRows || '<tr class="empty-row"><td colspan="8">Проектов пока нет.</td></tr>'}</tbody></table></div>`}</section>`;
+  const WIDE = { progress: () => (A.isGip(state.me) ? progressDashboard(list) : kpiStrip(list)), analytics: () => (isSpec() ? '' : analyticsPanel(list)), cabinet: () => cabinetInbox(), customer: () => customerAlerts(), projects: projectsBlock };
+  const blockHtml = k => {
+    if (WIDE[k]) return WIDE[k]();
+    const d = byKey.get(k);
+    return d && (d[2].length || d[3]) ? panelK(...d) : '';
+  };
+  const blocks = ovOrder(ovAllKeys()).filter(k => !ovPrefs.hidden.includes(k)).map(k => [k, blockHtml(k)]).filter(([, h]) => h);
   // Hidden by default (or by the user) but not empty: say so, so nothing urgent slips by unnoticed.
   const hiddenWithCards = defs.filter(d => ovPrefs.hidden.includes(d[0]) && d[2].length);
+  const tools = k => `<span class="ov-tools"><button class="ov-grip" type="button" data-ov-grip="${k}" title="Перетащите, чтобы переставить блок" aria-label="Переставить блок">⠿</button><button type="button" data-act="ov-hide" data-id="${k}" title="Скрыть блок (вернуть — «⚙ Панели» или строка внизу)" aria-label="Скрыть блок">✕</button></span>`;
   return `<div class="ov-bar">${ovMenu()}</div>
-  ${A.isGip(state.me) && !ovPrefs.hidden.includes('progress') ? '' : kpiStrip(list)}
-  ${A.isGip(state.me) && !ovPrefs.hidden.includes('progress') ? progressDashboard(list) : ''}
-  ${shown.length ? `<div class="two">${shown.map(([key, title, items, emptyText, side, extra]) => panelK(key, title, items, emptyText, side, extra)).join('')}</div>` : ''}
-  ${isSpec() ? '' : analyticsPanel(list)}
-  ${cabinetInbox()}
-  ${customerAlerts()}
-  ${hiddenWithCards.length ? `<div class="ov-hidden hint">Скрытые панели, в которых есть карточки: ${hiddenWithCards.map(([k, t, items]) => `<button class="linkbtn" type="button" data-act="ov-show" data-id="${k}" title="Показать панель в сводке">${esc(t)} (${items.length})</button>`).join(', ')}
-    · <button class="linkbtn" type="button" data-act="ov-show-all">показать все</button></div>` : ''}
-  ${projectsHidden ? '' : `<section class="panel${isFolded('o:projects') ? ' folded' : ''}"><div class="panel-h">${foldBtn('o:projects', isFolded('o:projects'))}<h3>Проекты</h3><span class="meta">${projects.length}</span></div>
-    ${isFolded('o:projects') ? '' : `<div class="tablewrap"><table><thead><tr><th>Проект</th><th>Стадия</th><th>${game ? 'Цель: разделы приняты' : 'Разделы приняты'}</th><th>Сорвано</th><th>На проверке</th>${canMoney() ? '<th class="r">Бюджет</th><th class="r">Оплачено</th><th class="r">Остаток</th>' : ''}</tr></thead>
-    <tbody>${projRows || '<tr class="empty-row"><td colspan="8">Проектов пока нет.</td></tr>'}</tbody></table></div>`}</section>`}`;
+  <div class="ov-grid">${blocks.map(([k, h]) => `<div class="ov-blk${WIDE[k] ? ' wide' : ''}" data-ov-key="${k}">${tools(k)}${h}</div>`).join('')}</div>
+  ${hiddenWithCards.length || ovPrefs.hidden.some(k => WIDE[k]) ? `<div class="ov-hidden hint">${hiddenWithCards.length ? `Скрытые панели, в которых есть карточки: ${hiddenWithCards.map(([k, t, items]) => `<button class="linkbtn" type="button" data-act="ov-show" data-id="${k}" title="Показать панель в сводке">${esc(t)} (${items.length})</button>`).join(', ')} · ` : `Скрыто блоков: ${ovPrefs.hidden.filter(k => ovAllKeys().includes(k)).length} · `}<button class="linkbtn" type="button" data-act="ov-show-all">показать все</button></div>` : ''}`;
 }
 // Customer side of projects: documents running out (within «напомнить за N дн.») and overdue requests to the customer.
 function customerAlerts() {
@@ -227,7 +229,7 @@ function customerAlerts() {
 }
 // Overview layout: panel order and hidden panels, per computer. Folding uses the shared «folded» set (o:key).
 const OV_TITLES = { overdue: 'Срок сорван', soon: 'Сдача в ближайшие 14 дней', new: 'Новое для вас', review: 'Ждут вашей проверки', absence: 'Отпуск/больничный на сроке',
-  quiet: 'Тишина по карточкам', progress: 'Выполнение (дашборд)', profile: 'Не по профилю', blocked: 'Под угрозой из-за смежников', milestones: 'Сорваны контрольные точки', pay: 'Пора платить', noact: 'Акт не подписан', projects: 'Проекты (таблица)' };
+  quiet: 'Тишина по карточкам', progress: 'Выполнение (дашборд)', profile: 'Не по профилю', blocked: 'Под угрозой из-за смежников', milestones: 'Сорваны контрольные точки', pay: 'Пора платить', noact: 'Акт не подписан', analytics: 'Аналитика', cabinet: 'От заказчиков', customer: 'Заказчик: сроки документов и запросы', projects: 'Проекты (таблица)' };
 let ovPrefs = { order: [], hidden: [], ...loadLocal('overview', {}) };
 // 2.5: a shorter overview by default — the rest is switched on in «Настройки → Панели сводки».
 const OV_DEFAULT_HIDDEN = ['absence', 'quiet', 'profile', 'blocked', 'milestones', 'pay', 'noact'];
@@ -242,15 +244,17 @@ function ovMenu() {
   return `<button class="btn ghostbtn sm" type="button" data-act="settings" data-sec="ov" title="Какие панели показывать и в каком порядке">⚙ Панели</button>`;
 }
 const ovKeys = () => Object.keys(OV_TITLES).filter(k => !['projects', 'progress'].includes(k) && (canMoney() || !['pay', 'noact'].includes(k)));
+// 4.30: all the blocks in one order (the old order of the page: «Выполнение» first, the customers' and «Проекты» last).
+const ovAllKeys = () => ['progress', ...ovKeys().filter(k => !['analytics', 'cabinet', 'customer'].includes(k)), 'analytics', 'cabinet', 'customer', 'projects'].filter((k, i, a) => a.indexOf(k) === i);
 function ovRowsHtml() {
-  const keys = ovOrder(ovKeys());
+  const keys = ovOrder(ovAllKeys());
   const row = (k, i, n) => `<div class="cols-row"><label class="chk"><input type="checkbox" data-act="ov-toggle" data-id="${k}"${ovPrefs.hidden.includes(k) ? '' : ' checked'}> ${OV_TITLES[k] || k}</label><span class="spacer"></span>${
     i >= 0 ? `<button class="btn ghostbtn sm" type="button" data-act="ov-move" data-id="${k}" data-dir="-1"${i ? '' : ' disabled'}>↑</button><button class="btn ghostbtn sm" type="button" data-act="ov-move" data-id="${k}" data-dir="1"${i < n - 1 ? '' : ' disabled'}>↓</button>` : ''}</div>`;
-  return `<p class="hint">Пустые панели прячутся сами. Свернуть панель — стрелка ▾ у её названия.</p>${keys.map((k, i) => row(k, i, keys.length)).join('')}${A.isGip(state.me) ? row('progress', -1, 0) : ''}${row('projects', -1, 0)}
+  return `<p class="hint">Пустые панели прячутся сами. Свернуть панель — стрелка ▾ у её названия.</p>${keys.map((k, i) => row(k, i, keys.length)).join('')}
     <button class="btn ghostbtn sm" type="button" data-act="ov-reset">Как было</button>`;
 }
 function moveOv(id, dir) {
-  const keys = ovOrder(ovKeys()), i = keys.indexOf(id), j = i + dir;
+  const keys = ovOrder(ovAllKeys()), i = keys.indexOf(id), j = i + dir;
   if (i < 0 || j < 0 || j >= keys.length) return;
   [keys[i], keys[j]] = [keys[j], keys[i]];
   setOvPrefs({ order: keys });
@@ -308,6 +312,57 @@ onAct({
   'show-more': ({ el }) => { shownLimits.set(el.dataset.key, Number(el.dataset.shown) + Number(el.dataset.step)); renderNow(); },
   'ov-move': ({ el }) => { moveOv(el.dataset.id, Number(el.dataset.dir)); },
   'ov-show': ({ el }) => { setOvPrefs({ hidden: ovPrefs.hidden.filter(k => k !== el.dataset.id) }); },
-  'ov-show-all': () => { setOvPrefs({ hidden: ovPrefs.hidden.filter(k => k === 'projects' && ovPrefs.hidden.includes('projects')) }); },
+  'ov-show-all': () => { setOvPrefs({ hidden: [] }); },
+  'ov-hide': ({ id }) => { setOvPrefs({ hidden: [...new Set([...ovPrefs.hidden, id])] }); toast(`«${OV_TITLES[id] || id}» скрыт — вернуть: «⚙ Панели» или «показать все» внизу сводки`); },
   'ov-reset': () => { setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN] }); },
 });
+
+/* ---------- 4.30: a block of the overview is dragged by «⠿» (with the pointer — smooth, no HTML drag and drop) ---------- */
+let ovDrag = null;
+document.addEventListener('pointerdown', e => {
+  const grip = e.target.closest?.('[data-ov-grip]');
+  if (!grip || e.button !== 0) return;
+  e.preventDefault();
+  const blk = grip.closest('.ov-blk');
+  ovDrag = { key: grip.dataset.ovGrip, blk, x: e.clientX, y: e.clientY, moved: false, target: null, after: false };
+  grip.setPointerCapture?.(e.pointerId);
+});
+document.addEventListener('pointermove', e => {
+  if (!ovDrag) return;
+  if (!ovDrag.moved && Math.hypot(e.clientX - ovDrag.x, e.clientY - ovDrag.y) < 5) return;
+  ovDrag.moved = true;
+  ovDrag.blk.classList.add('ov-dragging');
+  ovDrag.blk.style.transform = `translate(${e.clientX - ovDrag.x}px, ${e.clientY - ovDrag.y}px)`;
+  $$('.ov-blk.ov-before, .ov-blk.ov-after').forEach(b => b.classList.remove('ov-before', 'ov-after'));
+  const over = [...document.querySelectorAll('.ov-blk')].find(b => { if (b === ovDrag.blk) return false; const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+  ovDrag.target = over?.dataset.ovKey || null;
+  if (over) { const r = over.getBoundingClientRect(); ovDrag.after = e.clientY > r.top + r.height / 2; over.classList.add(ovDrag.after ? 'ov-after' : 'ov-before'); }
+});
+function ovDrop() {
+  if (!ovDrag) return;
+  const d = ovDrag; ovDrag = null;
+  d.blk.classList.remove('ov-dragging'); d.blk.style.transform = '';
+  $$('.ov-blk.ov-before, .ov-blk.ov-after').forEach(b => b.classList.remove('ov-before', 'ov-after'));
+  if (!d.moved || !d.target || d.target === d.key) return;
+  const order = ovOrder(ovAllKeys()).filter(k => k !== d.key);
+  order.splice(order.indexOf(d.target) + (d.after ? 1 : 0), 0, d.key);
+  setOvPrefs({ order });
+}
+document.addEventListener('pointerup', ovDrop);
+document.addEventListener('pointercancel', ovDrop);
+// The right click on a block's title: hide it, set the panels up, everything as it was.
+document.addEventListener('contextmenu', e => {
+  const blk = e.target.closest?.('.ov-blk');
+  if (!blk || !e.target.closest('.panel-h, .pg-h, h3') || e.target.closest('input, textarea, select')) return;
+  e.preventDefault();
+  document.getElementById('ov-menu')?.remove();
+  const m = document.createElement('div');
+  m.className = 'menu card-menu'; m.id = 'ov-menu'; m.setAttribute('role', 'menu');
+  const k = blk.dataset.ovKey;
+  m.innerHTML = `<div class="cm-h"><b>${esc(OV_TITLES[k] || k)}</b></div><button role="menuitem" type="button" data-act="ov-hide" data-id="${k}">Скрыть блок</button><button role="menuitem" type="button" data-act="settings" data-sec="ov">Настроить сводку…</button><button role="menuitem" type="button" data-act="ov-reset">Как было</button>`;
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = `${Math.min(e.clientX, innerWidth - r.width - 6)}px`; m.style.top = `${Math.min(e.clientY, innerHeight - r.height - 6)}px`;
+});
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('#ov-menu')) document.getElementById('ov-menu')?.remove(); }, true);
+document.addEventListener('click', e => { if (e.target.closest?.('#ov-menu button')) setTimeout(() => document.getElementById('ov-menu')?.remove(), 0); });
