@@ -366,3 +366,30 @@ test('4.27: the consent with two ticks, the policy page, requisites through the 
     assert.equal((await t.web('POST', '/logout', { csrf })).location, '/login');
   } finally { await t.stop(); }
 });
+
+test('4.28: «смотреть» — PDF and pictures inline only when the bytes are one, everything else downloads', async () => {
+  const t = await start();
+  try {
+    const pdf = Buffer.from('%PDF-1.4\n%test'), png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const html = Buffer.from('<html><script>alert(1)</script></html>');
+    for (const [id, b] of [['fpdf', pdf], ['fpng', png], ['fhtml', html]]) await t.api('PUT', `/projects/p1/files/${id}`, { name: id === 'fhtml' ? 'план.pdf' : id === 'fpng' ? 'фото.png' : 'Лист 1.pdf', type: 'application/pdf', data: b.toString('base64') });
+    const m = { ...model, project: { ...model.project, requests: [{ id: 'r1', title: 'ТУ', due: '2026-12-07', files: [{ id: 'fpdf', name: 'Лист 1.pdf', size: pdf.length }, { id: 'fpng', name: 'фото.png', size: png.length }, { id: 'fhtml', name: 'план.pdf', size: html.length }] }] } };
+    await t.api('PUT', '/projects/p1', { model: m });
+    const c = await t.api('POST', '/customers', { name: 'И', login: 'i', projectIds: ['p1'] });
+    await t.web('POST', '/login', { login: 'i', password: c.password });
+    const page = await t.web('GET', '/p/p1');
+    assert.match(page.text, /\/p\/p1\/f\/fpdf\?view=1" target="_blank" rel="noopener">смотреть/);
+    assert.match(page.text, /<img src="\/p\/p1\/f\/fpng\?view=1"/, 'a picture gets a thumbnail');
+    const v = await t.web('GET', '/p/p1/f/fpdf?view=1');
+    assert.equal(v.status, 200);
+    assert.equal(v.headers.get('content-type'), 'application/pdf');
+    assert.match(v.headers.get('content-disposition'), /^inline/);
+    const i = await t.web('GET', '/p/p1/f/fpng?view=1');
+    assert.equal(i.headers.get('content-type'), 'image/png');
+    assert.match(i.headers.get('content-security-policy'), /default-src 'none'/);
+    const h = await t.web('GET', '/p/p1/f/fhtml?view=1');
+    assert.match(h.headers.get('content-disposition'), /^attachment/, 'HTML named .pdf is never shown inline');
+    assert.notEqual(h.headers.get('content-type'), 'text/html');
+    assert.match((await t.web('GET', '/p/p1/f/fpdf')).headers.get('content-disposition'), /^attachment/, 'without view — a download, as before');
+  } finally { await t.stop(); }
+});

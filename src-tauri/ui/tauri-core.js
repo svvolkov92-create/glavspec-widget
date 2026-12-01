@@ -263,6 +263,11 @@
     };
     files.attachBytes = async (pid, name, bytes) => up(pid, String(name || 'файл').slice(0, 200), bytes instanceof Uint8Array ? bytes : Uint8Array.from(Object.values(bytes || {})));
     files.attachmentBytes = async (pid, fid) => { try { return window.Buffer.from(await remote.download(pid, fid)); } catch { return null; } };
+    files.attachRead = async (pid, fid) => {
+      const f = fileRefs(remote.view(), pid).find(x => x.id === fid);
+      if (!f) return { ok: false, message: 'Файл не найден.' };
+      try { return { ok: true, name: f.name, type: f.type || '', data: new Uint8Array(await remote.download(pid, fid)) }; } catch (e) { return { ok: false, message: e.message }; }
+    };
     files.attachOpen = async (pid, fid) => {
       const f = fileRefs(remote.view(), pid).find(x => x.id === fid);
       if (!f) return { ok: false, message: 'Файл не найден.' };
@@ -354,7 +359,7 @@
     };
     return ctx;
   }
-  const APP_VERSION = '4.27.0';
+  const APP_VERSION = '4.28.0';
   // Sign in / join / move the base (no ctx yet, or switching from the local file).
   const server = {
     async signIn({ url, login, password, code }) {

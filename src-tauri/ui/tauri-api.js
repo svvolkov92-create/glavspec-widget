@@ -387,6 +387,8 @@
     importPick: async () => (await ready()).files.importPick(),
     attachAdd: async projectId => (await ready()).files.attachAdd(projectId),
     attachOpen: async (projectId, fileId) => (await ready()).files.attachOpen(projectId, fileId),
+    // 4.28: bytes for the preview — as base64, so a separate window gets them through its events too.
+    attachRead: async (projectId, fileId) => { const r = await (await ready()).files.attachRead(projectId, fileId); return r?.ok ? { ...r, data: window.Buffer.from(r.data).toString('base64') } : r; },
     attachBytes: async (projectId, name, bytes) => (await ready()).files.attachBytes(projectId, name, bytes),
     // Customer cabinet: the shared rules (src/core/cabinet-rules.js).
     cabinetGet: async () => (await ready()).cabinet.view(),

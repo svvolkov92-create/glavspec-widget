@@ -324,6 +324,35 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await wait(800);
     const tf = disk.data.tasks[kid]?.files || [];
     check('4.1.1: a dropped file is kept with the card and in the data folder', tf.length === 1 && tf[0].name === 'ТУ на водоснабжение.pdf' && tf[0].size === 6 && Object.keys(fsMem).some(k => k.endsWith('\\' + tf[0].id)), JSON.stringify(tf));
+    // 4.28: a picture gets a thumbnail; pictures and PDF open in the window's viewer, ← → between them.
+    await js(id => {
+      const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='), c => c.charCodeAt(0));
+      const dt = new DataTransfer(); dt.items.add(new File([png], 'Фото щита.png', { type: 'image/png' }));
+      const card = document.querySelector(`[data-kb-id="${id}"]`);
+      card.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      card.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    }, kid);
+    await wait(800);
+    await js(id => { const b = document.createElement('button'); b.dataset.act = 'open-task'; b.dataset.id = id; document.body.append(b); b.click(); b.remove(); }, kid); await wait(700);
+    const thumb = await js(() => document.querySelector('#tf-box img.fthumb')?.src || '');
+    check('4.28: a picture in the card has a thumbnail', thumb.startsWith('blob:'), thumb);
+    const opens0 = sysCalls.filter(x => x.startsWith('open:')).length;
+    await js(() => [...document.querySelectorAll('#tf-box [data-act="tf-open"].linkbtn')].find(b => /\.pdf$/.test(b.textContent)).click()); await wait(700);
+    const fv = await js(() => ({ on: !!document.querySelector('.modal.fv'), name: document.querySelector('.fv-name')?.textContent, meta: document.querySelector('.fv-meta')?.textContent, pdf: document.querySelector('.fv-pdf')?.src || '', msg: document.querySelector('.fv-wait')?.textContent || '' }));
+    check('4.28: a PDF opens in the viewer, not in another program', fv.on && fv.name === 'ТУ на водоснабжение.pdf' && /1 из 2/.test(fv.meta) && (fv.pdf.startsWith('blob:') || /не показывается/.test(fv.msg)) && sysCalls.filter(x => x.startsWith('open:')).length === opens0, JSON.stringify(fv));
+    await p.keyboard.press('ArrowRight'); await wait(500);
+    check('4.28: → shows the picture', await js(() => document.querySelector('.fv-name')?.textContent === 'Фото щита.png' && (document.querySelector('.fv-img')?.src || '').startsWith('blob:')));
+    await js(() => document.querySelector('[data-fv="ext"]').click()); await wait(400);
+    check('4.28: «Открыть в программе» from the viewer', sysCalls.filter(x => x.startsWith('open:')).length === opens0 + 1, sysCalls.slice(-2).join(' | '));
+    await p.screenshot({ path: require('os').tmpdir() + '/tauri-ui-viewer.png' }).catch(() => {});
+    await p.keyboard.press('Escape'); await wait(200);
+    check('4.28: Esc closes the viewer', await js(() => !document.querySelector('.modal.fv')));
+    // 4.28: files of «Сбор ИРД» are found too (before, only requests and cards were looked up — «Файл не найден»).
+    const irdR = await js(async id => { const t = window.AppBridge.state.tasks.get(id), f = t.files.at(-1);
+      await window.api.write([{ type: 'update', col: 'projects', id: t.projectId, data: { irdFiles: [{ ...f, folder: 'other' }] } }], {});
+      const r = await window.api.attachRead(t.projectId, f.id); return { ok: r.ok, name: r.name, msg: r.message }; }, kid);
+    check('4.28: a source-data file is found for the preview', irdR.ok && irdR.name === 'Фото щита.png', JSON.stringify(irdR));
+    await p.keyboard.press('Escape'); await wait(200);
   }
   // 4.1.1 (60): source data — a file dropped on a folder of the project page, ГПЗУ validity from the date of issue.
   {

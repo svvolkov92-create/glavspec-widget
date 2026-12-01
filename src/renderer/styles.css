@@ -2014,6 +2014,20 @@ body.alt-hints [data-alt-key]::after { content: attr(data-alt-key); position: ab
 .lg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px }
 .lg-grid .f:first-child, .lg-grid .f:has(#lg-address), .lg-grid .f:has(#lg-storage), .lg-grid .f:has(#lg-retention), .lg-grid .f:has(#lg-responsible) { grid-column: 1 / -1 }
 @media (max-width: 640px) { .lg-grid { grid-template-columns: 1fr } }
+/* 4.28: preview of pictures and PDF; thumbnails */
+.fthumb { width: 34px; height: 34px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); background: var(--sunk); cursor: zoom-in; flex: none; vertical-align: middle }
+.fthumb.none { display: none }
+.tf-file .fthumb { width: 26px; height: 26px }
+.modal-back:has(.fv) { padding: 12px }
+.modal.fv { width: min(1400px, calc(100vw - 24px)); height: calc(100vh - 24px); max-width: none; grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 10px 12px; outline: none }
+.fv-h { display: flex; align-items: center; gap: 8px; min-width: 0 }
+.fv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
+.fv-body { min-height: 0; overflow: auto; display: grid; place-items: center; background: var(--sunk); border-radius: 6px }
+.fv-img { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; display: block }
+.fv-img.zoom { max-width: none; max-height: none; cursor: zoom-out }
+.fv-body:has(.fv-img.zoom) { place-items: start }
+.fv-pdf { width: 100%; height: 100%; border: 0; background: #fff }
+.fv-wait { padding: 24px; text-align: center }
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }

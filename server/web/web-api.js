@@ -106,6 +106,11 @@
     // Files
     attachAdd: async pid => { const f = await pickFile(); if (!f) return { canceled: true }; return up(pid, f.name.slice(0, 200), new Uint8Array(await f.arrayBuffer()), f.type); },
     attachBytes: (pid, name, bytes) => up(pid, String(name || 'файл').slice(0, 200), bytes instanceof Uint8Array ? bytes : Uint8Array.from(Object.values(bytes || {}))),
+    attachRead: async (pid, fid) => {
+      const f = refs(pid).find(x => x.id === fid);
+      if (!f) return { ok: false, message: 'Файл не найден.' };
+      try { return { ok: true, name: f.name, type: f.type || '', data: new Uint8Array(await remote.download(pid, fid)) }; } catch (e) { return { ok: false, message: e.message }; }
+    },
     attachOpen: async (pid, fid) => {
       const f = refs(pid).find(x => x.id === fid);
       try { const bytes = await remote.download(pid, fid); saveBlob(bytes, f?.name || 'файл', f?.type); return { ok: true }; } catch (e) { return { ok: false, message: e.message }; }

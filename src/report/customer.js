@@ -218,7 +218,13 @@ function renderPage(m, { today, logoSvg = '', fontBase64 = '', fontName = 'Golos
   const meetLine = nextMeet ? `<a class="meetline" href="#meet">${ic('cal')}<span><b>${esc(dayMonth(nextMeet.date))}</b>${nextMeet.from ? ', ' + esc(nextMeet.from) : ''} · ${esc(nextMeet.title || 'Встреча')}</span></a>` : '';
   // Answer to a request: a button that opens the form in place (no scripts: <details>).
   // Files the GIP sent for approval: links in the cabinet, names on a saved page (no server to download from).
-  const filesOf = r => (Array.isArray(r.files) && r.files.length ? `<ul class="files">${r.files.map(f => `<li>${cab ? `<a href="${esc(cab.base || '')}/p/${encodeURIComponent(m.project.id)}/f/${encodeURIComponent(f.id)}" download>${esc(f.name)}</a>` : esc(f.name)} <span class="mu">${fileSize(f.size)}</span></li>`).join('')}</ul>` : '');
+  // 4.28: pictures and PDF can be looked at in the browser (?view=1), a picture shows a thumbnail.
+  const fileHref = f => `${esc(cab.base || '')}/p/${encodeURIComponent(m.project.id)}/f/${encodeURIComponent(f.id)}`;
+  const viewable = f => /\.(pdf|png|jpe?g|gif|webp)$/i.test(String(f.name || ''));
+  const isPic = f => /\.(png|jpe?g|gif|webp)$/i.test(String(f.name || ''));
+  const fileLi = f => (cab ? `<li>${isPic(f) && f.size <= 8 * 1024 * 1024 ? `<a class="fth" href="${fileHref(f)}?view=1" target="_blank" rel="noopener"><img src="${fileHref(f)}?view=1" alt="" loading="lazy"></a>` : ''}<a href="${fileHref(f)}" download>${esc(f.name)}</a> <span class="mu">${fileSize(f.size)}</span>${viewable(f) ? ` · <a href="${fileHref(f)}?view=1" target="_blank" rel="noopener">смотреть</a>` : ''}</li>`
+    : `<li>${esc(f.name)} <span class="mu">${fileSize(f.size)}</span></li>`);
+  const filesOf = r => (Array.isArray(r.files) && r.files.length ? `<ul class="files">${r.files.map(fileLi).join('')}</ul>` : '');
   // With files: «Согласовано» in one click, or remarks with a text; without: a free answer.
   const answerForm = r => (cab ? (cab.sent?.[r.id] ? `<p class="sent">✓ Ваш ответ отправлен: «${esc(cab.sent[r.id])}»</p>`
     : r.files?.length ? `<div class="approve">${form('/c/answer', `<input type="hidden" name="request" value="${esc(r.id)}"><input type="hidden" name="decision" value="approve">`, 'Согласовано')}
@@ -495,7 +501,7 @@ textarea,input[name=text]{width:100%;border:1px solid var(--ln);background:var(-
 .ms.done i{background:var(--slate)}.ms:not(.done) i{background:var(--s);border:1.5px solid var(--slate)}.ms.up i{background:var(--ac);border-color:var(--ac);box-shadow:0 0 0 3px var(--acl)}.ms.up,.ms.up b{color:var(--act)}.ms.alt{top:46px}.ms.end{transform:translateX(calc(-100% + 6px));text-align:right}.ms.end i{margin-left:auto}
 .plist{display:none}
 /* home cards */
-.files{list-style:none;margin:0;padding:0;display:grid;gap:4px}.files li{font-size:14px}.files a{color:var(--act);font-weight:600}.approve{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}.approve .fm{margin:0}.need{background:var(--acs);border-color:var(--acl)}.req{display:flex;flex-direction:column;gap:10px;align-items:flex-start}.req h3{font-size:19px}.req .btn{align-self:flex-start}.req.more{border-top:1px solid var(--acl);padding-top:12px}.req.more .row{width:100%;align-items:center}
+.files{list-style:none;margin:0;padding:0;display:grid;gap:4px}.files li{font-size:14px}.files a{color:var(--act);font-weight:600}.files .fth{display:block;margin-bottom:4px}.files .fth img{display:block;max-width:160px;max-height:120px;border:1px solid var(--line,#DFE4EA);border-radius:3px;object-fit:cover}.approve{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}.approve .fm{margin:0}.need{background:var(--acs);border-color:var(--acl)}.req{display:flex;flex-direction:column;gap:10px;align-items:flex-start}.req h3{font-size:19px}.req .btn{align-self:flex-start}.req.more{border-top:1px solid var(--acl);padding-top:12px}.req.more .row{width:100%;align-items:center}
 .proto{color:var(--act);font-weight:600;text-decoration:underline;text-underline-offset:3px}.li{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--ln2);font-size:13.5px}.li b{white-space:nowrap}.li span{display:flex;gap:10px;align-items:baseline}.li .dot{transform:translateY(-1px)}
 .doc{padding:4px 0 10px;border-bottom:1px solid var(--ln2)}.doc:last-child{border:0}.doc .mu{font-size:12px}
 .pb{height:5px;background:var(--ln);margin:8px 0 3px}.pb.big{height:7px}.pb i{display:block;height:100%}.pb i.bd{background:var(--bd)}.pb i.wr{background:var(--ac)}.pb i.ok{background:var(--ok)}

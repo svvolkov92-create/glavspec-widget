@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 // Shared code: in the repository it lives in ../src, in the server package in ./lib.
 const LIB = fs.existsSync(path.join(__dirname, 'lib')) ? path.join(__dirname, 'lib') : path.join(__dirname, '..', 'src');
 const { renderPage, renderProjects, meetingIcs } = require(path.join(LIB, 'report', 'customer.js'));
@@ -450,6 +450,17 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         const meta = listed && D().files?.[pid]?.[fid];
         const file = meta && path.join(filesDir(pid), fid);
         if (!file || !fs.existsSync(file)) return send(res, 404, 'Файл не найден — возможно, ГИП ещё не отправил его.', 'text/plain; charset=utf-8');
+        // 4.28: «смотреть» — a PDF or a picture inline, only when the bytes really are one (never HTML or SVG inline).
+        if (url.searchParams.get('view') === '1') {
+          const bytes = fs.readFileSync(file), kind = sniffViewable(bytes);
+          if (kind) {
+            res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); res.setHeader('X-Frame-Options', 'DENY');
+            // The browser's PDF viewer does not work under «default-src 'none'»: a PDF gets no page policy, a picture keeps it.
+            if (kind !== 'application/pdf') res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+            res.setHeader('Content-Type', kind); res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(meta.name)}`); res.setHeader('Cache-Control', 'private, no-store');
+            res.statusCode = 200; return res.end(bytes);
+          }
+        }
         const ascii = meta.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
         return send(res, 200, fs.readFileSync(file), meta.type, { 'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(meta.name)}`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
       }
@@ -494,6 +505,16 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
   server.headersTimeout = 20_000;
   server.requestTimeout = 30_000;
   return { server, cfg, store, KINDS, teamKey: () => D().secrets.teamKey };
+}
+
+// 4.28: what a file shown inline may be — by its first bytes, not by its name or the type it was sent with.
+function sniffViewable(b) {
+  if (b.length > 4 && b.toString('latin1', 0, 5) === '%PDF-') return 'application/pdf';
+  if (b.length > 8 && b[0] === 0x89 && b.toString('latin1', 1, 4) === 'PNG') return 'image/png';
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 6 && /^GIF8[79]a$/.test(b.toString('latin1', 0, 6))) return 'image/gif';
+  if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return '';
 }
 
 // 4.10 (69): «Т из Ганта», variant №1 — the same icon as the Пульт (tools/make-icons.js).

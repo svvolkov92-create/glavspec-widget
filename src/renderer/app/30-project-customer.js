@@ -255,7 +255,7 @@ onAct({
   'cust-page': ({ el }) => { customerPage(el.dataset.format); },
   'req-attach': ({ el }) => { const x = state.draft?.requests?.[Number(el.dataset.i)], pid = state.drawer?.id; if (x && pid) api.attachAdd(pid).then(r => { if (r?.ok) { x.files = [...(x.files || []), r.file]; renderCustomer(); toast('Файл приложен — сохраните проект, и заказчик увидит его в кабинете.'); } else if (r && !r.canceled) toast(r.message, true); }); },
   'req-unattach': ({ el }) => { const x = state.draft?.requests?.[Number(el.dataset.i)]; if (x) { x.files = (x.files || []).filter((_, k) => k !== Number(el.dataset.k)); renderCustomer(); } },
-  'att-open': ({ el }) => { const pid = state.drawer?.id; if (pid) api.attachOpen(pid, el.dataset.fid).then(r => { if (!r?.ok) toast(r?.message || 'Не удалось открыть', true); }); },
+  'att-open': ({ el }) => { const pid = state.drawer?.id; if (pid) openFile(pid, el.dataset.fid, (state.draft?.requests || state.projects.get(pid)?.requests || []).flatMap(r => r.files || [])); },
   'cust-sec': ({ el }) => { custSec = el.dataset.v; saveLocal('custSec', custSec); custNav(); },
   'ask-customer': ({ id }) => { const pr = state.projects.get(id); if (pr) askCustomer(pr); },
 });

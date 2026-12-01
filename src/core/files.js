@@ -389,10 +389,25 @@
     const ext = io.extname(clean).slice(1).toLowerCase();
     return { ok: true, file: { id, name: clean, size: data.length, type: TYPES[ext] || 'application/octet-stream', at: new Date().toISOString(), by: me.id } };
   }
-  async function attachOpen(projectId, fileId) {
+  // A file of a project: in a request, the source data / survey folders, a letter or a card (as tauri-core fileRefs).
+  function attachRef(projectId, fileId) {
     const p = store.data.projects[projectId];
+    if (!p) return null;
     const cards = Object.values(store.data.tasks || {}).filter(t => t.projectId === projectId);
-    const f = [...(p?.requests || []).flatMap(r => r.files || []), ...cards.flatMap(t => t.files || [])].find(x => x.id === fileId);
+    const letters = Object.values(store.data.letters || {}).filter(l => l.projectId === projectId);
+    return [...(p.requests || []).flatMap(r => r.files || []), ...(p.irdFiles || []), ...letters.flatMap(l => l.files || []), ...(p.letters || []).flatMap(l => l.files || []),
+      ...cards.flatMap(t => t.files || [])].find(x => x && x.id === fileId) || null;
+  }
+  // 4.28: the bytes of a file for the preview in the window (pictures, PDF).
+  async function attachRead(projectId, fileId) {
+    const f = attachRef(projectId, fileId);
+    if (!f) return { ok: false, message: 'Файл не найден.' };
+    const src = io.join(attachDir(projectId), safeId(fileId));
+    if (!(await io.exists(src))) return { ok: false, message: 'Файла нет на этом компьютере — его приложили на другом.' };
+    return { ok: true, name: f.name, type: f.type || '', data: new Uint8Array(await io.readFile(src)) };
+  }
+  async function attachOpen(projectId, fileId) {
+    const f = attachRef(projectId, fileId);
     if (!f) return { ok: false, message: 'Файл не найден.' };
     const src = io.join(attachDir(projectId), safeId(fileId));
     if (!(await io.exists(src))) return { ok: false, message: 'Файла нет на этом компьютере — его приложили на другом.' };
@@ -424,5 +439,5 @@
   }
 
   return { exportReport, msProject, expertiseAnswers, customerPage, composition, docDefaults, openTemplates, openLast, openProjectFolder, openTaskFolder, pickFolder, contactOpen, mailOpen,
-    backupSave, backupRestore, autoBackup, autoBackupGet, autoBackupSet, importPick, safeName, customerTeam, customerContact, attachAdd, attachBytes, attachOpen, attachmentBytes };
+    backupSave, backupRestore, autoBackup, autoBackupGet, autoBackupSet, importPick, safeName, customerTeam, customerContact, attachAdd, attachBytes, attachOpen, attachRead, attachmentBytes };
 });

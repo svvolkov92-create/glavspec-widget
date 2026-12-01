@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -468,7 +468,7 @@ function createServer(cfgIn = {}) {
     if (webIndexCache && !cfg.devOrigins) return webIndexCache;
     let html = fs.readFileSync(path.join(cfg.rendererDir, 'index.html'), 'utf8');
     html = html.replace(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/,
-      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'">`);
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'">`);
     html = html.replace('<link rel="stylesheet" href="styles.css">', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#F26A1F"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="web.css">');
     html = html.replace('<script src="calendar.js"></script>', '<script src="core/store-core.js"></script>\n<script src="core/remote-client.js"></script>\n<script src="web-api.js"></script>\n<script src="calendar.js"></script>');
     html = html.replace('<script src="feedback-ui.js"></script>', '');
