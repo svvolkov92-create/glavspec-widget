@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 // 4.27: the customer cabinet's «Политика обработки персональных данных» and «Согласие на обработку персональных
 // данных» (Federal Law 152-FZ), built from the operator's requisites the GIP fills in the Пульт (Настройки →

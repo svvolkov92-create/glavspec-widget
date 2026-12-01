@@ -1,3 +1,4 @@
+// @ts-check — the types are in types/pult.d.ts (4.29).
 'use strict';
 // The customer cabinet from the team's side, shared by the Tauri window and the Сервер Пульта: what the
 // window sees, publishing projects, customers, the inbox (every two minutes), files attached to requests.
@@ -5,7 +6,7 @@
 //   cabinet — the client;  keyStore.get() / set(key) — the team key, kept encrypted;
 //   local.running() → { port, lan } | null, local.start() → { port, lan, teamKey }, local.stop() — «кабинет на этом компьютере»;
 //   notify(text), openExternal(url), changed() — the window must refresh the cabinet view.
-(function (root, factory) {
+(function (/** @type {any} */ root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory;
   else root.createCabinetRules = factory;
 })(typeof self !== 'undefined' ? self : this, function createCabinetRules(deps) {
@@ -118,6 +119,7 @@
     changed();
     return { ok: true };
   }
+  /** @param {{ url?: string, key?: string }} [o] */
   async function configure({ url, key } = {}) {
     if (!canUse(currentUser())) return { ok: false, message: 'Кабинет настраивают ГИП и главспецы.' };
     const norm = normalizeUrl(url);

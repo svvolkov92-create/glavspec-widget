@@ -1,6 +1,7 @@
 // The data set in memory: collections of records and the operations on them (set / update / delete).
 // Pure, shared by the Tauri window (which asks the Rust core to write the file) and the Сервер Пульта.
-(function (root, factory) {
+// @ts-check — the types are in types/pult.d.ts (4.29).
+(function (/** @type {any} */ root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.StoreCore = api;
@@ -9,6 +10,7 @@
 
 // depts — org structure (4.1), orgs — counterparties (4.9), remarks — the expertise's remarks and letters — the project
 // letters (4.22: moved out of the project record, each with its projectId).
+/** @type {Collection[]} */
 const COLLECTIONS = ['projects', 'contractors', 'tasks', 'users', 'chats', 'depts', 'orgs', 'remarks', 'letters', 'roles']; // roles — 4.26
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_DOC_BYTES = 256 * 1024;
@@ -58,6 +60,11 @@ function fromBackup(raw) {
 }
 
 // Applies one operation to the data set in place.
+/**
+ * Applies one change; throws StoreError on a wrong one (unknown collection, bad id, too big a record).
+ * @param {Record<string, any>} data
+ * @param {Op} op
+ */
 function applyOp(data, op) {
   if (!isPlainObject(op)) throw new StoreError('Некорректная операция.');
   const { type, col, id } = op;

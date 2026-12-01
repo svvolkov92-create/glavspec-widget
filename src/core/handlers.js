@@ -1,10 +1,11 @@
+// @ts-check — the types are in types/pult.d.ts (4.29).
 'use strict';
 // Business rules: who the current user is, what they see, checked writes with bookkeeping and the journal,
 // comments, the trash. Shared by the Tauri window and the Сервер Пульта (which runs them for each person).
 // `store`, `journal` and `settings` are the same small interfaces in both:
 //   store.data / snapshot() / apply(op) / applyAll(ops)   journal.append(entries, meta) / read({ since })
 //   settings.get(key) / set(patch)                        changed({ user }) — data (or the user) changed, refresh views
-(function (root, factory) {
+(function (/** @type {any} */ root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory;
   else root.createCore = factory;
 })(typeof self !== 'undefined' ? self : this, function createCore(deps) {
@@ -28,6 +29,7 @@
   function migrateUsers() {
     if (Object.keys(store.data.users).length) return;
     const now = new Date().toISOString();
+    /** @type {Op[]} */
     const ops = [
       { type: 'set', col: 'users', id: 'u-gip', data: { name: 'ГИП', role: 'gip', directions: [], createdAt: now } },
       { type: 'set', col: 'users', id: 'u-chief', data: { name: 'Главспец', role: 'chief', directions: ['el', 'ss'], canSeeBudget: true, createdAt: now } },
@@ -248,6 +250,7 @@
   }
 
   // The journal is filtered like the data: only cards the user sees, without money for those without access.
+  /** @param {{ since?: string }} [o] */
   async function journalGet({ since } = {}) {
     const me = currentUser();
     const all = await journal.read({ since: typeof since === 'string' ? since : '' });

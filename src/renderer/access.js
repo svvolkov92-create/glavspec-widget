@@ -1,6 +1,7 @@
 // Roles and permissions. Pure functions shared by the window, the main process and (later) a server.
 // Locally they shape the interface; they are not a security boundary while all data sits in one file.
-(function (root, factory) {
+// @ts-check — the types are in types/pult.d.ts (4.29).
+(function (/** @type {any} */ root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Access = api;
@@ -56,13 +57,15 @@
   // What a specialist may change on own cards.
   const SPECIALIST_FIELDS = ['status', 'history', 'milestones', 'note', 'timeLog', 'files'];
 
-  const roleOf = u => (u && ROLES[u.role] ? u.role : null);
+  /** @type {(u: User | null | undefined) => RoleBase | null} */
+  const roleOf = u => (u && ROLES[u.role] ? /** @type {RoleBase} */ (u.role) : null);
 
   // 4.26: the table «роли × права». Every role keeps its base (director / gip / chief / specialist) — the base decides
   // WHAT a person sees (own projects, own group, own cards); the table decides what he may DO with it. The built-in roles
   // may be tuned (a record in `roles` with the base's id), new ones made on a base («зам ГИПа» on «ГИП»): a person gets
   // `roleId`, his `role` stays the base. Nothing in the table — everything as before 4.26.
   //   bases: the bases where the right makes sense (elsewhere it is off and not shown); the director has all, fixed.
+  /** @type {Perm[]} */
   const PERMS = [
     { key: 'allProjects', label: 'Видит все проекты', hint: 'не только свои и куда пригласили', bases: ['gip'], def: { gip: false } },
     { key: 'customerMoney', label: 'Договор, оплаты и счета заказчика', hint: 'в своих проектах', bases: ['gip'], def: { gip: true } },
@@ -78,12 +81,21 @@
     { key: 'dataTools', label: 'Импорт, копии базы, восстановление', bases: ['gip'], def: { gip: true } },
   ];
   const PERM_BY = Object.fromEntries(PERMS.map(p => [p.key, p]));
+  /** @type {TunableBase[]} */
   const ROLE_BASES = ['gip', 'chief', 'specialist']; // a new role is made on one of these; the director is not tuned
   let roleSource = () => null;
   // Where the table is: the window and the server pass a getter (the live `roles` collection).
   const setRoleSource = fn => { roleSource = typeof fn === 'function' ? fn : () => null; };
+  /** @type {() => Record<string, RoleDoc>} */
   const roleTable = () => { const t = roleSource(); return t instanceof Map ? Object.fromEntries(t) : Array.isArray(t) ? Object.fromEntries(t.map(r => [r.id, r])) : t && typeof t === 'object' ? t : {}; };
+  /** @type {(u: User | null | undefined) => RoleDoc | null} */
   const customRole = u => { const r = u?.roleId && roleTable()[u.roleId]; return r && !r.deletedAt && !ROLES[u.roleId] && r.base === u.role ? r : null; };
+  /**
+   * May this person do this? The director — always; otherwise his own role, the tuning of his base, the default.
+   * @param {User | null | undefined} u
+   * @param {PermKey} key
+   * @returns {boolean}
+   */
   function can(u, key) {
     const base = roleOf(u), perm = PERM_BY[key];
     if (!base || !perm) return false;
@@ -94,9 +106,10 @@
     return !!perm.def[base];
   }
   // The rights of a role as the table shows them (a built-in id or a custom role's id).
+  /** @param {string} roleId @returns {Record<PermKey, boolean>} */
   function rolePerms(roleId) {
     const t = roleTable(), r = t[roleId], base = ROLES[roleId] ? roleId : r?.base;
-    return Object.fromEntries(PERMS.map(p => [p.key, can({ role: base, roleId: ROLES[roleId] ? '' : roleId }, p.key)]));
+    return /** @type {Record<PermKey, boolean>} */ (Object.fromEntries(PERMS.map(p => [p.key, can({ role: base, roleId: ROLES[roleId] ? '' : roleId }, p.key)])));
   }
   const roleLabel = u => customRole(u)?.label || ROLES[u?.role]?.label || '';
   // The table is kept by the director; while there is none — by a GIP with «Люди и входы» (as the director's role is given).
@@ -400,6 +413,17 @@
     return null;
   }
   const photoOf = u => (typeof u?.photo === 'string' && u.photo.length <= PHOTO_MAX && PHOTO_RE.test(u.photo) ? u.photo : '');
+  /**
+   * Why this change may not be written (a message for the person), or null when it may.
+   * @param {User | null} user
+   * @param {Collection} col
+   * @param {any} before
+   * @param {any} after
+   * @param {User[] | Record<string, User>} users
+   * @param {string} [id]
+   * @param {any} [projects]
+   * @returns {string | null}
+   */
   function checkWrite(user, col, before, after, users, id = '', projects = null) {
     if (!user) return 'Не выбран пользователь.';
     if (col === 'users') {

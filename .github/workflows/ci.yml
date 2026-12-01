@@ -18,6 +18,20 @@ jobs:
       - name: Unit tests
         run: node --test "test/*.test.js"
 
+  type-check:
+    name: Type check (rights, rules, store, cabinet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: TypeScript over the JSDoc types (tsconfig.json)
+        run: |
+          npm install --no-save --no-package-lock typescript@6.0.3 @types/node@26.6.3
+          npx tsc -p tsconfig.json
+
   window-checks:
     name: Window checks (Tauri interface in Chromium) and smokes
     runs-on: ubuntu-latest
