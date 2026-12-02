@@ -197,6 +197,18 @@ test('pult server: setup, invitations, rights, conflicts, live updates, files', 
     assert.ok((await s.rpc(chief, 'chatSend', chat.id, 'Принял', '')).ok);
     assert.ok(!(await s.call('GET', '/api/view', null, spec)).body.data.chats.some(c => c.id === chat.id), 'not a member — not seen');
     assert.ok((await s.rpc(spec, 'addComment', 't2', 'Готово наполовину')).ok);
+    // 4.35: a topic chat inside a project — seen by the project's people, made only in a project one may write in.
+    const topic = await s.rpc(gip, 'chatCreate', { title: 'Экспертиза', projectId: 'p1' });
+    assert.ok(topic.ok, JSON.stringify(topic));
+    assert.equal(s.app.store.data.chats[topic.id].kind, 'topic');
+    assert.ok((await s.call('GET', '/api/view', null, spec)).body.data.chats.some(c => c.id === topic.id), 'the project\'s people see it');
+    assert.ok((await s.rpc(spec, 'chatSend', topic.id, 'Замечания тут', '')).ok);
+    assert.equal((await s.rpc(spec, 'chatCreate', { title: 'Чужой', projectId: 'p2' })).ok, false, 'not in a project one cannot write in');
+    const hidden = await s.rpc(gip, 'chatCreate', { title: 'Только ГИП', projectId: 'p2' });
+    assert.ok(!(await s.call('GET', '/api/view', null, spec)).body.data.chats.some(c => c.id === hidden.id), 'another project\'s topic is not seen');
+    assert.equal((await s.rpc(spec, 'chatUpdate', topic.id, { closed: true })).ok, false, 'closed by its author or a GIP only');
+    assert.ok((await s.rpc(gip, 'chatUpdate', topic.id, { closed: true })).ok);
+    assert.equal(s.app.store.data.chats[topic.id].closed, true);
     const journal = await s.rpc(gip, 'getJournal', '');
     assert.ok(Array.isArray(journal.result) && journal.result.length > 3);
 

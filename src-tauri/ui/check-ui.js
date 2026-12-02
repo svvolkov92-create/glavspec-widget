@@ -510,8 +510,23 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     check('4.12: «О программе» shows the version (a category of the settings)', await js(() => /4\.\d+\.\d+/.test(document.querySelector('.set-sec[data-sec-id="about"]:not([hidden])')?.textContent || '')), await js(() => (document.querySelector('.set-sec[data-sec-id="about"]')?.textContent || '').replace(/\s+/g, ' ').slice(0, 160)));
     await js(() => { document.querySelector('.about-modal')?.remove(); document.querySelector('.settings-modal')?.remove(); });
     await js(() => document.querySelector('#tabs [data-act="msg-full"]').click()); await wait(500);
-    const mr = await js(() => { const r = document.querySelector('.msg-panel.full.max')?.getBoundingClientRect(); return r && { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.left) }; });
-    check('4.12.1: the messenger is a little smaller than the window', !!mr && mr.x > 0 && mr.x < 40 && mr.w > 1300 && mr.w < 1400 && mr.h > 650, JSON.stringify(mr));
+    const box = () => js(() => { const r = document.querySelector('.msg-panel.full')?.getBoundingClientRect(); return r && { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top) }; });
+    const mr = await box();
+    check('4.35: the messages window is compact, at the right, not over the whole program, nothing dimmed', !!mr && mr.w <= 900 && mr.w >= 560 && mr.x + mr.w > 1300 && await js(() => !document.querySelector('.mp-back')), JSON.stringify(mr));
+    // Resize by the bottom-left corner, move by the title, the list's width — and it stays after a re-render.
+    { const c = await js(() => { const r = document.querySelector('.msg-panel.full .rs-sw').getBoundingClientRect(); return { x: r.left + 7, y: r.top + 7 }; });
+      await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(c.x - 120, c.y + 40, { steps: 5 }); await p.mouse.up(); await wait(150);
+      const h = await js(() => { const r = document.querySelector('.msg-panel.full .mp-head b').getBoundingClientRect(), n = document.querySelector('.msg-panel.full .mp-head .btn').getBoundingClientRect(); return { x: (r.right + n.left) / 2, y: r.top + r.height / 2 }; });
+      await p.mouse.move(h.x, h.y); await p.mouse.down(); await p.mouse.move(h.x - 60, h.y + 30, { steps: 5 }); await p.mouse.up(); await wait(150);
+      for (let i = 0; i < 2; i++) { await js(() => document.querySelector('#tabs [data-act="msg-full"]').click()); await wait(400); } // closed and opened again
+      const after = await box();
+      check('4.35: the messages window is resized by its corner and moved by its title (remembered)', !!after && after.w === mr.w + 120 && after.x === mr.x - 180 && after.y === mr.y + 30, JSON.stringify({ mr, after }));
+    }
+    await js(() => document.querySelector('#msg-root .mp-head b').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))); await wait(150);
+    check('4.35: double click on the title — the first size again', JSON.stringify(await box()) === JSON.stringify(mr), JSON.stringify(await box()));
+    await p.keyboard.press('Escape'); await wait(400);
+    check('4.35: Esc hides the messages window', await js(() => !document.querySelector('.msg-panel') && !!document.querySelector('.msg-fab')));
+    await js(() => document.querySelector('#tabs [data-act="msg-full"]').click()); await wait(500);
     await p.screenshot({ path: require('os').tmpdir() + '/tauri-ui-msg-full.png' }).catch(() => {});
     await js(() => document.querySelector('.msg-panel [data-act="msg-close"]').click()); await wait(400);
     check('4.12: closed — the menu item and the floating button stay', await js(() => !document.querySelector('.msg-panel') && !!document.querySelector('.msg-fab')));

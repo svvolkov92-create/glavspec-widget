@@ -2094,6 +2094,48 @@ tbody tr.row:hover td.more-c .card-more, tbody tr.row td.more-c .card-more:focus
 .dtabs .dtab { flex: none; min-width: 0; height: auto; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; display: inline-flex; gap: 4px }
 .dtabs .dtab:hover { background: none; color: var(--ink) }
 .dtabs .dtab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent) }
+/* 4.35: the big messages window — compact, moved by its title, resized by its edges; no dimming behind it */
+.msg-panel.full { transform: none; border-radius: 10px; font-size: 13px }
+.msg-panel.full .mp-head { padding: 6px 8px 6px 12px; cursor: move; user-select: none }
+.msg-panel.full .mp-head b { font-size: 14px }
+.msg-panel.full .mp-full { position: relative }
+.msg-panel.full .mc-item { padding: 7px 10px; gap: 8px }
+.msg-panel.full .mc-ic { width: 30px; height: 30px; font-size: 11px }
+.msg-panel.full .mc-tabs { margin: 6px 8px }
+.msg-panel.full .mc-head { padding: 7px 10px; gap: 8px }
+.msg-panel.full .mc-msgs { padding: 10px; gap: 6px }
+.msg-panel.full .mc-compose { padding: 8px 10px }
+.msg-panel.full .mc-sep { padding: 8px 10px 3px }
+.msg-panel.mp-moving { user-select: none; transition: none }
+.mp-rs { position: absolute; z-index: 5 }
+.mp-rs.rs-n, .mp-rs.rs-s { left: 10px; right: 10px; height: 6px; cursor: ns-resize }
+.mp-rs.rs-n { top: -3px } .mp-rs.rs-s { bottom: -3px }
+.mp-rs.rs-e, .mp-rs.rs-w { top: 10px; bottom: 10px; width: 6px; cursor: ew-resize }
+.mp-rs.rs-e { right: -3px } .mp-rs.rs-w { left: -3px }
+.mp-rs.rs-ne, .mp-rs.rs-nw, .mp-rs.rs-se, .mp-rs.rs-sw { width: 14px; height: 14px }
+.mp-rs.rs-ne { top: -3px; right: -3px; cursor: nesw-resize } .mp-rs.rs-sw { bottom: -3px; left: -3px; cursor: nesw-resize }
+.mp-rs.rs-nw { top: -3px; left: -3px; cursor: nwse-resize } .mp-rs.rs-se { bottom: -3px; right: -3px; cursor: nwse-resize }
+.mp-rs.rs-se::after { content: ''; position: absolute; right: 5px; bottom: 5px; width: 7px; height: 7px; border-right: 2px solid var(--line); border-bottom: 2px solid var(--line) }
+.mp-split { position: absolute; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 4 }
+.mp-split:hover, .mp-moving .mp-split { background: color-mix(in srgb, var(--accent) 35%, transparent) }
+.mp-left { min-width: 0 }
+/* a project's chats (hub) */
+.mh { display: flex; flex-direction: column; flex: 1; min-height: 0 }
+.mh-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 8%, var(--surface)) }
+.mh-head .mc-ht b { font-size: 14px }
+.mh .mc-list { flex: 1 }
+.mh-add { margin: 8px 10px; align-self: flex-start }
+.mh-new { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line) }
+.mh-new input { flex: 1; min-width: 0 }
+.mc-sub { color: var(--accent-text, var(--accent)); font-weight: 600 }
+.mc-ic.task.st-done { background: color-mix(in srgb, var(--ok, #2e9d5b) 18%, var(--sunk)); color: var(--ok, #2e9d5b) }
+.mc-ic.task.st-in_progress, .mc-ic.task.st-revision { background: var(--accent-soft); color: var(--accent-text, var(--accent)) }
+.mc-ic.task.st-review { background: color-mix(in srgb, #7a5af5 16%, var(--sunk)); color: #6b4fe0 }
+/* «Мой день» in blocks like the overview: two columns, the counters and the AI over the whole row */
+.ov-grid.day-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+@media (max-width: 900px) { .ov-grid.day-grid { grid-template-columns: minmax(0, 1fr) } }
+.ov-blk > .day-kpis { padding-top: 2px }
+.ov-blk > .panel.folded .panel-h { border-bottom: 0 }
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }

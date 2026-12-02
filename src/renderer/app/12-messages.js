@@ -1,7 +1,7 @@
 /* ---------- messenger (3.8): a dock at the bottom right, a side panel and a window with every chat ----------
    Project chats (GIP and participants, made with the first message), personal chats and group chats without a
    project. «@Фамилия» marks a colleague: their mention counter lights up separately. Written only by main. */
-const msg = { mode: 'pill', chatId: '', filter: 'all', drafts: {}, newKind: '', newPick: new Set(), newTitle: '', ac: null, info: false, stick: !!loadLocal('msgStick', false) };
+const msg = { mode: 'pill', chatId: '', proj: '', sub: 'all', topicNew: false, filter: 'all', drafts: {}, newKind: '', newPick: new Set(), newTitle: '', ac: null, info: false, stick: !!loadLocal('msgStick', false) };
 const projectChatId = pid => ('p_' + pid).slice(0, 64);
 const surnameOf = name => String(name || '').replace(/^Пример:\s*/, '').split(/\s+/)[0] || '';
 // Chats this user sees: every project chat they may write in (even without messages yet) and their own chats.
@@ -13,7 +13,7 @@ function chatsAll() {
     const id = projectChatId(p.id);
     if (!out.has(id)) out.set(id, { id, kind: 'project', projectId: p.id, messages: [], seen: {}, virtual: true });
   }
-  return [...out.values()].filter(c => c.kind !== 'project' || state.projects.has(c.projectId));
+  return [...out.values()].filter(c => !['project', 'topic'].includes(c.kind) || state.projects.has(c.projectId));
 }
 const chatById = id => chatsAll().find(c => c.id === id);
 function chatTitle(c) {
@@ -21,15 +21,20 @@ function chatTitle(c) {
   if (c.kind === 'direct') return state.users.get((c.members || []).find(id => id !== state.me?.id))?.name || 'Сотрудник';
   return c.title || 'Чат';
 }
+// 4.35: the chats inside a project (as in Bitrix): its main chat, the topic chats («Чаты проекта», not tied to a
+// card) and the cards' discussions («Чаты задач»). In the list of chats they make one line — the project's.
+const projTopics = pid => chatsAll().filter(c => c.kind === 'topic' && c.projectId === pid && !c.closed);
+const projTasks = pid => tasksArr().filter(t => t.projectId === pid);
+const taskLast = t => (t.comments || []).at(-1);
 function chatPeople(c) {
-  if (c.kind === 'project') { const p = state.projects.get(c.projectId) || {}; return liveUsers().filter(u => A.canChat(u, { ...p, id: c.projectId })); }
+  if (c.kind === 'project' || c.kind === 'topic') { const p = state.projects.get(c.projectId) || {}; return liveUsers().filter(u => A.canChat(u, { ...p, id: c.projectId })); }
   return liveUsers().filter(u => (c.members || []).includes(u.id));
 }
 const msgUnread = c => { const me = state.me?.id, seen = c.seen?.[me] || ''; return (c.messages || []).filter(m => m.userId !== me && m.ts > seen); };
 const msgMentions = c => msgUnread(c).filter(m => (m.mentions || []).includes(state.me?.id));
 function msgTotals() {
   let n = 0, at = 0;
-  for (const th of msgThreads()) { n += th.unread; at += th.at; }
+  for (const th of msgThreads()) if (!th.nested) { n += th.unread; at += th.at; }
   return { n, at };
 }
 /* Messenger threads. One list for everything that is written to the user: chats (project, personal, group),
@@ -47,16 +52,32 @@ function msgThread(key) {
 }
 function msgThreads() {
   const me = state.me?.id, out = [];
-  for (const c of chatsAll()) {
-    const last = (c.messages || []).at(-1);
-    out.push({ key: c.id, sec: c.kind === 'project' ? 'proj' : 'other', title: chatTitle(c), icon: chatIcon(c), last: last?.ts || '', unread: msgUnread(c).length, at: msgMentions(c).length,
+  const all = chatsAll();
+  for (const c of all) {
+    if (c.kind === 'topic') { if (!c.closed) { const last = (c.messages || []).at(-1); out.push({ key: c.id, sec: 'proj', nested: c.projectId, title: `${chatTitle(c)} · ${state.projects.get(c.projectId)?.name || ''}`, icon: chatIcon(c), last: last?.ts || '', unread: msgUnread(c).length, at: msgMentions(c).length, wait: msgMentions(c).length > 0, prev: last ? `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(last.text.slice(0, 80))}` : '' }); } continue; }
+    let last = (c.messages || []).at(-1), unreadN = msgUnread(c).length, atN = msgMentions(c).length, lastFrom = c.title;
+    // A project's line sums up everything inside it: its topic chats and its cards' discussions.
+    if (c.kind === 'project') {
+      for (const tc of all) if (tc.kind === 'topic' && tc.projectId === c.projectId && !tc.closed) {
+        unreadN += msgUnread(tc).length; atN += msgMentions(tc).length;
+        const l = (tc.messages || []).at(-1); if (l && (!last || l.ts > last.ts)) { last = l; lastFrom = tc.title; }
+      }
+      for (const t of projTasks(c.projectId)) {
+        unreadN += taskUnreadN(t);
+        const l = taskLast(t); if (l && (!last || l.ts > last.ts)) { last = l; lastFrom = marksText(t) || t.title || 'карточка'; }
+      }
+    }
+    const inner = c.kind === 'project' && last && !(c.messages || []).includes(last) ? `<span class="mc-sub">${esc(lastFrom || '')}</span> ` : '';
+    out.push({ key: c.id, sec: c.kind === 'project' ? 'proj' : 'other', title: chatTitle(c), icon: chatIcon(c), last: last?.ts || '', unread: unreadN, at: atN,
       wait: !!last && last.userId !== me && (c.kind === 'direct' || msgMentions(c).length > 0),
-      prev: last ? `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(last.text.slice(0, 80))}` : `<span class="hint">${c.kind === 'project' ? 'чат проекта · сообщений нет' : 'сообщений нет'}</span>` });
+      prev: last ? `${inner}${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(last.text).slice(0, 80))}` : `<span class="hint">${c.kind === 'project' ? 'чат проекта · сообщений нет' : 'сообщений нет'}</span>` });
   }
   for (const t of state.tasks.values()) {
     const last = (t.comments || []).at(-1);
     if (!last) continue;
-    out.push({ key: 't:' + t.id, sec: 'task', title: `${marksText(t) || t.title || 'Карточка'} · ${projectOf(t)?.name || ''}`, icon: '<span class="mc-ic task">✎</span>', last: last.ts, unread: taskUnreadN(t), at: 0, wait: last.userId !== me && taskUnreadN(t) > 0,
+    // A card of a project lives inside the project's line; on its own — only in «Задачи», «Ждут ответа».
+    const nested = t.projectId && state.projects.has(t.projectId) && A.canChat(state.me, state.projects.get(t.projectId)) ? t.projectId : '';
+    out.push({ key: 't:' + t.id, sec: 'task', nested, title: `${marksText(t) || t.title || 'Карточка'} · ${projectOf(t)?.name || ''}`, icon: '<span class="mc-ic task">✎</span>', last: last.ts, unread: taskUnreadN(t), at: 0, wait: last.userId !== me && taskUnreadN(t) > 0,
       prev: `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(last.text).slice(0, 80))}` });
   }
   if (cab?.allowed) {
@@ -157,22 +178,65 @@ function msgListHtml() {
   const all = msgThreads(), pins = msgPins();
   const sections = MSG_SECTIONS.filter(([k]) => k !== 'cust' || all.some(t => t.sec === 'cust'));
   if (!sections.some(([k]) => k === msg.filter)) msg.filter = 'all';
-  const count = k => (k === 'at' ? all.reduce((a, t) => a + t.at, 0) : k === 'wait' ? all.filter(t => t.wait).length : all.filter(t => k === 'all' || t.sec === k).reduce((a, t) => a + t.unread, 0));
+  const top = t => !t.nested || msg.filter === 'task' || msg.filter === 'wait';
+  const count = k => (k === 'at' ? all.filter(t => !t.nested).reduce((a, t) => a + t.at, 0) : k === 'wait' ? all.filter(t => t.wait).length : all.filter(t => (k === 'all' || t.sec === k) && (k === 'task' || !t.nested)).reduce((a, t) => a + t.unread, 0));
   const tabs = `<div class="mc-tabs" role="tablist">${sections.map(([k, l]) => { const n = count(k); return `<button class="mc-tab${msg.filter === k ? ' on' : ''}" type="button" role="tab" aria-selected="${msg.filter === k}" data-act="msg-filter" data-v="${k}">${l}${n ? `<i>${n}</i>` : ''}</button>`; }).join('')}</div>`;
   if (msg.filter === 'at') {
     const hits = chatsAll().flatMap(c => (c.messages || []).filter(m => (m.mentions || []).includes(state.me?.id)).map(m => ({ c, m }))).sort((a, b) => b.m.ts.localeCompare(a.m.ts)).slice(0, 60);
     return tabs + `<div class="mc-list">${hits.map(({ c, m }) => `<button class="mc-item${m.ts > (c.seen?.[state.me.id] || '') ? ' unread' : ''}" type="button" data-act="msg-chat" data-id="${esc(c.id)}">${chatIcon(c)}<span class="mc-body"><span class="mc-top"><b>${esc(chatTitle(c))}</b><span class="hint">${timeOf(localTs(m.ts))}</span></span><span class="mc-prev">${esc(surnameOf(m.user))}: ${msgText(m.text.slice(0, 120), c, true)}</span></span></button>`).join('') || '<p class="hint mc-empty">Вас пока не упоминали.</p>'}</div>`;
   }
-  const list = all.filter(t => msg.filter === 'all' || (msg.filter === 'wait' ? t.wait : t.sec === msg.filter))
+  const list = all.filter(t => top(t) && (msg.filter === 'all' || (msg.filter === 'wait' ? t.wait : t.sec === msg.filter)))
     .sort((a, b) => (b.urgent && b.unread ? 1 : 0) - (a.urgent && a.unread ? 1 : 0) || b.last.localeCompare(a.last) || a.title.localeCompare(b.title, 'ru'));
   const drag = canDetach() ? ' draggable="true" data-doc="chat"' : '';
-  const item = t => `<div class="mc-row"><button class="mc-item${t.unread ? ' unread' : ''}${msg.chatId === t.key ? ' sel' : ''}" type="button" data-act="msg-chat" data-id="${esc(t.key)}"${drag}${drag ? ` data-doc-id="${esc(t.key)}" title="${esc(t.title)} — перетащите за пределы окна, чтобы открыть отдельно"` : ''}>${t.icon}<span class="mc-body"><span class="mc-top"><b>${esc(t.title)}</b><span class="hint">${t.last ? timeOf(localTs(t.last)) : ''}</span></span>
+  const item = t => `<div class="mc-row"><button class="mc-item${t.unread ? ' unread' : ''}${msg.chatId === t.key ? ' sel' : ''}" type="button" data-act="${t.sec === 'proj' && !t.nested ? 'msg-proj' : 'msg-chat'}" data-id="${esc(t.key)}"${drag}${drag ? ` data-doc-id="${esc(t.key)}" title="${esc(t.title)} — перетащите за пределы окна, чтобы открыть отдельно"` : ''}>${t.icon}<span class="mc-body"><span class="mc-top"><b>${esc(t.title)}</b><span class="hint">${t.last ? timeOf(localTs(t.last)) : ''}</span></span>
       <span class="mc-prev">${t.prev}</span></span>${t.at ? '<i class="mc-at">@</i>' : ''}${t.unread ? `<i class="mc-n${t.urgent ? ' urgent' : ''}">${t.unread}</i>` : ''}</button>
     <button class="mc-pin${pins.has(t.key) ? ' on' : ''}" type="button" data-act="msg-pin" data-id="${esc(t.key)}" aria-pressed="${pins.has(t.key)}" title="${pins.has(t.key) ? 'Открепить' : 'Закрепить сверху'}">${icon('pin')}</button></div>`;
   const pinned = list.filter(t => pins.has(t.key)), rest = list.filter(t => !pins.has(t.key));
   const withMsg = rest.filter(t => t.last), empty = rest.filter(t => !t.last);
   const emptyText = { all: 'Сообщений пока нет.', wait: 'Все ответы даны — ждущих вас сообщений нет.', cust: 'От заказчиков сообщений нет.', proj: 'Чатов проектов нет.', task: 'Обсуждений в карточках пока нет. Они появляются, когда в карточке пишут во вкладке «Обсуждение».', other: 'Личных и групповых чатов нет. «+ Новый чат» — создать.' }[msg.filter];
   return tabs + `<div class="mc-list">${pinned.length ? `<div class="mc-sep">Закреплённые</div>${pinned.map(item).join('')}${withMsg.length || empty.length ? '<div class="mc-sep">Остальные</div>' : ''}` : ''}${withMsg.map(item).join('')}${empty.length ? `<div class="mc-sep">Без сообщений</div>${empty.map(item).join('')}` : ''}${list.length ? '' : `<p class="hint mc-empty">${emptyText}</p>`}</div>`;
+}
+// 4.35: a project's chats, as one hub: «Все», «Чаты задач», «Чаты проекта»; «+ Чат проекта» — a topic chat.
+const MSG_SUBS = [['all', 'Все'], ['tasks', 'Чаты задач'], ['topics', 'Чаты проекта']];
+function msgHubHtml(pid) {
+  const p = state.projects.get(pid), me = state.me?.id;
+  if (!p) return '';
+  const main = chatById(projectChatId(pid)), topics = projTopics(pid), tasks = projTasks(pid);
+  const line = (key, ic, title, last, unreadN, sub = '') => `<div class="mc-row"><button class="mc-item${unreadN ? ' unread' : ''}${msg.chatId === key ? ' sel' : ''}" type="button" data-act="msg-chat" data-id="${esc(key)}">${ic}<span class="mc-body"><span class="mc-top"><b>${esc(title)}</b><span class="hint">${last ? timeOf(localTs(last.ts)) : ''}</span></span>
+      <span class="mc-prev">${last ? `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(last.text).slice(0, 80))}` : `<span class="hint">${sub || 'сообщений нет'}</span>`}</span></span>${unreadN ? `<i class="mc-n">${unreadN}</i>` : ''}</button></div>`;
+  const mainLine = main ? line(main.id, chatIcon(main), 'Общий чат проекта', (main.messages || []).at(-1), msgUnread(main).length) : '';
+  const topicLines = topics.sort((a, b) => String((b.messages || []).at(-1)?.ts || b.createdAt || '').localeCompare(String((a.messages || []).at(-1)?.ts || a.createdAt || ''))).map(c => line(c.id, '<span class="mc-ic grp">#</span>', chatTitle(c), (c.messages || []).at(-1), msgUnread(c).length, 'чат проекта · сообщений нет'));
+  const byLast = (a, b) => String(taskLast(b)?.ts || '').localeCompare(String(taskLast(a)?.ts || '')) || (marksText(a) || a.title || '').localeCompare(marksText(b) || b.title || '', 'ru');
+  const taskLine = t => line('t:' + t.id, `<span class="mc-ic task st-${esc(t.status)}">✎</span>`, marksText(t) || t.title || 'Карточка', taskLast(t), taskUnreadN(t), `${STATUSES[t.status]?.label || ''} · сообщений нет`);
+  const talked = tasks.filter(t => taskLast(t)).sort(byLast);
+  const n = { all: msgUnread(main || {}).length + topics.reduce((a, c) => a + msgUnread(c).length, 0) + tasks.reduce((a, t) => a + taskUnreadN(t), 0), tasks: tasks.reduce((a, t) => a + taskUnreadN(t), 0), topics: msgUnread(main || {}).length + topics.reduce((a, c) => a + msgUnread(c).length, 0) };
+  const sub = MSG_SUBS.some(([k]) => k === msg.sub) ? msg.sub : 'all';
+  const tabs = `<div class="mc-tabs" role="tablist">${MSG_SUBS.map(([k, l]) => `<button class="mc-tab${sub === k ? ' on' : ''}" type="button" role="tab" aria-selected="${sub === k}" data-act="msg-sub" data-v="${k}">${l}${n[k] ? `<i>${n[k]}</i>` : ''}</button>`).join('')}</div>`;
+  const newTopic = msg.topicNew
+    ? `<div class="mh-new"><input id="mt-title" maxlength="80" placeholder="Название: Экспертиза, Сети, Согласования…" aria-label="Название чата проекта"><button class="btn primary sm" type="button" data-act="msg-topic-create">Создать</button><button class="btn ghostbtn sm" type="button" data-act="msg-topic-new" aria-label="Отмена">✕</button></div>`
+    : `<button class="btn ghostbtn sm mh-add" type="button" data-act="msg-topic-new" title="Чат внутри проекта, не привязанный к карточке — для темы, на которую нужна отдельная переписка">+ Чат проекта</button>`;
+  let body;
+  if (sub === 'tasks') {
+    const quiet = tasks.filter(t => !taskLast(t) && t.status !== 'done').sort(byLast);
+    body = `${talked.map(taskLine).join('')}${quiet.length ? `<div class="mc-sep">Без сообщений</div>${quiet.map(taskLine).join('')}` : ''}${tasks.length ? '' : '<p class="hint mc-empty">В проекте нет карточек.</p>'}`;
+  } else if (sub === 'topics') body = mainLine + topicLines.join('') + newTopic;
+  else body = mainLine + topicLines.join('') + (talked.length ? `<div class="mc-sep">Чаты задач</div>${talked.map(taskLine).join('')}` : '') + newTopic;
+  return `<div class="mh"><div class="mh-head"><button class="btn ghostbtn sm" type="button" data-act="msg-proj-back" title="Ко всем чатам" aria-label="Ко всем чатам">‹</button>${chatIcon({ kind: 'project', projectId: pid })}<span class="mc-ht"><b>${esc(p.name)}</b><span class="hint">${tasks.length} ${plural(tasks.length, 'карточка', 'карточки', 'карточек')} · ${topics.length + 1} ${plural(topics.length + 1, 'чат', 'чата', 'чатов')}</span></span>
+      <button class="btn ghostbtn sm" type="button" data-act="project-page" data-id="${esc(pid)}" title="Открыть страницу проекта">Проект</button></div>${tabs}<div class="mc-list">${body}</div></div>`;
+}
+function msgOpenProject(pid) {
+  msg.proj = pid; msg.topicNew = false;
+  msgOpen(projectChatId(pid));
+}
+async function msgTopicCreate() {
+  const title = (document.getElementById('mt-title')?.value || '').trim();
+  if (!title) { document.getElementById('mt-title')?.focus(); return toast('Назовите чат.', true); }
+  const r = await api.chatCreate({ title, projectId: msg.proj });
+  if (!r?.ok) return toast(r?.message || 'Не удалось создать чат', true);
+  msg.topicNew = false;
+  await refresh();
+  msgOpen(r.id);
+  toast(`Чат «${title}» создан в проекте`);
 }
 function msgChatHtml(c) {
   const me = state.me?.id, seen = msg.mark?.id === c.id ? msg.mark.since : (c.seen?.[me] || '');
@@ -187,13 +251,13 @@ function msgChatHtml(c) {
       ? `<div class="msg-edit"><textarea id="mc-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(msg.edit.text)}</textarea><div class="row-in"><button class="btn primary sm" type="button" data-act="mc-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="mc-edit-cancel">Отмена</button></div></div>`
       : `<div class="chat-text">${msgText(m.text, c)}</div>`}</div>`;
   }).join('');
-  const sub = c.kind === 'project' ? `чат проекта · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}` : c.kind === 'direct' ? 'личный чат' : `группа · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}`;
+  const subT = c.kind === 'topic' ? `чат в проекте «${esc(state.projects.get(c.projectId)?.name || '')}» · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}` : c.kind === 'project' ? `чат проекта · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}` : c.kind === 'direct' ? 'личный чат' : `группа · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}`;
   const canEdit = c.kind === 'group' && (c.createdBy === me || A.isGip(state.me));
   const info = msg.info ? `<div class="mc-info">${people.map(u => `<span class="chip tone-idle">${esc(u.name)}${u.id === c.createdBy ? ' · автор' : ''}</span>`).join(' ')}
       ${canEdit ? `<div class="row-in"><select id="mc-add"><option value="">— добавить участника —</option>${liveUsers().filter(u => !people.includes(u)).sort(byName).map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><button class="btn sm" type="button" data-act="msg-add-member">Добавить</button></div>` : ''}
       ${canEdit ? `<div class="row-in"><span class="hint">Значок чата:</span><button class="btn sm" type="button" data-act="chat-icon" data-id="${esc(c.id)}">Выбрать картинку…</button>${ICON_OK(c.icon) ? `<button class="btn ghostbtn sm" type="button" data-act="chat-icon-clear" data-id="${esc(c.id)}">Убрать</button>` : ''}</div>` : ''}
-      ${c.kind === 'group' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-leave">Выйти из чата</button>' : ''}${c.kind === 'project' ? `<button class="btn ghostbtn sm" type="button" data-act="project-page" data-id="${esc(c.projectId)}">Открыть проект</button><span class="hint">Участники проекта меняются на его странице.</span>` : ''}</div>` : '';
-  return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку чатов">←</button>' : ''}${chatIcon(c)}<span class="mc-ht"><b>${esc(chatTitle(c))}</b><span class="hint">${sub}</span></span>
+      ${c.kind === 'group' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-leave">Выйти из чата</button>' : ''}${c.kind === 'topic' && (c.createdBy === me || A.isGip(state.me)) ? `<button class="btn ghostbtn sm" type="button" data-act="msg-topic-close" data-id="${esc(c.id)}" title="Чат уйдёт из списка, переписка сохранится">Закрыть чат</button>` : ''}${c.kind === 'topic' ? '<span class="hint">Участники — люди проекта.</span>' : ''}${c.kind === 'project' ? `<button class="btn ghostbtn sm" type="button" data-act="project-page" data-id="${esc(c.projectId)}">Открыть проект</button><span class="hint">Участники проекта меняются на его странице.</span>` : ''}</div>` : '';
+  return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку чатов">←</button>' : ''}${c.kind === 'topic' ? '<span class="mc-ic grp">#</span>' : chatIcon(c)}<span class="mc-ht"><b>${esc(chatTitle(c))}</b><span class="hint">${subT}</span></span>
       ${msgPinBtn(c.id)}${winBtn('chat', c.id)}${SOLO || docTabs.includes('chat:' + c.id) ? '' : `<button class="btn ghostbtn sm" type="button" data-act="ws-chat" data-id="${esc(c.id)}" title="Положить чат во вкладки сверху — рядом с проектами и разделами">Во вкладку</button>`}<button class="btn ghostbtn sm" type="button" data-act="msg-info" aria-pressed="${msg.info}">Участники</button></div>${info}
     <div class="mc-msgs" id="mc-msgs">${rows || `<p class="hint mc-empty">Напишите первое сообщение. «@» и фамилия — упомянуть коллегу${c.kind !== 'direct' ? ', «@все» — всех' : ''}.</p>`}</div>
     <div class="mc-compose"><div class="mc-ac" id="mc-ac" hidden></div><textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение… Enter — отправить, Shift+Enter — новая строка, @ — упомянуть">${esc(msg.drafts[c.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
@@ -287,11 +351,13 @@ function renderMsg() {
     <button class="btn ghostbtn sm msg-stick${msg.stick ? ' on' : ''}" type="button" data-act="msg-stick" aria-pressed="${!!msg.stick}" title="${msg.stick ? 'Окно закреплено: остаётся, пока не закроете. В чат можно перетащить карточку. Нажмите, чтобы открепить' : 'Закрепить окно: не будет сворачиваться при щелчке мимо, в чат можно перетащить карточку'}">${icon('pin')}</button>
     <button class="btn ghostbtn sm" type="button" data-act="msg-size" title="${msg.mode === 'full' ? 'Свернуть в боковую панель' : 'Открыть окно со всеми чатами'}">${msg.mode === 'full' ? '⇲' : '⤢'}</button><button class="btn ghostbtn sm" type="button" data-act="msg-close" aria-label="Свернуть">✕</button></div>`;
   const right = msg.chatId === 'new' ? msgNewHtml() : c ? msgChatHtml(c) : th?.type === 'task' ? msgTaskHtml(th.t) : th?.type === 'cust' ? msgCustHtml(th.pid, th.list) : msg.mode === 'solo' ? '<div class="mc-chat"><p class="hint mc-empty">Разговор недоступен: его удалили или вы больше в нём не участвуете. Это окно можно закрыть.</p></div>' : '<div class="mc-chat"><p class="hint mc-empty">Выберите разговор слева или создайте новый чат.</p></div>';
-  const body = msg.mode === 'full' ? `<div class="mp-full"><div class="mp-left">${msgListHtml()}</div><div class="mp-right">${right}</div></div>` : (msg.chatId ? right : msgListHtml());
+  if (msg.proj && !state.projects.has(msg.proj)) msg.proj = '';
+  const left = msg.proj ? msgHubHtml(msg.proj) : msgListHtml();
+  const body = msg.mode === 'full' ? `<div class="mp-full" style="grid-template-columns:${msgListW()}px minmax(0, 1fr)"><div class="mp-left">${left}</div><i class="mp-split" style="left:${msgListW() - 3}px" title="Потяните, чтобы поменять ширину списка" aria-hidden="true"></i><div class="mp-right">${right}</div></div>` : (msg.chatId ? right : left);
   const enter = msg.enter ? ' enter' : ''; msg.enter = false; // slide in only when the panel opens, not on every refresh
   if (msg.mode === 'solo') document.documentElement.style.setProperty('--bar-h', `${document.getElementById('bar')?.offsetHeight || 48}px`);
   if (msg.mode === 'solo') root.innerHTML = `<section class="msg-panel solo" aria-label="${esc(threadTitle(msg.chatId))}">${right}</section>`;
-  else root.innerHTML = `${msg.mode === 'full' ? `<div class="mp-back${enter}" data-act="msg-close"></div>` : ''}<section class="msg-panel ${msg.mode}${msg.mode === 'full' && msg.max ? ' max' : ''}${enter}" role="dialog" aria-label="Сообщения">${head}${body}</section>`;
+  else root.innerHTML = `<section class="msg-panel ${msg.mode}${enter}" role="dialog" aria-label="Сообщения"${msg.mode === 'full' ? ` style="${msgBoxStyle()}"` : ''}>${head}${body}${msg.mode === 'full' ? MSG_RS.map(d => `<i class="mp-rs rs-${d}" data-rs="${d}" aria-hidden="true"></i>`).join('') : ''}</section>`;
   const box = document.getElementById('mc-msgs');
   if (box) box.scrollTop = box.scrollHeight;
   if (focus) { const ta = document.getElementById('msg-text'); if (ta) { ta.focus(); try { ta.setSelectionRange(caret, caret); } catch { /* fine */ } } }
@@ -410,18 +476,82 @@ function mcEditCancel() { msg.edit = null; renderMsg(); }
 // Closing slides the panel out to the right (when animations are on).
 function msgClose() {
   if (msg.mode === 'pill' || msg.mode === 'solo') return; // a chat window closes with its own ✕
-  leaveAnimated(document.querySelector('#msg-root .mp-back'), document.querySelector('#msg-root .msg-panel'));
+  leaveAnimated(null, document.querySelector('#msg-root .msg-panel'));
   msg.mode = 'pill'; msg.max = false;
   renderMsg();
 }
-// 4.12: «Сообщения» in the menu — the messenger over the whole window, list of chats on the left.
+// 4.12: «Сообщения» in the menu — the window with every chat, list on the left. 4.35: a compact window over the
+// program (it does not cover it), moved by its title, resized by its edges and corners; the place and the size are
+// remembered on this computer. Esc hides it.
 function msgFull() {
   if (SOLO) return;
   document.documentElement.style.setProperty('--bar-h', `${document.getElementById('bar')?.offsetHeight || 48}px`);
-  if (msg.mode === 'full' && msg.max) return msgClose();
-  msg.mode = 'full'; msg.max = true; msg.enter = true;
+  if (msg.mode === 'full') return msgClose();
+  msg.mode = 'full'; msg.enter = true;
   renderMsg();
 }
+const MSG_RS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+const MSG_MIN = { w: 560, h: 380 };
+const msgListW = () => Math.max(220, Math.min(460, Number(loadLocal('msgListW', 290)) || 290));
+// The window's box, kept inside the program's window (below the title bar).
+function msgBox() {
+  const top = document.getElementById('bar')?.offsetHeight || 48, W = innerWidth, H = innerHeight;
+  const saved = loadLocal('msgBox', null);
+  let w = Number(saved?.w) || Math.min(900, W - 48), h = Number(saved?.h) || Math.min(640, H - top - 40);
+  w = Math.max(Math.min(MSG_MIN.w, W - 16), Math.min(w, W - 16)); h = Math.max(Math.min(MSG_MIN.h, H - top - 16), Math.min(h, H - top - 16));
+  let x = Number.isFinite(saved?.x) ? saved.x : W - w - 24, y = Number.isFinite(saved?.y) ? saved.y : top + 12;
+  x = Math.max(8, Math.min(x, W - w - 8)); y = Math.max(top + 4, Math.min(y, H - h - 8));
+  return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+}
+const msgBoxStyle = (b = msgBox()) => `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`;
+// Moving (by the title), resizing (edges and corners) and the list's width (the line between the columns).
+let msgGeo = null;
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || msg.mode !== 'full') return;
+  const panel = e.target.closest?.('#msg-root .msg-panel.full');
+  if (!panel) return;
+  const rs = e.target.closest('.mp-rs'), split = e.target.closest('.mp-split');
+  const head = !rs && !split && e.target.closest('.mp-head') && !e.target.closest('button, input, select, textarea, a');
+  if (!rs && !split && !head) return;
+  e.preventDefault();
+  msgGeo = { kind: rs ? 'rs' : split ? 'split' : 'move', dir: rs?.dataset.rs || '', x: e.clientX, y: e.clientY, box: msgBox(), listW: msgListW(), panel };
+  panel.classList.add('mp-moving');
+  e.target.setPointerCapture?.(e.pointerId);
+}, true);
+document.addEventListener('pointermove', e => {
+  if (!msgGeo) return;
+  const g = msgGeo, dx = e.clientX - g.x, dy = e.clientY - g.y, b = { ...g.box };
+  if (g.kind === 'split') {
+    const w = Math.max(220, Math.min(460, Math.min(g.listW + dx, b.w - 300)));
+    const full = g.panel.querySelector('.mp-full'), line = g.panel.querySelector('.mp-split');
+    if (full) full.style.gridTemplateColumns = `${w}px minmax(0, 1fr)`;
+    if (line) line.style.left = `${w - 3}px`;
+    g.newListW = w;
+    return;
+  }
+  if (g.kind === 'move') { b.x += dx; b.y += dy; } else {
+    if (g.dir.includes('e')) b.w = Math.max(MSG_MIN.w, g.box.w + dx);
+    if (g.dir.includes('s')) b.h = Math.max(MSG_MIN.h, g.box.h + dy);
+    if (g.dir.includes('w')) { b.w = Math.max(MSG_MIN.w, g.box.w - dx); b.x = g.box.x + g.box.w - b.w; }
+    if (g.dir.includes('n')) { b.h = Math.max(MSG_MIN.h, g.box.h - dy); b.y = g.box.y + g.box.h - b.h; }
+  }
+  g.next = b;
+  Object.assign(g.panel.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
+});
+function msgGeoEnd() {
+  if (!msgGeo) return;
+  const g = msgGeo; msgGeo = null;
+  g.panel.classList.remove('mp-moving');
+  if (g.newListW) saveLocal('msgListW', g.newListW);
+  if (g.next) { saveLocal('msgBox', g.next); g.panel.setAttribute('style', msgBoxStyle()); }
+}
+document.addEventListener('pointerup', msgGeoEnd);
+document.addEventListener('pointercancel', msgGeoEnd);
+// Twice on the title — back to the size and place it had at first.
+document.addEventListener('dblclick', e => {
+  if (msg.mode !== 'full' || !e.target.closest?.('#msg-root .mp-head') || e.target.closest('button')) return;
+  saveLocal('msgBox', null); saveLocal('msgListW', null); renderMsg();
+});
 // «@» autocomplete: the chat's people by surname; Enter/Tab or a click inserts «@Фамилия ».
 function msgAutocomplete(ta) {
   const box = document.getElementById('mc-ac'), c = chatById(msg.chatId);
@@ -502,10 +632,16 @@ onAct({
   'msg-open': () => { msgOpen(); },
   'msg-close': () => { msgClose(); },
   'msg-size': () => { msg.mode = msg.mode === 'full' ? 'side' : 'full'; msg.max = false; renderMsg(); },
+  'msg-proj': ({ id }) => { const c = chatById(id); if (c?.projectId) msgOpenProject(c.projectId); else msgOpen(id); },
+  'msg-proj-back': () => { msg.proj = ''; msg.topicNew = false; if (msg.mode === 'side') msg.chatId = ''; renderMsg(); },
+  'msg-sub': ({ el }) => { msg.sub = el.dataset.v; renderMsg(); },
+  'msg-topic-new': () => { msg.topicNew = !msg.topicNew; renderMsg(); if (msg.topicNew) setTimeout(() => document.getElementById('mt-title')?.focus(), 20); },
+  'msg-topic-create': () => { msgTopicCreate(); },
+  'msg-topic-close': async ({ id }) => { const r = await api.chatUpdate(id, { closed: true }); if (!r?.ok) return toast(r?.message || 'Не удалось', true); await refresh(); msgOpen(projectChatId(msg.proj || chatById(id)?.projectId || '')); toast('Чат закрыт — переписка сохранена'); },
   'msg-full': () => { msgFull(); },
   'msg-stick': () => { msg.stick = !msg.stick; saveLocal('msgStick', msg.stick); renderMsg(); toast(msg.stick ? 'Окно сообщений закреплено — перетащите карточку в чат, чтобы отправить её' : 'Окно сообщений свернётся при щелчке мимо'); },
   'msg-chat': ({ id }) => { msgOpen(id); },
-  'msg-back': () => { msg.chatId = ''; renderMsg(); },
+  'msg-back': () => { msg.chatId = ''; renderMsg(); }, // in a project — back to its chats (the hub stays)
   'msg-filter': ({ el }) => { msg.filter = el.dataset.v; renderMsg(); },
   'msg-pin': ({ id }) => { msgTogglePin(id); },
   'msg-cust-project': ({ id }) => { msgClose(); openProject(id, 'cust'); },

@@ -50,7 +50,8 @@ app.on('browser-window-created', (_e, win) => {
         await click('.msg-fab'); await wait(300);
         const titles = await js(`[...document.querySelectorAll('.msg-panel .mc-item .mc-top b')].map(b => b.textContent).join('|')`);
         check('project, personal and group chats', /Склад/.test(titles) && /Белова/.test(titles) && /Планёрка/.test(titles), titles);
-        check('project without messages listed below', /Без сообщений/.test(await text('.msg-panel')) && /Северный/.test(titles));
+        // 4.35: a project's line sums up its cards' discussions too, so «Северный» (its cards talk) is not «без сообщений».
+        check('every project of the user has its line', /Северный/.test(titles) && /Склад/.test(titles));
         await js(`[...document.querySelectorAll('.mc-item')].find(b => /Склад/.test(b.textContent)).click()`); await wait(400);
         check('messages with my mention highlighted', (await js(`document.querySelectorAll('.mc-msgs .chat-msg').length`)) === 4 && await js(`!!document.querySelector('.mc-msgs .chat-msg.tome .mention.me')`));
         await shot('38-02-side-chat');
@@ -85,6 +86,8 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('window with all chats', async () => {
         await click('[data-act="msg-size"]'); await wait(300);
+        // 4.35: the project opened above shows its own chats on the left; «‹» — back to every chat.
+        if (await js(`!!document.querySelector('.mp-left .mh')`)) { await click('.mp-left [data-act="msg-proj-back"]'); await wait(200); }
         check('two columns', await js(`!!document.querySelector('.msg-panel.full .mp-left .mc-list') && !!document.querySelector('.msg-panel.full .mp-right .mc-chat')`));
         await shot('38-04-window');
         await click('[data-act="msg-filter"][data-v="at"]'); await wait(200);

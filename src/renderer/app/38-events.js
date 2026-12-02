@@ -171,6 +171,12 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#create-menu').hidden) { setCreateMenu(false); $('#btn-create').focus(); return; }
   if (e.key === 'Escape' && attOpen) { setAttMenu(false); return; }
   if (e.key === 'Escape' && state.drawer) { requestClose(); return; }
+  if (e.target.id === 'mt-title') {
+    if (e.key === 'Enter') { e.preventDefault(); msgTopicCreate(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); msg.topicNew = false; renderMsg(); return; }
+  }
+  // 4.35: Esc hides the messages window (the panel or the big window), wherever the focus is.
+  if (e.key === 'Escape' && (msg.mode === 'side' || msg.mode === 'full') && !msg.ac && !document.querySelector('.modal-back, .palette-back')) { e.preventDefault(); msgClose(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
   if (e.key === 'Enter' && ['p-amount', 'p-note', 'p-date'].includes(e.target.id)) { e.preventDefault(); addPayment(); }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'talk-text') { e.preventDefault(); sendComment(); }

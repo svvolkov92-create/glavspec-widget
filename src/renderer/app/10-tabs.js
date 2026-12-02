@@ -108,7 +108,7 @@ function docTabsHtml() {
     return `<div class="dtab${on ? ' on' : ''} ws-${kind}" role="tab" aria-selected="${on}" draggable="true" data-doc="${kind}" data-doc-id="${esc(k)}" title="${esc(l.title)}${dt && kind !== 'tab' ? ' — перетащите за пределы окна, чтобы открыть отдельно' : ''}"><button class="dt-open" type="button" ${open}>${l.ico || ''}${l.code ? `<span class="mono">${esc(l.code)}</span>` : ''}<span class="dt-name">${esc(l.name)}</span>${l.extra || ''}</button>${det}<button class="dt-btn" type="button" data-act="dtab-close" data-id="${esc(k)}" title="Закрыть вкладку (средняя кнопка мыши, Ctrl+W)" aria-label="Закрыть вкладку">×</button></div>`;
   }).join('')}<button class="dtab ws-plus" type="button" data-act="ws-plus" title="Открыть этот раздел ещё одной вкладкой — со своими фильтрами (или щёлкните по разделу средней кнопкой мыши)" aria-label="Новая вкладка">＋</button></div>`;
 }
-const threadTitle = key => msgThreads().find(t => t.key === key)?.title || 'Чат';
+const threadTitle = key => msgThreads().find(t => t.key === key)?.title || (chatById(key) ? chatTitle(chatById(key)) : 'Чат');
 // Moves a project or a chat into its own window; `at` — the screen point where a dragged tab was dropped.
 async function detachDoc(kind, id, at) {
   if (!canDetach() || !id) return;

@@ -202,13 +202,11 @@ function viewOverview() {
     const d = byKey.get(k);
     return d && (d[2].length || d[3]) ? panelK(...d) : '';
   };
-  const blocks = ovOrder(ovAllKeys()).filter(k => !ovPrefs.hidden.includes(k)).map(k => [k, blockHtml(k)]).filter(([, h]) => h);
   // Hidden by default (or by the user) but not empty: say so, so nothing urgent slips by unnoticed.
   const hiddenWithCards = defs.filter(d => ovPrefs.hidden.includes(d[0]) && d[2].length);
-  const tools = k => `<span class="ov-tools"><button class="ov-grip" type="button" data-ov-grip="${k}" title="Перетащите, чтобы переставить блок" aria-label="Переставить блок">⠿</button><button type="button" data-act="ov-hide" data-id="${k}" title="Скрыть блок (вернуть — «⚙ Панели» или строка внизу)" aria-label="Скрыть блок">✕</button></span>`;
-  return `<div class="ov-bar">${ovMenu()}</div>
-  <div class="ov-grid">${blocks.map(([k, h]) => `<div class="ov-blk${WIDE[k] ? ' wide' : ''}" data-ov-key="${k}">${tools(k)}${h}</div>`).join('')}</div>
-  ${hiddenWithCards.length || ovPrefs.hidden.some(k => WIDE[k]) ? `<div class="ov-hidden hint">${hiddenWithCards.length ? `Скрытые панели, в которых есть карточки: ${hiddenWithCards.map(([k, t, items]) => `<button class="linkbtn" type="button" data-act="ov-show" data-id="${k}" title="Показать панель в сводке">${esc(t)} (${items.length})</button>`).join(', ')} · ` : `Скрыто блоков: ${ovPrefs.hidden.filter(k => ovAllKeys().includes(k)).length} · `}<button class="linkbtn" type="button" data-act="ov-show-all">показать все</button></div>` : ''}`;
+  const hiddenLine = hiddenWithCards.length || ovPrefs.hidden.some(k => WIDE[k]) ? `<div class="ov-hidden hint">${hiddenWithCards.length ? `Скрытые панели, в которых есть карточки: ${hiddenWithCards.map(([k, t, items]) => `<button class="linkbtn" type="button" data-act="ov-show" data-id="${k}" title="Показать панель в сводке">${esc(t)} (${items.length})</button>`).join(', ')} · ` : `Скрыто блоков: ${ovPrefs.hidden.filter(k => ovAllKeys().includes(k)).length} · `}<button class="linkbtn" type="button" data-act="ov-show-all">показать все</button></div>` : '';
+  // Panels and «Проекты» fold themselves (their own ▾); the other blocks are folded by the frame.
+  return `<div class="ov-bar">${ovMenu()}</div>${blocksHtml('ov', ovAllKeys(), blockHtml, { wide: k => !!WIDE[k], selfFold: k => !WIDE[k] || k === 'projects', hiddenLine })}`;
 }
 // Customer side of projects: documents running out (within «напомнить за N дн.») and overdue requests to the customer.
 function customerAlerts() {
@@ -311,20 +309,68 @@ onAct({
   'prog-weight': ({ el }) => { progWeight = el.dataset.v; saveLocal('progWeight', progWeight); renderNow(); },
   'show-more': ({ el }) => { shownLimits.set(el.dataset.key, Number(el.dataset.shown) + Number(el.dataset.step)); renderNow(); },
   'ov-move': ({ el }) => { moveOv(el.dataset.id, Number(el.dataset.dir)); },
-  'ov-show': ({ el }) => { setOvPrefs({ hidden: ovPrefs.hidden.filter(k => k !== el.dataset.id) }); },
-  'ov-show-all': () => { setOvPrefs({ hidden: [] }); },
-  'ov-hide': ({ id }) => { setOvPrefs({ hidden: [...new Set([...ovPrefs.hidden, id])] }); toast(`«${OV_TITLES[id] || id}» скрыт — вернуть: «⚙ Панели» или «показать все» внизу сводки`); },
-  'ov-reset': () => { setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN] }); },
+  'ov-show': ({ el }) => { const b = BLK[blkScope(el)]; b.set({ hidden: b.prefs().hidden.filter(k => k !== el.dataset.id) }); },
+  'ov-show-all': ({ el }) => { BLK[blkScope(el)].set({ hidden: [] }); },
+  'ov-hide': ({ el, id }) => { const b = BLK[blkScope(el)]; b.set({ hidden: [...new Set([...b.prefs().hidden, id])] }); toast(`«${b.titles[id] || id}» скрыт — вернуть: «показать все» внизу ${b.where} или правый щелчок по блоку`); },
+  'ov-reset': () => { setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {} }); },
 });
 
-/* ---------- 4.30: a block of the overview is dragged by «⠿» (with the pointer — smooth, no HTML drag and drop) ---------- */
+/* ---------- 4.35: blocks of «Мой день» and «Сводка» — one set of tools for both ----------
+   On a block (shown on hover): ⠿ drag to another place, ▾ fold to its title, ⇔ whole row / half, ✕ hide. The right
+   click on a block's title — the same and «Как было». Per computer: «Сводка» keeps its old settings key ('overview'),
+   «Мой день» — 'dayBlocks'. Folding uses the shared «folded» set: o:<key> for the overview, d:<key> for the day. */
+let dayPrefs = { order: [], hidden: [], wide: {}, ...loadLocal('dayBlocks', {}) };
+function setDayPrefs(patch) { dayPrefs = { ...dayPrefs, ...patch }; saveLocal('dayBlocks', dayPrefs); renderNow(); }
+const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', first: 'Сначала это', mine: 'Мои карточки' };
+const BLK = {
+  ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {} }), where: 'сводки' },
+  day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [], wide: {} }), where: '«Моего дня»' },
+};
+function blkOrder(scope, keys) {
+  const order = (BLK[scope].prefs().order || []).filter(k => keys.includes(k));
+  for (const k of keys) if (!order.includes(k)) order.push(k);
+  return order;
+}
+const blkWide = (scope, k, byDefault) => { const w = BLK[scope].prefs().wide || {}; return k in w ? !!w[k] : byDefault; };
+// The grid of blocks. html(k) — a block's HTML ('' — nothing to show); wide(k) — whole row by default;
+// selfFold(k) — the block draws its own folded state (its title with ▸).
+function blocksHtml(scope, keys, html, { wide = () => false, selfFold = () => false, hiddenLine = null } = {}) {
+  const b = BLK[scope], prefs = b.prefs(), all = blkOrder(scope, keys);
+  const tools = (k, folded, w) => `<span class="ov-tools"><button class="ov-grip" type="button" data-ov-grip="${k}" title="Перетащите, чтобы переставить блок" aria-label="Переставить блок">⠿</button><button type="button" data-act="blk-fold" data-scope="${scope}" data-id="${k}" title="${folded ? 'Развернуть' : 'Свернуть до заголовка'}" aria-label="${folded ? 'Развернуть' : 'Свернуть'}">${folded ? '▸' : '▾'}</button><button type="button" data-act="blk-wide" data-scope="${scope}" data-id="${k}" title="${w ? 'В половину ширины' : 'Во всю ширину'}" aria-label="${w ? 'В половину ширины' : 'Во всю ширину'}">${w ? '⇥' : '⇔'}</button><button type="button" data-act="ov-hide" data-scope="${scope}" data-id="${k}" title="Скрыть блок (вернуть — строка «показать все» внизу или правый щелчок)" aria-label="Скрыть блок">✕</button></span>`;
+  const blocks = all.filter(k => !prefs.hidden.includes(k)).map(k => {
+    const folded = isFolded(b.fold + k) && !selfFold(k), body = folded ? 'x' : html(k);
+    if (!body) return '';
+    const w = blkWide(scope, k, wide(k));
+    const inner = folded ? `<section class="panel folded"><div class="panel-h">${foldBtn(b.fold + k, true)}<h3>${esc(b.titles[k] || k)}</h3></div></section>` : body;
+    return `<div class="ov-blk${w ? ' wide' : ''}" data-ov-key="${k}">${tools(k, isFolded(b.fold + k), w)}${inner}</div>`;
+  }).join('');
+  const hidden = prefs.hidden.filter(k => keys.includes(k));
+  const line = hiddenLine ?? (hidden.length ? `<div class="ov-hidden hint">Скрыто блоков: ${hidden.length} (${hidden.map(k => `<button class="linkbtn" type="button" data-act="ov-show" data-scope="${scope}" data-id="${k}">${esc(b.titles[k] || k)}</button>`).join(', ')}) · <button class="linkbtn" type="button" data-act="ov-show-all" data-scope="${scope}">показать все</button></div>` : '');
+  return `<div class="ov-grid ${scope}-grid" data-scope="${scope}" data-keys="${esc(all.join(' '))}">${blocks}</div>${line}`;
+}
+const blkScope = el => (BLK[el?.dataset.scope] ? el.dataset.scope : 'ov');
+onAct({
+  'blk-fold': ({ el }) => { const k = BLK[blkScope(el)].fold + el.dataset.id; setFold([k], !isFolded(k)); },
+  'blk-wide': ({ el }) => {
+    const sc = blkScope(el), b = BLK[sc], k = el.dataset.id, blk = el.closest('.ov-blk') || document.querySelector(`.${sc}-grid .ov-blk[data-ov-key="${k}"]`);
+    b.set({ wide: { ...(b.prefs().wide || {}), [k]: !blk?.classList.contains('wide') } });
+  },
+  'blk-reset': ({ el }) => {
+    const sc = blkScope(el), b = BLK[sc], grid = document.querySelector(`.${sc}-grid`);
+    // Unfolded too (without a render of its own: the reset renders).
+    for (const k of (grid?.dataset.keys || '').split(' ').filter(Boolean)) folded.delete(b.fold + k);
+    saveLocal('folded', [...folded]);
+    b.reset();
+  },
+});
+
 let ovDrag = null;
 document.addEventListener('pointerdown', e => {
   const grip = e.target.closest?.('[data-ov-grip]');
   if (!grip || e.button !== 0) return;
   e.preventDefault();
-  const blk = grip.closest('.ov-blk');
-  ovDrag = { key: grip.dataset.ovGrip, blk, x: e.clientX, y: e.clientY, moved: false, target: null, after: false };
+  const blk = grip.closest('.ov-blk'), grid = blk.closest('.ov-grid');
+  ovDrag = { key: grip.dataset.ovGrip, blk, grid, x: e.clientX, y: e.clientY, moved: false, target: null, after: false };
   grip.setPointerCapture?.(e.pointerId);
 });
 document.addEventListener('pointermove', e => {
@@ -334,7 +380,7 @@ document.addEventListener('pointermove', e => {
   ovDrag.blk.classList.add('ov-dragging');
   ovDrag.blk.style.transform = `translate(${e.clientX - ovDrag.x}px, ${e.clientY - ovDrag.y}px)`;
   $$('.ov-blk.ov-before, .ov-blk.ov-after').forEach(b => b.classList.remove('ov-before', 'ov-after'));
-  const over = [...document.querySelectorAll('.ov-blk')].find(b => { if (b === ovDrag.blk) return false; const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+  const over = [...ovDrag.grid.querySelectorAll(':scope > .ov-blk')].find(b => { if (b === ovDrag.blk) return false; const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
   ovDrag.target = over?.dataset.ovKey || null;
   if (over) { const r = over.getBoundingClientRect(); ovDrag.after = e.clientY > r.top + r.height / 2; over.classList.add(ovDrag.after ? 'ov-after' : 'ov-before'); }
 });
@@ -344,22 +390,29 @@ function ovDrop() {
   d.blk.classList.remove('ov-dragging'); d.blk.style.transform = '';
   $$('.ov-blk.ov-before, .ov-blk.ov-after').forEach(b => b.classList.remove('ov-before', 'ov-after'));
   if (!d.moved || !d.target || d.target === d.key) return;
-  const order = ovOrder(ovAllKeys()).filter(k => k !== d.key);
+  const sc = blkScope(d.grid), order = d.grid.dataset.keys.split(' ').filter(k => k && k !== d.key);
   order.splice(order.indexOf(d.target) + (d.after ? 1 : 0), 0, d.key);
-  setOvPrefs({ order });
+  BLK[sc].set({ order });
 }
 document.addEventListener('pointerup', ovDrop);
 document.addEventListener('pointercancel', ovDrop);
-// The right click on a block's title: hide it, set the panels up, everything as it was.
+// The right click on a block's title: fold, width, hide, the hidden ones back, everything as it was.
 document.addEventListener('contextmenu', e => {
   const blk = e.target.closest?.('.ov-blk');
-  if (!blk || !e.target.closest('.panel-h, .pg-h, h3') || e.target.closest('input, textarea, select')) return;
+  if (!blk || !e.target.closest('.panel-h, .pg-h, h3, .day-kpis') || e.target.closest('input, textarea, select')) return;
   e.preventDefault();
   document.getElementById('ov-menu')?.remove();
+  const grid = blk.closest('.ov-grid'), sc = blkScope(grid), b = BLK[sc], k = blk.dataset.ovKey;
   const m = document.createElement('div');
   m.className = 'menu card-menu'; m.id = 'ov-menu'; m.setAttribute('role', 'menu');
-  const k = blk.dataset.ovKey;
-  m.innerHTML = `<div class="cm-h"><b>${esc(OV_TITLES[k] || k)}</b></div><button role="menuitem" type="button" data-act="ov-hide" data-id="${k}">Скрыть блок</button><button role="menuitem" type="button" data-act="settings" data-sec="ov">Настроить сводку…</button><button role="menuitem" type="button" data-act="ov-reset">Как было</button>`;
+  const hidden = b.prefs().hidden.filter(x => grid.dataset.keys.split(' ').includes(x)), wide = blk.classList.contains('wide'), folded = isFolded(b.fold + k);
+  m.innerHTML = `<div class="cm-h"><b>${esc(b.titles[k] || k)}</b></div>
+    <button role="menuitem" type="button" data-act="blk-fold" data-scope="${sc}" data-id="${k}">${folded ? 'Развернуть' : 'Свернуть до заголовка'}</button>
+    <button role="menuitem" type="button" data-act="blk-wide" data-scope="${sc}" data-id="${k}">${wide ? 'В половину ширины' : 'Во всю ширину'}</button>
+    <button role="menuitem" type="button" data-act="ov-hide" data-scope="${sc}" data-id="${k}">Скрыть блок</button>
+    ${hidden.length ? `<button role="menuitem" type="button" data-act="ov-show-all" data-scope="${sc}">Показать скрытые (${hidden.length})</button>` : ''}
+    ${sc === 'ov' ? '<button role="menuitem" type="button" data-act="settings" data-sec="ov">Настроить сводку…</button>' : ''}
+    <button role="menuitem" type="button" data-act="blk-reset" data-scope="${sc}">Как было</button>`;
   document.body.append(m);
   const r = m.getBoundingClientRect();
   m.style.left = `${Math.min(e.clientX, innerWidth - r.width - 6)}px`; m.style.top = `${Math.min(e.clientY, innerHeight - r.height - 6)}px`;

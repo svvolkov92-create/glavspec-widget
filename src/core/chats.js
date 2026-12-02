@@ -15,7 +15,7 @@
   // Who is in a chat: a project's participants and every GIP; personal and group chats — their member list.
   function chatMembers(chat) {
     const users = Object.entries(store.data.users).filter(([, u]) => !u.deletedAt);
-    if (chat.kind === 'project') {
+    if (chat.kind === 'project' || chat.kind === 'topic') {
       const p = store.data.projects[chat.projectId] || {};
       return users.filter(([id, u]) => A.canChat({ ...u, id }, { ...p, id: chat.projectId })).map(([id, u]) => ({ id, name: u.name }));
     }
@@ -98,10 +98,21 @@
   }
 
   // Group chat with no project: a title and members; its author changes them.
+  // 4.35: with `projectId` — a topic chat inside the project («Чаты проекта», not tied to a card): its people are
+  // the project's (as in the project chat), no member list.
   function create(input) {
     const me = currentUser();
     if (!me) return { ok: false, message: 'Не выбран пользователь.' };
     const title = String(input?.title || '').trim().slice(0, 80);
+    if (input?.projectId != null) {
+      const pid = String(input.projectId), p = store.data.projects[pid];
+      if (!p || p.deletedAt || !A.canChat(me, { ...p, id: pid })) return { ok: false, message: 'Проект недоступен.' };
+      if (!title) return { ok: false, message: 'Назовите чат.' };
+      const id = 't_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      store.apply({ type: 'set', col: 'chats', id, data: { kind: 'topic', projectId: pid, title, messages: [], seen: {}, createdBy: me.id, createdAt: new Date().toISOString() } });
+      changed();
+      return { ok: true, id };
+    }
     const members = liveMemberIds(input?.members, me.id);
     if (!title) return { ok: false, message: 'Назовите чат.' };
     if (members.length < 2) return { ok: false, message: 'Добавьте хотя бы одного участника.' };
@@ -114,11 +125,14 @@
   const ICON_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, ICON_MAX = 60000;
   function update(chatId, input) {
     const me = currentUser(), chat = store.data.chats[chatId];
-    if (!me || !chat || chat.kind !== 'group' || !chat.members.includes(me.id)) return { ok: false, message: 'Чат не найден.' };
+    const topic = chat?.kind === 'topic' && A.canSeeChat(me, chat, store.snapshot().projects);
+    if (!me || !chat || !(topic || (chat.kind === 'group' && chat.members.includes(me.id)))) return { ok: false, message: 'Чат не найден.' };
     if (chat.createdBy !== me.id && !A.isGip(me)) return { ok: false, message: 'Название и участников меняет автор чата.' };
     const title = String(input?.title ?? chat.title).trim().slice(0, 80) || chat.title;
-    const members = input?.members ? liveMemberIds(input.members, me.id) : chat.members;
-    const data = { title, members };
+    const data = { title };
+    if (!topic) data.members = input?.members ? liveMemberIds(input.members, me.id) : chat.members;
+    // 4.35: a topic chat is closed (kept with its messages, out of the lists) and opened again by its author or a GIP.
+    if (topic && input && 'closed' in input) data.closed = !!input.closed;
     // 4.5 (14): the chat's own picture — a small image (data URL), '' removes it.
     if (input && 'icon' in input) {
       const icon = String(input.icon || '');

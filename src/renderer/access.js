@@ -274,7 +274,8 @@
   // Messenger (3.8): a project chat is the project's (GIP and participants); personal and group chats — their members.
   const canSeeChat = (user, chat, projects) => {
     if (!user || !chat) return false;
-    if (chat.kind === 'project') return canChat(user, (projects || []).find(p => p.id === chat.projectId && !p.deletedAt));
+    // 4.35: a topic chat inside a project («Чаты проекта») is seen by the same people as the project chat.
+    if (chat.kind === 'project' || chat.kind === 'topic') return canChat(user, (projects || []).find(p => p.id === chat.projectId && !p.deletedAt));
     return Array.isArray(chat.members) && chat.members.includes(user.id);
   };
   function viewFor(user, snapshot) {
