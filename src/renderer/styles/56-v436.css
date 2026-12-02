@@ -40,3 +40,12 @@
 .ov-blk:hover > .blk-rs, .ov-blk.ov-dragging > .blk-rs { opacity: .8 }
 .bgrid:not(.laid) .blk-rs { display: none }
 .anim .bgrid.laid > .ov-blk { will-change: left, top }
+/* 4.37: search in the messenger */
+.mc-search, .mc-findbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line) }
+.mc-search .ico, .mc-findbar .ico { width: 14px; height: 14px; color: var(--muted); flex: none }
+.mc-search input, .mc-findbar input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 4px 2px; font: inherit; color: inherit; outline: none }
+.mc-findbar { background: var(--sunk) }
+.mc-find-n { white-space: nowrap; font-size: 12px }
+mark.mc-hit { background: color-mix(in srgb, #ffd54a 55%, transparent); color: inherit; border-radius: 2px; padding: 0 1px }
+mark.mc-hit.cur { background: #ffb300; color: #1a1200; box-shadow: 0 0 0 2px color-mix(in srgb, #ffb300 45%, transparent) }
+.mc-findbtn.on { color: var(--accent-text, var(--accent)) }

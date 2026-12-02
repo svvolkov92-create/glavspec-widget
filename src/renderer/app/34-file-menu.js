@@ -154,7 +154,8 @@ async function doImport() {
 }
 
 /* ---------- «Вид»: theme, interface scale, window position ---------- */
-const THEMES = [['system', 'Как в Windows'], ['light', 'Светлая'], ['dark', 'Тёмная'], ['graphite', 'Графит'], ['tandem', 'Тандем']];
+// 4.37: the six styles drawn on 28.11 (sheets «Пульт — стиль …») as colour schemes; the old «Графит» is «Синька» now.
+const THEMES = [['system', 'Как в Windows'], ['light', 'Светлая'], ['dark', 'Тёмная'], ['graphite', 'Синька'], ['tandem', 'Тандем'], ['sheet', 'Чертёжный лист'], ['tracing', 'Калька'], ['station', 'Ночной вокзал'], ['terminal', 'Терминал'], ['coal', 'Уголёк'], ['onyx', 'Графит']];
 // Brand font of the «Тандем» theme and of the customer page: Golos Text or Montserrat.
 let brandFont = loadLocal('brandFont', 'golos') === 'montserrat' ? 'montserrat' : 'golos';
 function applyBrandFont() { document.documentElement.dataset.font = brandFont; }

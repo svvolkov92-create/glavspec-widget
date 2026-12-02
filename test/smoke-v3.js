@@ -52,7 +52,7 @@ app.on('browser-window-created', (_e, win) => {
         await shot('v3-01-attention');
         await click('[data-act="att-menu"]'); await wait(100);
         await click('#btn-view'); await wait(150);
-        check('window menu has opacity, pin, ghost, theme', await js(`!!document.querySelector('#view-menu #alpha') && !!document.querySelector('#view-menu #btn-pin') && !!document.querySelector('#view-menu #btn-ghost') && document.querySelectorAll('#view-menu [data-act="set-theme"]').length === 5`));
+        check('window menu has opacity, pin, ghost, theme', await js(`!!document.querySelector('#view-menu #alpha') && !!document.querySelector('#view-menu #btn-pin') && !!document.querySelector('#view-menu #btn-ghost') && document.querySelectorAll('#view-menu [data-act="set-theme"]').length === 11`));
         await shot('v3-02-window-menu');
         await click('#btn-view'); await wait(100);
         await click('#btn-create'); await wait(120);

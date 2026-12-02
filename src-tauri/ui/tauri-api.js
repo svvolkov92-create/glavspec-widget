@@ -15,7 +15,7 @@
   const FULL_DEFAULT = { width: 1080, height: 700 }, COMPACT_DEFAULT = { width: 360, height: 440 };
   const MIN = { full: { width: 560, height: 360 }, compact: { width: 280, height: 200 } };
   const LEVELS = { top: 'Поверх всех окон', normal: 'Обычное окно', desktop: 'На рабочем столе' };
-  const THEMES = { system: 'Как в Windows', light: 'Светлая', dark: 'Тёмная', graphite: 'Графит', tandem: 'Тандем' };
+  const THEMES = { system: 'Как в Windows', light: 'Светлая', dark: 'Тёмная', graphite: 'Синька', tandem: 'Тандем', sheet: 'Чертёжный лист', tracing: 'Калька', station: 'Ночной вокзал', terminal: 'Терминал', coal: 'Уголёк', onyx: 'Графит' };
   const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
   const sys = { desktop: false, autostart: false, win11: false, backdrops: ['none'] }; // asked once at start
   /* ---------- 4.4: Windows 11 look (32, 33), monitors (38), a side of the screen (37) ---------- */

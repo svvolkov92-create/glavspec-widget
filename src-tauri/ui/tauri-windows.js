@@ -18,7 +18,8 @@
   // Electron switches prefers-color-scheme for the page (nativeTheme.themeSource); here the stylesheet's dark
   // rules are switched directly, so a light theme stays light on a dark Windows and the other way round.
   // Same mapping as themeSource() in src/main.js: «Графит» is dark, «Тандем» is light.
-  const schemeOf = t => (t === 'graphite' ? 'dark' : t === 'tandem' ? 'light' : t === 'light' || t === 'dark' ? t : 'system');
+  const DARK_THEMES = ['graphite', 'station', 'terminal', 'coal', 'onyx'], LIGHT_THEMES = ['tandem', 'sheet', 'tracing'];
+  const schemeOf = t => (DARK_THEMES.includes(t) ? 'dark' : LIGHT_THEMES.includes(t) ? 'light' : t === 'light' || t === 'dark' ? t : 'system');
   let darkRules = null;
   function applyScheme(theme) {
     const scheme = schemeOf(theme);

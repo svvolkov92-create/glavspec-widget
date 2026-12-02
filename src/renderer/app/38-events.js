@@ -171,6 +171,13 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#create-menu').hidden) { setCreateMenu(false); $('#btn-create').focus(); return; }
   if (e.key === 'Escape' && attOpen) { setAttMenu(false); return; }
   if (e.key === 'Escape' && state.drawer) { requestClose(); return; }
+  // 4.37: search in the messenger — Enter / Shift+Enter between the matches, Esc closes the search.
+  if (e.target.id === 'mc-find') {
+    if (e.key === 'Enter') { e.preventDefault(); msg.find.i = (msg.find.i ?? 0) + (e.shiftKey ? -1 : 1); renderMsg(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); msg.find = null; renderMsg(); return; }
+  }
+  if (e.target.id === 'mc-q' && e.key === 'Escape' && msg.q) { e.preventDefault(); msg.q = ''; renderMsg(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyF' && (msg.mode === 'side' || msg.mode === 'full' || msg.mode === 'solo') && msg.chatId && msg.chatId !== 'new' && e.target.closest?.('#msg-root')) { e.preventDefault(); if (msg.find?.key !== msg.chatId) msg.find = { key: msg.chatId, q: '', i: null }; renderMsg(); document.getElementById('mc-find')?.focus(); return; }
   if (e.target.id === 'mt-title') {
     if (e.key === 'Enter') { e.preventDefault(); msgTopicCreate(); return; }
     if (e.key === 'Escape') { e.preventDefault(); msg.topicNew = false; renderMsg(); return; }
@@ -278,6 +285,9 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
+  // 4.37: the messenger's searches — the list by chat names, the open conversation by its messages.
+  if (t.id === 'mc-q') { msg.q = t.value; renderMsg(); return; }
+  if (t.id === 'mc-find' && msg.find) { msg.find.q = t.value; msg.find.i = null; renderMsg(); return; }
   if (t.id === 'f-q') {
     // Wait for a pause in typing: redrawing the list on every key is wasted work.
     state.filters.q = t.value; shownLimits.delete('tasks');

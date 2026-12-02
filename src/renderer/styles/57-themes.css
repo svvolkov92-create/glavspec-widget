@@ -1,0 +1,83 @@
+/* 4.37: «Тандем» — the logo the width of the left menu, at its top (as in the brand sheet) */
+.nav-logo { display: none }
+:root[data-theme="tandem"] .nav-left .nav-logo { display: block; width: 100%; height: auto; padding: 2px 6px 8px; box-sizing: border-box; flex: none }
+:root[data-theme="tandem"] .shell.nav-left .brand-logo { display: none }
+:root[data-theme="tandem"] .shell:not(.nav-left) .brand-logo { height: 30px; vertical-align: -9px }
+
+/* 4.37: the six styles drawn on 28.11 — colours and a few signature touches each */
+/* «Чертёжный лист»: paper and ink, square, a dark sheet frame on the left */
+:root[data-theme="sheet"] {
+  --bg: #f7f4ef; --surface: #fbf9f5; --sunk: #ebe5dc; --ink: #120902; --muted: #5d544b; --line: #cfc7bc;
+  --accent: #120902; --accent-ink: #f7f4ef; --accent-soft: #e3ddd5; --accent-text: #120902;
+  --ok: #2f6b45; --ok-soft: #e1e8dc; --warn: #8a5a12; --warn-soft: #efe3cc; --bad: #9b2a1e; --bad-soft: #f2dcd5;
+  --review: #3d3a8c; --review-soft: #e4e2ee; --idle: #5d544b; --idle-soft: #e3ddd5; color-scheme: light;
+}
+:root[data-theme="sheet"] .btn, :root[data-theme="sheet"] .panel, :root[data-theme="sheet"] .chip, :root[data-theme="sheet"] .kb-card, :root[data-theme="sheet"] .msg-panel, :root[data-theme="sheet"] .modal { border-radius: 0 }
+:root[data-theme="sheet"] .panel-h { border-bottom-color: var(--ink) }
+:root[data-theme="sheet"] .nav-left .nav { background: #1e1e1e; border-right-color: #1e1e1e }
+:root[data-theme="sheet"] .nav-left .tab { color: #f7f4ef; border-radius: 0; border-bottom: 1px solid #3a3734 }
+:root[data-theme="sheet"] .nav-left .tab[aria-selected="true"] { background: #f7f4ef; color: #1e1e1e; border-left-color: #f7f4ef }
+:root[data-theme="sheet"] .nav-left .adds .btn { background: transparent; color: #f7f4ef; border-color: #3a3734 }
+:root[data-theme="sheet"] .nav-left .adds .btn.primary { background: #f7f4ef; color: #1e1e1e }
+:root[data-theme="sheet"] h2 { letter-spacing: -.03em; font-weight: 400 }
+
+/* «Калька»: white, hairlines, black pill buttons, sky accents */
+:root[data-theme="tracing"] {
+  --bg: #ffffff; --surface: #ffffff; --sunk: #f7f7f8; --ink: #030712; --muted: #4a5565; --line: #e7e7ea;
+  --accent: #030712; --accent-ink: #ffffff; --accent-soft: #eaf6fe; --accent-text: #0084d1;
+  --ok: #007a55; --ok-soft: #e8faf3; --warn: #b45309; --warn-soft: #fff7e6; --bad: #e11d48; --bad-soft: #fff1f3;
+  --review: #0084d1; --review-soft: #eaf6fe; --idle: #4a5565; --idle-soft: #f2f2f3; color-scheme: light;
+}
+:root[data-theme="tracing"] .btn { border-radius: 32px }
+:root[data-theme="tracing"] .panel, :root[data-theme="tracing"] .kb-card, :root[data-theme="tracing"] .msg-panel { border-radius: 16px }
+:root[data-theme="tracing"] .nav-left .tab[aria-selected="true"] { background: #f2f2f3; border-left-color: transparent; border-radius: 8px }
+:root[data-theme="tracing"] .code { font-family: var(--f-mono) }
+
+/* «Ночной вокзал»: night violet, panels like carriages, serif headings, a violet button */
+:root[data-theme="station"] {
+  --bg: #13111c; --surface: #1c1a28; --sunk: #0b0b0f; --ink: #f7f7f8; --muted: #a1a0ab; --line: #2b2839;
+  --accent: #8b6fe0; --accent-ink: #ffffff; --accent-soft: #2a2440; --accent-text: #b9a4ff;
+  --ok: #5fc595; --ok-soft: #1a2a24; --warn: #eab38a; --warn-soft: #2e2318; --bad: #f2788a; --bad-soft: #33202a;
+  --review: #a78bfa; --review-soft: #262038; --idle: #a1a0ab; --idle-soft: #232030;
+  --halo: rgba(0, 0, 0, .65); --shadow: 0 12px 40px rgba(0, 0, 0, .6); color-scheme: dark;
+}
+:root[data-theme="station"] .btn.primary { background: #553f83; border-color: #553f83; color: #f7f7f8 }
+:root[data-theme="station"] .panel, :root[data-theme="station"] .kb-card, :root[data-theme="station"] .msg-panel { border-radius: 12px }
+:root[data-theme="station"] h1, :root[data-theme="station"] h2, :root[data-theme="station"] .panel-h h3 { font-family: Georgia, "Liberation Serif", "Times New Roman", serif; font-weight: 500 }
+:root[data-theme="station"] .num { color: var(--ink) }
+
+/* «Терминал»: deep navy, thin frames, bold headings, a green signal */
+:root[data-theme="terminal"] {
+  --bg: #020618; --surface: #080e21; --sunk: #0f172b; --ink: #ffffff; --muted: #90a1b9; --line: #1d293d;
+  --accent: #00dc82; --accent-ink: #0f172b; --accent-soft: #0b2a22; --accent-text: #00dc82;
+  --ok: #00dc82; --ok-soft: #0b2a22; --warn: #fbbf24; --warn-soft: #2a2410; --bad: #fb7185; --bad-soft: #2e1420;
+  --review: #7dd3fc; --review-soft: #0c2333; --idle: #90a1b9; --idle-soft: #131d31;
+  --halo: rgba(0, 0, 0, .65); --shadow: 0 12px 40px rgba(0, 0, 0, .6); color-scheme: dark;
+}
+:root[data-theme="terminal"] .panel, :root[data-theme="terminal"] .kb-card, :root[data-theme="terminal"] .btn { border-radius: 6px }
+:root[data-theme="terminal"] h2, :root[data-theme="terminal"] .panel-h h3 { font-weight: 700; letter-spacing: -.02em }
+:root[data-theme="terminal"] .hint.mono, :root[data-theme="terminal"] .mono { color: #cbd5e1 }
+
+/* «Уголёк»: charcoal, one orange — a button that glows, pills, bold headings (the closest to «Тандем») */
+:root[data-theme="coal"] {
+  --bg: #0f0d0a; --surface: #161412; --sunk: #1c1915; --ink: #ffffff; --muted: #a8a39d; --line: #2a2520;
+  --accent: #ff4700; --accent-ink: #ffffff; --accent-soft: #3a1a0c; --accent-text: #ff7a40;
+  --ok: #8fcf9a; --ok-soft: #17221a; --warn: #ffc27a; --warn-soft: #2e2216; --bad: #ffb08a; --bad-soft: #451e0e;
+  --review: #c9b8ff; --review-soft: #231f2c; --idle: #a8a39d; --idle-soft: #1f1b17;
+  --halo: rgba(0, 0, 0, .7); --shadow: 0 12px 40px rgba(0, 0, 0, .65); color-scheme: dark;
+}
+:root[data-theme="coal"] .btn.primary { box-shadow: 0 0 18px rgba(255, 71, 0, .45) }
+:root[data-theme="coal"] .chip, :root[data-theme="coal"] .btn.sm { border-radius: 999px }
+:root[data-theme="coal"] .panel, :root[data-theme="coal"] .kb-card { border-radius: 4px }
+:root[data-theme="coal"] h2, :root[data-theme="coal"] .panel-h h3 { font-weight: 700; letter-spacing: -.03em }
+
+/* «Графит»: near-black, grey frames r10, a light main button, orange links */
+:root[data-theme="onyx"] {
+  --bg: #0a0a0a; --surface: #111111; --sunk: #171717; --ink: #fafafa; --muted: #a1a1a1; --line: #262626;
+  --accent: #e5e5e5; --accent-ink: #171717; --accent-soft: #262626; --accent-text: #ff8833;
+  --ok: #9be7b5; --ok-soft: #14201a; --warn: #ffcf66; --warn-soft: #262013; --bad: #ff8833; --bad-soft: #2a1a0f;
+  --review: #8fb4ff; --review-soft: #141c2b; --idle: #a1a1a1; --idle-soft: #1c1c1c;
+  --halo: rgba(0, 0, 0, .7); --shadow: 0 12px 40px rgba(0, 0, 0, .7); color-scheme: dark;
+}
+:root[data-theme="onyx"] .panel, :root[data-theme="onyx"] .kb-card, :root[data-theme="onyx"] .btn, :root[data-theme="onyx"] .msg-panel { border-radius: 10px }
+:root[data-theme="onyx"] .linkbtn, :root[data-theme="onyx"] a { color: #ff8833 }

@@ -164,6 +164,38 @@ app.on('browser-window-created', (_e, win) => {
         await tab('projects'); await js(`document.querySelector('[data-act="project-page"][data-id="${pid}"], [data-act="goto-project"][data-id="${pid}"]')?.click()`); await wait(500);
         check('the project page: «Задания смежникам» has the group line', await js(`/электрикам/.test(document.querySelector('.asg-t tr.asg-grp')?.textContent || '')`));
       });
+      // ---- 4.37 ----
+      await step('4.37: search in the messenger — chats by name, messages in a chat', async () => {
+        await tab('day'); await wait(200);
+        await click('#tabs [data-act="msg-full"]'); await wait(500);
+        if (await js(`!!document.querySelector('.mp-left .mp-hub')`)) { await click('.mp-left [data-act="msg-proj-back"]'); await wait(400); }
+        await js(`(() => { const i = document.getElementById('mc-q'); i.focus(); i.value = 'планёрка'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`); await wait(300);
+        const titles = await js(`[...document.querySelectorAll('.mp-list .mc-item .mc-top b')].map(b => b.textContent)`);
+        check('the list keeps only chats with the words in the name (ё = е)', titles.length === 1 && /Планёрка/.test(titles[0]) && await js(`document.activeElement?.id === 'mc-q'`), titles.join('|'));
+        await click('.mp-list .mc-item'); await wait(300);
+        await click('.mp-right [data-act="mc-find"]'); await wait(200);
+        await js(`(() => { const i = document.getElementById('mc-find'); i.value = 'ЖК'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`); await wait(300);
+        check('matches lit, the counter shows «N из M»', await js(`document.querySelectorAll('.mc-msgs mark.mc-hit').length >= 1 && /из/.test(document.getElementById('mc-find-n').textContent) && !!document.querySelector('mark.mc-hit.cur')`), await js(`document.getElementById('mc-find-n')?.textContent`));
+        await shot('437-01-search');
+        await js(`document.getElementById('mc-find').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await wait(200);
+        check('Esc closes the search, the marks go', await js(`!document.getElementById('mc-find') && !document.querySelector('mark.mc-hit')`));
+        await click('[data-act="mc-q-clear"]'); await wait(200);
+        await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await wait(300);
+      });
+      await step('4.37: the colour schemes of 28.11 and the logo of «Тандем»', async () => {
+        for (const t of ['sheet', 'tracing', 'station', 'terminal', 'coal', 'onyx']) {
+          await js(`window.api.setTheme('${t}')`); await wait(250);
+          const bg = await js(`getComputedStyle(document.body).getPropertyValue('--bg').trim() || getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()`);
+          check(`«${t}» — its own colours`, await js(`document.documentElement.dataset.theme`) === t && !!bg, bg);
+          if (t === 'station') await shot('437-02-station');
+        }
+        await js(`window.api.setTheme('tandem')`); await wait(300);
+        await js(`document.querySelector('#shell')?.classList.contains('nav-left') || (() => { const b = document.createElement('button'); b.dataset.act = 'nav-pos'; b.dataset.v = 'left'; document.body.append(b); b.click(); b.remove(); })()`); await wait(400);
+        const lg = await js(`(() => { const l = document.querySelector('.nav-logo').getBoundingClientRect(), n = document.querySelector('#nav').getBoundingClientRect(); return { lw: Math.round(l.width), lh: Math.round(l.height), nw: Math.round(n.width), small: getComputedStyle(document.querySelector('.brand-logo')).display }; })()`);
+        check('«Тандем», menu on the left: the logo the width of the menu, at its top; the small one in the title gone', lg.lw >= lg.nw - 30 && lg.lh > 30 && lg.small === 'none', JSON.stringify(lg));
+        await shot('437-03-tandem-logo');
+        await js(`window.api.setTheme('system')`); await wait(200);
+      });
     } catch (e) { log.push('[smoke error] ' + (e.stack || e)); }
     fs.writeFileSync(path.join(outDir, 'log.txt'), log.join('\n'));
     app.exit(0);
