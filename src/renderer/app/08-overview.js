@@ -55,6 +55,11 @@ function progRow(label, p, act = '', id = '') {
     <td class="pg-cell">${progBar(p)}</td><td class="r num"><b>${String(p.readyPct).replace('.', ',')}%</b></td><td class="r num">${String(p.fact).replace('.', ',')}%</td><td class="r num hint">${String(p.plan).replace('.', ',')}%</td>
     <td class="r ${lagCls(p)}">${lagText(p)}</td></tr>`;
 }
+// 4.36: the subgroups of «Выполнение» fold (▸/▾ left of the title; the shared «folded» set, o:pg-<key>).
+function pgGroup(key, title, extra, n, rows) {
+  const k = 'o:pg-' + key, f = isFolded(k);
+  return `<tr class="grp${f ? ' folded' : ''}"><td colspan="6">${foldBtn(k, f)}<b>${title}</b> ${extra}${f ? ` <span class="hint">· ${n}</span>` : ''}</td></tr>${f ? '' : rows()}`;
+}
 function progressDashboard(list) {
   const today = state.today, wgt = canMoney() ? progWeight : 'count';
   const P = l => L.progress(l, today, wgt);
@@ -79,9 +84,9 @@ function progressDashboard(list) {
       <div class="pg-big"><span class="k">Проектов отстают</span><b class="${behind ? 'neg' : 'okv'}">${behind}</b><span class="hint">отставание ≥ 15 п.п.</span></div>
       <div class="pg-wide">${progBar(all)}</div></div>
     <div class="tablewrap"><table class="pg-t">${head}<tbody>
-      <tr class="grp"><td colspan="6"><b>По проектам</b> <span class="hint">сначала отстающие</span></td></tr>${projects.map(x => progRow(x.pr.name, x.p, 'goto-project', x.pr.id)).join('')}
-      <tr class="grp"><td colspan="6"><b>По направлениям</b></td></tr>${dirs.map(x => progRow(x.d.label, x.p)).join('')}
-      ${groups.length > 1 ? `<tr class="grp"><td colspan="6"><b>По группам главспецов</b></td></tr>${groups.map(x => progRow(x.g.label, x.p)).join('')}` : ''}
+      ${pgGroup('proj', 'По проектам', '<span class="hint">сначала отстающие</span>', projects.length, () => projects.map(x => progRow(x.pr.name, x.p, 'goto-project', x.pr.id)).join(''))}
+      ${pgGroup('dir', 'По направлениям', '', dirs.length, () => dirs.map(x => progRow(x.d.label, x.p)).join(''))}
+      ${groups.length > 1 ? pgGroup('chief', 'По группам главспецов', '', groups.length, () => groups.map(x => progRow(x.g.label, x.p)).join('')) : ''}
     </tbody></table></div>`}</section>`;
 }
 
@@ -312,7 +317,7 @@ onAct({
   'ov-show': ({ el }) => { const b = BLK[blkScope(el)]; b.set({ hidden: b.prefs().hidden.filter(k => k !== el.dataset.id) }); },
   'ov-show-all': ({ el }) => { BLK[blkScope(el)].set({ hidden: [] }); },
   'ov-hide': ({ el, id }) => { const b = BLK[blkScope(el)]; b.set({ hidden: [...new Set([...b.prefs().hidden, id])] }); toast(`«${b.titles[id] || id}» скрыт — вернуть: «показать все» внизу ${b.where} или правый щелчок по блоку`); },
-  'ov-reset': () => { setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {} }); },
+  'ov-reset': () => { setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {}, layout: {} }); },
 });
 
 /* ---------- 4.35: blocks of «Мой день» and «Сводка» — one set of tools for both ----------
@@ -323,8 +328,8 @@ let dayPrefs = { order: [], hidden: [], wide: {}, ...loadLocal('dayBlocks', {}) 
 function setDayPrefs(patch) { dayPrefs = { ...dayPrefs, ...patch }; saveLocal('dayBlocks', dayPrefs); renderNow(); }
 const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', first: 'Сначала это', mine: 'Мои карточки' };
 const BLK = {
-  ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {} }), where: 'сводки' },
-  day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [], wide: {} }), where: '«Моего дня»' },
+  ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {}, layout: {} }), where: 'сводки', defW: 4 },
+  day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [], wide: {}, layout: {} }), where: '«Моего дня»', defW: 6 },
 };
 function blkOrder(scope, keys) {
   const order = (BLK[scope].prefs().order || []).filter(k => keys.includes(k));
@@ -337,23 +342,30 @@ const blkWide = (scope, k, byDefault) => { const w = BLK[scope].prefs().wide || 
 function blocksHtml(scope, keys, html, { wide = () => false, selfFold = () => false, hiddenLine = null } = {}) {
   const b = BLK[scope], prefs = b.prefs(), all = blkOrder(scope, keys);
   const tools = (k, folded, w) => `<span class="ov-tools"><button class="ov-grip" type="button" data-ov-grip="${k}" title="Перетащите, чтобы переставить блок" aria-label="Переставить блок">⠿</button><button type="button" data-act="blk-fold" data-scope="${scope}" data-id="${k}" title="${folded ? 'Развернуть' : 'Свернуть до заголовка'}" aria-label="${folded ? 'Развернуть' : 'Свернуть'}">${folded ? '▸' : '▾'}</button><button type="button" data-act="blk-wide" data-scope="${scope}" data-id="${k}" title="${w ? 'В половину ширины' : 'Во всю ширину'}" aria-label="${w ? 'В половину ширины' : 'Во всю ширину'}">${w ? '⇥' : '⇔'}</button><button type="button" data-act="ov-hide" data-scope="${scope}" data-id="${k}" title="Скрыть блок (вернуть — строка «показать все» внизу или правый щелчок)" aria-label="Скрыть блок">✕</button></span>`;
-  const blocks = all.filter(k => !prefs.hidden.includes(k)).map(k => {
-    const folded = isFolded(b.fold + k) && !selfFold(k), body = folded ? 'x' : html(k);
+  // 4.36: a free layout — each block's place and size on a grid of 12 columns (prefs.layout: { key: { x, y, w, h } },
+  // h null — as high as its content). Without a saved place a block takes the first free one, in the order above.
+  const lay = prefs.layout || {}, at = k => (lay[k] && Number.isFinite(lay[k].y) ? lay[k].y * 100 + lay[k].x : Infinity);
+  const shown = all.filter(k => !prefs.hidden.includes(k)).map((k, i) => ({ k, i })).sort((a, b) => at(a.k) - at(b.k) || a.i - b.i).map(x => x.k);
+  const blocks = shown.map(k => {
+    const fold = isFolded(b.fold + k), folded = fold && !selfFold(k), body = folded ? 'x' : html(k);
     if (!body) return '';
-    const w = blkWide(scope, k, wide(k));
+    const L0 = lay[k] || {}, dw = blkWide(scope, k, wide(k)) ? BLK_COLS : b.defW, w = Number.isFinite(L0.w) ? L0.w : dw;
     const inner = folded ? `<section class="panel folded"><div class="panel-h">${foldBtn(b.fold + k, true)}<h3>${esc(b.titles[k] || k)}</h3></div></section>` : body;
-    return `<div class="ov-blk${w ? ' wide' : ''}" data-ov-key="${k}">${tools(k, isFolded(b.fold + k), w)}${inner}</div>`;
+    const fixed = Number.isFinite(L0.h) && !fold;
+    return `<div class="ov-blk${w >= BLK_COLS ? ' wide' : ''}${fixed ? ' fixed-h' : ''}" data-ov-key="${k}" data-w="${w}" data-dw="${dw}"${Number.isFinite(L0.x) ? ` data-x="${L0.x}" data-y="${L0.y}"` : ''}${fixed ? ` data-h="${L0.h}"` : ''}>${tools(k, fold, w >= BLK_COLS)}${inner}<i class="blk-rs" data-blk-rs="${k}" title="Потяните, чтобы изменить ширину и высоту (двойной щелчок — высота по содержимому)" aria-hidden="true"></i></div>`;
   }).join('');
   const hidden = prefs.hidden.filter(k => keys.includes(k));
   const line = hiddenLine ?? (hidden.length ? `<div class="ov-hidden hint">Скрыто блоков: ${hidden.length} (${hidden.map(k => `<button class="linkbtn" type="button" data-act="ov-show" data-scope="${scope}" data-id="${k}">${esc(b.titles[k] || k)}</button>`).join(', ')}) · <button class="linkbtn" type="button" data-act="ov-show-all" data-scope="${scope}">показать все</button></div>` : '');
-  return `<div class="ov-grid ${scope}-grid" data-scope="${scope}" data-keys="${esc(all.join(' '))}">${blocks}</div>${line}`;
+  return `<div class="ov-grid bgrid ${scope}-grid" data-scope="${scope}" data-keys="${esc(all.join(' '))}">${blocks}</div>${line}`;
 }
 const blkScope = el => (BLK[el?.dataset.scope] ? el.dataset.scope : 'ov');
 onAct({
   'blk-fold': ({ el }) => { const k = BLK[blkScope(el)].fold + el.dataset.id; setFold([k], !isFolded(k)); },
   'blk-wide': ({ el }) => {
-    const sc = blkScope(el), b = BLK[sc], k = el.dataset.id, blk = el.closest('.ov-blk') || document.querySelector(`.${sc}-grid .ov-blk[data-ov-key="${k}"]`);
-    b.set({ wide: { ...(b.prefs().wide || {}), [k]: !blk?.classList.contains('wide') } });
+    const sc = blkScope(el), b = BLK[sc], k = el.dataset.id, blk = document.querySelector(`.${sc}-grid .ov-blk[data-ov-key="${k}"]`);
+    if (!blk) return;
+    const wideNow = blk.classList.contains('wide'), w = wideNow ? (Number(blk.dataset.dw) < BLK_COLS ? Number(blk.dataset.dw) : b.defW) : BLK_COLS;
+    blkSave(blk.closest('.bgrid'), { [k]: { w } });
   },
   'blk-reset': ({ el }) => {
     const sc = blkScope(el), b = BLK[sc], grid = document.querySelector(`.${sc}-grid`);
@@ -364,38 +376,145 @@ onAct({
   },
 });
 
-let ovDrag = null;
+/* ---------- 4.36: the grid of blocks — free places, sizes, the others make room ----------
+   12 columns, rows of 8 px. A block is put where it is dropped (also on free space); the blocks it lands on move
+   down — only down and only as far as needed, so nothing jumps around. The corner ◢ changes width and height. A
+   block without a height of its own is as high as its content. Narrow windows (under 700 px) — one column as before. */
+const BLK_COLS = 12, BLK_ROW = 8, BLK_GAP = 16;
+const blkCollide = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+// Places `fixed` items as they are and pushes the others down out of their way (top to bottom, deterministic).
+function blkResolve(items, moving = null) {
+  const placed = moving ? [moving] : [];
+  const rest = items.filter(it => it !== moving).sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const it of rest) {
+    let guard = 0;
+    for (;;) {
+      const hit = placed.find(p => blkCollide(p, it));
+      if (!hit || guard++ > 500) break;
+      it.y = hit.y + hit.h;
+    }
+    placed.push(it);
+  }
+  return placed;
+}
+// Gravity: every block (but `keep`) goes up as far as it can — no holes, nothing jumps sideways.
+function blkCompact(items, keep = null) {
+  const placed = keep ? [keep] : [];
+  for (const it of items.filter(x => x !== keep).sort((a, b) => a.y - b.y || a.x - b.x)) {
+    while (it.y > 0 && !placed.some(p => blkCollide(p, { ...it, y: it.y - 1 }))) it.y--;
+    placed.push(it);
+  }
+  return items;
+}
+// The first free place for a block without one (left to right, top to bottom).
+function blkFirstFit(placed, it) {
+  for (let y = 0; y < 2000; y++) for (let x = 0; x + it.w <= BLK_COLS; x++) {
+    const c = { ...it, x, y };
+    if (!placed.some(p => blkCollide(p, c))) return c;
+  }
+  return { ...it, x: 0, y: placed.reduce((m, p) => Math.max(m, p.y + p.h), 0) };
+}
+function blkModel(grid) {
+  const W = grid.clientWidth, colW = W / BLK_COLS;
+  const blks = [...grid.querySelectorAll(':scope > .ov-blk')];
+  // Measure the content heights at the right widths (auto-height blocks).
+  for (const el of blks) { const w = Math.min(BLK_COLS, Number(el.dataset.w) || 4); el.style.width = `${w * colW - BLK_GAP}px`; if (!el.dataset.h) el.style.height = ''; }
+  const items = blks.map(el => {
+    const w = Math.max(2, Math.min(BLK_COLS, Number(el.dataset.w) || 4));
+    const h = el.dataset.h ? Math.max(4, Number(el.dataset.h)) : Math.ceil((el.offsetHeight + BLK_GAP) / BLK_ROW);
+    const has = el.dataset.x !== undefined;
+    return { k: el.dataset.ovKey, el, w, h, x: has ? Math.max(0, Math.min(BLK_COLS - w, Number(el.dataset.x))) : 0, y: has ? Math.max(0, Number(el.dataset.y)) : 0, has, auto: !el.dataset.h };
+  });
+  const placed = blkResolve(items.filter(it => it.has));
+  for (const it of items.filter(it => !it.has)) { const c = blkFirstFit(placed, it); it.x = c.x; it.y = c.y; placed.push(it); }
+  blkCompact(items);
+  return { items, colW };
+}
+function blkApply(grid, items, colW, except = null) {
+  let bottom = 0;
+  for (const it of items) {
+    bottom = Math.max(bottom, it.y + it.h);
+    if (it === except) continue;
+    Object.assign(it.el.style, { left: `${it.x * colW}px`, top: `${it.y * BLK_ROW}px`, width: `${it.w * colW - BLK_GAP}px`, height: it.auto ? '' : `${it.h * BLK_ROW - BLK_GAP}px` });
+  }
+  grid.style.height = `${bottom * BLK_ROW}px`;
+}
+function layoutBlocks() {
+  for (const grid of document.querySelectorAll('.bgrid')) {
+    if (grid.clientWidth < 700) { grid.classList.remove('laid'); grid.style.height = ''; grid.querySelectorAll(':scope > .ov-blk').forEach(el => el.removeAttribute('style')); continue; }
+    grid.classList.add('laid');
+    const { items, colW } = blkModel(grid);
+    blkApply(grid, items, colW);
+  }
+}
+window.addEventListener('resize', () => { if (!blkDrag) layoutBlocks(); });
+// Saves the places of every block of a grid (and a change for some of them).
+function blkSave(grid, patch = {}, items = null) {
+  const sc = blkScope(grid), b = BLK[sc], lay = { ...(b.prefs().layout || {}) };
+  const model = items || (grid.classList.contains('laid') ? blkModel(grid).items : []);
+  for (const it of model) lay[it.k] = { x: it.x, y: it.y, w: it.w, h: it.auto ? null : it.h };
+  for (const [k, v] of Object.entries(patch)) lay[k] = { ...(lay[k] || {}), ...v };
+  b.set({ layout: lay });
+}
+let blkDrag = null;
 document.addEventListener('pointerdown', e => {
-  const grip = e.target.closest?.('[data-ov-grip]');
-  if (!grip || e.button !== 0) return;
+  const grip = e.target.closest?.('[data-ov-grip]'), rs = e.target.closest?.('[data-blk-rs]');
+  if ((!grip && !rs) || e.button !== 0) return;
+  const blk = (grip || rs).closest('.ov-blk'), grid = blk.closest('.bgrid');
+  if (!grid) return;
   e.preventDefault();
-  const blk = grip.closest('.ov-blk'), grid = blk.closest('.ov-grid');
-  ovDrag = { key: grip.dataset.ovGrip, blk, grid, x: e.clientX, y: e.clientY, moved: false, target: null, after: false };
-  grip.setPointerCapture?.(e.pointerId);
+  if (!grid.classList.contains('laid')) layoutBlocks();
+  const { items, colW } = blkModel(grid);
+  const me = items.find(it => it.el === blk);
+  blkDrag = { kind: rs ? 'size' : 'move', grid, items, colW, me, start: items.map(it => ({ x: it.x, y: it.y, w: it.w, h: it.h })), x: e.clientX, y: e.clientY, moved: false };
+  (grip || rs).setPointerCapture?.(e.pointerId);
 });
 document.addEventListener('pointermove', e => {
-  if (!ovDrag) return;
-  if (!ovDrag.moved && Math.hypot(e.clientX - ovDrag.x, e.clientY - ovDrag.y) < 5) return;
-  ovDrag.moved = true;
-  ovDrag.blk.classList.add('ov-dragging');
-  ovDrag.blk.style.transform = `translate(${e.clientX - ovDrag.x}px, ${e.clientY - ovDrag.y}px)`;
-  $$('.ov-blk.ov-before, .ov-blk.ov-after').forEach(b => b.classList.remove('ov-before', 'ov-after'));
-  const over = [...ovDrag.grid.querySelectorAll(':scope > .ov-blk')].find(b => { if (b === ovDrag.blk) return false; const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
-  ovDrag.target = over?.dataset.ovKey || null;
-  if (over) { const r = over.getBoundingClientRect(); ovDrag.after = e.clientY > r.top + r.height / 2; over.classList.add(ovDrag.after ? 'ov-after' : 'ov-before'); }
+  const d = blkDrag;
+  if (!d) return;
+  const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if (!d.moved && Math.hypot(dx, dy) < 5) return;
+  if (!d.moved) {
+    d.moved = true; d.me.el.classList.add('ov-dragging'); d.grid.classList.add('dragging');
+    d.ph = document.createElement('div'); d.ph.className = 'blk-ph'; d.grid.append(d.ph);
+  }
+  // Every move starts again from the places at the start: the blocks go back when the dragged one leaves.
+  d.items.forEach((it, i) => Object.assign(it, d.start[i]));
+  const s0 = d.start[d.items.indexOf(d.me)], me = d.me;
+  if (d.kind === 'move') {
+    me.x = Math.max(0, Math.min(BLK_COLS - me.w, Math.round(s0.x + dx / d.colW)));
+    me.y = Math.max(0, Math.round(s0.y + dy / BLK_ROW));
+    Object.assign(me.el.style, { left: `${s0.x * d.colW + dx}px`, top: `${s0.y * BLK_ROW + dy}px` });
+  } else {
+    me.w = Math.max(2, Math.min(BLK_COLS - me.x, Math.round(s0.w + dx / d.colW)));
+    me.h = Math.max(6, Math.round(s0.h + dy / BLK_ROW)); me.auto = false;
+    Object.assign(me.el.style, { width: `${Math.max(2 * d.colW, s0.w * d.colW + dx) - BLK_GAP}px`, height: `${Math.max(6 * BLK_ROW, s0.h * BLK_ROW + dy) - BLK_GAP}px` });
+  }
+  blkResolve(d.items, me);
+  // Everything goes up as it will when dropped (the dragged block too): its place is shown, the others make room.
+  blkCompact(d.items);
+  const shown = me;
+  blkApply(d.grid, d.items, d.colW, me);
+  Object.assign(d.ph.style, { left: `${shown.x * d.colW}px`, top: `${shown.y * BLK_ROW}px`, width: `${me.w * d.colW - BLK_GAP}px`, height: `${me.h * BLK_ROW - BLK_GAP}px` });
 });
-function ovDrop() {
-  if (!ovDrag) return;
-  const d = ovDrag; ovDrag = null;
-  d.blk.classList.remove('ov-dragging'); d.blk.style.transform = '';
-  $$('.ov-blk.ov-before, .ov-blk.ov-after').forEach(b => b.classList.remove('ov-before', 'ov-after'));
-  if (!d.moved || !d.target || d.target === d.key) return;
-  const sc = blkScope(d.grid), order = d.grid.dataset.keys.split(' ').filter(k => k && k !== d.key);
-  order.splice(order.indexOf(d.target) + (d.after ? 1 : 0), 0, d.key);
-  BLK[sc].set({ order });
+function blkDrop() {
+  const d = blkDrag;
+  if (!d) return;
+  blkDrag = null;
+  d.me.el.classList.remove('ov-dragging'); d.grid.classList.remove('dragging'); d.ph?.remove();
+  if (!d.moved) return layoutBlocks();
+  if (d.kind === 'size') d.me.el.classList.add('fixed-h');
+  blkCompact(d.items);
+  blkSave(d.grid, {}, d.items);
 }
-document.addEventListener('pointerup', ovDrop);
-document.addEventListener('pointercancel', ovDrop);
+document.addEventListener('pointerup', blkDrop);
+document.addEventListener('pointercancel', blkDrop);
+// Twice on the corner: the height follows the content again.
+document.addEventListener('dblclick', e => {
+  const rs = e.target.closest?.('[data-blk-rs]');
+  if (!rs) return;
+  blkSave(rs.closest('.bgrid'), { [rs.dataset.blkRs]: { h: null } });
+});
 // The right click on a block's title: fold, width, hide, the hidden ones back, everything as it was.
 document.addEventListener('contextmenu', e => {
   const blk = e.target.closest?.('.ov-blk');

@@ -360,6 +360,10 @@ function inverseOf(opsIn) {
   return inverse.reverse();
 }
 async function write(ops, okMsg, { undo = true, undoLabel } = {}) {
+  // 4.36: a group of assignments stands in for them — its status goes to all; an assignment follows its head card.
+  ops = asgExpandOps(ops);
+  if (!ops) { toast('Это группа заданий — щёлкните её и откройте нужное задание, чтобы изменить его.', true); return false; }
+  ops = withAssignSync(ops);
   const inverse = undo ? inverseOf(ops) : null;
   let res;
   try { res = await api.write(ops, { action: undoLabel || okMsg || '', undo: !undo }); }
@@ -371,6 +375,27 @@ async function write(ops, okMsg, { undo = true, undoLabel } = {}) {
   }
   if (okMsg) toast(okMsg, false, inverse ? { label: 'Отменить', run: undoLast } : null);
   return true;
+}
+// An assignment is a subtask of the issuing section's card (4.36): its responsible and its executor are the head
+// card's — when the head card's change, the assignments' change with them (a responsible set by hand stays).
+function withAssignSync(ops) {
+  const list = Array.isArray(ops) ? ops : [ops], extra = [];
+  for (const o of list) {
+    if (o?.col !== 'tasks' || !o.data || !['update', 'set'].includes(o.type)) continue;
+    const head = state.tasks.get(o.id);
+    if (!head || head.kind === 'assign') continue;
+    const d = o.data;
+    if (!['ownerId', 'contractorId', 'execUserId'].some(k => k in d)) continue;
+    for (const a of state.tasks.values()) {
+      if (a.kind !== 'assign' || a.parentId !== head.id || a.deletedAt || list.some(x => x?.col === 'tasks' && x.id === a.id)) continue;
+      const patch = {};
+      if ('ownerId' in d && d.ownerId !== head.ownerId && (!a.ownerId || a.ownerId === head.ownerId)) patch.ownerId = d.ownerId;
+      if ('contractorId' in d && d.contractorId !== (a.contractorId || '')) patch.contractorId = d.contractorId || '';
+      if ('execUserId' in d && d.execUserId !== (a.execUserId || '')) patch.execUserId = d.execUserId || '';
+      if (Object.keys(patch).length) extra.push(op.update('tasks', a.id, patch));
+    }
+  }
+  return extra.length ? [...list, ...extra] : ops;
 }
 async function undoLast() {
   const last = undoStack.pop();

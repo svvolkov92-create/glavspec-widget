@@ -76,7 +76,9 @@ function taskAssignsBlock(t) {
   if (!out.length && !inc.length) return '';
   const line = (x, dir) => { const other = dir === 'out' ? (x.toTaskIds || []).map(id => state.tasks.get(id)).filter(Boolean).map(marksText).join(', ') : marksText(state.tasks.get(x.parentId) || {});
     return `<li><button class="linkbtn" type="button" data-act="open-task" data-id="${esc(x.id)}">${dir === 'out' ? '→' : '←'} ${esc(other || x.title)}</button> ${statusChip(x)} <span class="hint">${x.finish ? 'до ' + fmtDate(x.finish) : ''} · ${esc((x.note || '').slice(0, 90))}${(x.note || '').length > 90 ? '…' : ''}</span></li>`; };
-  return `<div class="f wide asg-list">${out.length ? `<span class="lbl">Исходящие задания (${out.length})</span><ul>${out.map(x => line(x, 'out')).join('')}</ul>` : ''}
+  // 4.36: outgoing ones to one direction — one line with the recipients; a click lists them.
+  const gline = g => `<li><button class="linkbtn" type="button" data-act="open-task" data-id="${esc(g.id)}">→ ${esc(DIR_DATIVE[asgDir(g.group.members[0])] ?? 'смежникам')} (${esc(g.group.members.flatMap(asgTo).map(marksText).join(', '))})</button> ${statusChip(g)} <span class="hint">${g.finish ? 'до ' + fmtDate(g.finish) : ''} · ${g.group.n} ${plural(g.group.n, 'задание', 'задания', 'заданий')}</span></li>`;
+  return `<div class="f wide asg-list">${out.length ? `<span class="lbl">Исходящие задания (${out.length})</span><ul>${asgCompact(out).map(x => (x.group ? gline(x) : line(x, 'out'))).join('')}</ul>` : ''}
     ${inc.length ? `<span class="lbl">Входящие задания (${inc.length})</span><ul>${inc.map(x => line(x, 'in')).join('')}</ul>` : ''}</div>`;
 }
 function selectedMarks() {

@@ -202,7 +202,8 @@ function msgHubHtml(pid) {
   const p = state.projects.get(pid), me = state.me?.id;
   if (!p) return '';
   const main = chatById(projectChatId(pid)), topics = projTopics(pid), tasks = projTasks(pid);
-  const line = (key, ic, title, last, unreadN, sub = '') => `<div class="mc-row"><button class="mc-item${unreadN ? ' unread' : ''}${msg.chatId === key ? ' sel' : ''}" type="button" data-act="msg-chat" data-id="${esc(key)}">${ic}<span class="mc-body"><span class="mc-top"><b>${esc(title)}</b><span class="hint">${last ? timeOf(localTs(last.ts)) : ''}</span></span>
+  let rowN = 0;
+  const line = (key, ic, title, last, unreadN, sub = '') => `<div class="mc-row" style="--i:${Math.min(rowN++, 14)}"><button class="mc-item${unreadN ? ' unread' : ''}${msg.chatId === key ? ' sel' : ''}" type="button" data-act="msg-chat" data-id="${esc(key)}">${ic}<span class="mc-body"><span class="mc-top"><b>${esc(title)}</b><span class="hint">${last ? timeOf(localTs(last.ts)) : ''}</span></span>
       <span class="mc-prev">${last ? `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(last.text).slice(0, 80))}` : `<span class="hint">${sub || 'сообщений нет'}</span>`}</span></span>${unreadN ? `<i class="mc-n">${unreadN}</i>` : ''}</button></div>`;
   const mainLine = main ? line(main.id, chatIcon(main), 'Общий чат проекта', (main.messages || []).at(-1), msgUnread(main).length) : '';
   const topicLines = topics.sort((a, b) => String((b.messages || []).at(-1)?.ts || b.createdAt || '').localeCompare(String((a.messages || []).at(-1)?.ts || a.createdAt || ''))).map(c => line(c.id, '<span class="mc-ic grp">#</span>', chatTitle(c), (c.messages || []).at(-1), msgUnread(c).length, 'чат проекта · сообщений нет'));
@@ -225,7 +226,9 @@ function msgHubHtml(pid) {
       <button class="btn ghostbtn sm" type="button" data-act="project-page" data-id="${esc(pid)}" title="Открыть страницу проекта">Проект</button></div>${tabs}<div class="mc-list">${body}</div></div>`;
 }
 function msgOpenProject(pid) {
+  if (msg.proj !== pid) msg.hubEnter = true;
   msg.proj = pid; msg.topicNew = false;
+  if (msg.mode === 'side') { msg.chatId = ''; return renderMsg(); } // the narrow panel: the project's chats first
   msgOpen(projectChatId(pid));
 }
 async function msgTopicCreate() {
@@ -340,6 +343,9 @@ function renderMsg() {
   let root = document.getElementById('msg-root');
   if (!root) { root = document.createElement('div'); root.id = 'msg-root'; document.body.append(root); }
   if (!state.loaded || !state.me || state.win.compact || SOLO?.kind === 'project') { root.innerHTML = ''; return; }
+  if (SOLO?.kind === 'msgs') msg.mode = 'full'; // its own window: always the whole messenger
+  // 4.36: the messenger is in its own window — here only the button, which brings that window forward.
+  if (!SOLO && msgDetached && msg.mode !== 'pill') msg.mode = 'pill';
   const focus = document.activeElement?.id === 'msg-text', caret = focus ? document.activeElement.selectionStart : 0;
   const editFocus = document.activeElement?.id === 'mc-edit';
   if (msg.edit && document.getElementById('mc-edit')) msg.edit.text = document.getElementById('mc-edit').value; // keep the edit through a re-render
@@ -349,14 +355,20 @@ function renderMsg() {
   if (msg.mode === 'pill') { root.innerHTML = pill; return; } // the floating button opens the side panel; «Сообщения» in the menu — the big window
   const head = `<div class="mp-head"><b>Сообщения</b><span class="spacer"></span><button class="btn sm" type="button" data-act="msg-new">+ Новый чат</button>
     <button class="btn ghostbtn sm msg-stick${msg.stick ? ' on' : ''}" type="button" data-act="msg-stick" aria-pressed="${!!msg.stick}" title="${msg.stick ? 'Окно закреплено: остаётся, пока не закроете. В чат можно перетащить карточку. Нажмите, чтобы открепить' : 'Закрепить окно: не будет сворачиваться при щелчке мимо, в чат можно перетащить карточку'}">${icon('pin')}</button>
-    <button class="btn ghostbtn sm" type="button" data-act="msg-size" title="${msg.mode === 'full' ? 'Свернуть в боковую панель' : 'Открыть окно со всеми чатами'}">${msg.mode === 'full' ? '⇲' : '⤢'}</button><button class="btn ghostbtn sm" type="button" data-act="msg-close" aria-label="Свернуть">✕</button></div>`;
-  const right = msg.chatId === 'new' ? msgNewHtml() : c ? msgChatHtml(c) : th?.type === 'task' ? msgTaskHtml(th.t) : th?.type === 'cust' ? msgCustHtml(th.pid, th.list) : msg.mode === 'solo' ? '<div class="mc-chat"><p class="hint mc-empty">Разговор недоступен: его удалили или вы больше в нём не участвуете. Это окно можно закрыть.</p></div>' : '<div class="mc-chat"><p class="hint mc-empty">Выберите разговор слева или создайте новый чат.</p></div>';
+    ${SOLO?.kind === 'msgs' ? `<button class="btn ghostbtn sm" type="button" data-act="win-dock" title="Закрыть это окно — сообщения снова внутри Пульта">${icon('dock')} В Пульт</button>`
+      : `${canDetach() ? `<button class="btn ghostbtn sm" type="button" data-act="msg-detach" title="Открепить: сообщения — отдельным окном на рабочем столе">${icon('detach')}</button>` : ''}<button class="btn ghostbtn sm" type="button" data-act="msg-size" title="${msg.mode === 'full' ? 'Свернуть в боковую панель' : 'Открыть окно со всеми чатами'}">${msg.mode === 'full' ? '⇲' : '⤢'}</button><button class="btn ghostbtn sm" type="button" data-act="msg-close" aria-label="Свернуть">✕</button>`}</div>`;
+  let right = msg.chatId === 'new' ? msgNewHtml() : c ? msgChatHtml(c) : th?.type === 'task' ? msgTaskHtml(th.t) : th?.type === 'cust' ? msgCustHtml(th.pid, th.list) : msg.mode === 'solo' ? '<div class="mc-chat"><p class="hint mc-empty">Разговор недоступен: его удалили или вы больше в нём не участвуете. Это окно можно закрыть.</p></div>' : '<div class="mc-chat"><p class="hint mc-empty">Выберите разговор слева или создайте новый чат.</p></div>';
   if (msg.proj && !state.projects.has(msg.proj)) msg.proj = '';
-  const left = msg.proj ? msgHubHtml(msg.proj) : msgListHtml();
-  const body = msg.mode === 'full' ? `<div class="mp-full" style="grid-template-columns:${msgListW()}px minmax(0, 1fr)"><div class="mp-left">${left}</div><i class="mp-split" style="left:${msgListW() - 3}px" title="Потяните, чтобы поменять ширину списка" aria-hidden="true"></i><div class="mp-right">${right}</div></div>` : (msg.chatId ? right : left);
+  // 4.36: the project's chats slide out over the list (as in Bitrix) and slide back on «‹».
+  const hubIn = msg.hubEnter ? ' in' : ''; msg.hubEnter = false;
+  const left = `<div class="mp-layer mp-list"${msg.proj ? ' inert' : ''}>${msgListHtml()}</div>${msg.proj ? `<div class="mp-layer mp-hub${hubIn}">${msgHubHtml(msg.proj)}</div>` : ''}`;
+  const swap = msg.shown !== msg.chatId ? ' swap' : ''; msg.shown = msg.chatId;
+  if (swap && right.startsWith('<div class="mc-chat')) right = right.replace('<div class="mc-chat', '<div class="mc-chat' + swap);
+  const body = msg.mode === 'full' ? `<div class="mp-full" style="grid-template-columns:${msgListW()}px minmax(0, 1fr)"><div class="mp-left">${left}</div><i class="mp-split" style="left:${msgListW() - 3}px" title="Потяните, чтобы поменять ширину списка" aria-hidden="true"></i><div class="mp-right">${right}</div></div>` : (msg.chatId ? right : `<div class="mp-left mp-side">${left}</div>`);
   const enter = msg.enter ? ' enter' : ''; msg.enter = false; // slide in only when the panel opens, not on every refresh
-  if (msg.mode === 'solo') document.documentElement.style.setProperty('--bar-h', `${document.getElementById('bar')?.offsetHeight || 48}px`);
+  if (msg.mode === 'solo' || SOLO?.kind === 'msgs') document.documentElement.style.setProperty('--bar-h', `${document.getElementById('bar')?.offsetHeight || 48}px`);
   if (msg.mode === 'solo') root.innerHTML = `<section class="msg-panel solo" aria-label="${esc(threadTitle(msg.chatId))}">${right}</section>`;
+  else if (SOLO?.kind === 'msgs') root.innerHTML = `<section class="msg-panel full detached" aria-label="Сообщения">${head}${body}</section>`;
   else root.innerHTML = `<section class="msg-panel ${msg.mode}${enter}" role="dialog" aria-label="Сообщения"${msg.mode === 'full' ? ` style="${msgBoxStyle()}"` : ''}>${head}${body}${msg.mode === 'full' ? MSG_RS.map(d => `<i class="mp-rs rs-${d}" data-rs="${d}" aria-hidden="true"></i>`).join('') : ''}</section>`;
   const box = document.getElementById('mc-msgs');
   if (box) box.scrollTop = box.scrollHeight;
@@ -417,7 +429,8 @@ function msgSeenLater(c) {
   msgSeenLater.t = setTimeout(() => { if (msg.chatId === c.id && msg.mode !== 'pill') api.chatSeen(c.id); }, 900);
 }
 function msgOpen(chatId = msg.chatId) {
-  if (SOLO && !(SOLO.kind === 'chat' && chatId === SOLO.id)) { if (chatId && chatId !== 'new') api.windowMain?.({ kind: 'chat', id: chatId }); return; }
+  if (SOLO && SOLO.kind !== 'msgs' && !(SOLO.kind === 'chat' && chatId === SOLO.id)) { if (chatId && chatId !== 'new') api.windowMain?.({ kind: 'chat', id: chatId }); return; }
+  if (!SOLO && msgDetached) { api.windowOpen?.({ kind: 'msgs', id: 'all', title: 'Сообщения' }); return; } // in its own window
   if (msg.mode === 'pill') { msg.mode = 'side'; msg.enter = true; }
   msg.chatId = chatId; msg.info = false; msg.mark = null; msg.edit = null;
   renderMsg();
@@ -475,7 +488,7 @@ async function mcEditSave() {
 function mcEditCancel() { msg.edit = null; renderMsg(); }
 // Closing slides the panel out to the right (when animations are on).
 function msgClose() {
-  if (msg.mode === 'pill' || msg.mode === 'solo') return; // a chat window closes with its own ✕
+  if (msg.mode === 'pill' || msg.mode === 'solo' || SOLO?.kind === 'msgs') return; // a separate window closes with its own ✕
   leaveAnimated(null, document.querySelector('#msg-root .msg-panel'));
   msg.mode = 'pill'; msg.max = false;
   renderMsg();
@@ -485,6 +498,7 @@ function msgClose() {
 // remembered on this computer. Esc hides it.
 function msgFull() {
   if (SOLO) return;
+  if (msgDetached) { api.windowOpen?.({ kind: 'msgs', id: 'all', title: 'Сообщения' }); return; }
   document.documentElement.style.setProperty('--bar-h', `${document.getElementById('bar')?.offsetHeight || 48}px`);
   if (msg.mode === 'full') return msgClose();
   msg.mode = 'full'; msg.enter = true;
@@ -498,17 +512,26 @@ function msgBox() {
   const top = document.getElementById('bar')?.offsetHeight || 48, W = innerWidth, H = innerHeight;
   const saved = loadLocal('msgBox', null);
   let w = Number(saved?.w) || Math.min(900, W - 48), h = Number(saved?.h) || Math.min(640, H - top - 40);
-  w = Math.max(Math.min(MSG_MIN.w, W - 16), Math.min(w, W - 16)); h = Math.max(Math.min(MSG_MIN.h, H - top - 16), Math.min(h, H - top - 16));
-  let x = Number.isFinite(saved?.x) ? saved.x : W - w - 24, y = Number.isFinite(saved?.y) ? saved.y : top + 12;
-  x = Math.max(8, Math.min(x, W - w - 8)); y = Math.max(top + 4, Math.min(y, H - h - 8));
-  return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+  return msgClamp({ x: Number.isFinite(saved?.x) ? saved.x : W - w - 24, y: Number.isFinite(saved?.y) ? saved.y : top + 12, w, h });
 }
+// 4.36: the window stays wholly inside the program's window (below its title bar) — not a pixel out, also when the
+// program's window gets smaller: then it moves in, and shrinks if it must.
+function msgClamp(b) {
+  const top = document.getElementById('bar')?.offsetHeight || 48, W = document.documentElement.clientWidth || innerWidth, H = innerHeight;
+  const w = Math.max(Math.min(MSG_MIN.w, W), Math.min(b.w, W)), h = Math.max(Math.min(MSG_MIN.h, H - top), Math.min(b.h, H - top));
+  return { x: Math.round(Math.max(0, Math.min(b.x, W - w))), y: Math.round(Math.max(top, Math.min(b.y, H - h))), w: Math.round(w), h: Math.round(h) };
+}
+let msgDetached = false;
+window.addEventListener('resize', () => {
+  const p = document.querySelector('#msg-root .msg-panel.full:not(.detached)');
+  if (p && !msgGeo) p.setAttribute('style', msgBoxStyle());
+});
 const msgBoxStyle = (b = msgBox()) => `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`;
 // Moving (by the title), resizing (edges and corners) and the list's width (the line between the columns).
 let msgGeo = null;
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || msg.mode !== 'full') return;
-  const panel = e.target.closest?.('#msg-root .msg-panel.full');
+  const panel = e.target.closest?.('#msg-root .msg-panel.full:not(.detached)');
   if (!panel) return;
   const rs = e.target.closest('.mp-rs'), split = e.target.closest('.mp-split');
   const head = !rs && !split && e.target.closest('.mp-head') && !e.target.closest('button, input, select, textarea, a');
@@ -529,12 +552,15 @@ document.addEventListener('pointermove', e => {
     g.newListW = w;
     return;
   }
+  const top = document.getElementById('bar')?.offsetHeight || 48, W = document.documentElement.clientWidth || innerWidth, H = innerHeight;
   if (g.kind === 'move') { b.x += dx; b.y += dy; } else {
-    if (g.dir.includes('e')) b.w = Math.max(MSG_MIN.w, g.box.w + dx);
-    if (g.dir.includes('s')) b.h = Math.max(MSG_MIN.h, g.box.h + dy);
-    if (g.dir.includes('w')) { b.w = Math.max(MSG_MIN.w, g.box.w - dx); b.x = g.box.x + g.box.w - b.w; }
-    if (g.dir.includes('n')) { b.h = Math.max(MSG_MIN.h, g.box.h - dy); b.y = g.box.y + g.box.h - b.h; }
+    // Resizing stops at the program's edges (the opposite edge stays put).
+    if (g.dir.includes('e')) b.w = Math.max(MSG_MIN.w, Math.min(g.box.w + dx, W - g.box.x));
+    if (g.dir.includes('s')) b.h = Math.max(MSG_MIN.h, Math.min(g.box.h + dy, H - g.box.y));
+    if (g.dir.includes('w')) { b.w = Math.max(MSG_MIN.w, Math.min(g.box.w - dx, g.box.x + g.box.w)); b.x = g.box.x + g.box.w - b.w; }
+    if (g.dir.includes('n')) { b.h = Math.max(MSG_MIN.h, Math.min(g.box.h - dy, g.box.y + g.box.h - top)); b.y = g.box.y + g.box.h - b.h; }
   }
+  Object.assign(b, msgClamp(b));
   g.next = b;
   Object.assign(g.panel.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
 });
@@ -629,11 +655,23 @@ async function custDraft(el, id) {
 onAct({
   'cust-draft': ({ el, id }) => { custDraft(el, id); },
   'msg-open-any': () => { msgOpen(); },
-  'msg-open': () => { msgOpen(); },
+  'msg-open': () => { if (msgDetached && !SOLO) { api.windowOpen?.({ kind: 'msgs', id: 'all', title: 'Сообщения' }); return; } msgOpen(); },
   'msg-close': () => { msgClose(); },
+  // 4.36: the messenger in its own window on the desktop; here only the button stays (it brings that window forward).
+  'msg-detach': async () => {
+    const r = await api.windowOpen?.({ kind: 'msgs', id: 'all', title: 'Сообщения' });
+    if (!r?.ok) return toast(r?.message || 'Не удалось открыть отдельное окно.', true);
+    msgDetached = true; msg.mode = 'pill'; renderMsg();
+  },
   'msg-size': () => { msg.mode = msg.mode === 'full' ? 'side' : 'full'; msg.max = false; renderMsg(); },
   'msg-proj': ({ id }) => { const c = chatById(id); if (c?.projectId) msgOpenProject(c.projectId); else msgOpen(id); },
-  'msg-proj-back': () => { msg.proj = ''; msg.topicNew = false; if (msg.mode === 'side') msg.chatId = ''; renderMsg(); },
+  'msg-proj-back': () => {
+    const back = () => { msg.proj = ''; msg.topicNew = false; if (msg.mode === 'side') msg.chatId = ''; renderMsg(); };
+    const hub = document.querySelector('#msg-root .mp-hub');
+    if (!anim || !hub) return back();
+    hub.classList.add('out'); document.querySelector('#msg-root .mp-list')?.removeAttribute('inert');
+    setTimeout(back, 180); // slides back first
+  },
   'msg-sub': ({ el }) => { msg.sub = el.dataset.v; renderMsg(); },
   'msg-topic-new': () => { msg.topicNew = !msg.topicNew; renderMsg(); if (msg.topicNew) setTimeout(() => document.getElementById('mt-title')?.focus(), 20); },
   'msg-topic-create': () => { msgTopicCreate(); },

@@ -2136,6 +2136,48 @@ tbody tr.row:hover td.more-c .card-more, tbody tr.row td.more-c .card-more:focus
 @media (max-width: 900px) { .ov-grid.day-grid { grid-template-columns: minmax(0, 1fr) } }
 .ov-blk > .day-kpis { padding-top: 2px }
 .ov-blk > .panel.folded .panel-h { border-bottom: 0 }
+/* 4.36: the project's chats slide out over the list of chats (as in Bitrix) */
+.mp-left { position: relative; overflow: hidden }
+.mp-left.mp-side { display: flex; flex-direction: column; flex: 1; min-height: 0 }
+.mp-layer { display: flex; flex-direction: column; min-height: 0; flex: 1 }
+.mp-hub { position: absolute; inset: 0; z-index: 2; background: var(--surface); box-shadow: -8px 0 24px rgba(20, 24, 33, .12) }
+.anim .mp-hub.in { animation: mh-in .26s cubic-bezier(.2, .8, .2, 1) both }
+.anim .mp-hub.out { animation: mh-out .18s ease-in forwards; pointer-events: none }
+.anim .mp-hub.in .mh-head { animation: mh-head .3s cubic-bezier(.2, .8, .2, 1) both }
+.anim .mp-hub.in .mc-row { animation: a-pop .24s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(70ms + var(--i, 0) * 22ms) }
+.anim .mp-left:has(.mp-hub.in) .mp-list { animation: mh-under .26s ease-out both }
+.anim .mc-chat.swap { animation: a-fade-in .16s ease-out }
+@keyframes mh-in { from { transform: translateX(100%) } to { transform: none } }
+@keyframes mh-out { from { transform: none } to { transform: translateX(100%) } }
+@keyframes mh-head { from { transform: scale(.96); opacity: .4 } to { transform: none; opacity: 1 } }
+@keyframes mh-under { from { transform: none } to { transform: translateX(-12%); opacity: .6 } }
+/* groups of assignments */
+.asg-t tr.asg-grp td { background: color-mix(in srgb, var(--accent) 5%, transparent) }
+.asg-t tr.asg-sub td:first-child { padding-left: 28px }
+.asg-indent { display: inline-block; width: 6px }
+.asg-menu { min-width: 300px; max-width: min(440px, 94vw) }
+.asg-menu button { display: flex; justify-content: space-between; gap: 10px; align-items: center }
+.asg-menu button > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* the subgroups of «Выполнение» fold */
+.pg-t tr.grp .tree-tg { margin-right: 4px }
+.anim .mp-left:has(.mp-hub.out) .mp-list { animation: none }
+/* the messenger in its own window */
+.solo-msgs .body { visibility: hidden }
+.msg-panel.full.detached { left: 0; right: 0; bottom: 0; top: var(--bar-h, 48px); width: auto; height: auto; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; z-index: 5 }
+.msg-panel.full.detached .mp-head { cursor: default }
+/* the free grid of blocks («Мой день», «Сводка») */
+.bgrid.laid { display: block; position: relative }
+.bgrid.laid > .ov-blk { position: absolute; transition: left .18s ease, top .18s ease, width .18s ease, height .18s ease }
+.bgrid.laid > .ov-blk.ov-dragging { transition: none; z-index: 20; opacity: .9; pointer-events: none; transform: none !important }
+.bgrid.laid.dragging > .ov-blk:not(.ov-dragging) { user-select: none }
+.bgrid > .ov-blk.fixed-h { overflow: hidden; display: flex; flex-direction: column }
+.bgrid > .ov-blk.fixed-h > .panel, .bgrid > .ov-blk.fixed-h > section, .bgrid > .ov-blk.fixed-h > .day-kpis { flex: 1; min-height: 0; overflow: auto }
+.blk-ph { position: absolute; border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--accent) 7%, transparent); pointer-events: none; transition: left .12s, top .12s, width .12s, height .12s }
+.blk-rs { position: absolute; right: 2px; bottom: 2px; width: 14px; height: 14px; cursor: nwse-resize; z-index: 4; opacity: 0; touch-action: none }
+.blk-rs::after { content: ''; position: absolute; right: 3px; bottom: 3px; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted) }
+.ov-blk:hover > .blk-rs, .ov-blk.ov-dragging > .blk-rs { opacity: .8 }
+.bgrid:not(.laid) .blk-rs { display: none }
+.anim .bgrid.laid > .ov-blk { will-change: left, top }
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }

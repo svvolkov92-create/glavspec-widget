@@ -24,6 +24,7 @@ app.on('browser-window-created', (_e, win) => {
     const data = () => require('./read-base.js')(dataDir);
     const step = async (name, fn) => { try { await fn(); } catch (e) { check(name, false, e.message); } };
     const tab = id => js(`document.querySelector('[data-act="tab"][data-id="${id}"]').click()`);
+    const act = (a, extra = {}) => js(`(() => { const b = document.createElement('button'); b.dataset.act = ${JSON.stringify(a)}; Object.assign(b.dataset, ${JSON.stringify(extra)}); document.body.append(b); b.click(); b.remove(); })()`);
     try {
       win.setSize(1500, 950); await wait(900);
       await js(`window.api.switchUser('u-gip')`); await wait(400);
@@ -74,9 +75,10 @@ app.on('browser-window-created', (_e, win) => {
         check('✕ hides a block, the line below brings it back', await js(`!document.querySelector('.day-grid .ov-blk[data-ov-key="kpis"]') && /Счётчики/.test(document.querySelector('.ov-hidden')?.textContent || '')`));
         const moved = await js(`(async () => {
           const blks = [...document.querySelectorAll('.day-grid .ov-blk')], first = blks[0], last = blks.at(-1), key = last.dataset.ovKey;
-          const g = last.querySelector('.ov-grip'), gr = g.getBoundingClientRect(), fr = first.getBoundingClientRect();
+          // The grip shows on hover; the move is by the pointer's way: from the last block's corner to the first one's.
+          const g = last.querySelector('.ov-grip'), lr = last.getBoundingClientRect(), fr = first.getBoundingClientRect();
           const ev = (t, x, y) => (t === 'pointerdown' ? g : document).dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, button: 0, pointerId: 1 }));
-          ev('pointerdown', gr.x + 4, gr.y + 4); ev('pointermove', gr.x + 30, gr.y + 30); ev('pointermove', fr.x + 40, fr.y + 6); ev('pointerup', fr.x + 40, fr.y + 6);
+          ev('pointerdown', lr.right - 20, lr.top + 2); ev('pointermove', lr.right - 40, lr.top - 20); ev('pointermove', fr.right - 20, fr.top + 2); ev('pointerup', fr.right - 20, fr.top + 2);
           await new Promise(r => setTimeout(r, 400));
           return { key, firstNow: document.querySelector('.day-grid .ov-blk')?.dataset.ovKey };
         })()`);
@@ -89,6 +91,78 @@ app.on('browser-window-created', (_e, win) => {
         check('«Как было» brings the day back (order, width, folds)', /^kpis\*,(ai\*,)?first,mine$/.test(back), back); // the AI block shows only while the AI is there
         await tab('overview'); await wait(400);
         check('«Сводка» has the same tools (▾, ⇔)', await js(`!!document.querySelector('.ov-grid .ov-blk [data-act="blk-fold"]') && !!document.querySelector('.ov-grid .ov-blk [data-act="blk-wide"]')`));
+      });
+      // ---- 4.36 ----
+      await step('4.36: the project\'s chats slide out, the window stays inside, «Открепить»', async () => {
+        await click('#tabs [data-act="msg-full"]'); await wait(500);
+        if (await js(`!!document.querySelector('.mp-left .mp-hub')`)) { await click('.mp-left [data-act="msg-proj-back"]'); await wait(400); }
+        await click(`.mp-left [data-act="msg-proj"][data-id="p_${pid}"]`); await wait(150);
+        check('the hub slides out over the list (a layer, with the animation class)', await js(`!!document.querySelector('.mp-left .mp-hub.in') && document.querySelector('.mp-left .mp-list')?.hasAttribute('inert')`));
+        await click('.mh [data-act="msg-proj-back"]'); await wait(450);
+        check('«‹» slides it back', await js(`!document.querySelector('.mp-left .mp-hub') && !document.querySelector('.mp-list[inert]')`));
+        check('«Открепить» is offered in the window', await js(`!!document.querySelector('.msg-panel [data-act="msg-detach"]')`));
+        win.setSize(1000, 700); await wait(600);
+        const r = await js(`(() => { const r = document.querySelector('.msg-panel.full').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: document.documentElement.clientWidth, h: innerHeight }; })()`);
+        check('a smaller program window: the messages window moves in, not a pixel outside', r.l >= 0 && r.r <= r.w && r.b <= r.h && r.t >= 40, JSON.stringify(r));
+        win.setSize(1500, 950); await wait(500);
+        await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await wait(300);
+      });
+
+      await step('4.36: blocks — free places, the others make room, sizes', async () => {
+        await tab('day'); await wait(400);
+        await js(`document.querySelector('[data-act="ov-show-all"][data-scope="day"]')?.click()`); await wait(300);
+        const pos = () => js(`Object.fromEntries([...document.querySelectorAll('.day-grid .ov-blk')].map(b => [b.dataset.ovKey, { x: Math.round(b.offsetLeft), y: Math.round(b.offsetTop), w: Math.round(b.offsetWidth), h: Math.round(b.offsetHeight) }]))`);
+        const drag = (sel, dx, dy) => js(`(async () => {
+          const h = document.querySelector(${JSON.stringify(sel)}), r = h.closest('.ov-blk').getBoundingClientRect(), x0 = r.right - 20, y0 = r.top + 2;
+          const ev = (t, x, y) => (t === 'pointerdown' ? h : document).dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, button: 0, pointerId: 1 }));
+          ev('pointerdown', x0, y0); ev('pointermove', x0 + 10, y0 + 10); ev('pointermove', x0 + ${dx}, y0 + ${dy}); ev('pointerup', x0 + ${dx}, y0 + ${dy});
+          await new Promise(r => setTimeout(r, 450));
+        })()`);
+        check('the day is laid out on the grid', await js(`document.querySelector('.day-grid').classList.contains('laid')`));
+        const p0 = await pos();
+        // «Мои карточки» onto the free half to the right of «Сначала это» (half width).
+        await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="first"] [data-act="blk-wide"]')?.closest('.ov-blk').classList.contains('wide') && document.querySelector('.day-grid .ov-blk[data-ov-key="first"] [data-act="blk-wide"]').click()`); await wait(400);
+        const p1 = await pos();
+        await drag('.day-grid .ov-blk[data-ov-key="mine"] .ov-grip', (p1.first.x + p1.first.w + 16) - p1.mine.x, p1.first.y - p1.mine.y);
+        const p2 = await pos();
+        check('a block goes onto free space beside another', p2.mine.x > p2.first.x + p2.first.w - 5 && Math.abs(p2.mine.y - p2.first.y) < 12, JSON.stringify({ p0, p1, p2 }));
+        // Dropped onto «Сначала это»: that one makes room (moves down), nothing else jumps.
+        await drag('.day-grid .ov-blk[data-ov-key="mine"] .ov-grip', p2.first.x - p2.mine.x, 0);
+        const p3 = await pos();
+        check('dropped onto another block — that one moves down to make room', p3.mine.y < p3.first.y && Math.abs(p3.mine.x - p2.first.x) < 12, JSON.stringify(p3));
+        await drag('.day-grid .ov-blk[data-ov-key="mine"] .blk-rs', 120, 160);
+        const p4 = await pos();
+        check('the corner changes width and height; the block below makes room', p4.mine.w > p3.mine.w + 60 && p4.mine.h > p3.mine.h + 100 && p4.first.y >= p4.mine.y + p4.mine.h, JSON.stringify(p4));
+        await shot('436-01-day-grid');
+        await act('blk-reset', { scope: 'day' }); await wait(300);
+        await tab('overview'); await wait(400);
+        await click('.pg-t tr.grp [data-act="fold"]'); await wait(300);
+        check('«Выполнение»: a subgroup folds by its triangle', await js(`!!document.querySelector('.pg-t tr.grp.folded') && /▸/.test(document.querySelector('.pg-t tr.grp.folded .tree-tg')?.textContent || '')`));
+        await click('.pg-t tr.grp.folded [data-act="fold"]'); await wait(200);
+      });
+
+      await step('4.36: assignments — grouped by the recipients\' direction, follow the head card', async () => {
+        const now = new Date().toISOString(), d = new Date(); d.setDate(d.getDate() + 10); const fin = d.toISOString().slice(0, 10);
+        const base = { projectId: pid, status: 'not_started', start: now.slice(0, 10), finish: fin, history: [], comments: [], coOwnerIds: [], milestones: [], plan: [], payments: [], dependsOn: [], ownerId: 'u-gip' };
+        const ops = [
+          { type: 'set', col: 'tasks', id: 'x-ov', data: { ...base, sections: ['ОВ'], section: 'ОВ', title: 'ОВ' } },
+          ...[['ЭОМ', 'eom'], ['ЭС', 'es'], ['ЭН', 'en']].map(([m, k]) => ({ type: 'set', col: 'tasks', id: 'x-' + k, data: { ...base, sections: [m], section: m, title: m } })),
+          ...[['ЭОМ', 'eom'], ['ЭС', 'es'], ['ЭН', 'en']].map(([m, k]) => ({ type: 'set', col: 'tasks', id: 'a-' + k, data: { ...base, kind: 'assign', parentId: 'x-ov', toTaskIds: ['x-' + k], sections: ['ОВ'], section: 'ОВ', title: 'Задание ОВ → ' + m, note: 'Нагрузки для ' + m } })),
+        ];
+        await js(`window.api.write(${JSON.stringify(ops)}, { action: 'test' })`); await wait(600);
+        await tab('kanban'); await wait(300);
+        await js(`(() => { const c = document.querySelector('input[data-act="show-assign"][data-v="kanban"]'); if (c && !c.checked) c.click(); })()`); await wait(400);
+        const card = await js(`[...document.querySelectorAll('.kb-card')].find(c => (c.dataset.kbId || '').startsWith('ag:'))?.textContent.replace(/\\s+/g, ' ') || ''`);
+        check('Kanban: «ОВ → электрикам · 3 задания» as one card', /ОВ → электрикам · 3 задания/.test(card), card.slice(0, 120) + ' | ' + await js(`[...document.querySelectorAll('.kb-card')].map(c => c.dataset.kbId).join(',') + ' chk=' + document.querySelector('input[data-act="show-assign"][data-v="kanban"]')?.checked`));
+        await js(`[...document.querySelectorAll('.kb-card')].find(c => (c.dataset.kbId || '').startsWith('ag:')).click()`); await wait(300);
+        check('a click lists the three assignments', await js(`document.querySelectorAll('#card-menu.asg-menu [data-act="open-task"]').length === 3`));
+        await shot('436-02-asg-group');
+        await click('#card-menu [data-act="asg-group-issue"]'); await wait(700);
+        check('«Выдал все» issues the three', ['a-eom', 'a-es', 'a-en'].every(id => data().tasks[id].status === 'review'));
+        await tab('tasks'); await wait(300);
+        check('the task list shows the group as one row', await js(`[...document.querySelectorAll('tbody tr.row')].some(r => (r.dataset.id || '').startsWith('ag:'))`));
+        await tab('projects'); await js(`document.querySelector('[data-act="project-page"][data-id="${pid}"], [data-act="goto-project"][data-id="${pid}"]')?.click()`); await wait(500);
+        check('the project page: «Задания смежникам» has the group line', await js(`/электрикам/.test(document.querySelector('.asg-t tr.asg-grp')?.textContent || '')`));
       });
     } catch (e) { log.push('[smoke error] ' + (e.stack || e)); }
     fs.writeFileSync(path.join(outDir, 'log.txt'), log.join('\n'));

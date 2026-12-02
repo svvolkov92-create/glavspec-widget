@@ -106,7 +106,7 @@ function viewGantt() {
     }
     let before = 0, after = 0;
     const items = [];
-    for (const t of grp.tasks) {
+    for (const t of asgCompact(grp.tasks)) { // 4.36: a group of assignments is one bar
       const tm = timing(t);
       const s = isDate(t.start) ? t.start : state.today;
       const e = tm.overdue ? state.today : isDate(t.finish) ? t.finish : addDays(s, 30);
@@ -137,7 +137,7 @@ function viewGantt() {
       const awayHit = absHits(t).some(h => h.onFinish);
       const cp = crit ? cpOf(t.projectId) : null, isCrit = cp?.critical.has(t.id), fl = cp?.float.get(t.id);
       const bar = right > left ? `<button class="tl-bar tone-${tone} ${isCrit ? 'crit' : ''} ${pos(s) < 0 ? 'cut-l' : ''} ${pos(planEnd) + dayW > 100 ? 'cut-r' : ''} ${blocked ? 'blocked' : ''} ${noexec ? 'noexec' : ''} ${wait.length ? 'waitid' : ''} ${awayHit ? 'away' : ''}" type="button"
-        data-act="open-task" data-id="${esc(t.id)}" data-bar="${esc(t.id)}"
+        data-act="open-task" data-id="${esc(t.id)}"${t.group ? '' : ` data-bar="${esc(t.id)}"`}
         style="left:${left}%;width:${Math.max(0.5, right - left)}%;top:${lane * 26 + 3}px"
         title="${esc(label)}\n${fmtDate(t.start)} → ${fmtDate(t.finish)} · ${esc(tm.text)}${wait.length ? '\nЖдёт исходные данные: ' + esc(irdWaitText(wait)) : ''}${awayHit ? '\nФиниш приходится на отсутствие: ' + esc(absHits(t).filter(h => h.onFinish).map(A.absenceText).join('; ')) : ''}\nТяните — сдвинуть работу, края — изменить старт или финиш">${isCrit ? '<span class="tl-cp" title="Критический путь: задержка сдвинет сдачу проекта">КП</span>' : ''}${noexec ? NOEXEC_ICON : ''}${esc(label)}${crit && !isCrit && fl > 0 ? `<span class="tl-float">запас ${fl} дн.</span>` : ''}</button>` : '';
       return bar + ext + ms;

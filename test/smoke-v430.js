@@ -92,9 +92,10 @@ app.on('browser-window-created', (_e, win) => {
         // Drag the last block above the first with the pointer.
         const moved = await js(`(async () => {
           const blks = [...document.querySelectorAll('.ov-blk')], first = blks[0], last = blks.at(-1), key = last.dataset.ovKey;
-          const g = last.querySelector('.ov-grip'), gr = g.getBoundingClientRect(), fr = first.getBoundingClientRect();
+          // 4.36: the block follows the pointer's way (the grip shows on hover): the last block's corner → the first one's.
+          const g = last.querySelector('.ov-grip'), lr = last.getBoundingClientRect(), fr = first.getBoundingClientRect();
           const ev = (t, x, y) => (t === 'pointerdown' ? g : document).dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, button: 0, pointerId: 1 }));
-          ev('pointerdown', gr.x + 4, gr.y + 4); ev('pointermove', gr.x + 30, gr.y + 30); ev('pointermove', fr.x + 40, fr.y + 6); ev('pointerup', fr.x + 40, fr.y + 6);
+          ev('pointerdown', lr.left + 20, lr.top + 2); ev('pointermove', lr.left + 40, lr.top - 20); ev('pointermove', fr.left + 20, fr.top + 2); ev('pointerup', fr.left + 20, fr.top + 2);
           await new Promise(r => setTimeout(r, 400));
           return { key, firstNow: document.querySelector('.ov-blk')?.dataset.ovKey };
         })()`);

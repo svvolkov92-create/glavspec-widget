@@ -20,6 +20,8 @@ function legacyCoHtml(t) {
 }
 // Executor of a card for lists and the Gantt: { kind: 'staff'|'contractor', name, phone } or null.
 function executorOf(t) {
+  // 4.36: an assignment without an executor of its own has the head card's (the issuing section's).
+  if (t?.kind === 'assign' && !t.contractorId && !t.execUserId && t.parentId && t.parentId !== t.id) { const head = state.tasks.get(t.parentId); if (head && head.kind !== 'assign') return executorOf(head); }
   const c = contractorOf(t);
   if (c) return { kind: 'contractor', name: c.name, phone: c.phone || '', c };
   const u = t.execUserId ? state.users.get(t.execUserId) : (t.coExecRef === undefined ? state.users.get(legacyCo(t)[0] || '') : null);

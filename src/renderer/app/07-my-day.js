@@ -40,7 +40,9 @@ function viewDay() {
   first.push(...rems);
   // 4.16: assignments issued to my sections — accept or return them.
   const asgIn = tasksArr().filter(t => t.kind === 'assign' && t.status === 'review' && asgTo(t).some(x => hasOwner(x, me?.id)));
-  first.push(...asgIn.slice(0, 6).map(t => `<div class="day-row"><span class="chip tone-review">вам выдано задание</span><button class="linkbtn day-t" type="button" data-act="project-page" data-id="${esc(t.projectId)}">${esc(t.note || t.title)}<span class="hint"> — ${esc(projectOf(t)?.name || '')}</span></button>${A.canEditTaskFields(state.me) ? `<button class="btn okbtn sm" type="button" data-act="asg-accept" data-id="${esc(t.id)}">Принял</button>` : ''}</div>`));
+  first.push(...asgCompact(asgIn).slice(0, 6).map(t => t.group
+    ? `<div class="day-row"><span class="chip tone-review">вам выданы задания</span><button class="linkbtn day-t" type="button" data-act="open-task" data-id="${esc(t.id)}">${esc(t.group.label)} · ${t.group.n}<span class="hint"> — ${esc(projectOf(t)?.name || '')}</span></button>${A.canEditTaskFields(state.me) ? `<button class="btn okbtn sm" type="button" data-act="asg-group-accept" data-id="${esc(t.id)}">Принял все</button>` : ''}</div>`
+    : `<div class="day-row"><span class="chip tone-review">вам выдано задание</span><button class="linkbtn day-t" type="button" data-act="project-page" data-id="${esc(t.projectId)}">${esc(t.note || t.title)}<span class="hint"> — ${esc(projectOf(t)?.name || '')}</span></button>${A.canEditTaskFields(state.me) ? `<button class="btn okbtn sm" type="button" data-act="asg-accept" data-id="${esc(t.id)}">Принял</button>` : ''}</div>`));
   const todo = [
     ...working.map(t => row(STATUSES[t.status].label.toLowerCase(), 'work', t, `<button class="btn sm${focus?.taskId === t.id ? ' on' : ''}" type="button" data-act="${focus?.taskId === t.id ? 'focus-stop' : 'focus-start'}" data-id="${esc(t.id)}">${focus?.taskId === t.id ? 'Пауза' : '▶ Фокус'}</button>`)),
     ...notStarted.map(t => row('не начат', 'idle', t, `<button class="btn primary sm" type="button" data-act="cm-quick" data-q="start" data-id="${esc(t.id)}">▶ Начать</button>`)),

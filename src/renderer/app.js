@@ -363,6 +363,10 @@ function inverseOf(opsIn) {
   return inverse.reverse();
 }
 async function write(ops, okMsg, { undo = true, undoLabel } = {}) {
+  // 4.36: a group of assignments stands in for them — its status goes to all; an assignment follows its head card.
+  ops = asgExpandOps(ops);
+  if (!ops) { toast('Это группа заданий — щёлкните её и откройте нужное задание, чтобы изменить его.', true); return false; }
+  ops = withAssignSync(ops);
   const inverse = undo ? inverseOf(ops) : null;
   let res;
   try { res = await api.write(ops, { action: undoLabel || okMsg || '', undo: !undo }); }
@@ -374,6 +378,27 @@ async function write(ops, okMsg, { undo = true, undoLabel } = {}) {
   }
   if (okMsg) toast(okMsg, false, inverse ? { label: 'Отменить', run: undoLast } : null);
   return true;
+}
+// An assignment is a subtask of the issuing section's card (4.36): its responsible and its executor are the head
+// card's — when the head card's change, the assignments' change with them (a responsible set by hand stays).
+function withAssignSync(ops) {
+  const list = Array.isArray(ops) ? ops : [ops], extra = [];
+  for (const o of list) {
+    if (o?.col !== 'tasks' || !o.data || !['update', 'set'].includes(o.type)) continue;
+    const head = state.tasks.get(o.id);
+    if (!head || head.kind === 'assign') continue;
+    const d = o.data;
+    if (!['ownerId', 'contractorId', 'execUserId'].some(k => k in d)) continue;
+    for (const a of state.tasks.values()) {
+      if (a.kind !== 'assign' || a.parentId !== head.id || a.deletedAt || list.some(x => x?.col === 'tasks' && x.id === a.id)) continue;
+      const patch = {};
+      if ('ownerId' in d && d.ownerId !== head.ownerId && (!a.ownerId || a.ownerId === head.ownerId)) patch.ownerId = d.ownerId;
+      if ('contractorId' in d && d.contractorId !== (a.contractorId || '')) patch.contractorId = d.contractorId || '';
+      if ('execUserId' in d && d.execUserId !== (a.execUserId || '')) patch.execUserId = d.execUserId || '';
+      if (Object.keys(patch).length) extra.push(op.update('tasks', a.id, patch));
+    }
+  }
+  return extra.length ? [...list, ...extra] : ops;
 }
 async function undoLast() {
   const last = undoStack.pop();
@@ -479,6 +504,7 @@ function renderNow() {
   if (state.tab === 'team') { state.tab = 'people'; peopleMode = 'tree'; } // «Команда» merged into «Исполнители» in 2.5
   const view = { day: viewDay, overview: viewOverview, projects: viewProjects, people: viewPeople, orgs: viewOrgs, gantt: viewGantt, kanban: viewKanban, tasks: viewTasks }[state.tab] || viewOverview;
   app.innerHTML = docTabsHtml() + view() + footer();
+  layoutBlocks(); // 4.36: «Мой день» and «Сводка» — blocks in their places
   renderMsg(); msgNotify(); renderFocus();
   if (active === 'f-q') { const el = $('#f-q'); el.focus(); try { el.setSelectionRange(caret, caret); } catch { /* not a text input any more */ } }
   if (state.tab === 'gantt') drawGanttLinks();
@@ -833,6 +859,8 @@ async function serverDialog(tab = '') {
 // Mark chips: a colour stripe and the direction icon, in the italic «drawing» face.
 const markChip = m => { const k = A.markKind(m); return `<span class="code${k ? ' k-' + k : ''}">${k ? kindIcon(k) : ''}${esc(m)}</span>`; };
 function marksHtml(t) {
+  // 4.36: a group of assignments — «ОВ → электрикам · 3».
+  if (t?.group) { const k = A.markKind(sectionsOf(asgFrom(t.group.members[0]) || {})[0] || ''); return `<span class="marks asg-g" title="${esc(t.group.members.map(m => m.note || m.title).join('\n'))}"><span class="code${k ? ' k-' + k : ''}">${k ? kindIcon(k) : ''}${esc(t.group.label)}</span><span class="st-stage">${t.group.n}</span></span>`; }
   // A card of the composition shows its section (ИОС1.1 · ПД, ЭОМ · РД); the codes behind it only colour the chip.
   const place = t?.id && placeIndex().get(t.id);
   if (place) { const k = A.markKind(sectionsOf(t)[0] || ''); return `<span class="marks" title="${esc(`${place.stage} · ${place.code} · ${place.title}`)}"><span class="code${k ? ' k-' + k : ''}">${k ? kindIcon(k) : ''}${esc(place.short)}</span><span class="st-stage">${place.stage === 'ПД' ? 'П' : 'Р'}</span></span>`; }
@@ -1020,6 +1048,7 @@ function openCardMenu(t, x, y) {
 function closeCardMenu() { document.getElementById('card-menu')?.remove(); }
 document.addEventListener('contextmenu', e => {
   const el = e.target.closest?.('[data-act="open-task"][data-id], tr[data-id]');
+  if (el && String(el.dataset.id).startsWith('ag:') && !e.target.closest('input, textarea, select, .drawer')) { e.preventDefault(); asgGroupMenu(el.dataset.id, el); return; }
   const t = el && state.tasks.get(el.dataset.id);
   if (!t || e.target.closest('input, textarea, select, .drawer')) return;
   e.preventDefault(); track('act:card-menu');
@@ -1137,6 +1166,7 @@ function moveCol(id, dir) {
 onAct({
   'sort': ({ el }) => { toggleSort(el.dataset.key); },
   'open-task': ({ e, el, id }) => {
+    if (String(id).startsWith('ag:')) { asgGroupMenu(id, el); return; } // 4.36: a group of assignments
     closeCardMenu();
     // On an editable table cell wait a moment: a second click turns this into inline editing.
     if (el.matches('tr.row') && e.target.closest('.ced')) { clearTimeout(openTimer); startCellEdit(e.target.closest('td[data-edit]')); return; }
@@ -1149,7 +1179,7 @@ onAct({
     openTask(id);
   },
   // 4.30 (53): «⋯» on every card (Kanban, tables) — the same menu as the right click, for those who do not know it.
-  'card-more': ({ e, el, id }) => { e.stopPropagation(); const t = state.tasks.get(id); if (!t) return; const r = el.getBoundingClientRect(); openCardMenu(t, r.left, r.bottom + 2); },
+  'card-more': ({ e, el, id }) => { e.stopPropagation(); if (String(id).startsWith('ag:')) return asgGroupMenu(id, el); const t = state.tasks.get(id); if (!t) return; const r = el.getBoundingClientRect(); openCardMenu(t, r.left, r.bottom + 2); },
   'col-move': ({ el }) => { moveCol(el.dataset.id, Number(el.dataset.dir)); },
   'cols-reset': () => { setColPrefs({ order: COLS.map(c => c.id), hidden: [] }); },
   'cm-quick': ({ el, act }) => { const t = state.tasks.get(el.dataset.id); if (t) cardMenuAct(act, t, el); },
@@ -1396,7 +1426,9 @@ function viewDay() {
   first.push(...rems);
   // 4.16: assignments issued to my sections — accept or return them.
   const asgIn = tasksArr().filter(t => t.kind === 'assign' && t.status === 'review' && asgTo(t).some(x => hasOwner(x, me?.id)));
-  first.push(...asgIn.slice(0, 6).map(t => `<div class="day-row"><span class="chip tone-review">вам выдано задание</span><button class="linkbtn day-t" type="button" data-act="project-page" data-id="${esc(t.projectId)}">${esc(t.note || t.title)}<span class="hint"> — ${esc(projectOf(t)?.name || '')}</span></button>${A.canEditTaskFields(state.me) ? `<button class="btn okbtn sm" type="button" data-act="asg-accept" data-id="${esc(t.id)}">Принял</button>` : ''}</div>`));
+  first.push(...asgCompact(asgIn).slice(0, 6).map(t => t.group
+    ? `<div class="day-row"><span class="chip tone-review">вам выданы задания</span><button class="linkbtn day-t" type="button" data-act="open-task" data-id="${esc(t.id)}">${esc(t.group.label)} · ${t.group.n}<span class="hint"> — ${esc(projectOf(t)?.name || '')}</span></button>${A.canEditTaskFields(state.me) ? `<button class="btn okbtn sm" type="button" data-act="asg-group-accept" data-id="${esc(t.id)}">Принял все</button>` : ''}</div>`
+    : `<div class="day-row"><span class="chip tone-review">вам выдано задание</span><button class="linkbtn day-t" type="button" data-act="project-page" data-id="${esc(t.projectId)}">${esc(t.note || t.title)}<span class="hint"> — ${esc(projectOf(t)?.name || '')}</span></button>${A.canEditTaskFields(state.me) ? `<button class="btn okbtn sm" type="button" data-act="asg-accept" data-id="${esc(t.id)}">Принял</button>` : ''}</div>`));
   const todo = [
     ...working.map(t => row(STATUSES[t.status].label.toLowerCase(), 'work', t, `<button class="btn sm${focus?.taskId === t.id ? ' on' : ''}" type="button" data-act="${focus?.taskId === t.id ? 'focus-stop' : 'focus-start'}" data-id="${esc(t.id)}">${focus?.taskId === t.id ? 'Пауза' : '▶ Фокус'}</button>`)),
     ...notStarted.map(t => row('не начат', 'idle', t, `<button class="btn primary sm" type="button" data-act="cm-quick" data-q="start" data-id="${esc(t.id)}">▶ Начать</button>`)),
@@ -1602,6 +1634,11 @@ function progRow(label, p, act = '', id = '') {
     <td class="pg-cell">${progBar(p)}</td><td class="r num"><b>${String(p.readyPct).replace('.', ',')}%</b></td><td class="r num">${String(p.fact).replace('.', ',')}%</td><td class="r num hint">${String(p.plan).replace('.', ',')}%</td>
     <td class="r ${lagCls(p)}">${lagText(p)}</td></tr>`;
 }
+// 4.36: the subgroups of «Выполнение» fold (▸/▾ left of the title; the shared «folded» set, o:pg-<key>).
+function pgGroup(key, title, extra, n, rows) {
+  const k = 'o:pg-' + key, f = isFolded(k);
+  return `<tr class="grp${f ? ' folded' : ''}"><td colspan="6">${foldBtn(k, f)}<b>${title}</b> ${extra}${f ? ` <span class="hint">· ${n}</span>` : ''}</td></tr>${f ? '' : rows()}`;
+}
 function progressDashboard(list) {
   const today = state.today, wgt = canMoney() ? progWeight : 'count';
   const P = l => L.progress(l, today, wgt);
@@ -1626,9 +1663,9 @@ function progressDashboard(list) {
       <div class="pg-big"><span class="k">Проектов отстают</span><b class="${behind ? 'neg' : 'okv'}">${behind}</b><span class="hint">отставание ≥ 15 п.п.</span></div>
       <div class="pg-wide">${progBar(all)}</div></div>
     <div class="tablewrap"><table class="pg-t">${head}<tbody>
-      <tr class="grp"><td colspan="6"><b>По проектам</b> <span class="hint">сначала отстающие</span></td></tr>${projects.map(x => progRow(x.pr.name, x.p, 'goto-project', x.pr.id)).join('')}
-      <tr class="grp"><td colspan="6"><b>По направлениям</b></td></tr>${dirs.map(x => progRow(x.d.label, x.p)).join('')}
-      ${groups.length > 1 ? `<tr class="grp"><td colspan="6"><b>По группам главспецов</b></td></tr>${groups.map(x => progRow(x.g.label, x.p)).join('')}` : ''}
+      ${pgGroup('proj', 'По проектам', '<span class="hint">сначала отстающие</span>', projects.length, () => projects.map(x => progRow(x.pr.name, x.p, 'goto-project', x.pr.id)).join(''))}
+      ${pgGroup('dir', 'По направлениям', '', dirs.length, () => dirs.map(x => progRow(x.d.label, x.p)).join(''))}
+      ${groups.length > 1 ? pgGroup('chief', 'По группам главспецов', '', groups.length, () => groups.map(x => progRow(x.g.label, x.p)).join('')) : ''}
     </tbody></table></div>`}</section>`;
 }
 
@@ -1859,7 +1896,7 @@ onAct({
   'ov-show': ({ el }) => { const b = BLK[blkScope(el)]; b.set({ hidden: b.prefs().hidden.filter(k => k !== el.dataset.id) }); },
   'ov-show-all': ({ el }) => { BLK[blkScope(el)].set({ hidden: [] }); },
   'ov-hide': ({ el, id }) => { const b = BLK[blkScope(el)]; b.set({ hidden: [...new Set([...b.prefs().hidden, id])] }); toast(`«${b.titles[id] || id}» скрыт — вернуть: «показать все» внизу ${b.where} или правый щелчок по блоку`); },
-  'ov-reset': () => { setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {} }); },
+  'ov-reset': () => { setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {}, layout: {} }); },
 });
 
 /* ---------- 4.35: blocks of «Мой день» and «Сводка» — one set of tools for both ----------
@@ -1870,8 +1907,8 @@ let dayPrefs = { order: [], hidden: [], wide: {}, ...loadLocal('dayBlocks', {}) 
 function setDayPrefs(patch) { dayPrefs = { ...dayPrefs, ...patch }; saveLocal('dayBlocks', dayPrefs); renderNow(); }
 const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', first: 'Сначала это', mine: 'Мои карточки' };
 const BLK = {
-  ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {} }), where: 'сводки' },
-  day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [], wide: {} }), where: '«Моего дня»' },
+  ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {}, layout: {} }), where: 'сводки', defW: 4 },
+  day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [], wide: {}, layout: {} }), where: '«Моего дня»', defW: 6 },
 };
 function blkOrder(scope, keys) {
   const order = (BLK[scope].prefs().order || []).filter(k => keys.includes(k));
@@ -1884,23 +1921,30 @@ const blkWide = (scope, k, byDefault) => { const w = BLK[scope].prefs().wide || 
 function blocksHtml(scope, keys, html, { wide = () => false, selfFold = () => false, hiddenLine = null } = {}) {
   const b = BLK[scope], prefs = b.prefs(), all = blkOrder(scope, keys);
   const tools = (k, folded, w) => `<span class="ov-tools"><button class="ov-grip" type="button" data-ov-grip="${k}" title="Перетащите, чтобы переставить блок" aria-label="Переставить блок">⠿</button><button type="button" data-act="blk-fold" data-scope="${scope}" data-id="${k}" title="${folded ? 'Развернуть' : 'Свернуть до заголовка'}" aria-label="${folded ? 'Развернуть' : 'Свернуть'}">${folded ? '▸' : '▾'}</button><button type="button" data-act="blk-wide" data-scope="${scope}" data-id="${k}" title="${w ? 'В половину ширины' : 'Во всю ширину'}" aria-label="${w ? 'В половину ширины' : 'Во всю ширину'}">${w ? '⇥' : '⇔'}</button><button type="button" data-act="ov-hide" data-scope="${scope}" data-id="${k}" title="Скрыть блок (вернуть — строка «показать все» внизу или правый щелчок)" aria-label="Скрыть блок">✕</button></span>`;
-  const blocks = all.filter(k => !prefs.hidden.includes(k)).map(k => {
-    const folded = isFolded(b.fold + k) && !selfFold(k), body = folded ? 'x' : html(k);
+  // 4.36: a free layout — each block's place and size on a grid of 12 columns (prefs.layout: { key: { x, y, w, h } },
+  // h null — as high as its content). Without a saved place a block takes the first free one, in the order above.
+  const lay = prefs.layout || {}, at = k => (lay[k] && Number.isFinite(lay[k].y) ? lay[k].y * 100 + lay[k].x : Infinity);
+  const shown = all.filter(k => !prefs.hidden.includes(k)).map((k, i) => ({ k, i })).sort((a, b) => at(a.k) - at(b.k) || a.i - b.i).map(x => x.k);
+  const blocks = shown.map(k => {
+    const fold = isFolded(b.fold + k), folded = fold && !selfFold(k), body = folded ? 'x' : html(k);
     if (!body) return '';
-    const w = blkWide(scope, k, wide(k));
+    const L0 = lay[k] || {}, dw = blkWide(scope, k, wide(k)) ? BLK_COLS : b.defW, w = Number.isFinite(L0.w) ? L0.w : dw;
     const inner = folded ? `<section class="panel folded"><div class="panel-h">${foldBtn(b.fold + k, true)}<h3>${esc(b.titles[k] || k)}</h3></div></section>` : body;
-    return `<div class="ov-blk${w ? ' wide' : ''}" data-ov-key="${k}">${tools(k, isFolded(b.fold + k), w)}${inner}</div>`;
+    const fixed = Number.isFinite(L0.h) && !fold;
+    return `<div class="ov-blk${w >= BLK_COLS ? ' wide' : ''}${fixed ? ' fixed-h' : ''}" data-ov-key="${k}" data-w="${w}" data-dw="${dw}"${Number.isFinite(L0.x) ? ` data-x="${L0.x}" data-y="${L0.y}"` : ''}${fixed ? ` data-h="${L0.h}"` : ''}>${tools(k, fold, w >= BLK_COLS)}${inner}<i class="blk-rs" data-blk-rs="${k}" title="Потяните, чтобы изменить ширину и высоту (двойной щелчок — высота по содержимому)" aria-hidden="true"></i></div>`;
   }).join('');
   const hidden = prefs.hidden.filter(k => keys.includes(k));
   const line = hiddenLine ?? (hidden.length ? `<div class="ov-hidden hint">Скрыто блоков: ${hidden.length} (${hidden.map(k => `<button class="linkbtn" type="button" data-act="ov-show" data-scope="${scope}" data-id="${k}">${esc(b.titles[k] || k)}</button>`).join(', ')}) · <button class="linkbtn" type="button" data-act="ov-show-all" data-scope="${scope}">показать все</button></div>` : '');
-  return `<div class="ov-grid ${scope}-grid" data-scope="${scope}" data-keys="${esc(all.join(' '))}">${blocks}</div>${line}`;
+  return `<div class="ov-grid bgrid ${scope}-grid" data-scope="${scope}" data-keys="${esc(all.join(' '))}">${blocks}</div>${line}`;
 }
 const blkScope = el => (BLK[el?.dataset.scope] ? el.dataset.scope : 'ov');
 onAct({
   'blk-fold': ({ el }) => { const k = BLK[blkScope(el)].fold + el.dataset.id; setFold([k], !isFolded(k)); },
   'blk-wide': ({ el }) => {
-    const sc = blkScope(el), b = BLK[sc], k = el.dataset.id, blk = el.closest('.ov-blk') || document.querySelector(`.${sc}-grid .ov-blk[data-ov-key="${k}"]`);
-    b.set({ wide: { ...(b.prefs().wide || {}), [k]: !blk?.classList.contains('wide') } });
+    const sc = blkScope(el), b = BLK[sc], k = el.dataset.id, blk = document.querySelector(`.${sc}-grid .ov-blk[data-ov-key="${k}"]`);
+    if (!blk) return;
+    const wideNow = blk.classList.contains('wide'), w = wideNow ? (Number(blk.dataset.dw) < BLK_COLS ? Number(blk.dataset.dw) : b.defW) : BLK_COLS;
+    blkSave(blk.closest('.bgrid'), { [k]: { w } });
   },
   'blk-reset': ({ el }) => {
     const sc = blkScope(el), b = BLK[sc], grid = document.querySelector(`.${sc}-grid`);
@@ -1911,38 +1955,145 @@ onAct({
   },
 });
 
-let ovDrag = null;
+/* ---------- 4.36: the grid of blocks — free places, sizes, the others make room ----------
+   12 columns, rows of 8 px. A block is put where it is dropped (also on free space); the blocks it lands on move
+   down — only down and only as far as needed, so nothing jumps around. The corner ◢ changes width and height. A
+   block without a height of its own is as high as its content. Narrow windows (under 700 px) — one column as before. */
+const BLK_COLS = 12, BLK_ROW = 8, BLK_GAP = 16;
+const blkCollide = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+// Places `fixed` items as they are and pushes the others down out of their way (top to bottom, deterministic).
+function blkResolve(items, moving = null) {
+  const placed = moving ? [moving] : [];
+  const rest = items.filter(it => it !== moving).sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const it of rest) {
+    let guard = 0;
+    for (;;) {
+      const hit = placed.find(p => blkCollide(p, it));
+      if (!hit || guard++ > 500) break;
+      it.y = hit.y + hit.h;
+    }
+    placed.push(it);
+  }
+  return placed;
+}
+// Gravity: every block (but `keep`) goes up as far as it can — no holes, nothing jumps sideways.
+function blkCompact(items, keep = null) {
+  const placed = keep ? [keep] : [];
+  for (const it of items.filter(x => x !== keep).sort((a, b) => a.y - b.y || a.x - b.x)) {
+    while (it.y > 0 && !placed.some(p => blkCollide(p, { ...it, y: it.y - 1 }))) it.y--;
+    placed.push(it);
+  }
+  return items;
+}
+// The first free place for a block without one (left to right, top to bottom).
+function blkFirstFit(placed, it) {
+  for (let y = 0; y < 2000; y++) for (let x = 0; x + it.w <= BLK_COLS; x++) {
+    const c = { ...it, x, y };
+    if (!placed.some(p => blkCollide(p, c))) return c;
+  }
+  return { ...it, x: 0, y: placed.reduce((m, p) => Math.max(m, p.y + p.h), 0) };
+}
+function blkModel(grid) {
+  const W = grid.clientWidth, colW = W / BLK_COLS;
+  const blks = [...grid.querySelectorAll(':scope > .ov-blk')];
+  // Measure the content heights at the right widths (auto-height blocks).
+  for (const el of blks) { const w = Math.min(BLK_COLS, Number(el.dataset.w) || 4); el.style.width = `${w * colW - BLK_GAP}px`; if (!el.dataset.h) el.style.height = ''; }
+  const items = blks.map(el => {
+    const w = Math.max(2, Math.min(BLK_COLS, Number(el.dataset.w) || 4));
+    const h = el.dataset.h ? Math.max(4, Number(el.dataset.h)) : Math.ceil((el.offsetHeight + BLK_GAP) / BLK_ROW);
+    const has = el.dataset.x !== undefined;
+    return { k: el.dataset.ovKey, el, w, h, x: has ? Math.max(0, Math.min(BLK_COLS - w, Number(el.dataset.x))) : 0, y: has ? Math.max(0, Number(el.dataset.y)) : 0, has, auto: !el.dataset.h };
+  });
+  const placed = blkResolve(items.filter(it => it.has));
+  for (const it of items.filter(it => !it.has)) { const c = blkFirstFit(placed, it); it.x = c.x; it.y = c.y; placed.push(it); }
+  blkCompact(items);
+  return { items, colW };
+}
+function blkApply(grid, items, colW, except = null) {
+  let bottom = 0;
+  for (const it of items) {
+    bottom = Math.max(bottom, it.y + it.h);
+    if (it === except) continue;
+    Object.assign(it.el.style, { left: `${it.x * colW}px`, top: `${it.y * BLK_ROW}px`, width: `${it.w * colW - BLK_GAP}px`, height: it.auto ? '' : `${it.h * BLK_ROW - BLK_GAP}px` });
+  }
+  grid.style.height = `${bottom * BLK_ROW}px`;
+}
+function layoutBlocks() {
+  for (const grid of document.querySelectorAll('.bgrid')) {
+    if (grid.clientWidth < 700) { grid.classList.remove('laid'); grid.style.height = ''; grid.querySelectorAll(':scope > .ov-blk').forEach(el => el.removeAttribute('style')); continue; }
+    grid.classList.add('laid');
+    const { items, colW } = blkModel(grid);
+    blkApply(grid, items, colW);
+  }
+}
+window.addEventListener('resize', () => { if (!blkDrag) layoutBlocks(); });
+// Saves the places of every block of a grid (and a change for some of them).
+function blkSave(grid, patch = {}, items = null) {
+  const sc = blkScope(grid), b = BLK[sc], lay = { ...(b.prefs().layout || {}) };
+  const model = items || (grid.classList.contains('laid') ? blkModel(grid).items : []);
+  for (const it of model) lay[it.k] = { x: it.x, y: it.y, w: it.w, h: it.auto ? null : it.h };
+  for (const [k, v] of Object.entries(patch)) lay[k] = { ...(lay[k] || {}), ...v };
+  b.set({ layout: lay });
+}
+let blkDrag = null;
 document.addEventListener('pointerdown', e => {
-  const grip = e.target.closest?.('[data-ov-grip]');
-  if (!grip || e.button !== 0) return;
+  const grip = e.target.closest?.('[data-ov-grip]'), rs = e.target.closest?.('[data-blk-rs]');
+  if ((!grip && !rs) || e.button !== 0) return;
+  const blk = (grip || rs).closest('.ov-blk'), grid = blk.closest('.bgrid');
+  if (!grid) return;
   e.preventDefault();
-  const blk = grip.closest('.ov-blk'), grid = blk.closest('.ov-grid');
-  ovDrag = { key: grip.dataset.ovGrip, blk, grid, x: e.clientX, y: e.clientY, moved: false, target: null, after: false };
-  grip.setPointerCapture?.(e.pointerId);
+  if (!grid.classList.contains('laid')) layoutBlocks();
+  const { items, colW } = blkModel(grid);
+  const me = items.find(it => it.el === blk);
+  blkDrag = { kind: rs ? 'size' : 'move', grid, items, colW, me, start: items.map(it => ({ x: it.x, y: it.y, w: it.w, h: it.h })), x: e.clientX, y: e.clientY, moved: false };
+  (grip || rs).setPointerCapture?.(e.pointerId);
 });
 document.addEventListener('pointermove', e => {
-  if (!ovDrag) return;
-  if (!ovDrag.moved && Math.hypot(e.clientX - ovDrag.x, e.clientY - ovDrag.y) < 5) return;
-  ovDrag.moved = true;
-  ovDrag.blk.classList.add('ov-dragging');
-  ovDrag.blk.style.transform = `translate(${e.clientX - ovDrag.x}px, ${e.clientY - ovDrag.y}px)`;
-  $$('.ov-blk.ov-before, .ov-blk.ov-after').forEach(b => b.classList.remove('ov-before', 'ov-after'));
-  const over = [...ovDrag.grid.querySelectorAll(':scope > .ov-blk')].find(b => { if (b === ovDrag.blk) return false; const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
-  ovDrag.target = over?.dataset.ovKey || null;
-  if (over) { const r = over.getBoundingClientRect(); ovDrag.after = e.clientY > r.top + r.height / 2; over.classList.add(ovDrag.after ? 'ov-after' : 'ov-before'); }
+  const d = blkDrag;
+  if (!d) return;
+  const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if (!d.moved && Math.hypot(dx, dy) < 5) return;
+  if (!d.moved) {
+    d.moved = true; d.me.el.classList.add('ov-dragging'); d.grid.classList.add('dragging');
+    d.ph = document.createElement('div'); d.ph.className = 'blk-ph'; d.grid.append(d.ph);
+  }
+  // Every move starts again from the places at the start: the blocks go back when the dragged one leaves.
+  d.items.forEach((it, i) => Object.assign(it, d.start[i]));
+  const s0 = d.start[d.items.indexOf(d.me)], me = d.me;
+  if (d.kind === 'move') {
+    me.x = Math.max(0, Math.min(BLK_COLS - me.w, Math.round(s0.x + dx / d.colW)));
+    me.y = Math.max(0, Math.round(s0.y + dy / BLK_ROW));
+    Object.assign(me.el.style, { left: `${s0.x * d.colW + dx}px`, top: `${s0.y * BLK_ROW + dy}px` });
+  } else {
+    me.w = Math.max(2, Math.min(BLK_COLS - me.x, Math.round(s0.w + dx / d.colW)));
+    me.h = Math.max(6, Math.round(s0.h + dy / BLK_ROW)); me.auto = false;
+    Object.assign(me.el.style, { width: `${Math.max(2 * d.colW, s0.w * d.colW + dx) - BLK_GAP}px`, height: `${Math.max(6 * BLK_ROW, s0.h * BLK_ROW + dy) - BLK_GAP}px` });
+  }
+  blkResolve(d.items, me);
+  // Everything goes up as it will when dropped (the dragged block too): its place is shown, the others make room.
+  blkCompact(d.items);
+  const shown = me;
+  blkApply(d.grid, d.items, d.colW, me);
+  Object.assign(d.ph.style, { left: `${shown.x * d.colW}px`, top: `${shown.y * BLK_ROW}px`, width: `${me.w * d.colW - BLK_GAP}px`, height: `${me.h * BLK_ROW - BLK_GAP}px` });
 });
-function ovDrop() {
-  if (!ovDrag) return;
-  const d = ovDrag; ovDrag = null;
-  d.blk.classList.remove('ov-dragging'); d.blk.style.transform = '';
-  $$('.ov-blk.ov-before, .ov-blk.ov-after').forEach(b => b.classList.remove('ov-before', 'ov-after'));
-  if (!d.moved || !d.target || d.target === d.key) return;
-  const sc = blkScope(d.grid), order = d.grid.dataset.keys.split(' ').filter(k => k && k !== d.key);
-  order.splice(order.indexOf(d.target) + (d.after ? 1 : 0), 0, d.key);
-  BLK[sc].set({ order });
+function blkDrop() {
+  const d = blkDrag;
+  if (!d) return;
+  blkDrag = null;
+  d.me.el.classList.remove('ov-dragging'); d.grid.classList.remove('dragging'); d.ph?.remove();
+  if (!d.moved) return layoutBlocks();
+  if (d.kind === 'size') d.me.el.classList.add('fixed-h');
+  blkCompact(d.items);
+  blkSave(d.grid, {}, d.items);
 }
-document.addEventListener('pointerup', ovDrop);
-document.addEventListener('pointercancel', ovDrop);
+document.addEventListener('pointerup', blkDrop);
+document.addEventListener('pointercancel', blkDrop);
+// Twice on the corner: the height follows the content again.
+document.addEventListener('dblclick', e => {
+  const rs = e.target.closest?.('[data-blk-rs]');
+  if (!rs) return;
+  blkSave(rs.closest('.bgrid'), { [rs.dataset.blkRs]: { h: null } });
+});
 // The right click on a block's title: fold, width, hide, the hidden ones back, everything as it was.
 document.addEventListener('contextmenu', e => {
   const blk = e.target.closest?.('.ov-blk');
@@ -2018,8 +2169,8 @@ function compTaskOps(comp, projectId, code, phases = state.draft?.phases || stat
       const due = Techcard.assignDue(Techcard.waveOf(pr.from), Techcard.waveOf(pr.to), ...win[stage]);
       const tid = newId(), sections = sectionsOf(parent);
       ops.push(op.set('tasks', tid, { projectId, kind: 'assign', parentId: src, toTaskIds: dst, assignKey: akey, sections, section: sections.join(', '),
-        title: `Задание ${labelOf(pr.from)} → ${labelOf(pr.to)}`, note: pr.what, contractorId: '', start: due?.start || today, finish: due?.finish || '', status: 'not_started', budget: 0,
-        ownerId: parent.ownerId || state.me?.id || '', coOwnerIds: [], profileOk: true, milestones: [], plan: [], payments: [], dependsOn: [], official: false, officialNo: '', officialBy: '',
+        title: `Задание ${labelOf(pr.from)} → ${labelOf(pr.to)}`, note: pr.what, start: due?.start || today, finish: due?.finish || '', status: 'not_started', budget: 0,
+        ownerId: parent.ownerId || state.me?.id || '', contractorId: parent.contractorId || '', execUserId: parent.execUserId || '', coOwnerIds: [], profileOk: true, milestones: [], plan: [], payments: [], dependsOn: [], official: false, officialNo: '', officialBy: '',
         history: [{ ts: now, date: today, type: 'status', from: null, to: 'not_started', note: 'задание по техкарте' }], createdAt: now }));
       assigns++;
       if (pr.forward) for (const d of dst) { if (!deps.has(d)) deps.set(d, new Set()); deps.get(d).add(tid); }
@@ -2089,7 +2240,9 @@ function ptAssignRows(t, depth) {
     <span class="hint">Задания смежникам: ${out.length ? `исходящих ${out.length} (выдано ${done(out)})` : 'исходящих нет'} · ${inc.length ? `входящих ${inc.length} (получено ${done(inc)})` : 'входящих нет'}${late ? ` · <span class="neg">сорвано ${late}</span>` : ''}</span></div></td></tr>`;
   if (!open) return sum;
   const row = (x, dir) => `<tr class="row pt-task pt-asg" data-act="open-task" data-id="${esc(x.id)}" tabindex="0"><td><div class="pt-name" style="--d:${depth}"><span class="chip ${dir === 'out' ? 'tone-work' : 'tone-idle'} asg-dir">${dir === 'out' ? 'исх.' : 'вх.'}</span><span>${esc(x.title)}</span></div></td><td class="hint">${x.official ? `офиц.${x.officialNo ? ' № ' + esc(x.officialNo) : ''}` : ''}</td>${ptTaskCells(x)}</tr>`;
-  return sum + out.map(x => row(x, 'out')).join('') + inc.map(x => row(x, 'in')).join('');
+  // 4.36: outgoing ones to one direction — one line («ОВ → электрикам · 3»), opened by a click.
+  const grow = g => `<tr class="row pt-task pt-asg" data-act="open-task" data-id="${esc(g.id)}" tabindex="0"><td><div class="pt-name" style="--d:${depth}"><span class="chip tone-work asg-dir">исх.</span><span>${esc(g.title)}</span> <span class="hint">(${esc(g.group.members.flatMap(asgTo).map(marksText).join(', '))})</span></div></td><td></td>${ptTaskCells(g)}</tr>`;
+  return sum + asgCompact(out).map(x => (x.group ? grow(x) : row(x, 'out'))).join('') + inc.map(x => row(x, 'in')).join('');
 }
 function ptBlock(key, title, count, body, extra = '') {
   const fold = isFolded(key);
@@ -2188,7 +2341,7 @@ onAct({
 const SOLO = (() => {
   try {
     const v = new URLSearchParams(location.search).get('w') || '', i = v.indexOf(':');
-    return i > 0 && ['project', 'chat', 'tray'].includes(v.slice(0, i)) && v.length > i + 1 ? { kind: v.slice(0, i), id: v.slice(i + 1) } : null;
+    return i > 0 && ['project', 'chat', 'tray', 'msgs'].includes(v.slice(0, i)) && v.length > i + 1 ? { kind: v.slice(0, i), id: v.slice(i + 1) } : null;
   } catch { return null; }
 })();
 // Only where the app can open windows (the Tauri version); the Electron preload has no windowOpen.
@@ -2700,7 +2853,8 @@ function msgHubHtml(pid) {
   const p = state.projects.get(pid), me = state.me?.id;
   if (!p) return '';
   const main = chatById(projectChatId(pid)), topics = projTopics(pid), tasks = projTasks(pid);
-  const line = (key, ic, title, last, unreadN, sub = '') => `<div class="mc-row"><button class="mc-item${unreadN ? ' unread' : ''}${msg.chatId === key ? ' sel' : ''}" type="button" data-act="msg-chat" data-id="${esc(key)}">${ic}<span class="mc-body"><span class="mc-top"><b>${esc(title)}</b><span class="hint">${last ? timeOf(localTs(last.ts)) : ''}</span></span>
+  let rowN = 0;
+  const line = (key, ic, title, last, unreadN, sub = '') => `<div class="mc-row" style="--i:${Math.min(rowN++, 14)}"><button class="mc-item${unreadN ? ' unread' : ''}${msg.chatId === key ? ' sel' : ''}" type="button" data-act="msg-chat" data-id="${esc(key)}">${ic}<span class="mc-body"><span class="mc-top"><b>${esc(title)}</b><span class="hint">${last ? timeOf(localTs(last.ts)) : ''}</span></span>
       <span class="mc-prev">${last ? `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(last.text).slice(0, 80))}` : `<span class="hint">${sub || 'сообщений нет'}</span>`}</span></span>${unreadN ? `<i class="mc-n">${unreadN}</i>` : ''}</button></div>`;
   const mainLine = main ? line(main.id, chatIcon(main), 'Общий чат проекта', (main.messages || []).at(-1), msgUnread(main).length) : '';
   const topicLines = topics.sort((a, b) => String((b.messages || []).at(-1)?.ts || b.createdAt || '').localeCompare(String((a.messages || []).at(-1)?.ts || a.createdAt || ''))).map(c => line(c.id, '<span class="mc-ic grp">#</span>', chatTitle(c), (c.messages || []).at(-1), msgUnread(c).length, 'чат проекта · сообщений нет'));
@@ -2723,7 +2877,9 @@ function msgHubHtml(pid) {
       <button class="btn ghostbtn sm" type="button" data-act="project-page" data-id="${esc(pid)}" title="Открыть страницу проекта">Проект</button></div>${tabs}<div class="mc-list">${body}</div></div>`;
 }
 function msgOpenProject(pid) {
+  if (msg.proj !== pid) msg.hubEnter = true;
   msg.proj = pid; msg.topicNew = false;
+  if (msg.mode === 'side') { msg.chatId = ''; return renderMsg(); } // the narrow panel: the project's chats first
   msgOpen(projectChatId(pid));
 }
 async function msgTopicCreate() {
@@ -2838,6 +2994,9 @@ function renderMsg() {
   let root = document.getElementById('msg-root');
   if (!root) { root = document.createElement('div'); root.id = 'msg-root'; document.body.append(root); }
   if (!state.loaded || !state.me || state.win.compact || SOLO?.kind === 'project') { root.innerHTML = ''; return; }
+  if (SOLO?.kind === 'msgs') msg.mode = 'full'; // its own window: always the whole messenger
+  // 4.36: the messenger is in its own window — here only the button, which brings that window forward.
+  if (!SOLO && msgDetached && msg.mode !== 'pill') msg.mode = 'pill';
   const focus = document.activeElement?.id === 'msg-text', caret = focus ? document.activeElement.selectionStart : 0;
   const editFocus = document.activeElement?.id === 'mc-edit';
   if (msg.edit && document.getElementById('mc-edit')) msg.edit.text = document.getElementById('mc-edit').value; // keep the edit through a re-render
@@ -2847,14 +3006,20 @@ function renderMsg() {
   if (msg.mode === 'pill') { root.innerHTML = pill; return; } // the floating button opens the side panel; «Сообщения» in the menu — the big window
   const head = `<div class="mp-head"><b>Сообщения</b><span class="spacer"></span><button class="btn sm" type="button" data-act="msg-new">+ Новый чат</button>
     <button class="btn ghostbtn sm msg-stick${msg.stick ? ' on' : ''}" type="button" data-act="msg-stick" aria-pressed="${!!msg.stick}" title="${msg.stick ? 'Окно закреплено: остаётся, пока не закроете. В чат можно перетащить карточку. Нажмите, чтобы открепить' : 'Закрепить окно: не будет сворачиваться при щелчке мимо, в чат можно перетащить карточку'}">${icon('pin')}</button>
-    <button class="btn ghostbtn sm" type="button" data-act="msg-size" title="${msg.mode === 'full' ? 'Свернуть в боковую панель' : 'Открыть окно со всеми чатами'}">${msg.mode === 'full' ? '⇲' : '⤢'}</button><button class="btn ghostbtn sm" type="button" data-act="msg-close" aria-label="Свернуть">✕</button></div>`;
-  const right = msg.chatId === 'new' ? msgNewHtml() : c ? msgChatHtml(c) : th?.type === 'task' ? msgTaskHtml(th.t) : th?.type === 'cust' ? msgCustHtml(th.pid, th.list) : msg.mode === 'solo' ? '<div class="mc-chat"><p class="hint mc-empty">Разговор недоступен: его удалили или вы больше в нём не участвуете. Это окно можно закрыть.</p></div>' : '<div class="mc-chat"><p class="hint mc-empty">Выберите разговор слева или создайте новый чат.</p></div>';
+    ${SOLO?.kind === 'msgs' ? `<button class="btn ghostbtn sm" type="button" data-act="win-dock" title="Закрыть это окно — сообщения снова внутри Пульта">${icon('dock')} В Пульт</button>`
+      : `${canDetach() ? `<button class="btn ghostbtn sm" type="button" data-act="msg-detach" title="Открепить: сообщения — отдельным окном на рабочем столе">${icon('detach')}</button>` : ''}<button class="btn ghostbtn sm" type="button" data-act="msg-size" title="${msg.mode === 'full' ? 'Свернуть в боковую панель' : 'Открыть окно со всеми чатами'}">${msg.mode === 'full' ? '⇲' : '⤢'}</button><button class="btn ghostbtn sm" type="button" data-act="msg-close" aria-label="Свернуть">✕</button>`}</div>`;
+  let right = msg.chatId === 'new' ? msgNewHtml() : c ? msgChatHtml(c) : th?.type === 'task' ? msgTaskHtml(th.t) : th?.type === 'cust' ? msgCustHtml(th.pid, th.list) : msg.mode === 'solo' ? '<div class="mc-chat"><p class="hint mc-empty">Разговор недоступен: его удалили или вы больше в нём не участвуете. Это окно можно закрыть.</p></div>' : '<div class="mc-chat"><p class="hint mc-empty">Выберите разговор слева или создайте новый чат.</p></div>';
   if (msg.proj && !state.projects.has(msg.proj)) msg.proj = '';
-  const left = msg.proj ? msgHubHtml(msg.proj) : msgListHtml();
-  const body = msg.mode === 'full' ? `<div class="mp-full" style="grid-template-columns:${msgListW()}px minmax(0, 1fr)"><div class="mp-left">${left}</div><i class="mp-split" style="left:${msgListW() - 3}px" title="Потяните, чтобы поменять ширину списка" aria-hidden="true"></i><div class="mp-right">${right}</div></div>` : (msg.chatId ? right : left);
+  // 4.36: the project's chats slide out over the list (as in Bitrix) and slide back on «‹».
+  const hubIn = msg.hubEnter ? ' in' : ''; msg.hubEnter = false;
+  const left = `<div class="mp-layer mp-list"${msg.proj ? ' inert' : ''}>${msgListHtml()}</div>${msg.proj ? `<div class="mp-layer mp-hub${hubIn}">${msgHubHtml(msg.proj)}</div>` : ''}`;
+  const swap = msg.shown !== msg.chatId ? ' swap' : ''; msg.shown = msg.chatId;
+  if (swap && right.startsWith('<div class="mc-chat')) right = right.replace('<div class="mc-chat', '<div class="mc-chat' + swap);
+  const body = msg.mode === 'full' ? `<div class="mp-full" style="grid-template-columns:${msgListW()}px minmax(0, 1fr)"><div class="mp-left">${left}</div><i class="mp-split" style="left:${msgListW() - 3}px" title="Потяните, чтобы поменять ширину списка" aria-hidden="true"></i><div class="mp-right">${right}</div></div>` : (msg.chatId ? right : `<div class="mp-left mp-side">${left}</div>`);
   const enter = msg.enter ? ' enter' : ''; msg.enter = false; // slide in only when the panel opens, not on every refresh
-  if (msg.mode === 'solo') document.documentElement.style.setProperty('--bar-h', `${document.getElementById('bar')?.offsetHeight || 48}px`);
+  if (msg.mode === 'solo' || SOLO?.kind === 'msgs') document.documentElement.style.setProperty('--bar-h', `${document.getElementById('bar')?.offsetHeight || 48}px`);
   if (msg.mode === 'solo') root.innerHTML = `<section class="msg-panel solo" aria-label="${esc(threadTitle(msg.chatId))}">${right}</section>`;
+  else if (SOLO?.kind === 'msgs') root.innerHTML = `<section class="msg-panel full detached" aria-label="Сообщения">${head}${body}</section>`;
   else root.innerHTML = `<section class="msg-panel ${msg.mode}${enter}" role="dialog" aria-label="Сообщения"${msg.mode === 'full' ? ` style="${msgBoxStyle()}"` : ''}>${head}${body}${msg.mode === 'full' ? MSG_RS.map(d => `<i class="mp-rs rs-${d}" data-rs="${d}" aria-hidden="true"></i>`).join('') : ''}</section>`;
   const box = document.getElementById('mc-msgs');
   if (box) box.scrollTop = box.scrollHeight;
@@ -2915,7 +3080,8 @@ function msgSeenLater(c) {
   msgSeenLater.t = setTimeout(() => { if (msg.chatId === c.id && msg.mode !== 'pill') api.chatSeen(c.id); }, 900);
 }
 function msgOpen(chatId = msg.chatId) {
-  if (SOLO && !(SOLO.kind === 'chat' && chatId === SOLO.id)) { if (chatId && chatId !== 'new') api.windowMain?.({ kind: 'chat', id: chatId }); return; }
+  if (SOLO && SOLO.kind !== 'msgs' && !(SOLO.kind === 'chat' && chatId === SOLO.id)) { if (chatId && chatId !== 'new') api.windowMain?.({ kind: 'chat', id: chatId }); return; }
+  if (!SOLO && msgDetached) { api.windowOpen?.({ kind: 'msgs', id: 'all', title: 'Сообщения' }); return; } // in its own window
   if (msg.mode === 'pill') { msg.mode = 'side'; msg.enter = true; }
   msg.chatId = chatId; msg.info = false; msg.mark = null; msg.edit = null;
   renderMsg();
@@ -2973,7 +3139,7 @@ async function mcEditSave() {
 function mcEditCancel() { msg.edit = null; renderMsg(); }
 // Closing slides the panel out to the right (when animations are on).
 function msgClose() {
-  if (msg.mode === 'pill' || msg.mode === 'solo') return; // a chat window closes with its own ✕
+  if (msg.mode === 'pill' || msg.mode === 'solo' || SOLO?.kind === 'msgs') return; // a separate window closes with its own ✕
   leaveAnimated(null, document.querySelector('#msg-root .msg-panel'));
   msg.mode = 'pill'; msg.max = false;
   renderMsg();
@@ -2983,6 +3149,7 @@ function msgClose() {
 // remembered on this computer. Esc hides it.
 function msgFull() {
   if (SOLO) return;
+  if (msgDetached) { api.windowOpen?.({ kind: 'msgs', id: 'all', title: 'Сообщения' }); return; }
   document.documentElement.style.setProperty('--bar-h', `${document.getElementById('bar')?.offsetHeight || 48}px`);
   if (msg.mode === 'full') return msgClose();
   msg.mode = 'full'; msg.enter = true;
@@ -2996,17 +3163,26 @@ function msgBox() {
   const top = document.getElementById('bar')?.offsetHeight || 48, W = innerWidth, H = innerHeight;
   const saved = loadLocal('msgBox', null);
   let w = Number(saved?.w) || Math.min(900, W - 48), h = Number(saved?.h) || Math.min(640, H - top - 40);
-  w = Math.max(Math.min(MSG_MIN.w, W - 16), Math.min(w, W - 16)); h = Math.max(Math.min(MSG_MIN.h, H - top - 16), Math.min(h, H - top - 16));
-  let x = Number.isFinite(saved?.x) ? saved.x : W - w - 24, y = Number.isFinite(saved?.y) ? saved.y : top + 12;
-  x = Math.max(8, Math.min(x, W - w - 8)); y = Math.max(top + 4, Math.min(y, H - h - 8));
-  return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+  return msgClamp({ x: Number.isFinite(saved?.x) ? saved.x : W - w - 24, y: Number.isFinite(saved?.y) ? saved.y : top + 12, w, h });
 }
+// 4.36: the window stays wholly inside the program's window (below its title bar) — not a pixel out, also when the
+// program's window gets smaller: then it moves in, and shrinks if it must.
+function msgClamp(b) {
+  const top = document.getElementById('bar')?.offsetHeight || 48, W = document.documentElement.clientWidth || innerWidth, H = innerHeight;
+  const w = Math.max(Math.min(MSG_MIN.w, W), Math.min(b.w, W)), h = Math.max(Math.min(MSG_MIN.h, H - top), Math.min(b.h, H - top));
+  return { x: Math.round(Math.max(0, Math.min(b.x, W - w))), y: Math.round(Math.max(top, Math.min(b.y, H - h))), w: Math.round(w), h: Math.round(h) };
+}
+let msgDetached = false;
+window.addEventListener('resize', () => {
+  const p = document.querySelector('#msg-root .msg-panel.full:not(.detached)');
+  if (p && !msgGeo) p.setAttribute('style', msgBoxStyle());
+});
 const msgBoxStyle = (b = msgBox()) => `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`;
 // Moving (by the title), resizing (edges and corners) and the list's width (the line between the columns).
 let msgGeo = null;
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || msg.mode !== 'full') return;
-  const panel = e.target.closest?.('#msg-root .msg-panel.full');
+  const panel = e.target.closest?.('#msg-root .msg-panel.full:not(.detached)');
   if (!panel) return;
   const rs = e.target.closest('.mp-rs'), split = e.target.closest('.mp-split');
   const head = !rs && !split && e.target.closest('.mp-head') && !e.target.closest('button, input, select, textarea, a');
@@ -3027,12 +3203,15 @@ document.addEventListener('pointermove', e => {
     g.newListW = w;
     return;
   }
+  const top = document.getElementById('bar')?.offsetHeight || 48, W = document.documentElement.clientWidth || innerWidth, H = innerHeight;
   if (g.kind === 'move') { b.x += dx; b.y += dy; } else {
-    if (g.dir.includes('e')) b.w = Math.max(MSG_MIN.w, g.box.w + dx);
-    if (g.dir.includes('s')) b.h = Math.max(MSG_MIN.h, g.box.h + dy);
-    if (g.dir.includes('w')) { b.w = Math.max(MSG_MIN.w, g.box.w - dx); b.x = g.box.x + g.box.w - b.w; }
-    if (g.dir.includes('n')) { b.h = Math.max(MSG_MIN.h, g.box.h - dy); b.y = g.box.y + g.box.h - b.h; }
+    // Resizing stops at the program's edges (the opposite edge stays put).
+    if (g.dir.includes('e')) b.w = Math.max(MSG_MIN.w, Math.min(g.box.w + dx, W - g.box.x));
+    if (g.dir.includes('s')) b.h = Math.max(MSG_MIN.h, Math.min(g.box.h + dy, H - g.box.y));
+    if (g.dir.includes('w')) { b.w = Math.max(MSG_MIN.w, Math.min(g.box.w - dx, g.box.x + g.box.w)); b.x = g.box.x + g.box.w - b.w; }
+    if (g.dir.includes('n')) { b.h = Math.max(MSG_MIN.h, Math.min(g.box.h - dy, g.box.y + g.box.h - top)); b.y = g.box.y + g.box.h - b.h; }
   }
+  Object.assign(b, msgClamp(b));
   g.next = b;
   Object.assign(g.panel.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
 });
@@ -3127,11 +3306,23 @@ async function custDraft(el, id) {
 onAct({
   'cust-draft': ({ el, id }) => { custDraft(el, id); },
   'msg-open-any': () => { msgOpen(); },
-  'msg-open': () => { msgOpen(); },
+  'msg-open': () => { if (msgDetached && !SOLO) { api.windowOpen?.({ kind: 'msgs', id: 'all', title: 'Сообщения' }); return; } msgOpen(); },
   'msg-close': () => { msgClose(); },
+  // 4.36: the messenger in its own window on the desktop; here only the button stays (it brings that window forward).
+  'msg-detach': async () => {
+    const r = await api.windowOpen?.({ kind: 'msgs', id: 'all', title: 'Сообщения' });
+    if (!r?.ok) return toast(r?.message || 'Не удалось открыть отдельное окно.', true);
+    msgDetached = true; msg.mode = 'pill'; renderMsg();
+  },
   'msg-size': () => { msg.mode = msg.mode === 'full' ? 'side' : 'full'; msg.max = false; renderMsg(); },
   'msg-proj': ({ id }) => { const c = chatById(id); if (c?.projectId) msgOpenProject(c.projectId); else msgOpen(id); },
-  'msg-proj-back': () => { msg.proj = ''; msg.topicNew = false; if (msg.mode === 'side') msg.chatId = ''; renderMsg(); },
+  'msg-proj-back': () => {
+    const back = () => { msg.proj = ''; msg.topicNew = false; if (msg.mode === 'side') msg.chatId = ''; renderMsg(); };
+    const hub = document.querySelector('#msg-root .mp-hub');
+    if (!anim || !hub) return back();
+    hub.classList.add('out'); document.querySelector('#msg-root .mp-list')?.removeAttribute('inert');
+    setTimeout(back, 180); // slides back first
+  },
   'msg-sub': ({ el }) => { msg.sub = el.dataset.v; renderMsg(); },
   'msg-topic-new': () => { msg.topicNew = !msg.topicNew; renderMsg(); if (msg.topicNew) setTimeout(() => document.getElementById('mt-title')?.focus(), 20); },
   'msg-topic-create': () => { msgTopicCreate(); },
@@ -3253,6 +3444,84 @@ function asgHolding(list) {
   }
   return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
 }
+/* ---------- 4.36: assignments of one section to the sections of one direction make one line ----------
+   «Задание ОВ → ЭОМ», «ОВ → ЭС», «ОВ → ЭН» show as «ОВ → электрикам · 3» everywhere (Kanban, Gantt, tables, «Мой день»,
+   the project page). The line stands in for its assignments: a click lists them (each opens its card), a status set on
+   it (Kanban) goes to all of them. Two or more assignments of the same issuing card and the same direction group. */
+const DIR_DATIVE = { ar: 'архитекторам', kr: 'конструкторам', el: 'электрикам', ss: 'слаботочникам', vk: 'в ВК', ov: 'в ОВ', pos: 'в ПОС', '': 'прочим разделам' };
+const asgDir = t => { const to = asgTo(t)[0]; return to ? (A.directionOfMark(sectionsOf(to)[0])?.id || '') : '?'; };
+const asgGroupKey = t => `${t.parentId || ''}>${asgDir(t)}`;
+const asgGroupLabel = (from, dir) => `${from ? marksText(from) : '—'} → ${DIR_DATIVE[dir] ?? 'смежникам'}`;
+// The least advanced status of the group is the group's (a group is «принято» only when all are).
+const ASG_STATUS_ORDER = ['revision', 'not_started', 'paused', 'in_progress', 'review', 'done'];
+const asgGroups = new Map(); // 'ag:<key>' → the member ids, for the clicks and the writes on a stand-in
+function asgCompact(list) {
+  const by = new Map();
+  for (const t of list) if (t.kind === 'assign' && t.parentId && !t.group) { const k = asgGroupKey(t); if (!by.has(k)) by.set(k, []); by.get(k).push(t); }
+  const done = new Set(), out = [];
+  for (const t of list) {
+    if (t.kind !== 'assign' || !t.parentId || t.group) { out.push(t); continue; }
+    const k = asgGroupKey(t), members = by.get(k);
+    if (members.length < 2) { out.push(t); continue; }
+    if (done.has(k)) continue;
+    done.add(k);
+    out.push(asgStandIn(k, members));
+  }
+  return out;
+}
+function asgStandIn(key, members) {
+  const from = asgFrom(members[0]), dir = asgDir(members[0]), label = asgGroupLabel(from, dir), id = 'ag:' + key;
+  asgGroups.set(id, members.map(m => m.id));
+  const status = ASG_STATUS_ORDER.find(st => members.some(m => m.status === st)) || members[0].status;
+  const starts = members.map(m => m.start).filter(isDate).sort(), fins = members.map(m => m.finish).filter(isDate).sort();
+  return { ...members[0], id, sections: [], section: '', group: { members, label, n: members.length }, title: `${label} · ${members.length} ${plural(members.length, 'задание', 'задания', 'заданий')}`,
+    note: members.map(m => m.note || m.title).join('; '), status, start: starts[0] || members[0].start, finish: fins[0] || '',
+    toTaskIds: [...new Set(members.flatMap(m => m.toTaskIds || []))], history: [], comments: [], seen: members[0].seen };
+}
+const asgMembers = id => (asgGroups.get(id) || []).map(x => state.tasks.get(x)).filter(Boolean);
+// The list of a group's assignments, next to what was clicked.
+function asgGroupMenu(id, anchor) {
+  const list = asgMembers(id);
+  if (!list.length) return toast('Задания группы не найдены — обновите экран.', true);
+  closeCardMenu();
+  const from = asgFrom(list[0]), edit = A.canEditTaskFields(state.me);
+  const m = document.createElement('div');
+  m.className = 'menu card-menu asg-menu'; m.id = 'card-menu'; m.setAttribute('role', 'menu');
+  const notIssued = list.filter(t => !['review', 'done'].includes(t.status)), waiting = list.filter(t => t.status === 'review');
+  m.innerHTML = `<div class="cm-h"><b>${esc(asgGroupLabel(from, asgDir(list[0])))}</b><span class="hint">${esc(projectOf(list[0])?.name || '')} · ${list.length} ${plural(list.length, 'задание', 'задания', 'заданий')}</span></div>
+    ${list.map(t => { const [tone, l] = ASG_STATE[t.status] || ['idle', '']; return `<button role="menuitem" type="button" data-act="open-task" data-id="${esc(t.id)}"><span>${asgTo(t).map(x => esc(marksText(x))).join(', ') || esc(t.title)}<span class="hint"> · ${esc(t.note || t.title)}</span></span><span class="chip tone-${tone}">${l}</span></button>`; }).join('')}
+    ${edit && notIssued.length ? `<button role="menuitem" type="button" data-act="asg-group-issue" data-id="${esc(id)}">Выдал все (${notIssued.length})</button>` : ''}
+    ${edit && waiting.length ? `<button role="menuitem" type="button" data-act="asg-group-accept" data-id="${esc(id)}">Принял все (${waiting.length})</button>` : ''}`;
+  document.body.append(m);
+  const r0 = anchor?.getBoundingClientRect?.() || { left: innerWidth / 2, bottom: innerHeight / 3 };
+  const r = m.getBoundingClientRect();
+  m.style.left = `${Math.max(4, Math.min(r0.left, innerWidth - r.width - 6))}px`;
+  m.style.top = `${Math.max(4, Math.min(r0.bottom + 4, innerHeight - r.height - 6))}px`;
+  m.querySelector('button')?.focus();
+}
+// A write addressed to a stand-in: a status goes to every assignment of the group; anything else is refused.
+function asgExpandOps(ops) {
+  const list = Array.isArray(ops) ? ops : [ops];
+  if (!list.some(o => String(o?.id || '').startsWith('ag:'))) return ops;
+  const out = [];
+  for (const o of list) {
+    if (!String(o?.id || '').startsWith('ag:')) { out.push(o); continue; }
+    const keys = Object.keys(o.data || {}).filter(k => k !== 'history');
+    if (o.type !== 'update' || keys.some(k => !['status', 'progress'].includes(k))) return null;
+    for (const t of asgMembers(o.id)) {
+      const history = [...(Array.isArray(t.history) ? t.history : []), ...(o.data.status ? [{ ts: new Date().toISOString(), date: todayStr(), type: 'status', from: t.status, to: o.data.status, note: 'для всей группы заданий' }] : [])];
+      out.push({ ...o, id: t.id, data: { ...o.data, history } });
+    }
+  }
+  return out;
+}
+async function asgGroupSet(id, to, note, msg) {
+  const list = asgMembers(id).filter(t => (to === 'review' ? !['review', 'done'].includes(t.status) : t.status === 'review'));
+  if (!list.length) return;
+  const now = new Date();
+  const ok = await write(list.map(t => op.update('tasks', t.id, { status: to, history: [...(Array.isArray(t.history) ? t.history : []), { ts: now.toISOString(), date: todayStr(now), type: 'status', from: t.status, to, note }] })), msg);
+  if (ok && to === 'review') for (const t of list) for (const x of asgTo(t)) await api.addComment(x.id, `Выдано задание: ${t.note || t.title}. Проверьте и примите — или верните с замечанием (страница проекта → «Задания смежникам»).`).catch(() => {});
+}
 let asgFilter = {};
 function assignmentsBlock(p) {
   const all = asgOf(p.id);
@@ -3268,10 +3537,18 @@ function assignmentsBlock(p) {
   const body = `<div class="let asg">
     <div class="let-bar"><span class="seg">${seg}</span><span class="spacer"></span><span class="hint">Выдал → получатель проверяет → «Принял» или «Вернуть» с замечанием</span></div>
     ${hold.length ? `<div class="asg-hold"><b>Кто кого держит:</b> ${hold.map(([k, ts]) => `<span class="chip tone-bad" title="${esc(ts.map(t => t.title).join('\n'))}">${esc(k)} — ${ts.length} ${plural(ts.length, 'задание', 'задания', 'заданий')}</span>`).join(' ')}</div>` : ''}
-    ${list.length ? `<table class="let-t asg-t"><thead><tr><th>От → кому</th><th>Что</th><th>Срок</th><th>Состояние</th><th></th></tr></thead><tbody>${list.map(t => { const [tone, l] = ASG_STATE[t.status] || ['idle', '']; const from = asgFrom(t), to = asgTo(t);
-      return `<tr><td class="nowrap">${from ? marksHtml(from) : '—'} → ${to.map(x => marksHtml(x)).join(' ') || '—'}</td>
+    ${list.length ? `<table class="let-t asg-t"><thead><tr><th>От → кому</th><th>Что</th><th>Срок</th><th>Состояние</th><th></th></tr></thead><tbody>${asgCompact(list).map(g => {
+      const row = (t, sub = false) => { const [tone, l] = ASG_STATE[t.status] || ['idle', '']; const from = asgFrom(t), to = asgTo(t);
+        return `<tr${sub ? ' class="asg-sub"' : ''}><td class="nowrap">${sub ? '<span class="asg-indent"></span>' : `${from ? marksHtml(from) : '—'} → `}${to.map(x => marksHtml(x)).join(' ') || '—'}</td>
         <td><button class="linkbtn" type="button" data-act="open-task" data-id="${esc(t.id)}">${esc(t.note || t.title)}</button>${t.official && t.officialNo ? ` <span class="hint">${esc(t.officialNo)}</span>` : ''}</td>
-        <td class="num nowrap">${isDate(t.finish) ? fmtDate(t.finish) : '—'}${late(t)}</td><td><span class="chip tone-${tone}">${l}</span></td><td class="let-acts">${acts(t)}</td></tr>`; }).join('')}</tbody></table>`
+        <td class="num nowrap">${isDate(t.finish) ? fmtDate(t.finish) : '—'}${late(t)}</td><td><span class="chip tone-${tone}">${l}</span></td><td class="let-acts">${acts(t)}</td></tr>`; };
+      if (!g.group) return row(g);
+      const k = 'agx:' + g.id, open = isFolded(k), [tone, l] = ASG_STATE[g.status] || ['idle', ''], lateN = g.group.members.filter(asgLate).length;
+      const issue = edit && g.group.members.some(t => !['review', 'done'].includes(t.status)), accept = edit && g.group.members.some(t => t.status === 'review');
+      return `<tr class="asg-grp"><td class="nowrap"><button class="tree-tg" type="button" data-act="fold" data-key="${esc(k)}" aria-expanded="${open}" title="${open ? 'Свернуть' : 'Показать задания'}">${open ? '▾' : '▸'}</button>${marksHtml(asgFrom(g))} → <b>${esc(DIR_DATIVE[asgDir(g.group.members[0])] ?? 'смежникам')}</b> <span class="hint">(${esc(g.group.members.flatMap(asgTo).map(marksText).join(', '))})</span></td>
+        <td><span class="hint">${g.group.n} ${plural(g.group.n, 'задание', 'задания', 'заданий')}</span></td><td class="num nowrap">${isDate(g.finish) ? fmtDate(g.finish) : '—'}${lateN ? ` <span class="neg">сорвано ${lateN}</span>` : ''}</td><td><span class="chip tone-${tone}">${l}</span></td>
+        <td class="let-acts">${issue ? `<button class="btn sm" type="button" data-act="asg-group-issue" data-id="${esc(g.id)}">Выдал все</button>` : ''}${accept ? `<button class="btn okbtn sm" type="button" data-act="asg-group-accept" data-id="${esc(g.id)}">Принял все</button>` : ''}</td></tr>${open ? g.group.members.map(t => row(t, true)).join('') : ''}`;
+    }).join('')}</tbody></table>`
       : '<p class="hint let-empty">Здесь пусто — все задания приняты.</p>'}</div>`;
   const open = all.filter(t => t.status !== 'done').length, lateN = all.filter(asgLate).length;
   return auxBlock('as:' + p.id, 'Задания смежникам', `<span class="meta">принято ${all.length - open} из ${all.length}${lateN ? ` · <span class="neg">сорвано ${lateN}</span>` : ''}</span>`, body);
@@ -3334,6 +3611,8 @@ onAct({
   'asg-issue': ({ id }) => { asgIssue(id); },
   'asg-accept': ({ id }) => { const t = state.tasks.get(id); if (t) asgSet(t, 'done', 'задание принято', `Принято: ${t.title}`); },
   'asg-return': ({ id }) => { asgReturn(id); },
+  'asg-group-issue': ({ id }) => { closeCardMenu(); asgGroupSet(id, 'review', 'задание выдано', 'Задания выданы'); },
+  'asg-group-accept': ({ id }) => { closeCardMenu(); asgGroupSet(id, 'done', 'задание принято', 'Задания приняты'); },
   'cm-act': ({ el, id }) => { contractorStatement(id, el.dataset.v); },
 });
 /* ---------- 4.15: «Экспертиза» — remarks of the expertise by cycles, who answers, by when, the answer ---------- */
@@ -5106,7 +5385,7 @@ function viewGantt() {
     }
     let before = 0, after = 0;
     const items = [];
-    for (const t of grp.tasks) {
+    for (const t of asgCompact(grp.tasks)) { // 4.36: a group of assignments is one bar
       const tm = timing(t);
       const s = isDate(t.start) ? t.start : state.today;
       const e = tm.overdue ? state.today : isDate(t.finish) ? t.finish : addDays(s, 30);
@@ -5137,7 +5416,7 @@ function viewGantt() {
       const awayHit = absHits(t).some(h => h.onFinish);
       const cp = crit ? cpOf(t.projectId) : null, isCrit = cp?.critical.has(t.id), fl = cp?.float.get(t.id);
       const bar = right > left ? `<button class="tl-bar tone-${tone} ${isCrit ? 'crit' : ''} ${pos(s) < 0 ? 'cut-l' : ''} ${pos(planEnd) + dayW > 100 ? 'cut-r' : ''} ${blocked ? 'blocked' : ''} ${noexec ? 'noexec' : ''} ${wait.length ? 'waitid' : ''} ${awayHit ? 'away' : ''}" type="button"
-        data-act="open-task" data-id="${esc(t.id)}" data-bar="${esc(t.id)}"
+        data-act="open-task" data-id="${esc(t.id)}"${t.group ? '' : ` data-bar="${esc(t.id)}"`}
         style="left:${left}%;width:${Math.max(0.5, right - left)}%;top:${lane * 26 + 3}px"
         title="${esc(label)}\n${fmtDate(t.start)} → ${fmtDate(t.finish)} · ${esc(tm.text)}${wait.length ? '\nЖдёт исходные данные: ' + esc(irdWaitText(wait)) : ''}${awayHit ? '\nФиниш приходится на отсутствие: ' + esc(absHits(t).filter(h => h.onFinish).map(A.absenceText).join('; ')) : ''}\nТяните — сдвинуть работу, края — изменить старт или финиш">${isCrit ? '<span class="tl-cp" title="Критический путь: задержка сдвинет сдачу проекта">КП</span>' : ''}${noexec ? NOEXEC_ICON : ''}${esc(label)}${crit && !isCrit && fl > 0 ? `<span class="tl-float">запас ${fl} дн.</span>` : ''}</button>` : '';
       return bar + ext + ms;
@@ -5495,7 +5774,7 @@ function viewKanban() {
   const noExec = list.filter(t => !executorOf(t) && t.status !== 'done').length;
   const lanes = f.lanes === 'owner' && !isSpec();
   const colsOf = (list, lane = false) => KANBAN_COLS.map(st => {
-    let items = list.filter(t => t.status === st);
+    let items = asgCompact(list.filter(t => t.status === st)); // 4.36: «ОВ → электрикам · 3»
     // Late cards first, then by deadline; accepted ones newest first and capped.
     if (st === 'done') items.sort((a, b) => (L.reviewStats(b, state.today).accepted || b.finish || '').localeCompare(L.reviewStats(a, state.today).accepted || a.finish || ''));
     else items.sort((a, b) => (timing(b).overdue - timing(a).overdue) || sortByDeadline(a, b));
@@ -5532,6 +5811,13 @@ function viewKanban() {
 }
 
 async function changeStatus(id, to, note = 'перенесено на канбане') {
+  // 4.36: a group of assignments moves as a whole — each one that may go there.
+  if (String(id).startsWith('ag:')) {
+    const list = asgMembers(id).filter(x => x.status !== to && quickFor(x.status, to));
+    if (!list.length || !STATUSES[to]) { toast(`Задания группы нельзя перевести в «${STATUSES[to]?.label || to}» отсюда.`, true); return renderNow(); }
+    const now = new Date();
+    return write(list.map(x => op.update('tasks', x.id, { status: to, history: [...(Array.isArray(x.history) ? x.history : []), { ts: now.toISOString(), date: todayStr(now), type: 'status', from: x.status, to, note: note + ' (группой)' }] })), `Задания группы → «${STATUSES[to].label}»: ${list.length}`);
+  }
   const t = state.tasks.get(id);
   if (!t || t.status === to || !STATUSES[to]) return;
   // Same rule as the buttons: «Не начат» cannot jump to «Принят», a specialist only hands work in.
@@ -5577,7 +5863,7 @@ onAct({
   'kb-show-all': ({ el }) => { for (const [k] of KB_SHOW) state.kbShow[k] = el.dataset.v === '1'; saveLocal('kbShow', state.kbShow); renderKeepMenu('.kb-view'); },
 });
 function taskTable(list, { showProject = true, showContractor = true, empty = 'Карточек пока нет.', emptyActs = '', tall = false, limitKey = 'table', select = false } = {}) {
-  list = sortTasks(list.slice());
+  list = sortTasks(asgCompact(list)); // 4.36: assignments of one section to one direction — one row
   const showMoney = canMoney(), edit = canEditFields(), showOwner = !isSpec();
   const cols = colOrder().filter(c => !colPrefs.hidden.includes(c.id) || c.fixed)
     .filter(c => (c.id !== 'project' || showProject) && (c.id !== 'contractor' || showContractor) && (c.id !== 'owner' || showOwner) && (!c.money || showMoney));
@@ -6424,6 +6710,8 @@ function legacyCoHtml(t) {
 }
 // Executor of a card for lists and the Gantt: { kind: 'staff'|'contractor', name, phone } or null.
 function executorOf(t) {
+  // 4.36: an assignment without an executor of its own has the head card's (the issuing section's).
+  if (t?.kind === 'assign' && !t.contractorId && !t.execUserId && t.parentId && t.parentId !== t.id) { const head = state.tasks.get(t.parentId); if (head && head.kind !== 'assign') return executorOf(head); }
   const c = contractorOf(t);
   if (c) return { kind: 'contractor', name: c.name, phone: c.phone || '', c };
   const u = t.execUserId ? state.users.get(t.execUserId) : (t.coExecRef === undefined ? state.users.get(legacyCo(t)[0] || '') : null);
@@ -6597,7 +6885,9 @@ function taskAssignsBlock(t) {
   if (!out.length && !inc.length) return '';
   const line = (x, dir) => { const other = dir === 'out' ? (x.toTaskIds || []).map(id => state.tasks.get(id)).filter(Boolean).map(marksText).join(', ') : marksText(state.tasks.get(x.parentId) || {});
     return `<li><button class="linkbtn" type="button" data-act="open-task" data-id="${esc(x.id)}">${dir === 'out' ? '→' : '←'} ${esc(other || x.title)}</button> ${statusChip(x)} <span class="hint">${x.finish ? 'до ' + fmtDate(x.finish) : ''} · ${esc((x.note || '').slice(0, 90))}${(x.note || '').length > 90 ? '…' : ''}</span></li>`; };
-  return `<div class="f wide asg-list">${out.length ? `<span class="lbl">Исходящие задания (${out.length})</span><ul>${out.map(x => line(x, 'out')).join('')}</ul>` : ''}
+  // 4.36: outgoing ones to one direction — one line with the recipients; a click lists them.
+  const gline = g => `<li><button class="linkbtn" type="button" data-act="open-task" data-id="${esc(g.id)}">→ ${esc(DIR_DATIVE[asgDir(g.group.members[0])] ?? 'смежникам')} (${esc(g.group.members.flatMap(asgTo).map(marksText).join(', '))})</button> ${statusChip(g)} <span class="hint">${g.finish ? 'до ' + fmtDate(g.finish) : ''} · ${g.group.n} ${plural(g.group.n, 'задание', 'задания', 'заданий')}</span></li>`;
+  return `<div class="f wide asg-list">${out.length ? `<span class="lbl">Исходящие задания (${out.length})</span><ul>${asgCompact(out).map(x => (x.group ? gline(x) : line(x, 'out'))).join('')}</ul>` : ''}
     ${inc.length ? `<span class="lbl">Входящие задания (${inc.length})</span><ul>${inc.map(x => line(x, 'in')).join('')}</ul>` : ''}</div>`;
 }
 function selectedMarks() {
@@ -9639,9 +9929,9 @@ function phDay() {
   }
   for (const { p, r } of myRemarks().slice(0, 4)) first.push(phFirst(exLate(r) ? 'r' : '', 'exp', `Замечание экспертизы ${esc(r.n || '')}${r.mark ? ' · ' + esc(r.mark) : ''}`, `${esc(p.name)} · ${esc(String(r.text || '').slice(0, 70))}`, isDate(r.due) ? `до ${fmtDate(r.due).slice(0, 5)}` : '', `data-act="ph-remark" data-id="${esc(p.id)}" data-v="${esc(r.id)}"`));
   const asgIn = tasksArr().filter(t => t.kind === 'assign' && t.status === 'review' && asgTo(t).some(x => hasOwner(x, me?.id)));
-  for (const t of asgIn.slice(0, 3)) first.push(phFirst('b', 'arrow', `Вам выдано задание: ${esc(t.note || t.title)}`, `${esc(projectOf(t)?.name || '')} · примите или верните`, '', `data-act="ph-go" data-v="proj" data-id="${esc(t.projectId)}"`));
+  for (const t of asgCompact(asgIn).slice(0, 3)) first.push(phFirst('b', 'arrow', t.group ? `Вам выданы задания: ${esc(t.group.label)} · ${t.group.n}` : `Вам выдано задание: ${esc(t.note || t.title)}`, `${esc(projectOf(t)?.name || '')} · примите или верните`, '', `data-act="ph-go" data-v="proj" data-id="${esc(t.projectId)}"`));
   const asgLateMine = asgToGive(me?.id).filter(asgLate);
-  for (const t of asgLateMine.slice(0, 3)) first.push(phFirst('r', 'arrow', `Задание не выдано: ${esc(t.note || t.title)}`, `${esc(projectOf(t)?.name || '')} · ждут ${esc(asgTo(t).map(x => marksText(x)).join(', '))}`, `−${dayNum(state.today) - dayNum(t.finish)} дн`, `data-act="ph-go" data-v="proj" data-id="${esc(t.projectId)}"`));
+  for (const t of asgCompact(asgLateMine).slice(0, 3)) first.push(phFirst('r', 'arrow', t.group ? `Задания не выданы: ${esc(t.group.label)} · ${t.group.n}` : `Задание не выдано: ${esc(t.note || t.title)}`, `${esc(projectOf(t)?.name || '')} · ждут ${esc(asgTo(t).map(x => marksText(x)).join(', '))}`, `−${dayNum(state.today) - dayNum(t.finish)} дн`, `data-act="ph-go" data-v="proj" data-id="${esc(t.projectId)}"`));
   if (!spec) for (const { p, d, left } of dayDocs().slice(0, 3)) first.push(phFirst(left < 0 ? 'r' : 'b', 'doc', `${esc(d.title || d.kind || 'Документ')} ${left < 0 ? 'истёк' : `истекает через ${left} дн.`}`, esc(p.name), `${left} д`, `data-act="ph-go" data-v="proj" data-id="${esc(p.id)}"`));
   const work = mine.filter(t => ['in_progress', 'revision', 'not_started'].includes(t.status)).sort(sortByDeadline).slice(0, 8);
   const workRow = t => `<div class="ph-row"><button class="mn" type="button" data-act="open-task" data-id="${esc(t.id)}"><b>${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}</b><small>${esc(projectOf(t)?.name || '')} · <span class="${timing(t).cls}">${esc(timing(t).text)}</span></small></button>
@@ -10242,11 +10532,13 @@ if (SOLO) {
   document.body.classList.add('solo', 'solo-' + SOLO.kind);
   if (SOLO.kind === 'project') { state.tab = 'projects'; state.openProjectId = SOLO.id; }
   else if (SOLO.kind === 'chat') { msg.mode = 'solo'; msg.chatId = SOLO.id; }
+  else if (SOLO.kind === 'msgs') { msg.mode = 'full'; msg.chatId = ''; } // 4.36: the whole messenger on the desktop
 }
 // A separate window hands a project or a chat back (or asks to open another one here).
 api.onWindowMain?.(spec => {
   if (spec?.kind === 'project' && state.projects.has(spec.id)) { if (state.tab !== 'projects') { state.tab = 'projects'; saveLocal('tab', 'projects'); } openProjectPage(spec.id); }
   else if (spec?.kind === 'chat' && spec.id) { if (msg.mode === 'pill') { msg.mode = 'full'; msg.enter = true; } msgOpen(spec.id); }
+  else if (spec?.kind === 'msgs') { msgDetached = false; msg.mode = 'full'; msg.enter = true; renderMsg(); } // back from its own window
   else if (spec?.kind === 'task' && state.tasks.has(spec.id)) openTask(spec.id); // from the tray panel
   else if (spec?.kind === 'main' && spec.id === 'day') { state.tab = 'day'; saveLocal('tab', 'day'); renderNow(); }
 });

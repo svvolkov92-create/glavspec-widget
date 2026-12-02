@@ -55,7 +55,7 @@ function viewKanban() {
   const noExec = list.filter(t => !executorOf(t) && t.status !== 'done').length;
   const lanes = f.lanes === 'owner' && !isSpec();
   const colsOf = (list, lane = false) => KANBAN_COLS.map(st => {
-    let items = list.filter(t => t.status === st);
+    let items = asgCompact(list.filter(t => t.status === st)); // 4.36: «ОВ → электрикам · 3»
     // Late cards first, then by deadline; accepted ones newest first and capped.
     if (st === 'done') items.sort((a, b) => (L.reviewStats(b, state.today).accepted || b.finish || '').localeCompare(L.reviewStats(a, state.today).accepted || a.finish || ''));
     else items.sort((a, b) => (timing(b).overdue - timing(a).overdue) || sortByDeadline(a, b));
@@ -92,6 +92,13 @@ function viewKanban() {
 }
 
 async function changeStatus(id, to, note = 'перенесено на канбане') {
+  // 4.36: a group of assignments moves as a whole — each one that may go there.
+  if (String(id).startsWith('ag:')) {
+    const list = asgMembers(id).filter(x => x.status !== to && quickFor(x.status, to));
+    if (!list.length || !STATUSES[to]) { toast(`Задания группы нельзя перевести в «${STATUSES[to]?.label || to}» отсюда.`, true); return renderNow(); }
+    const now = new Date();
+    return write(list.map(x => op.update('tasks', x.id, { status: to, history: [...(Array.isArray(x.history) ? x.history : []), { ts: now.toISOString(), date: todayStr(now), type: 'status', from: x.status, to, note: note + ' (группой)' }] })), `Задания группы → «${STATUSES[to].label}»: ${list.length}`);
+  }
   const t = state.tasks.get(id);
   if (!t || t.status === to || !STATUSES[to]) return;
   // Same rule as the buttons: «Не начат» cannot jump to «Принят», a specialist only hands work in.

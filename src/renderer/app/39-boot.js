@@ -14,11 +14,13 @@ if (SOLO) {
   document.body.classList.add('solo', 'solo-' + SOLO.kind);
   if (SOLO.kind === 'project') { state.tab = 'projects'; state.openProjectId = SOLO.id; }
   else if (SOLO.kind === 'chat') { msg.mode = 'solo'; msg.chatId = SOLO.id; }
+  else if (SOLO.kind === 'msgs') { msg.mode = 'full'; msg.chatId = ''; } // 4.36: the whole messenger on the desktop
 }
 // A separate window hands a project or a chat back (or asks to open another one here).
 api.onWindowMain?.(spec => {
   if (spec?.kind === 'project' && state.projects.has(spec.id)) { if (state.tab !== 'projects') { state.tab = 'projects'; saveLocal('tab', 'projects'); } openProjectPage(spec.id); }
   else if (spec?.kind === 'chat' && spec.id) { if (msg.mode === 'pill') { msg.mode = 'full'; msg.enter = true; } msgOpen(spec.id); }
+  else if (spec?.kind === 'msgs') { msgDetached = false; msg.mode = 'full'; msg.enter = true; renderMsg(); } // back from its own window
   else if (spec?.kind === 'task' && state.tasks.has(spec.id)) openTask(spec.id); // from the tray panel
   else if (spec?.kind === 'main' && spec.id === 'day') { state.tab = 'day'; saveLocal('tab', 'day'); renderNow(); }
 });

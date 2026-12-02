@@ -1,5 +1,5 @@
 function taskTable(list, { showProject = true, showContractor = true, empty = 'Карточек пока нет.', emptyActs = '', tall = false, limitKey = 'table', select = false } = {}) {
-  list = sortTasks(list.slice());
+  list = sortTasks(asgCompact(list)); // 4.36: assignments of one section to one direction — one row
   const showMoney = canMoney(), edit = canEditFields(), showOwner = !isSpec();
   const cols = colOrder().filter(c => !colPrefs.hidden.includes(c.id) || c.fixed)
     .filter(c => (c.id !== 'project' || showProject) && (c.id !== 'contractor' || showContractor) && (c.id !== 'owner' || showOwner) && (!c.money || showMoney));

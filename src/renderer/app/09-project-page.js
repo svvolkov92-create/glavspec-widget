@@ -50,8 +50,8 @@ function compTaskOps(comp, projectId, code, phases = state.draft?.phases || stat
       const due = Techcard.assignDue(Techcard.waveOf(pr.from), Techcard.waveOf(pr.to), ...win[stage]);
       const tid = newId(), sections = sectionsOf(parent);
       ops.push(op.set('tasks', tid, { projectId, kind: 'assign', parentId: src, toTaskIds: dst, assignKey: akey, sections, section: sections.join(', '),
-        title: `Задание ${labelOf(pr.from)} → ${labelOf(pr.to)}`, note: pr.what, contractorId: '', start: due?.start || today, finish: due?.finish || '', status: 'not_started', budget: 0,
-        ownerId: parent.ownerId || state.me?.id || '', coOwnerIds: [], profileOk: true, milestones: [], plan: [], payments: [], dependsOn: [], official: false, officialNo: '', officialBy: '',
+        title: `Задание ${labelOf(pr.from)} → ${labelOf(pr.to)}`, note: pr.what, start: due?.start || today, finish: due?.finish || '', status: 'not_started', budget: 0,
+        ownerId: parent.ownerId || state.me?.id || '', contractorId: parent.contractorId || '', execUserId: parent.execUserId || '', coOwnerIds: [], profileOk: true, milestones: [], plan: [], payments: [], dependsOn: [], official: false, officialNo: '', officialBy: '',
         history: [{ ts: now, date: today, type: 'status', from: null, to: 'not_started', note: 'задание по техкарте' }], createdAt: now }));
       assigns++;
       if (pr.forward) for (const d of dst) { if (!deps.has(d)) deps.set(d, new Set()); deps.get(d).add(tid); }
@@ -121,7 +121,9 @@ function ptAssignRows(t, depth) {
     <span class="hint">Задания смежникам: ${out.length ? `исходящих ${out.length} (выдано ${done(out)})` : 'исходящих нет'} · ${inc.length ? `входящих ${inc.length} (получено ${done(inc)})` : 'входящих нет'}${late ? ` · <span class="neg">сорвано ${late}</span>` : ''}</span></div></td></tr>`;
   if (!open) return sum;
   const row = (x, dir) => `<tr class="row pt-task pt-asg" data-act="open-task" data-id="${esc(x.id)}" tabindex="0"><td><div class="pt-name" style="--d:${depth}"><span class="chip ${dir === 'out' ? 'tone-work' : 'tone-idle'} asg-dir">${dir === 'out' ? 'исх.' : 'вх.'}</span><span>${esc(x.title)}</span></div></td><td class="hint">${x.official ? `офиц.${x.officialNo ? ' № ' + esc(x.officialNo) : ''}` : ''}</td>${ptTaskCells(x)}</tr>`;
-  return sum + out.map(x => row(x, 'out')).join('') + inc.map(x => row(x, 'in')).join('');
+  // 4.36: outgoing ones to one direction — one line («ОВ → электрикам · 3»), opened by a click.
+  const grow = g => `<tr class="row pt-task pt-asg" data-act="open-task" data-id="${esc(g.id)}" tabindex="0"><td><div class="pt-name" style="--d:${depth}"><span class="chip tone-work asg-dir">исх.</span><span>${esc(g.title)}</span> <span class="hint">(${esc(g.group.members.flatMap(asgTo).map(marksText).join(', '))})</span></div></td><td></td>${ptTaskCells(g)}</tr>`;
+  return sum + asgCompact(out).map(x => (x.group ? grow(x) : row(x, 'out'))).join('') + inc.map(x => row(x, 'in')).join('');
 }
 function ptBlock(key, title, count, body, extra = '') {
   const fold = isFolded(key);

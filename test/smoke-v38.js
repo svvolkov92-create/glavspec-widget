@@ -53,6 +53,8 @@ app.on('browser-window-created', (_e, win) => {
         // 4.35: a project's line sums up its cards' discussions too, so «Северный» (its cards talk) is not «без сообщений».
         check('every project of the user has its line', /Северный/.test(titles) && /Склад/.test(titles));
         await js(`[...document.querySelectorAll('.mc-item')].find(b => /Склад/.test(b.textContent)).click()`); await wait(400);
+        // 4.36: in the side panel a project opens as its chats first — its main chat is the first line.
+        await js(`document.querySelector('.mp-hub [data-act="msg-chat"][data-id="p_demo-p2"]')?.click()`); await wait(400);
         check('messages with my mention highlighted', (await js(`document.querySelectorAll('.mc-msgs .chat-msg').length`)) === 4 && await js(`!!document.querySelector('.mc-msgs .chat-msg.tome .mention.me')`));
         await shot('38-02-side-chat');
         await wait(1500);

@@ -2,6 +2,8 @@
 // Mark chips: a colour stripe and the direction icon, in the italic «drawing» face.
 const markChip = m => { const k = A.markKind(m); return `<span class="code${k ? ' k-' + k : ''}">${k ? kindIcon(k) : ''}${esc(m)}</span>`; };
 function marksHtml(t) {
+  // 4.36: a group of assignments — «ОВ → электрикам · 3».
+  if (t?.group) { const k = A.markKind(sectionsOf(asgFrom(t.group.members[0]) || {})[0] || ''); return `<span class="marks asg-g" title="${esc(t.group.members.map(m => m.note || m.title).join('\n'))}"><span class="code${k ? ' k-' + k : ''}">${k ? kindIcon(k) : ''}${esc(t.group.label)}</span><span class="st-stage">${t.group.n}</span></span>`; }
   // A card of the composition shows its section (ИОС1.1 · ПД, ЭОМ · РД); the codes behind it only colour the chip.
   const place = t?.id && placeIndex().get(t.id);
   if (place) { const k = A.markKind(sectionsOf(t)[0] || ''); return `<span class="marks" title="${esc(`${place.stage} · ${place.code} · ${place.title}`)}"><span class="code${k ? ' k-' + k : ''}">${k ? kindIcon(k) : ''}${esc(place.short)}</span><span class="st-stage">${place.stage === 'ПД' ? 'П' : 'Р'}</span></span>`; }
@@ -189,6 +191,7 @@ function openCardMenu(t, x, y) {
 function closeCardMenu() { document.getElementById('card-menu')?.remove(); }
 document.addEventListener('contextmenu', e => {
   const el = e.target.closest?.('[data-act="open-task"][data-id], tr[data-id]');
+  if (el && String(el.dataset.id).startsWith('ag:') && !e.target.closest('input, textarea, select, .drawer')) { e.preventDefault(); asgGroupMenu(el.dataset.id, el); return; }
   const t = el && state.tasks.get(el.dataset.id);
   if (!t || e.target.closest('input, textarea, select, .drawer')) return;
   e.preventDefault(); track('act:card-menu');
@@ -306,6 +309,7 @@ function moveCol(id, dir) {
 onAct({
   'sort': ({ el }) => { toggleSort(el.dataset.key); },
   'open-task': ({ e, el, id }) => {
+    if (String(id).startsWith('ag:')) { asgGroupMenu(id, el); return; } // 4.36: a group of assignments
     closeCardMenu();
     // On an editable table cell wait a moment: a second click turns this into inline editing.
     if (el.matches('tr.row') && e.target.closest('.ced')) { clearTimeout(openTimer); startCellEdit(e.target.closest('td[data-edit]')); return; }
@@ -318,7 +322,7 @@ onAct({
     openTask(id);
   },
   // 4.30 (53): «⋯» on every card (Kanban, tables) — the same menu as the right click, for those who do not know it.
-  'card-more': ({ e, el, id }) => { e.stopPropagation(); const t = state.tasks.get(id); if (!t) return; const r = el.getBoundingClientRect(); openCardMenu(t, r.left, r.bottom + 2); },
+  'card-more': ({ e, el, id }) => { e.stopPropagation(); if (String(id).startsWith('ag:')) return asgGroupMenu(id, el); const t = state.tasks.get(id); if (!t) return; const r = el.getBoundingClientRect(); openCardMenu(t, r.left, r.bottom + 2); },
   'col-move': ({ el }) => { moveCol(el.dataset.id, Number(el.dataset.dir)); },
   'cols-reset': () => { setColPrefs({ order: COLS.map(c => c.id), hidden: [] }); },
   'cm-quick': ({ el, act }) => { const t = state.tasks.get(el.dataset.id); if (t) cardMenuAct(act, t, el); },
