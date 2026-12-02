@@ -765,7 +765,7 @@ app.on('browser-window-created', (_e, win) => {
         await js(`document.querySelector('[data-act="ov-toggle"][data-id="soon"]').click()`); await wait(200);
         check('panel hidden', !(await js(`!!document.querySelector('[data-ov="soon"]')`)));
         await js(`document.querySelector('.settings-modal [data-m="close"]').click()`); await wait(100);
-        await click('[data-act="fold"][data-key="o:overdue"]'); await wait(150);
+        await click('[data-act="fold"][data-key="o:overdue"]'); await wait(400); // 4.38: the fold glides for 240 ms
         check('panel folded', await js(`document.querySelector('[data-ov="overdue"]').classList.contains('folded')`));
         await shot('48-overview-config');
         await click('[data-act="fold"][data-key="o:overdue"]'); await wait(100);

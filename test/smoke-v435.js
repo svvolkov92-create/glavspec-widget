@@ -196,6 +196,28 @@ app.on('browser-window-created', (_e, win) => {
         await shot('437-03-tandem-logo');
         await js(`window.api.setTheme('system')`); await wait(200);
       });
+
+      await step('4.38: folding a block of «Мой день» glides', async () => {
+        const act = (a, extra = '') => js(`(() => { const b = document.createElement('button'); b.dataset.act = '${a}'; ${extra} document.body.append(b); b.click(); b.remove(); })()`);
+        await act('set-anim', `b.dataset.v = '1';`); await wait(100);
+        await tab('day'); await wait(300);
+        const key = await js(`(() => { const b = [...document.querySelectorAll('.day-grid > .ov-blk')].sort((a, b) => b.offsetHeight - a.offsetHeight)[0]; return b && b.dataset.ovKey; })()`);
+        const h0 = await js(`document.querySelector('.day-grid > .ov-blk[data-ov-key="${key}"]').offsetHeight`);
+        await act('blk-fold', `b.dataset.scope = 'day'; b.dataset.id = '${key}';`);
+        await wait(60);
+        const mid = await js(`(() => { const el = document.querySelector('.day-grid > .ov-blk[data-ov-key="${key}"]'); return { anims: el.getAnimations().length, h: el.getBoundingClientRect().height, gliding: el.classList.contains('blk-gliding'), oldContent: !el.querySelector('.panel.folded') }; })()`);
+        check('folding: the block is gliding, its contents still there while it closes', mid.anims > 0 && mid.gliding && mid.oldContent && mid.h < h0 + 1, JSON.stringify({ h0, ...mid }));
+        await wait(400);
+        const end = await js(`(() => { const el = document.querySelector('.day-grid > .ov-blk[data-ov-key="${key}"]'); return { anims: el.getAnimations().length, h: el.offsetHeight, folded: !!el.querySelector('.panel.folded') || /▸/.test(el.querySelector('.ov-tools').textContent), gliding: el.classList.contains('blk-gliding') }; })()`);
+        check('folded: down to the title, the glide over', end.anims === 0 && !end.gliding && end.folded && end.h < h0, JSON.stringify({ h0, ...end }));
+        await act('blk-fold', `b.dataset.scope = 'day'; b.dataset.id = '${key}';`);
+        await wait(60);
+        const up = await js(`(() => { const el = document.querySelector('.day-grid > .ov-blk[data-ov-key="${key}"]'); return { anims: el.getAnimations().length, h: el.getBoundingClientRect().height }; })()`);
+        check('unfolding glides too', up.anims > 0 && up.h < h0, JSON.stringify({ h0, ...up }));
+        await wait(400);
+        check('unfolded: the height as before', Math.abs(await js(`document.querySelector('.day-grid > .ov-blk[data-ov-key="${key}"]').offsetHeight`) - h0) <= 2);
+        await act('set-anim', `b.dataset.v = '0';`);
+      });
     } catch (e) { log.push('[smoke error] ' + (e.stack || e)); }
     fs.writeFileSync(path.join(outDir, 'log.txt'), log.join('\n'));
     app.exit(0);

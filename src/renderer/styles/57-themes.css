@@ -81,3 +81,7 @@
 }
 :root[data-theme="onyx"] .panel, :root[data-theme="onyx"] .kb-card, :root[data-theme="onyx"] .btn, :root[data-theme="onyx"] .msg-panel { border-radius: 10px }
 :root[data-theme="onyx"] .linkbtn, :root[data-theme="onyx"] a { color: #ff8833 }
+
+/* 4.38: a block clips its content while it glides to its new height (blkGlide). */
+.ov-blk.blk-gliding { overflow: hidden }
+.ov-blk.blk-gliding > .ov-tools, .ov-blk.blk-gliding > .blk-rs { display: none }

@@ -448,6 +448,49 @@ function layoutBlocks() {
   }
 }
 window.addEventListener('resize', () => { if (!blkDrag) layoutBlocks(); });
+
+// 4.38: folding and unfolding glide. setFold() takes the blocks' places and heights before the render (blkSnap)
+// and moves every block from there to its new place (blkGlide). A block that gets lower keeps its old content
+// while it shrinks (clipped), so its contents don't vanish before it closes; the new content comes back after.
+const BLK_GLIDE_MS = 240;
+function blkSnap() {
+  if (!anim) return null;
+  const snap = new Map(), grids = new Map();
+  for (const grid of document.querySelectorAll('.bgrid')) {
+    const sc = grid.dataset.scope;
+    grids.set(sc, grid.offsetHeight);
+    for (const el of grid.querySelectorAll(':scope > .ov-blk')) {
+      snap.set(`${sc}:${el.dataset.ovKey}`, { top: el.offsetTop, left: el.offsetLeft, h: el.offsetHeight, html: el.innerHTML });
+    }
+  }
+  return snap.size ? { snap, grids } : null;
+}
+function blkGlide(before) {
+  if (!before || !anim) return;
+  const opts = { duration: BLK_GLIDE_MS, easing: 'cubic-bezier(.2,.7,.2,1)' };
+  for (const grid of document.querySelectorAll('.bgrid')) {
+    const sc = grid.dataset.scope, laid = grid.classList.contains('laid');
+    const gh0 = before.grids.get(sc), gh1 = grid.offsetHeight;
+    if (laid && gh0 != null && gh0 !== gh1) grid.animate?.([{ height: `${gh0}px` }, { height: `${gh1}px` }], opts);
+    for (const el of grid.querySelectorAll(':scope > .ov-blk')) {
+      const old = before.snap.get(`${sc}:${el.dataset.ovKey}`);
+      if (!old) continue;
+      const now = { top: el.offsetTop, left: el.offsetLeft, h: el.offsetHeight };
+      if (now.h === old.h && now.top === old.top && now.left === old.left) continue;
+      const from = { height: `${old.h}px` }, to = { height: `${now.h}px` };
+      if (laid) { Object.assign(from, { top: `${old.top}px`, left: `${old.left}px` }); Object.assign(to, { top: `${now.top}px`, left: `${now.left}px` }); }
+      const shrinks = now.h < old.h, fresh = shrinks ? el.innerHTML : null;
+      if (shrinks) el.innerHTML = old.html;
+      el.classList.add('blk-gliding');
+      const a = el.animate?.([from, to], opts);
+      const done = () => {
+        el.classList.remove('blk-gliding');
+        if (fresh != null && el.isConnected) el.innerHTML = fresh;
+      };
+      if (a) { a.onfinish = done; a.oncancel = done; } else done();
+    }
+  }
+}
 // Saves the places of every block of a grid (and a change for some of them).
 function blkSave(grid, patch = {}, items = null) {
   const sc = blkScope(grid), b = BLK[sc], lay = { ...(b.prefs().layout || {}) };

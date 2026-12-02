@@ -2270,6 +2270,10 @@ mark.mc-hit.cur { background: #ffb300; color: #1a1200; box-shadow: 0 0 0 2px col
 }
 :root[data-theme="onyx"] .panel, :root[data-theme="onyx"] .kb-card, :root[data-theme="onyx"] .btn, :root[data-theme="onyx"] .msg-panel { border-radius: 10px }
 :root[data-theme="onyx"] .linkbtn, :root[data-theme="onyx"] a { color: #ff8833 }
+
+/* 4.38: a block clips its content while it glides to its new height (blkGlide). */
+.ov-blk.blk-gliding { overflow: hidden }
+.ov-blk.blk-gliding > .ov-tools, .ov-blk.blk-gliding > .blk-rs { display: none }
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }

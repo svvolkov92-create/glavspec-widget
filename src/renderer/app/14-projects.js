@@ -82,7 +82,9 @@ const foldBtn = (key, on) => `<button class="tree-tg fold" type="button" data-ac
 function setFold(keys, on) {
   for (const k of keys) { if (on) folded.add(k); else folded.delete(k); }
   saveLocal('folded', [...folded]);
+  const before = blkSnap(); // 4.38: the blocks of «Мой день» and «Сводка» glide to their new size
   renderNow();
+  blkGlide(before);
 }
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
