@@ -218,6 +218,35 @@ app.on('browser-window-created', (_e, win) => {
         check('unfolded: the height as before', Math.abs(await js(`document.querySelector('.day-grid > .ov-blk[data-ov-key="${key}"]').offsetHeight`) - h0) <= 2);
         await act('set-anim', `b.dataset.v = '0';`);
       });
+
+      await step('4.39: the project page — summary and participants are blocks you can resize and move', async () => {
+        await tab('projects'); await js(`document.querySelector('[data-act="project-page"][data-id="${pid}"], [data-act="goto-project"][data-id="${pid}"]')?.click()`); await wait(500);
+        const pos = () => js(`Object.fromEntries([...document.querySelectorAll('.pt-grid > .ov-blk')].map(el => [el.dataset.ovKey, { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }]))`);
+        const drag = (sel, dx, dy) => js(`(async () => {
+          const h = document.querySelector(${JSON.stringify(sel)}), r = h.closest('.ov-blk').getBoundingClientRect(), x0 = h.classList.contains('blk-rs') ? r.right - 4 : r.right - 20, y0 = h.classList.contains('blk-rs') ? r.bottom - 4 : r.top + 2;
+          const ev = (t, x, y) => (t === 'pointerdown' ? h : document).dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, button: 0, pointerId: 1 }));
+          ev('pointerdown', x0, y0); ev('pointermove', x0 - 10, y0 + 10); ev('pointermove', x0 + ${dx}, y0 + ${dy}); ev('pointerup', x0 + ${dx}, y0 + ${dy});
+          await new Promise(r => setTimeout(r, 450));
+        })()`);
+        check('the page head is laid out on the grid of blocks', await js(`!!document.querySelector('.pt-grid.laid > .ov-blk[data-ov-key="sum"]') && !!document.querySelector('.pt-grid.laid > .ov-blk[data-ov-key="people"]')`));
+        const p0 = await pos();
+        check('both full width at first, participants under the summary', p0.sum.w === p0.people.w && p0.people.y >= p0.sum.y + p0.sum.h, JSON.stringify(p0));
+        await drag('.pt-grid .ov-blk[data-ov-key="sum"] .blk-rs', -Math.round(p0.sum.w / 2), 0);
+        const p1 = await pos();
+        check('the corner makes the summary half as wide', Math.abs(p1.sum.w - (p0.sum.w - 16) / 2) < 40, JSON.stringify(p1));
+        await drag('.pt-grid .ov-blk[data-ov-key="people"] .blk-rs', -Math.round(p1.people.w / 2), 0);
+        const p2 = await pos();
+        await drag('.pt-grid .ov-blk[data-ov-key="people"] .ov-grip', (p2.sum.x + p2.sum.w + 16) - p2.people.x, p2.sum.y - p2.people.y);
+        const p3 = await pos();
+        check('participants go beside the summary', p3.people.x > p3.sum.x + p3.sum.w - 5 && Math.abs(p3.people.y - p3.sum.y) < 12, JSON.stringify({ p2, p3 }));
+        await shot('439-01-project-blocks');
+        const saved = await js(`JSON.parse(localStorage.getItem('glavspec.projBlocks') || '{}').layout || {}`);
+        check('the layout is saved (one for every project)', saved.people && saved.sum && saved.people.x > saved.sum.x && saved.sum.w < 12, JSON.stringify(saved));
+        check('resized sideways — the height still follows the content (nothing cut)', saved.sum.h == null && saved.people.h == null && await js(`!document.querySelector('.pt-grid .ov-blk.fixed-h') && [...document.querySelectorAll('.pt-grid > .ov-blk')].every(el => el.scrollHeight <= el.clientHeight + 2)`));
+        await act('blk-reset', { scope: 'pt' }); await wait(300);
+        const p5 = await pos();
+        check('«Как было» — both full width again', p5.sum.w === p0.sum.w && p5.people.w === p0.people.w, JSON.stringify(p5));
+      });
     } catch (e) { log.push('[smoke error] ' + (e.stack || e)); }
     fs.writeFileSync(path.join(outDir, 'log.txt'), log.join('\n'));
     app.exit(0);

@@ -326,10 +326,15 @@ onAct({
    «Мой день» — 'dayBlocks'. Folding uses the shared «folded» set: o:<key> for the overview, d:<key> for the day. */
 let dayPrefs = { order: [], hidden: [], wide: {}, ...loadLocal('dayBlocks', {}) };
 function setDayPrefs(patch) { dayPrefs = { ...dayPrefs, ...patch }; saveLocal('dayBlocks', dayPrefs); renderNow(); }
+let projBlkPrefs = { order: [], hidden: [], wide: {}, ...loadLocal('projBlocks', {}) };
+function setProjBlkPrefs(patch) { projBlkPrefs = { ...projBlkPrefs, ...patch }; saveLocal('projBlocks', projBlkPrefs); renderNow(); }
+const PROJ_BLK_TITLES = { sum: 'Сводка проекта', people: 'Участники' };
 const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', first: 'Сначала это', mine: 'Мои карточки' };
 const BLK = {
   ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {}, layout: {} }), where: 'сводки', defW: 4 },
   day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [], wide: {}, layout: {} }), where: '«Моего дня»', defW: 6 },
+  // 4.39: the head of a project page (summary and participants) — one layout for every project.
+  pt: { prefs: () => projBlkPrefs, set: setProjBlkPrefs, titles: PROJ_BLK_TITLES, fold: 'pb:', reset: () => setProjBlkPrefs({ order: [], hidden: [], wide: {}, layout: {} }), where: 'страницы проекта', defW: 6 },
 };
 function blkOrder(scope, keys) {
   const order = (BLK[scope].prefs().order || []).filter(k => keys.includes(k));
@@ -509,7 +514,7 @@ document.addEventListener('pointerdown', e => {
   if (!grid.classList.contains('laid')) layoutBlocks();
   const { items, colW } = blkModel(grid);
   const me = items.find(it => it.el === blk);
-  blkDrag = { kind: rs ? 'size' : 'move', grid, items, colW, me, start: items.map(it => ({ x: it.x, y: it.y, w: it.w, h: it.h })), x: e.clientX, y: e.clientY, moved: false };
+  blkDrag = { kind: rs ? 'size' : 'move', grid, items, colW, me, start: items.map(it => ({ x: it.x, y: it.y, w: it.w, h: it.h, auto: it.auto })), x: e.clientX, y: e.clientY, moved: false };
   (grip || rs).setPointerCapture?.(e.pointerId);
 });
 document.addEventListener('pointermove', e => {
@@ -530,8 +535,10 @@ document.addEventListener('pointermove', e => {
     Object.assign(me.el.style, { left: `${s0.x * d.colW + dx}px`, top: `${s0.y * BLK_ROW + dy}px` });
   } else {
     me.w = Math.max(2, Math.min(BLK_COLS - me.x, Math.round(s0.w + dx / d.colW)));
-    me.h = Math.max(6, Math.round(s0.h + dy / BLK_ROW)); me.auto = false;
-    Object.assign(me.el.style, { width: `${Math.max(2 * d.colW, s0.w * d.colW + dx) - BLK_GAP}px`, height: `${Math.max(6 * BLK_ROW, s0.h * BLK_ROW + dy) - BLK_GAP}px` });
+    // 4.39: dragged mostly sideways, a block that followed its content keeps doing so (its tiles wrap, nothing is cut).
+    const keepAuto = s0.auto && Math.abs(dy) < 2 * BLK_ROW;
+    if (!keepAuto) { me.h = Math.max(6, Math.round(s0.h + dy / BLK_ROW)); me.auto = false; }
+    Object.assign(me.el.style, { width: `${Math.max(2 * d.colW, s0.w * d.colW + dx) - BLK_GAP}px`, height: keepAuto ? '' : `${Math.max(6 * BLK_ROW, s0.h * BLK_ROW + dy) - BLK_GAP}px` });
   }
   blkResolve(d.items, me);
   // Everything goes up as it will when dropped (the dragged block too): its place is shown, the others make room.
@@ -546,7 +553,7 @@ function blkDrop() {
   blkDrag = null;
   d.me.el.classList.remove('ov-dragging'); d.grid.classList.remove('dragging'); d.ph?.remove();
   if (!d.moved) return layoutBlocks();
-  if (d.kind === 'size') d.me.el.classList.add('fixed-h');
+  if (d.kind === 'size' && !d.me.auto) d.me.el.classList.add('fixed-h');
   blkCompact(d.items);
   blkSave(d.grid, {}, d.items);
 }
