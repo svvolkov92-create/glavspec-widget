@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.13.1';
+const VERSION = '1.14.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -28,6 +28,7 @@ const JournalDiff = require(path.join(LIB, 'core', 'journal-diff.js'));
 const createCore = require(path.join(LIB, 'core', 'handlers.js'));
 const createChats = require(path.join(LIB, 'core', 'chats.js'));
 const Party = require(path.join(LIB, 'core', 'party.js'));
+const SqliteBase = require('./sqlite-base.js'); // 4.34: the base in SQLite
 
 /* ---------------- config ---------------- */
 function loadConfig(overrides = {}) {
@@ -78,20 +79,26 @@ function writeAtomic(file, text) {
 const readJson = (file, dflt) => { try { return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : dflt; } catch (e) { throw new Error(`Файл ${file} повреждён: ${e.message}`); } };
 const today = () => L.todayStr();
 
-/* ---------------- the base: data.json + journal.jsonl + accounts.json ---------------- */
+/* ---------------- the base: data.sqlite (4.34; was data.json + journal.jsonl) + accounts.json ---------------- */
 function openBase(dir) {
   fs.mkdirSync(path.join(dir, 'backups'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'attachments'), { recursive: true });
-  const dataFile = path.join(dir, 'data.json'), accFile = path.join(dir, 'accounts.json'), journalFile = path.join(dir, 'journal.jsonl');
-  const raw = readJson(dataFile, null);
+  const accFile = path.join(dir, 'accounts.json');
+  const db = SqliteBase.openBase(dir, { collections: SC.COLLECTIONS });
+  if (db.warning) console.error(db.warning);
+  const raw = db.load();
+  // Which records changed since the last write: only they go to the base (col \u0001 id → [col, id]).
+  const changed = new Map();
+  let full = false;
+  const mark = op => changed.set(op.col + '\u0001' + op.id, [op.col, op.id]);
   const store = {
     data: raw ? SC.fromParsed(raw) : SC.emptyData(),
     // Starts from the clock, not 0: after a restart a Пульт's remembered number can never match by chance.
     rev: Date.now(),
     snapshot() { return SC.snapshot(this.data); },
-    apply(op) { SC.applyOp(this.data, op); this.save(); },
-    applyAll(ops) { let n = 0; try { for (const op of ops) { SC.applyOp(this.data, op); n++; } } finally { if (n) this.save(); } },
-    replaceAll(data) { this.data = data; this.save(); },
+    apply(op) { SC.applyOp(this.data, op); mark(op); this.save(); },
+    applyAll(ops) { let n = 0; try { for (const op of ops) { SC.applyOp(this.data, op); mark(op); n++; } } finally { if (n) this.save(); } },
+    replaceAll(data) { this.data = data; full = true; this.save(); },
     save() { this.rev++; dirty = true; if (!timer) timer = setTimeout(flush, 300); wake(); },
   };
   let dirty = false, timer = null;
@@ -100,27 +107,22 @@ function openBase(dir) {
     clearTimeout(timer); timer = null;
     if (!dirty) return;
     dirty = false;
-    writeAtomic(dataFile, JSON.stringify({ version: 1, ...store.data }));
+    if (full) { full = false; changed.clear(); db.replace(store.data); return; }
+    const puts = [], dels = [];
+    for (const [col, id] of changed.values()) {
+      const doc = store.data[col]?.[id];
+      if (doc) puts.push([col, id, JSON.stringify(doc)]); else dels.push([col, id]);
+    }
+    changed.clear();
+    db.write({ puts, dels });
   }
   const journal = {
     append(entries, meta) {
       if (!entries.length) return;
-      const lines = JournalDiff.batchLines(entries, meta).map(x => JSON.stringify(x)).join('\n') + '\n';
-      fs.appendFileSync(journalFile, lines);
+      db.journalAppend(JournalDiff.batchLines(entries, meta));
     },
     // Newest first, as the Rust journal_read does.
-    async read({ since = '' } = {}) {
-      if (!fs.existsSync(journalFile)) return [];
-      const lines = fs.readFileSync(journalFile, 'utf8').split('\n');
-      const out = [];
-      for (let i = lines.length - 1; i >= 0 && out.length < 3000; i--) {
-        if (!lines[i]) continue;
-        let e; try { e = JSON.parse(lines[i]); } catch { continue; }
-        if (since && e.ts < since) break;
-        out.push(e);
-      }
-      return out;
-    },
+    async read({ since = '' } = {}) { return db.journalRead({ since, limit: 3000 }); },
   };
   // accounts: { byUser: { userId: { login, pw, disabled, createdAt } }, sessions: { sha(token): { userId, device, created, seen } },
   //             invites: { code: { userId, until, by } }, setupCode, grants }
@@ -130,14 +132,15 @@ function openBase(dir) {
   // Waiting clients (GET /api/wait): answered as soon as the base changes.
   const waiters = new Set();
   function wake() { for (const w of waiters) w(); waiters.clear(); }
-  return { store, journal, acc, saveAcc, flush, waiters, wake, dir, dataFile, journalFile };
+  return { store, journal, acc, saveAcc, flush, waiters, wake, dir, db };
 }
 
-/* ---------------- nightly copies: backups/data-YYYY-MM-DD.json, kept N days ---------------- */
+/* ---------------- nightly copies: backups/data-YYYY-MM-DD.json (the base as JSON — readable by any Пульт), kept N days ---------------- */
 function backupNow(base, days) {
   base.flush();
   const file = path.join(base.dir, 'backups', `data-${today()}.json`);
-  fs.copyFileSync(base.dataFile, file);
+  writeAtomic(file, base.db.exportJson());
+  base.db.checkpoint();
   const keep = Date.now() - days * 864e5;
   for (const name of fs.readdirSync(path.join(base.dir, 'backups'))) {
     const m = /^data-(\d{4}-\d{2}-\d{2})\.json$/.exec(name);
@@ -454,7 +457,7 @@ function createServer(cfgIn = {}) {
       try { parsed = SC.fromBackup(data); } catch (e) { return { ok: false, message: e.message }; }
       if (!parsed.data.users[me.userId]) return { ok: false, message: 'В копии нет вашей учётной записи — восстановление заблокировало бы вход.' };
       base.flush();
-      fs.copyFileSync(base.dataFile, path.join(base.dir, 'backups', `before-restore-${Date.now()}.json`));
+      writeAtomic(path.join(base.dir, 'backups', `before-restore-${Date.now()}.json`), base.db.exportJson());
       store.replaceAll(parsed.data);
       core.migrateDocs(); // an older copy: remarks and letters inside projects
       journal.append([{ col: 'users', id: me.userId, kind: 'update', title: 'база', changes: [{ f: 'restore', label: 'Восстановление из копии', to: `${parsed.count} записей` }] }], { action: 'Восстановление из копии', user: me.user.name });
@@ -524,7 +527,7 @@ function createServer(cfgIn = {}) {
         if (!gip || gip.deletedAt || !A.isGip(gip)) return json(res, 400, { ok: false, message: 'Переносить базу должен ГИП: выберите себя пользователем в Пульте.' });
         store.replaceAll(parsed.data);
         core.migrateDocs();
-        if (typeof b.journal === 'string' && b.journal.length < 32 * 1024 * 1024) fs.writeFileSync(base.journalFile, b.journal.endsWith('\n') || !b.journal ? b.journal : b.journal + '\n');
+        if (typeof b.journal === 'string' && b.journal.length < 32 * 1024 * 1024) base.db.journalReplace(b.journal);
         acc.byUser[b.userId] = { login: b.login, pw: hashPassword(b.password), createdAt: new Date().toISOString() };
         acc.setupCode = null;
         saveAcc();
@@ -743,7 +746,7 @@ function createServer(cfgIn = {}) {
   };
   const timers = [setInterval(tick, 30 * 60e3), setTimeout(tick, 5e3)];
   for (const t of timers) t.unref?.();
-  return { server, cfg, base, store, acc, core, cabinet, close: () => { for (const t of timers) clearInterval(t); base.flush(); cabinet?.stop(); } };
+  return { server, cfg, base, store, acc, core, cabinet, close: () => { for (const t of timers) clearInterval(t); base.flush(); base.db.close(); cabinet?.stop(); } };
 }
 
 module.exports = { createServer, loadConfig, hashPassword, checkPassword, VERSION, PROTOCOL, MIN_CLIENT };

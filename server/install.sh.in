@@ -26,12 +26,13 @@ apt-get update -qq
 apt-get install -y -qq ca-certificates curl gnupg debian-keyring debian-archive-keyring apt-transport-https tar >/dev/null
 
 say "Node.js 22"
-NODE_MAJOR=$(node -v 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/' || echo 0)
-if [ "${NODE_MAJOR:-0}" -lt 20 ]; then
+# 1.14: the base is SQLite — the built-in node:sqlite (Node.js 22.13 or newer). An older Node is updated.
+if ! node -e "require('node:sqlite')" >/dev/null 2>&1; then
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
   apt-get install -y -qq nodejs >/dev/null
 fi
 node -v
+node -e "require('node:sqlite')" >/dev/null 2>&1 || { echo "Не удалось поставить Node.js с модулем node:sqlite (нужен 22.13+)." >&2; exit 1; }
 
 say "Caddy (шифрование HTTPS — сертификат Let's Encrypt получится сам)"
 if ! command -v caddy >/dev/null; then
@@ -89,7 +90,7 @@ Wants=network-online.target
 User=pult
 Group=pult
 WorkingDirectory=$APP
-ExecStart=$(command -v node) $APP/pult-server.js
+ExecStart=$(command -v node) --disable-warning=ExperimentalWarning $APP/pult-server.js
 Environment=NODE_ENV=production
 Environment=PULT_CONFIG=$APP/config.json
 Restart=always

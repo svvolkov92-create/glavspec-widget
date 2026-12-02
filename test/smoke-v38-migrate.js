@@ -20,7 +20,7 @@ app.on('browser-window-created', (_e, win) => {
   win.webContents.once('did-finish-load', async () => {
     try {
       await new Promise(r => setTimeout(r, 900));
-      const d = JSON.parse(fs.readFileSync(path.join(dataDir, 'data.json'), 'utf8'));
+      const d = require('./read-base.js')(dataDir);
       const c = d.chats?.p_p1;
       check('chat moved to the chats collection', c && c.kind === 'project' && c.projectId === 'p1' && c.messages[0].text === 'Привет' && c.messages[0].mentions.join() === 's' && c.seen.g, JSON.stringify(c));
       check('project without chat fields', !('chat' in d.projects.p1) && !('chatSeen' in d.projects.p1) && d.projects.p1.name === 'Склад');

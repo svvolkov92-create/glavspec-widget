@@ -33,20 +33,37 @@
     }
     const loaded = await invoke('store_load');
 
-    // Writes go out one at a time; several changes in a row are saved once with the latest state.
-    let dirty = false, saving = null, lastError = null;
+    // Writes go out one at a time; several changes in a row are saved together with the latest state.
+    // 4.34: the base is SQLite — only the records that changed go to it (col \u0001 id → [col, id]); a restore sends
+    // the whole data set.
+    let dirty = false, saving = null, lastError = null, full = false;
+    const changed = new Map();
+    const mark = op => changed.set(op.col + '\u0001' + op.id, [op.col, op.id]);
     async function saveLoop() {
       while (dirty) {
         dirty = false;
-        try { await invoke('store_save', { data: store.data, day: L.todayStr() }); }
-        catch (e) {
+        try {
+          if (full) {
+            full = false; changed.clear();
+            await invoke('store_replace', { data: store.data, day: L.todayStr() });
+          } else {
+            const puts = [], dels = [];
+            for (const [col, id] of changed.values()) {
+              const doc = store.data[col]?.[id];
+              if (doc) puts.push([col, id, JSON.stringify(doc)]); else dels.push([col, id]);
+            }
+            changed.clear();
+            if (puts.length || dels.length) await invoke('store_write', { changes: { puts, dels }, day: L.todayStr() });
+          }
+        } catch (e) {
           const msg = String(e?.message || e);
           if (msg === 'conflict') {
             const fresh = await invoke('store_load');
             store.data = fresh.data ? SC.fromParsed(fresh.data) : SC.emptyData();
+            changed.clear(); full = false;
             lastError = CONFLICT_MESSAGE;
             onChanged();
-          } else lastError = `Ошибка записи файла: ${msg}`;
+          } else lastError = `Ошибка записи базы: ${msg}`;
           dirty = false;
         }
       }
@@ -65,11 +82,11 @@
       data: loaded.data ? SC.fromParsed(loaded.data) : SC.emptyData(),
       warning: loaded.warning || null,
       snapshot() { return SC.snapshot(this.data); },
-      apply(op, { save = true } = {}) { SC.applyOp(this.data, op); if (save) this.save(); },
+      apply(op, { save = true } = {}) { SC.applyOp(this.data, op); mark(op); if (save) this.save(); },
       // Operations before a failing one stay applied and are saved, as in src/store.js.
       applyAll(ops) {
         let applied = 0;
-        try { for (const op of ops) { SC.applyOp(this.data, op); applied++; } }
+        try { for (const op of ops) { SC.applyOp(this.data, op); mark(op); applied++; } }
         finally { if (applied) this.save(); }
       },
       save() { dirty = true; kick(); },
@@ -77,6 +94,7 @@
       replaceAll(raw) {
         const { data, count } = SC.fromBackup(raw);
         this.data = data;
+        full = true;
         migrate(); // 4.22: an older copy keeps remarks and letters inside projects
         this.save();
         return count;
@@ -433,7 +451,7 @@
     };
     return ctx;
   }
-  const APP_VERSION = '4.33.0';
+  const APP_VERSION = '4.34.0';
   // Sign in / join / move the base (no ctx yet, or switching from the local file).
   const server = {
     async signIn({ url, login, password, code }) {

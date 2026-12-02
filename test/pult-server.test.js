@@ -238,7 +238,11 @@ test('pult server: setup, invitations, rights, conflicts, live updates, files', 
 
     // The base is on disk after a flush; the nightly copy is made.
     s.app.base.flush();
-    assert.ok(JSON.parse(fs.readFileSync(path.join(s.dir, 'data.json'), 'utf8')).tasks.t1);
+    { // 1.14: the base is data.sqlite — read it through a second connection, as a report would.
+      const other = require('../server/sqlite-base.js').openBase(s.dir, { collections: require('../src/core/store-core.js').COLLECTIONS });
+      assert.ok(other.load().tasks.t1); other.close();
+      assert.ok(!fs.existsSync(path.join(s.dir, 'data.json')), 'no data.json any more');
+    }
     assert.ok(!JSON.stringify(JSON.parse(fs.readFileSync(path.join(s.dir, 'accounts.json'), 'utf8'))).includes('secret123'), 'passwords are not stored as text');
   } finally { await s.stop(); }
 });

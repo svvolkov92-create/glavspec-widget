@@ -4,7 +4,7 @@
 // The smokes were written for Electron: they `require('electron')` and end with `require('../src/main.js')`. Here
 // `electron` is a stand-in (app, dialog, shell, Notification, screen, BrowserWindow) and «main.js» opens the window
 // of the Tauri build (build/tauri-ui, see src-tauri/ui/prepare-ui.js) with the same Rust commands as in Пульт 4.x,
-// done in Node over the profile folder: data.json, settings.json and journal.jsonl in <profile>/GlavspecWidget —
+// done in Node over the profile folder: data.sqlite (4.34) and settings.json in <profile>/GlavspecWidget —
 // the files the smokes read and prepare.
 const Module = require('node:module');
 const EventEmitter = require('node:events');
@@ -63,23 +63,24 @@ const P = p => (process.platform === 'win32' || p == null ? p : String(p).replac
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const sysCalls = [];
 let cab = null;
+let sqliteBase = null;
+const base = () => (sqliteBase ||= require('../server/sqlite-base.js').openBase(dataDir, { collections: require('../src/core/store-core.js').COLLECTIONS }));
 async function rust(cmd, a) {
-  const dataFile = path.join(dataDir, 'data.json'), settingsFile = path.join(dataDir, 'settings.json'), journalFile = path.join(dataDir, 'journal.jsonl');
+  const settingsFile = path.join(dataDir, 'settings.json');
+  // 4.34: the base is data.sqlite, kept by the same module as the server's (the layout of files.rs).
+  const copyOfDay = () => {
+    // As files.rs: a JSON copy of the base before the first change of the day (backups/data-<day>.json).
+    const copy = path.join(dataDir, 'backups', `data-${a.day}.json`);
+    if (a.day && !fs.existsSync(copy) && base().load()) { fs.mkdirSync(path.dirname(copy), { recursive: true }); fs.writeFileSync(copy, base().exportJson()); }
+  };
   switch (cmd) {
-    case 'store_load': return { data: readJson(dataFile, null), warning: null, dir: dataDir };
-    case 'store_save': {
-      // As files.rs: a copy of the file before the first change of the day (backups/data-<day>.json).
-      const copy = path.join(dataDir, 'backups', `data-${a.day}.json`);
-      if (a.day && fs.existsSync(dataFile) && !fs.existsSync(copy)) fs.copyFileSync(dataFile, copy);
-      fs.writeFileSync(dataFile, JSON.stringify(a.data, null, 1)); return null;
-    }
+    case 'store_load': { const b = base(); return { data: b.load(), warning: b.warning || null, dir: dataDir }; }
+    case 'store_write': copyOfDay(); base().write(a.changes); return null;
+    case 'store_replace': copyOfDay(); base().replace(a.data); return null;
     case 'settings_load': return readJson(settingsFile, {});
     case 'settings_save': fs.writeFileSync(settingsFile, JSON.stringify(a.values, null, 1)); return null;
-    case 'journal_append': fs.appendFileSync(journalFile, a.lines.map(l => JSON.stringify(l) + '\n').join('')); return null;
-    case 'journal_read': {
-      const all = fs.existsSync(journalFile) ? fs.readFileSync(journalFile, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
-      return all.reverse().filter(e => !a.since || e.ts >= a.since).slice(0, a.limit || 3000);
-    }
+    case 'journal_append': base().journalAppend(a.lines); return null;
+    case 'journal_read': return base().journalRead({ since: a.since || '', limit: a.limit || 3000 });
     case 'known_dirs': return { documents: docsDir, userData: dataDir };
     case 'dialog_save': { const r = await electron.dialog.showSaveDialog(null, { title: a.title, defaultPath: P(a.defaultPath) || '', filters: a.filters }); return r?.canceled ? null : r?.filePath || null; }
     case 'dialog_open': { const r = await electron.dialog.showOpenDialog(null, { title: a.title, defaultPath: P(a.defaultPath) || '', filters: a.filters, properties: [a.directory ? 'openDirectory' : 'openFile'] }); return r?.canceled ? null : r?.filePaths?.[0] || null; }

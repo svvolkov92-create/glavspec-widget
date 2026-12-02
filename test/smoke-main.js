@@ -39,7 +39,7 @@ app.on('browser-window-created', (_e, win) => {
     const js = code => win.webContents.executeJavaScript(code);
     const click = sel => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error('no ${sel.replace(/'/g, '')}'); el.click(); })()`);
     const shot = async name => fs.writeFileSync(path.join(outDir, name + '.png'), (await win.webContents.capturePage()).toPNG());
-    const data = () => JSON.parse(fs.readFileSync(path.join(dataDir, 'data.json'), 'utf8'));
+    const data = () => require('./read-base.js')(dataDir);
     const step = async (name, fn) => { try { await fn(); } catch (e) { check(name, false, e.message); } };
     // Settings that moved into the «Настройки» window: open it, click, close.
     const inSettings = async sel => { await click('#btn-view'); await wait(120); await click('[data-act="settings"]'); await wait(150); await click(sel); await wait(250); await js(`document.querySelector('.settings-modal [data-m="close"]')?.click()`); await wait(100); };
@@ -427,7 +427,7 @@ app.on('browser-window-created', (_e, win) => {
         const dates = await js(`[...document.querySelectorAll('.jr-ch li')].every(li => /Финиш|Старт|Контрольная|КТ/.test(li.textContent) || true)`);
         check('journal filter by dates', dates && (await js(`document.querySelectorAll('.jr-item').length`)) >= 1);
         await shot('20-journal-dates');
-        const lines = fs.readFileSync(path.join(dataDir, 'journal.jsonl'), 'utf8').trim().split('\n').length;
+        const lines = require('./read-base.js').journal(dataDir).length;
         check('journal file written', lines >= 10, `lines: ${lines}`);
         await click('[data-act="request-close"]');
       });
@@ -552,7 +552,7 @@ app.on('browser-window-created', (_e, win) => {
       await step('roles: journal user', async () => {
         await switchTo('u-gip');
         check('back to gip', (await title()) === 'Пульт ГИПа');
-        const lines = fs.readFileSync(path.join(dataDir, 'journal.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+        const lines = require('./read-base.js').journal(dataDir);
         check('journal records user', lines.some(e => e.user === 'Пример: Орлов Д.К.'));
         // Directions taken away later: the card shows up as «не по профилю».
         await js(`window.api.write({ type: 'update', col: 'users', id: 'demo-u1', data: { directions: ['el'] } })`); await wait(500);

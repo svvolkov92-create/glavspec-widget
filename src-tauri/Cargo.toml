@@ -1,6 +1,6 @@
 [package]
 name = "pult-glavspeca"
-version = "4.33.0"
+version = "4.34.0"
 description = "Пульт 4.0 (Tauri)"
 edition = "2021"
 
@@ -19,6 +19,8 @@ tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 base64 = "0.22"
 ureq = "2"
+# 4.34: the base in SQLite; "bundled" builds SQLite itself (nothing to install on Windows).
+rusqlite = { version = "0.32", features = ["bundled"] }
 
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = "0.6"

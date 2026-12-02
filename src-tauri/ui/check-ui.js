@@ -31,7 +31,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await ctx.exposeBinding('__rust', async (_s, cmd, args) => {
     switch (cmd) {
       case 'store_load': disk.seen = disk.version; return { data: disk.data, warning: null, dir: 'C:\\\\AppData\\\\GlavspecWidget' };
-      case 'store_save': if (disk.seen !== disk.version) throw 'conflict'; disk.data = JSON.parse(JSON.stringify(args.data)); disk.version++; disk.seen = disk.version; disk.saves++; return null;
+      // 4.34: the changed records only (as the SQLite base of files.rs); a restore — the whole data set.
+      case 'store_write': {
+        if (disk.seen !== disk.version) throw 'conflict';
+        disk.data ||= { version: 1 };
+        for (const [col, id, doc] of args.changes.puts || []) (disk.data[col] ||= {})[id] = JSON.parse(doc);
+        for (const [col, id] of args.changes.dels || []) if (disk.data[col]) delete disk.data[col][id];
+        disk.version++; disk.seen = disk.version; disk.saves++; return null;
+      }
+      case 'store_replace': if (disk.seen !== disk.version) throw 'conflict'; disk.data = JSON.parse(JSON.stringify(args.data)); disk.version++; disk.seen = disk.version; disk.saves++; return null;
       case 'settings_load': return disk.settings;
       case 'settings_save': disk.settings = JSON.parse(JSON.stringify(args.values)); return null;
       case 'journal_append': disk.journal.push(...args.lines); return null;

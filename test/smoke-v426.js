@@ -21,7 +21,7 @@ app.on('browser-window-created', (_e, win) => {
     const js = code => win.webContents.executeJavaScript(code);
     const click = sel => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error('no ${sel.replace(/'/g, '')}'); el.click(); })()`);
     const shot = async name => fs.writeFileSync(path.join(outDir, name + '.png'), (await win.webContents.capturePage()).toPNG());
-    const data = () => JSON.parse(fs.readFileSync(path.join(dataDir, 'data.json'), 'utf8'));
+    const data = () => require('./read-base.js')(dataDir);
     const step = async (name, fn) => { try { await fn(); } catch (e) { check(name, false, e.message); } };
     try {
       win.setSize(1500, 950); await wait(900);

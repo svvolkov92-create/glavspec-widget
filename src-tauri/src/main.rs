@@ -23,9 +23,15 @@ fn store_load(files: State<Files>) -> Res<Value> {
     Ok(r)
 }
 
+// 4.34: the changed records only (the base is SQLite); a restore sends the whole data set.
 #[tauri::command]
-fn store_save(files: State<Files>, data: Value, day: String) -> Res<()> {
-    files.save(&data, &day)
+fn store_write(files: State<Files>, changes: files::Changes, day: String) -> Res<()> {
+    files.write(&changes, &day)
+}
+
+#[tauri::command]
+fn store_replace(files: State<Files>, data: Value, day: String) -> Res<()> {
+    files.replace(&data, &day)
 }
 
 #[tauri::command]
@@ -125,7 +131,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            store_load, store_save, settings_load, settings_save, journal_append, journal_read,
+            store_load, store_write, store_replace, settings_load, settings_save, journal_append, journal_read,
             system::tray_set, system::notify, system::autostart_get, system::autostart_set,
             system::window_to_bottom, system::desktop_supported, system::open_data_folder, system::app_quit, system::update_run, system::app_icon,
             io::dialog_save, io::dialog_open, io::dialog_confirm, io::fs_write, io::fs_read, io::fs_exists, io::fs_mkdir,
