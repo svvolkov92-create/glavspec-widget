@@ -414,11 +414,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     {
       const pid = Object.keys(disk.data.projects).find(id => { const x = disk.data.projects[id]; return !x.deletedAt && !x.archived; });
       if (pid) {
-        await js(id => window.api.write([{ type: 'update', col: 'projects', id, data: { composition: window.Composition.fromBase('nonprod'), phases: [{ key: 'p', start: '2026-12-01', finish: '2027-02-26', done: '' }] } }], { action: 'Сроки' }), pid); await wait(400);
+        // The stage lies in the future (a stage already begun starts the card today): dates from today, not fixed ones.
+        const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+        const pStart = day(30), pFinish = day(120);
+        await js(([id, s, f]) => window.api.write([{ type: 'update', col: 'projects', id, data: { composition: window.Composition.fromBase('nonprod'), phases: [{ key: 'p', start: s, finish: f, done: '' }] } }], { action: 'Сроки' }), [pid, pStart, pFinish]); await wait(400);
         await actClick('new-task', { project: pid }); await wait(400);
         const ok = await js(() => { const d = document.querySelector('#t-doc'); const o = d && [...d.options].find(x => x.value.startsWith('pd:') && !x.disabled); if (!o) return false; d.value = o.value; d.dispatchEvent(new Event('change', { bubbles: true })); return true; }); await wait(300);
         const sm = await js(() => ({ start: document.querySelector('#t-start').value, finish: document.querySelector('#t-finish').value, hint: document.querySelector('#smart-hint')?.textContent || '', exec: !!document.querySelector('[data-act="smart-exec"]') }));
-        check('4.3: new ПД card takes «Стадия П» dates', ok && sm.start === '2026-12-01' && sm.finish === '2027-02-26' && /Стадия П/.test(sm.hint), JSON.stringify(sm));
+        check('4.3: new ПД card takes «Стадия П» dates', ok && sm.start === pStart && sm.finish === pFinish && /Стадия П/.test(sm.hint), JSON.stringify(sm));
         if (sm.exec) { await js(() => document.querySelector('[data-act="smart-exec"]').click()); await wait(200); }
         check('4.3: suggested executor is set with one click', !sm.exec || await js(() => !!document.querySelector('#dform input[name="execRef"]').value), JSON.stringify(sm));
         await js(() => document.querySelector('#dform [data-act="discard"]').click()); await wait(200);
@@ -789,7 +792,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     check('server: a file goes to the server', fu?.ok && require('fs').existsSync(require('path').join(pDir, 'attachments', pid, fu.file.id)), JSON.stringify(fu).slice(0, 120));
     // 65: the GIP puts a newer Пульт on the server → «Обновить» → the installer, checked by its SHA-256, is started.
     const exe = Buffer.concat([Buffer.from('MZ'), Buffer.alloc(4000, 7)]);
-    nextPath = 'C:\\Users\\gip\\Downloads\\PultGlavspeca_9.1.0_x64-setup.exe'; fsMem[nextPath] = exe;
+    nextPath = 'C:\\Users\\gip\\Downloads\\Пульт.ТАНДЕМ_9.1.0_x64-setup.exe'; fsMem[nextPath] = exe;
     await js(() => document.querySelector('#srv-chip').click()); await wait(700);
     await js(() => document.querySelector('.srv-modal [data-sv="upd-put"]').click()); await wait(400);
     await js(() => [...document.querySelectorAll('.modal [data-m="yes"]')].pop()?.click()); await wait(2500);

@@ -108,7 +108,7 @@ async function serverDialog(tab = '') {
         <p>${upd.newer ? `<span class="chip tone-work">есть новая версия ${esc(upd.server.version)}</span> у вас ${esc(upd.app)} <button class="btn primary sm" type="button" data-sv="upd-run">Обновить</button>`
           : `<span class="hint">У вас Пульт ${esc(upd.app)}${upd.server ? ` · на сервере ${esc(upd.server.version)}` : ''} — обновлять нечего.</span>`}</p>
         <p class="hint">Пульт скачает установщик с сервера, проверит, что файл тот самый, и запустит его — нажмите в нём «Далее». Ваши данные не затрагиваются.</p>
-        ${upd.gip ? `<p class="hint">ГИП: скачайте с GitHub новый установщик (PultGlavspeca_…_x64-setup.exe) и положите его сюда — у всех появится «Обновить».</p>
+        ${upd.gip ? `<p class="hint">ГИП: скачайте с GitHub новый установщик (Пульт.ТАНДЕМ_…_x64-setup.exe) и положите его сюда — у всех появится «Обновить».</p>
           <div class="row-in"><button class="btn sm" type="button" data-sv="upd-put">Положить новую версию на сервер…</button><span class="hint" id="sv-upd-st"></span></div>` : ''}` : ''}
       ${gip ? `<h3>Реквизиты по ИНН</h3><p class="hint">${info.server?.party ? 'Ключ DaData введён: у всех, кому открыты контрагенты, реквизиты подтягиваются по ИНН, работает «Сверить с ЕГРЮЛ».' : 'Введите ключ DaData один раз — и у всех, кому открыты контрагенты, название, КПП, ОГРН, адрес и руководитель будут подтягиваться по ИНН.'}</p>
         <div class="row-in"><button class="btn sm" type="button" data-sv="party-key">${info.server?.party ? 'Изменить ключ…' : 'Ввести ключ DaData…'}</button></div>` : ''}
@@ -185,7 +185,7 @@ async function serverDialog(tab = '') {
     if (a === 'upd-put') {
       const f = await api.updatePick();
       if (!f) return;
-      // The version comes from the file name (PultGlavspeca_4.8.0_x64-setup.exe); asked only if the name has none.
+      // The version comes from the file name (Пульт.ТАНДЕМ_4.33.0_x64-setup.exe); asked only if the name has none.
       const version = f.version || (await askText('Номер версии этого установщика', 'Версия', '4.8.0'))?.trim();
       if (!version) return;
       if (f.version && !(await confirmBox(`Положить на сервер Пульт ${version} (${f.name})? У всех, у кого Пульт старее, появится «Обновить».`, 'Положить'))) return;

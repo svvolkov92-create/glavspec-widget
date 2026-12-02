@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.13.0';
+const VERSION = '1.13.1';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -646,7 +646,7 @@ function createServer(cfgIn = {}) {
         const bytes = await readBody(req, UPDATE_MAX + 1024);
         if (bytes.length > UPDATE_MAX) return json(res, 413, { ok: false, message: 'Файл больше 300 МБ — это не установщик Пульта.' });
         // A Windows program starts with «MZ»: a wrong file (a zip, the portable folder) is refused here, not on every computer.
-        if (bytes.length < 1024 || bytes[0] !== 0x4d || bytes[1] !== 0x5a) return json(res, 400, { ok: false, message: 'Это не установщик Windows (нужен PultGlavspeca_…_x64-setup.exe).' });
+        if (bytes.length < 1024 || bytes[0] !== 0x4d || bytes[1] !== 0x5a) return json(res, 400, { ok: false, message: 'Это не установщик Windows (нужен установщик Пульта …_x64-setup.exe).' });
         fs.mkdirSync(updDir, { recursive: true });
         const file = `pult-${version}.exe`;
         fs.writeFileSync(path.join(updDir, file + '.tmp'), bytes);
@@ -661,7 +661,7 @@ function createServer(cfgIn = {}) {
         const info = readJson(path.join(updDir, 'pult.json'), null);
         const f = info && path.join(updDir, info.file);
         if (!f || !fs.existsSync(f)) return json(res, 404, { ok: false, message: 'Обновления на сервере нет.' });
-        return send(res, 200, fs.readFileSync(f), 'application/octet-stream', { 'Content-Disposition': `attachment; filename="PultGlavspeca_${info.version}_x64-setup.exe"` });
+        return send(res, 200, fs.readFileSync(f), 'application/octet-stream', { 'Content-Disposition': `attachment; filename="Pult.TANDEM_${info.version}_x64-setup.exe"` });
       }
       // Live updates: answers when the base changes (or after 25 s with the same number).
       if (p === '/api/wait') {

@@ -316,7 +316,7 @@
     },
     // The GIP puts the installer from GitHub on the server: chosen here, the version is read from its name.
     updatePick: async () => {
-      const path = await invoke('dialog_open', { title: 'Установщик Пульта (PultGlavspeca_…_x64-setup.exe)', defaultPath: null, filters: [{ name: 'Установщик Windows', extensions: ['exe'] }], directory: false });
+      const path = await invoke('dialog_open', { title: 'Установщик Пульта (Пульт.ТАНДЕМ_…_x64-setup.exe)', defaultPath: null, filters: [{ name: 'Установщик Windows', extensions: ['exe'] }], directory: false });
       if (!path) return null;
       const name = String(path).split(/[\\/]/).pop();
       return { path, name, version: (/(\d+\.\d+\.\d+)/.exec(name) || [])[1] || '' };

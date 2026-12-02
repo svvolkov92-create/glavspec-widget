@@ -210,7 +210,7 @@ pub fn update_run(app: AppHandle, files: State<Files>, version: String, base64: 
     }
     let dir = files.dir.join("updates");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let path = dir.join(format!("PultGlavspeca_{version}_x64-setup.exe"));
+    let path = dir.join(format!("Pult.TANDEM_{version}_x64-setup.exe"));
     std::fs::write(&path, &bytes).map_err(|e| format!("Не удалось сохранить установщик: {e}"))?;
     std::process::Command::new(&path).spawn().map_err(|e| format!("Установщик не запустился: {e}"))?;
     app.exit(0);
