@@ -87,13 +87,21 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('participants', async () => {
         const spec = Object.entries(data().users).find(([, u]) => u.role === 'specialist' && !u.deletedAt);
-        await js(`document.querySelector('#pt-member').value = ${JSON.stringify(spec[0])}`);
-        await click('[data-act="member-add"]'); await wait(500);
+        // 4.41: «＋ участник» → search → the person
+        await click('[data-act="member-pick"]'); await wait(200);
+        await js(`(() => { const q = document.querySelector('#pt-member-q'); q.value = ${JSON.stringify(spec[1].name.replace(/^Пример:\s*/, '').split(' ')[0].toLowerCase())}; q.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+        check('the search leaves the person', await js(`[...document.querySelectorAll('.pt-pick [data-q]')].filter(b => !b.hidden).some(b => b.dataset.id === ${JSON.stringify(spec[0])})`));
+        await js(`document.querySelector('#pt-member-q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`); await wait(500);
+        check('the list closed', await js(`!document.querySelector('.pt-pick')`));
         check('member saved', (data().projects['demo-p1'].members || []).includes(spec[0]));
         check('member shown', (await text('.pt-members')).includes(spec[1].name.replace(/^Пример:\s*/, '').split(' ')[0]));
         await click('[data-act="member-add-tasks"]'); await wait(500);
         const m = data().projects['demo-p1'].members;
         check('add everyone working in tasks', m.length >= 3, String(m.length));
+        await js(`document.querySelector('.pt-people')?.scrollIntoView({ block: 'center' })`); await wait(300); await click('[data-act="member-pick"]'); await wait(200);
+        await shot('441-participants');
+        await js(`document.querySelector('#pt-member-q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await wait(100);
+        check('Esc closes the list', await js(`!document.querySelector('.pt-pick')`));
         await shot('34-02-participants');
         await click(`[data-act="member-del"][data-id="${spec[0]}"]`); await wait(500);
         check('member removed', !data().projects['demo-p1'].members.includes(spec[0]));

@@ -193,10 +193,15 @@ function viewProjectPage(p) {
   const canEdit = A.canManageCatalog(state.me);
   const roleOf = u => A.roleLabel(u) || '';
   const addable = liveUsers().filter(u => !members.includes(u.id)).sort(byName);
+  // 4.41: compact — small pills in one flow (ГИП first, then by role and name), «＋ участник» opens a search (memberPick).
+  const order = u => (p.gipId === u.id || u.role === 'gip' || u.role === 'director' ? 0 : u.role === 'chief' ? 1 : u.role === 'specialist' ? 2 : 3);
+  const SHORT_ROLE = { chief: 'главспец', specialist: 'спец.', director: 'директор' };
+  const shortRole = u => (p.gipId === u.id || u.role === 'gip' ? 'ГИП' : (!u.roleId && SHORT_ROLE[u.role]) || roleOf(u).toLowerCase());
+  const shown = members.map(id => state.users.get(id)).filter(Boolean).sort((a, b2) => order(a) - order(b2) || byName(a, b2));
   const people = `<section class="panel pt-people"><div class="panel-h"><h3>Участники</h3><span class="meta">${members.length}</span><span class="spacer"></span><span class="hint">из них будет собран чат проекта</span></div>
-    <div class="pt-members">${members.map(id => { const u = state.users.get(id); return `<span class="pt-member"><span class="pt-ava">${esc(initials(u.name))}</span><span><b>${esc(u.name)}</b><br><span class="hint">${esc(roleOf(u))}${p.contactId === id ? ' · контакт для заказчика' : ''}</span></span>${canEdit ? `<button class="btn ghostbtn sm" type="button" data-act="member-del" data-id="${esc(id)}" aria-label="Убрать из проекта">✕</button>` : ''}</span>`; }).join('') || '<span class="hint">Пока никого. Добавьте тех, кто так или иначе задействован в проекте.</span>'}</div>
-    ${canEdit ? `<div class="row-in pt-add"><select id="pt-member"><option value="">— добавить участника —</option>${addable.map(u => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(roleOf(u))}</option>`).join('')}</select><button class="btn sm" type="button" data-act="member-add">Добавить</button>
-      ${inTasks.length ? `<span class="hint">Работают в задачах, но не в участниках: ${inTasks.map(id => esc(state.users.get(id).name)).join(', ')}</span><button class="btn ghostbtn sm" type="button" data-act="member-add-tasks">Добавить их</button>` : ''}</div>` : ''}</section>`;
+    <div class="pt-members">${shown.map(u => { const contact = p.contactId === u.id; return `<span class="pt-member${order(u) === 0 ? ' gip' : ''}" title="${esc(`${u.name} — ${roleOf(u)}${contact ? ', контакт для заказчика' : ''}`)}"><span class="pt-ava">${esc(initials(u.name))}</span>${esc(u.name)}<span class="pt-role">${esc(shortRole(u))}${contact ? ' · контакт' : ''}</span>${canEdit ? `<button class="pt-x" type="button" data-act="member-del" data-id="${esc(u.id)}" aria-label="Убрать ${esc(u.name)} из проекта">×</button>` : ''}</span>`; }).join('') || '<span class="hint">Пока никого. Добавьте тех, кто так или иначе задействован в проекте.</span>'}
+      ${canEdit && addable.length ? '<button class="pt-plus" type="button" data-act="member-pick">＋ участник</button>' : ''}</div>
+    ${canEdit && inTasks.length ? `<div class="row-in pt-add"><span class="hint">Работают в задачах, но не в участниках: ${inTasks.map(id => esc(state.users.get(id).name)).join(', ')}</span><button class="btn ghostbtn sm" type="button" data-act="member-add-tasks">Добавить их</button></div>` : ''}</section>`;
 
   const head = `<div class="pt-top">${SOLO ? '' : '<button class="btn ghostbtn sm" type="button" data-act="project-back">← Все проекты</button>'}
     ${projIcon(p).replace('proj-ic', 'proj-ic big')}<h2>${esc(p.name)}</h2>${p.archived ? '<span class="chip tone-idle">в архиве</span>' : projectStageChip(p)}${code ? `<span class="pcode mono">${esc(code)}</span>` : ''}${p.client ? `<span class="meta">${esc(p.client)}</span>` : ''}${projectGip(p) ? `<span class="meta">ГИП: ${esc(projectGip(p).name)}</span>` : ''}
@@ -209,11 +214,40 @@ function viewProjectPage(p) {
   return `<div class="pt-page">${head}${top}${noComp}${pdHtml}${rdHtml}${otherHtml}${irdBlock(p)}${surveysBlock(p)}${assignmentsBlock(p)}${expertiseBlock(p)}${lettersBlock(p)}</div>`;
 }
 
+// 4.41: «＋ участник» — a small list with a search over the people not in the project yet (Enter — the first, Esc — close).
+function memberPickClose() { document.querySelector('.pt-pick')?.remove(); }
+function memberPick(btn) {
+  if (document.querySelector('.pt-pick')) return memberPickClose();
+  const p = state.projects.get(state.openProjectId); if (!p) return;
+  const members = memberIds(p), list = liveUsers().filter(u => !members.includes(u.id)).sort(byName);
+  const norm = v => String(v ?? '').toLowerCase().replace(/ё/g, 'е');
+  const box = document.createElement('div');
+  box.className = 'pt-pick';
+  box.innerHTML = `<input id="pt-member-q" type="search" placeholder="Фамилия…" aria-label="Найти человека" autocomplete="off">
+    <div class="pt-pick-l">${list.map(u => `<button type="button" data-act="member-add" data-id="${esc(u.id)}" data-q="${esc(norm(u.name))}"><span class="pt-ava">${esc(initials(u.name))}</span>${esc(u.name)}<span class="pt-role">${esc(A.roleLabel(u) || '')}</span></button>`).join('')}</div>`;
+  document.body.append(box);
+  const r = btn.getBoundingClientRect();
+  box.style.left = `${Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8))}px`;
+  box.style.top = `${r.bottom + 4 + box.offsetHeight > innerHeight ? Math.max(8, r.top - box.offsetHeight - 4) : r.bottom + 4}px`;
+  const q = box.querySelector('input');
+  q.focus();
+  q.addEventListener('input', () => { const v = norm(q.value); for (const b of box.querySelectorAll('[data-q]')) b.hidden = !!v && !b.dataset.q.includes(v); });
+  q.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.stopPropagation(); memberPickClose(); btn.focus(); }
+    if (e.key === 'Enter') { e.preventDefault(); box.querySelector('[data-q]:not([hidden])')?.click(); }
+  });
+  const away = e => { if (!box.isConnected) return document.removeEventListener('pointerdown', away, true); if (!box.contains(e.target) && e.target !== btn) { memberPickClose(); document.removeEventListener('pointerdown', away, true); } };
+  document.addEventListener('pointerdown', away, true);
+  const onScroll = e => { if (!box.isConnected) return removeEventListener('scroll', onScroll, true); if (!box.contains(e.target)) { memberPickClose(); removeEventListener('scroll', onScroll, true); } };
+  addEventListener('scroll', onScroll, true);
+}
+
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'project-page': ({ id }) => { openProjectPage(id); },
   'project-back': () => { state.openProjectId = null; render(); },
-  'member-add': () => { const p = state.projects.get(state.openProjectId), uid = $('#pt-member')?.value; if (p && uid) setMembers(p, [...memberIds(p), uid], `${state.users.get(uid)?.name} — в участниках проекта`); },
+  'member-add': ({ id }) => { const p = state.projects.get(state.openProjectId), uid = id || $('#pt-member')?.value; memberPickClose(); if (p && uid) setMembers(p, [...memberIds(p), uid], `${state.users.get(uid)?.name} — в участниках`); },
+  'member-pick': ({ el }) => memberPick(el),
   'member-del': ({ id }) => { const p = state.projects.get(state.openProjectId); if (p) setMembers(p, memberIds(p).filter(x => x !== id), 'Убран из участников'); },
   'member-add-tasks': () => { const p = state.projects.get(state.openProjectId); if (p) { const tasks = [...state.tasks.values()].filter(t => t.projectId === p.id); setMembers(p, [...memberIds(p), ...tasks.flatMap(t => [t.ownerId, ...(t.coOwnerIds || [])]).filter(x => x && state.users.has(x))], 'Участники добавлены'); } },
 });
