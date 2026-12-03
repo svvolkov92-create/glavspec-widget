@@ -1423,8 +1423,6 @@ function viewDay() {
     ...docs.slice(0, 4).map(({ p, d, left }) => `<div class="day-row"><span class="chip tone-${left < 0 ? 'bad' : 'warn'}">${left < 0 ? 'документ истёк' : `истекает через ${left} дн.`}</span><button class="linkbtn day-t" type="button" data-act="goto-project" data-id="${esc(p.id)}">${esc(d.title)}<span class="hint"> — ${esc(p.name)}</span></button>${A.canManageCatalog(state.me) && d.id ? (docLetter(p, d.id) ? `<span class="chip tone-work">${esc(letterNo(docLetter(p, d.id)))}</span>` : `<button class="btn ghostbtn sm" type="button" data-act="doc-renew-day" data-id="${esc(p.id)}" data-doc="${esc(d.id)}" title="Письмо на продление по шаблону">✉ Запросить</button>`) : ''}</div>`),
   ];
   // 4.15: remarks of the expertise this user answers.
-  const rems = myRemarks().slice(0, 6).map(({ p, r }) => `<div class="day-row"><span class="chip tone-${exLate(r) ? 'bad' : 'warn'}">${exLate(r) ? 'замечание просрочено' : `замечание${isDate(r.due) ? ' до ' + fmtDate(r.due).slice(0, 5) : ''}`}</span><button class="linkbtn day-t" type="button" data-act="ex-open" data-id="${esc(p.id)}" data-v="${esc(r.id)}">№ ${esc(r.n)}${r.mark ? ' · ' + esc(r.mark) : ''} · ${esc(String(r.text).slice(0, 70))}<span class="hint"> — ${esc(p.name)}</span></button></div>`);
-  first.push(...rems);
   // 4.16: assignments issued to my sections — accept or return them.
   const asgIn = tasksArr().filter(t => t.kind === 'assign' && t.status === 'review' && asgTo(t).some(x => hasOwner(x, me?.id)));
   first.push(...asgCompact(asgIn).slice(0, 6).map(t => t.group
@@ -2376,7 +2374,7 @@ function viewProjectPage(p) {
     ${canEdit ? `<button class="btn sm" type="button" data-act="project-timeline" data-id="${esc(p.id)}">Сроки</button><button class="btn sm" type="button" data-act="assign-board" data-id="${esc(p.id)}">Назначить исполнителей</button><button class="btn sm" type="button" data-act="ask-customer" data-id="${esc(p.id)}" title="ТУ, письма, согласования, решения — заказчик увидит в «Нужно от вас»">Запросить у заказчика</button>${A.canChat(state.me, p) ? (() => { const c = chatById(projectChatId(p.id)), n = c ? msgUnread(c).length : 0; return `<button class="btn sm" type="button" data-act="msg-project" data-id="${esc(p.id)}">Чат проекта${n ? ` <span class="cnt bad">${n}</span>` : ''}</button>`; })() : ''}<button class="btn sm" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="comp">Состав проекта</button><button class="btn sm" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="cust">Для заказчика</button><button class="btn sm" type="button" data-act="open-project" data-id="${esc(p.id)}">Изменить</button>` : ''}</div>`;
   const noComp = !comp ? `<section class="panel"><div class="empty-in"><p>Состав проекта ещё не сформирован. Генератор предложит разделы по ПП РФ № 87 и рабочую документацию к ним; каждый раздел станет задачей.</p>${canEdit ? `<button class="btn primary" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="comp">Открыть генератор состава</button>` : ''}</div></section>` : '';
   const top = blocksHtml('pt', ['sum', 'people'], k => (k === 'sum' ? summary : people), { wide: () => true });
-  return `<div class="pt-page">${head}${top}${noComp}${pdHtml}${rdHtml}${otherHtml}${irdBlock(p)}${surveysBlock(p)}${assignmentsBlock(p)}${expertiseBlock(p)}${rviBlock(p)}${lettersBlock(p)}</div>`;
+  return `<div class="pt-page">${head}${top}${noComp}${pdHtml}${rdHtml}${otherHtml}${irdBlock(p)}${surveysBlock(p)}${assignmentsBlock(p)}${expertiseBlock(p)}${lettersBlock(p)}</div>`;
 }
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
@@ -3708,217 +3706,45 @@ onAct({
   'asg-group-accept': ({ id }) => { closeCardMenu(); asgGroupSet(id, 'done', 'задание принято', 'Задания приняты'); },
   'cm-act': ({ el, id }) => { contractorStatement(id, el.dataset.v); },
 });
-/* ---------- 4.15: «Экспертиза» — remarks of the expertise by cycles, who answers, by when, the answer ---------- */
-// project.expertise = { org, cycles: [{ id, no, date, due }] }; the remarks (4.22) are records of their own in state.remarks:
-// { projectId, cycleId, pos, n, mark, text, ownerId, due, status, answer, rvi }. exOf() puts them back into the cycles, so
-// this part reads the expertise as one object; exSave() writes back only what changed (a project, remarks one by one).
-// Before 4.22 the remarks lived in cycles[].remarks — that copy stays in the project untouched (a way back).
-const EX_STATUS = [['work', 'в работе', 'work'], ['ready', 'ответ готов', 'review'], ['returned', 'вернули', 'warn'], ['closed', 'закрыто', 'ok']];
-const exStatus = k => EX_STATUS.find(s => s[0] === k) || EX_STATUS[0];
-const exOpen = r => r.status !== 'closed';
-const exLate = r => ['work', 'returned'].includes(r.status || 'work') && isDate(r.due) && r.due < state.today;
-const exByPos = (a, b) => (Number(a.pos) || 0) - (Number(b.pos) || 0) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
-function exOf(p) {
-  const ex = { org: '', cycles: [], ...(p?.expertise || {}) };
-  const rs = [...state.remarks.values()].filter(r => r.projectId === p?.id).sort(exByPos);
-  return { ...ex, cycles: ex.cycles.map(c => ({ ...c, remarks: rs.filter(r => r.cycleId === c.id) })) };
-}
-let exCycle = {}; // project id → cycle id shown
-function exCycleOf(p) {
-  const ex = exOf(p);
-  return ex.cycles.find(c => c.id === exCycle[p.id]) || ex.cycles.at(-1) || null;
-}
-// Marks of the project's sections: the remarks are tied to them.
-const projectMarks = pid => [...new Set([...state.tasks.values()].filter(t => t.projectId === pid && !t.deletedAt).flatMap(t => sectionsOf(t)))].sort((a, b) => a.localeCompare(b, 'ru'));
-// Who answers a remark of a mark by default: the owner of the card of that section.
-function exOwnerFor(pid, mark) {
-  const k = L.markSet([mark]);
-  const t = [...state.tasks.values()].find(x => x.projectId === pid && !x.deletedAt && sectionsOf(x).some(m => [...L.markSet([m])].some(y => k.has(y))));
-  return t?.ownerId || '';
-}
-// Open remarks of the expertise for a card (its sections) — shown in the card's title block.
-function exRemarksOf(t) {
-  const p = projectOf(t), c = p && exCycleOf(p);
-  if (!c) return [];
-  const mine = L.markSet(sectionsOf(t));
-  return c.remarks.filter(r => exOpen(r) && [...L.markSet([r.mark])].some(k => mine.has(k)));
-}
-// Remarks waiting for this user (all projects, the last cycle of each).
-function myRemarks() {
-  const me = state.me?.id, out = [];
-  for (const p of liveProjects()) { const c = exCycleOf(p); if (c) for (const r of c.remarks) if (r.ownerId === me && ['work', 'returned'].includes(r.status || 'work')) out.push({ p, c, r }); }
-  return out.sort((a, b) => String(a.r.due || '9').localeCompare(String(b.r.due || '9')));
-}
+/* ---------- 4.40: «Экспертиза» — only a link to the table of remarks (Google Таблицы, Яндекс Документы…) ---------- */
+// The remarks are kept in the shared table, not in the base: the project keeps project.expertise.url.
+// The cycles and remarks of 4.15–4.39 (project.expertise.cycles, the collection `remarks`) stay in the base untouched,
+// the window no longer shows them.
 const canEx = p => A.canManageCatalog(state.me) && !p.archived;
-const REMARK_KEYS = ['n', 'mark', 'text', 'ownerId', 'due', 'status', 'answer', 'rvi'];
-const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-async function exSave(p, mutate, msg) {
-  const cur = state.projects.get(p.id), before = exOf(cur), ex = clone(before);
-  mutate(ex);
-  const ops = [], strip = e => ({ ...e, cycles: e.cycles.map(({ remarks, ...c }) => c) });
-  if (!sameJson(strip(before), strip(ex))) {
-    const old = new Map((cur?.expertise?.cycles || []).map(c => [c.id, c.remarks])), e = strip(ex);
-    ops.push(op.update('projects', p.id, { expertise: { ...e, moved: true, cycles: e.cycles.map(c => (old.get(c.id) ? { ...c, remarks: old.get(c.id) } : c)) } }));
-  }
-  const was = new Map(before.cycles.flatMap(c => c.remarks.map(r => [r.id, r]))), kept = new Set();
-  let pos = Math.max(0, ...[...state.remarks.values()].filter(r => r.projectId === p.id).map(r => Number(r.pos) || 0));
-  for (const c of ex.cycles) for (const r of c.remarks) {
-    kept.add(r.id);
-    const w = was.get(r.id);
-    if (!w) ops.push(op.set('remarks', r.id, { ...Object.fromEntries(REMARK_KEYS.filter(k => r[k] !== undefined).map(k => [k, r[k]])), projectId: p.id, cycleId: c.id, pos: ++pos, createdAt: new Date().toISOString() }));
-    else {
-      const ch = Object.fromEntries(REMARK_KEYS.filter(k => !sameJson(w[k], r[k])).map(k => [k, r[k] ?? null]));
-      if (Object.keys(ch).length) ops.push(op.update('remarks', r.id, ch));
-    }
-  }
-  for (const id of was.keys()) if (!kept.has(id)) ops.push(op.del('remarks', id));
-  return ops.length ? write(ops, msg) : true;
-}
+const exUrlOk = s => /^https?:\/\/\S+$/i.test(s) && s.length <= 2000;
+const exUrlOf = p => (typeof p?.expertise?.url === 'string' && exUrlOk(p.expertise.url) ? p.expertise.url : '');
+const exHost = url => { try { return new URL(url).host.replace(/^www\./, ''); } catch { return ''; } };
 
 function expertiseBlock(p) {
-  const ex = exOf(p), edit = canEx(p);
-  if (!ex.cycles.length && !edit) return '';
-  const c = exCycleOf(p), list = c ? c.remarks : [];
-  const n = { all: list.length, closed: list.filter(r => r.status === 'closed').length, work: list.filter(r => ['work', 'returned', 'ready'].includes(r.status || 'work')).length, late: list.filter(exLate).length };
-  const kpi = (l, v, tone) => `<div class="ex-kpi"><span class="hint">${l}</span> <b class="num kv-${v ? tone : 'idle'}">${v}</b></div>`;
-  const cyc = ex.cycles.map(x => `<button class="btn sm ${x.id === c?.id ? 'on' : ''}" type="button" data-act="ex-cycle" data-id="${esc(p.id)}" data-v="${esc(x.id)}">Цикл ${esc(x.no)}${isDate(x.date) ? ' · ' + fmtDate(x.date).slice(0, 5) : ''} · ${x.remarks.length}</button>`).join('');
-  const who = id => state.users.get(id)?.name || '';
-  const body = `<div class="let ex">
-    <div class="let-bar">${edit ? `<input class="ex-org" data-ex-org="${esc(p.id)}" value="${esc(ex.org || '')}" placeholder="Экспертиза: ООО «Эксперт», ГАУ…" maxlength="160" aria-label="Организация экспертизы">` : `<b>${esc(ex.org || 'Экспертиза')}</b>`}
-      <span class="seg">${cyc}</span>${edit ? `<button class="btn ghostbtn sm" type="button" data-act="ex-cycle-new" data-id="${esc(p.id)}">＋ Цикл</button>` : ''}<span class="spacer"></span>
-      ${c && list.length && typeof api.exportExpertise === 'function' ? `<button class="btn ghostbtn sm" type="button" data-act="ex-word" data-id="${esc(p.id)}">Ответы в Word</button>` : ''}
-      ${c && edit ? `<button class="btn sm" type="button" data-act="ex-paste" data-id="${esc(p.id)}">Вставить списком</button><button class="btn primary sm" type="button" data-act="ex-new" data-id="${esc(p.id)}">＋ Замечание</button>` : ''}</div>
-    ${c ? `<div class="ex-kpis">${kpi('Всего', n.all, 'work')}${kpi('Закрыто', n.closed, 'ok')}${kpi('В работе', n.work, 'review')}${kpi('Просрочено', n.late, 'bad')}${isDate(c.due) ? `<span class="hint">ответ экспертизе до ${fmtDate(c.due)}</span>` : ''}</div>
-      ${list.length ? `<table class="let-t ex-t"><thead><tr><th>№</th><th>Раздел</th><th>Замечание</th><th>Отвечает</th><th>Срок</th><th>Статус</th></tr></thead><tbody>${list.map(r => { const [, l, tone] = exStatus(r.status);
-        return `<tr class="ex-row" data-act="ex-open" data-id="${esc(p.id)}" data-v="${esc(r.id)}" tabindex="0" role="button"><td class="num"><b>${esc(r.n || '')}</b></td><td>${r.mark ? `<b class="ex-mark">${esc(r.mark)}</b>` : ''}</td>
-          <td class="ex-text">${esc(r.text)}${r.answer ? `<div class="hint ex-ans">Ответ: ${esc(r.answer)}</div>` : ''}</td><td>${esc(who(r.ownerId))}</td><td class="num">${isDate(r.due) ? fmtDate(r.due) : '—'}</td>
-          <td><span class="chip tone-${exLate(r) ? 'bad' : tone}">${exLate(r) ? `просрочено ${dayNum(state.today) - dayNum(r.due)} дн.` : l}</span>${r.rvi ? ` <span class="chip tone-work">${rviNo(r.rvi)}</span>` : ''}</td></tr>`; }).join('')}</tbody></table>`
-        : '<p class="hint let-empty">Замечаний в этом цикле пока нет. «Вставить списком» — скопируйте замечания из письма экспертизы, по строке на замечание.</p>'}`
-      : `<p class="hint let-empty">Когда придут замечания экспертизы, заведите «Цикл» — дальше замечания по разделам, ответственные и сроки.</p>`}</div>`;
-  return auxBlock('ex:' + p.id, 'Экспертиза', `<span class="meta">${c ? `${n.closed} из ${n.all} закрыто${n.late ? ` · <span class="neg">просрочено ${n.late}</span>` : ''}` : ''}</span>`, body);
+  const url = exUrlOf(p), edit = canEx(p);
+  if (!url && !edit) return '';
+  const open = url ? `<button class="btn sm" type="button" data-act="ex-link-open" data-id="${esc(p.id)}" title="${esc(url)}">Открыть таблицу замечаний</button>` : '';
+  const body = `<div class="let ex"><div class="let-bar ex-link">
+    ${edit ? `<input class="ex-url" type="url" data-ex-url="${esc(p.id)}" value="${esc(url)}" placeholder="Ссылка на таблицу замечаний экспертизы (Google Таблицы, Яндекс Документы…)" maxlength="2000" aria-label="Ссылка на таблицу замечаний экспертизы">` : ''}
+    ${open}</div>
+    ${!url && edit ? '<p class="hint let-empty">Вставьте ссылку на общую таблицу с замечаниями и ответами — она откроется отсюда у всех участников проекта.</p>' : ''}</div>`;
+  return auxBlock('ex:' + p.id, 'Экспертиза', `<span class="meta">${url ? esc(exHost(url)) : 'ссылка не указана'}</span>`, body);
 }
 
-function askCycle(p) {
-  const ex = exOf(p), no = ex.cycles.length + 1;
-  const { root, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="exc-t" novalidate><h2 id="exc-t">Цикл экспертизы ${no}</h2>
-    <div class="fgrid"><div class="f"><label for="exc-date">Замечания получены</label><input id="exc-date" type="date" value="${esc(state.today)}"></div>
-      <div class="f"><label for="exc-due">Ответить экспертизе до</label><input id="exc-due" type="date" value="${esc(addDays(state.today, 10))}"></div></div>
-    <p class="hint">Срок ответа станет сроком новых замечаний — у каждого его можно поменять.</p>
-    <div class="modal-f"><button class="btn primary" type="submit">Завести цикл</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
-  const q = s => root.querySelector(s);
-  q('form').addEventListener('submit', async e => {
-    e.preventDefault(); e.stopPropagation();
-    const id = newId();
-    const ok = await exSave(p, x => { x.cycles.push({ id, no: String(no), date: isDate(q('#exc-date').value) ? q('#exc-date').value : state.today, due: isDate(q('#exc-due').value) ? q('#exc-due').value : '', remarks: [] }); }, `Экспертиза: цикл ${no}`);
-    if (ok) { exCycle[p.id] = id; close(); renderNow(); }
-  });
-}
-
-// One remark: add or edit. Saving writes the whole expertise of the project.
-function askRemark(p, rid = '') {
-  const c = exCycleOf(p);
-  if (!c) return;
-  const was = rid ? c.remarks.find(r => r.id === rid) : null, edit = canEx(p);
-  // 4.22: the person answering the remark writes the answer, the РВИ and «ответ готов» (the rest stays with the GIP and chiefs).
-  const own = !edit && !!was && was.ownerId === state.me?.id && !p.archived && was.status !== 'closed';
-  const nextN = String(c.remarks.reduce((m, r) => Math.max(m, parseInt(r.n, 10) || 0), 0) + 1);
-  const r = was ? clone(was) : { id: newId(), n: nextN, mark: '', text: '', ownerId: '', due: c.due || '', status: 'work', answer: '' };
-  const marks = projectMarks(p.id);
-  const rvis = rviRows(p).filter(x => x.r.rvi);
-  const people = liveUsers().slice().sort(byName);
-  const dis = edit ? '' : ' disabled', disOwn = edit || own ? '' : ' disabled';
-  const statuses = EX_STATUS.filter(([k]) => edit || ['work', 'ready', r.status || 'work'].includes(k));
-  const { root, close } = openModal(`<form class="modal ex-modal" role="dialog" aria-modal="true" aria-labelledby="exr-t" novalidate><h2 id="exr-t">${was ? `Замечание ${esc(r.n)}` : 'Новое замечание'} <span class="hint">цикл ${esc(c.no)}</span></h2>
-    ${own ? '<p class="hint">Вы отвечаете на это замечание: впишите ответ, укажите изменение (РВИ) и поставьте «ответ готов». Само замечание, срок и ответственного меняют ГИП и главспецы.</p>' : ''}
-    <div class="fgrid"><div class="f"><label for="exr-n">№ у экспертизы</label><input id="exr-n" value="${esc(r.n)}" maxlength="12"${dis}></div>
-      <div class="f"><label for="exr-mark">Раздел</label><input id="exr-mark" value="${esc(r.mark)}" list="exr-marks" maxlength="20" placeholder="КЖ"${dis}><datalist id="exr-marks">${marks.map(m => `<option value="${esc(m)}">`).join('')}</datalist></div>
-      <div class="f wide"><label class="req" for="exr-text">Замечание</label><textarea id="exr-text" rows="3" maxlength="4000"${dis}>${esc(r.text)}</textarea></div>
-      <div class="f"><label for="exr-owner">Отвечает</label><select id="exr-owner"${dis}><option value="">— не назначен —</option>${people.map(u => `<option value="${esc(u.id)}"${u.id === r.ownerId ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
-      <div class="f"><label for="exr-due">Срок</label><input id="exr-due" type="date" value="${esc(r.due || '')}"${dis}></div>
-      <div class="f"><label for="exr-st">Статус</label><select id="exr-st"${disOwn}>${statuses.map(([k, l]) => `<option value="${k}"${(r.status || 'work') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="f"><label for="exr-rvi">Изменение (РВИ)</label><select id="exr-rvi"${disOwn}><option value="">—</option>${rvis.map(({ t, r: x }) => `<option value="${x.rvi}"${Number(r.rvi) === x.rvi ? ' selected' : ''}>${rviNo(x.rvi)} · ${esc(marksText(t))}</option>`).join('')}</select></div>
-      <div class="f wide"><label for="exr-ans">Ответ</label><textarea id="exr-ans" rows="3" maxlength="4000" placeholder="Что исправлено и где: том, листы"${disOwn}>${esc(r.answer || '')}</textarea></div></div>
-    <div class="err" id="exr-err" hidden></div>
-    <div class="modal-f">${edit || own ? `<button class="btn primary" type="submit">Сохранить</button>` : ''}<button class="btn" type="button" data-m="cancel">${edit || own ? 'Отмена' : 'Закрыть'}</button>${was && edit ? '<span class="spacer"></span><button class="btn ghostbtn" type="button" data-m="del">Удалить</button>' : ''}</div></form>`);
-  const q = s => root.querySelector(s);
-  // A mark typed: the owner of that section's card answers by default.
-  q('#exr-mark').addEventListener('change', () => { if (!q('#exr-owner').value) { const o = exOwnerFor(p.id, q('#exr-mark').value); if (o) q('#exr-owner').value = o; } });
-  (was ? q('#exr-ans') : q('#exr-text')).focus();
-  root.addEventListener('click', async e => {
-    const m = e.target.dataset.m;
-    if (m === 'del' && await exSave(p, x => { const cc = x.cycles.find(y => y.id === c.id); cc.remarks = cc.remarks.filter(y => y.id !== r.id); }, `Замечание ${r.n} удалено`)) close();
-  });
-  q('form').addEventListener('submit', async e => {
-    e.preventDefault(); e.stopPropagation();
-    if (own) {
-      const rv = Number(q('#exr-rvi').value) || 0;
-      Object.assign(r, { status: q('#exr-st').value, answer: q('#exr-ans').value.trim(), rvi: rv || undefined });
-      if (await exSave(p, x => { const cc = x.cycles.find(y => y.id === c.id); const i = cc.remarks.findIndex(y => y.id === r.id); if (i >= 0) cc.remarks[i] = r; }, `Замечание ${r.n} — ответ сохранён`)) close();
-      return;
-    }
-    const text = q('#exr-text').value.trim();
-    if (!text) { q('#exr-err').textContent = 'Впишите текст замечания.'; q('#exr-err').hidden = false; q('#exr-text').classList.add('field-bad'); return q('#exr-text').focus(); }
-    const mark = q('#exr-mark').value.trim().toUpperCase();
-    Object.assign(r, { n: q('#exr-n').value.trim() || nextN, mark, text, ownerId: q('#exr-owner').value || exOwnerFor(p.id, mark), due: isDate(q('#exr-due').value) ? q('#exr-due').value : '', status: q('#exr-st').value, answer: q('#exr-ans').value.trim(), rvi: Number(q('#exr-rvi').value) || 0 });
-    if (!r.rvi) delete r.rvi;
-    if (await exSave(p, x => { const cc = x.cycles.find(y => y.id === c.id); const i = cc.remarks.findIndex(y => y.id === r.id); if (i >= 0) cc.remarks[i] = r; else cc.remarks.push(r); }, `Замечание ${r.n}${r.mark ? ' · ' + r.mark : ''} — ${was ? 'сохранено' : 'добавлено'}`)) close();
-  });
-}
-
-// Remarks pasted from the expertise's letter: one per line; «14. КЖ: текст» / «КЖ — текст» / «текст».
-function parseRemarks(text, marks, startN) {
-  const known = new Set(marks.map(m => m.toUpperCase()));
-  let n = startN;
-  return String(text || '').split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 3).map(line => {
-    let num = '', mark = '', rest = line;
-    const mNum = rest.match(/^(\d{1,4})[.)]\s*/);
-    if (mNum) { num = mNum[1]; rest = rest.slice(mNum[0].length); }
-    const mMark = rest.match(/^([А-ЯЁA-Z]{1,6}[\d.]*)\s*[:—–-]\s*/i);
-    if (mMark && (known.has(mMark[1].toUpperCase()) || /^(ИОС\d|[А-ЯЁ]{2,4})$/.test(mMark[1].toUpperCase()))) { mark = mMark[1].toUpperCase(); rest = rest.slice(mMark[0].length); }
-    if (!num) num = String(n);
-    n = (parseInt(num, 10) || n) + 1;
-    return { n: num, mark, text: rest.slice(0, 4000) };
-  });
-}
-function askPaste(p) {
-  const c = exCycleOf(p);
-  if (!c) return;
-  const marks = projectMarks(p.id), startN = c.remarks.reduce((m, r) => Math.max(m, parseInt(r.n, 10) || 0), 0) + 1;
-  const { root, close } = openModal(`<form class="modal ex-modal" role="dialog" aria-modal="true" aria-labelledby="exp-t" novalidate><h2 id="exp-t">Замечания списком · цикл ${esc(c.no)}</h2>
-    <p class="hint">По строке на замечание. В начале строки можно номер и раздел: «14. КЖ: Не представлен расчёт…». Отвечает — ответственный карточки раздела, срок — срок цикла.</p>
-    <textarea id="exp-text" rows="10" maxlength="60000" placeholder="1. АР: Уточнить отметку входа\n2. КЖ: Не представлен расчёт плиты на продавливание"></textarea>
-    <p class="hint" id="exp-sum"></p>
-    <div class="modal-f"><button class="btn primary" type="submit">Добавить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
-  const q = s => root.querySelector(s);
-  const rows = () => parseRemarks(q('#exp-text').value, marks, startN);
-  q('#exp-text').addEventListener('input', () => { const r = rows(); q('#exp-sum').textContent = r.length ? `Замечаний: ${r.length}${r.some(x => x.mark) ? `, с разделом: ${r.filter(x => x.mark).length}` : ''}` : ''; });
-  q('#exp-text').focus();
-  q('form').addEventListener('submit', async e => {
-    e.preventDefault(); e.stopPropagation();
-    const list = rows();
-    if (!list.length) return close();
-    const add = list.map(x => ({ id: newId(), ...x, ownerId: exOwnerFor(p.id, x.mark), due: c.due || '', status: 'work', answer: '' }));
-    if (await exSave(p, x => { x.cycles.find(y => y.id === c.id).remarks.push(...add); }, `Экспертиза: добавлено замечаний ${add.length}`)) close();
-  });
-}
-
-async function exWord(p) {
-  const c = exCycleOf(p);
-  if (!c) return;
-  const res = await api.exportExpertise(p.id, c.id);
-  if (res.canceled) return;
-  if (!res.ok) return toast(res.message, true);
-  toast(`Сохранено: ${res.name}`, false, { label: 'Открыть', run: api.openLastReport });
+// Saving the link (on change of the field): an empty field takes the link away.
+async function exUrlSave(p, el) {
+  const v = el.value.trim();
+  if (v === exUrlOf(p)) return;
+  if (v && !exUrlOk(v)) { el.classList.add('field-bad'); return toast('Нужна ссылка, начинающаяся с https://', true); }
+  el.classList.remove('field-bad');
+  const ex = { ...(p.expertise || {}) };
+  if (v) ex.url = v; else delete ex.url;
+  await write(op.update('projects', p.id, { expertise: ex }), v ? `Экспертиза: ссылка на таблицу замечаний` : 'Экспертиза: ссылка убрана');
 }
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
-  'ex-cycle': ({ el, id }) => { exCycle[id] = el.dataset.v; renderNow(); },
-  'ex-cycle-new': ({ id }) => { const p = state.projects.get(id); if (p) askCycle(p); },
-  'ex-new': ({ id }) => { const p = state.projects.get(id); if (p) askRemark(p); },
-  'ex-open': ({ el, id }) => { const p = state.projects.get(id); if (p) askRemark(p, el.dataset.v); },
-  'ex-paste': ({ id }) => { const p = state.projects.get(id); if (p) askPaste(p); },
-  'ex-word': ({ id }) => { const p = state.projects.get(id); if (p) exWord(p); },
+  'ex-link-open': ({ id }) => {
+    const url = exUrlOf(state.projects.get(id));
+    if (!url) return;
+    if (typeof api.openExternal === 'function') Promise.resolve(api.openExternal(url)).catch(e => toast(e?.message || 'Не удалось открыть ссылку.', true));
+    else window.open(url, '_blank', 'noopener');
+  },
 });
 /* ---------- 4.1.1 (item 60): source data in folders, with files, dates of issue and validity ---------- */
 const IRD_FOLDERS = [['rights', 'Правоустанавливающие документы'], ['gpzu', 'ГПЗУ'], ['tz', 'Техническое задание'], ['tu', 'Технические условия'],
@@ -4111,62 +3937,11 @@ async function mailLetter(l) {
   else if ((l.files || []).length) toast('Вложения добавьте в письме вручную: почтовая ссылка не умеет прикладывать файлы.');
 }
 
-/* ---------- 4.14: РВИ — the project's changes in one list; numbers are given by the program ---------- */
-const rviRows = p => [...state.tasks.values()].filter(t => t.projectId === p.id && !t.deletedAt)
-  .flatMap(t => (t.revisions || []).map(r => ({ t, r }))).sort((a, b) => (Number(b.r.rvi) || 0) - (Number(a.r.rvi) || 0) || String(b.r.date).localeCompare(String(a.r.date)));
-let rviFilter = {};
-function rviBlock(p) {
-  const all = rviRows(p), edit = A.canEditTaskFields(state.me) && !p.archived;
-  if (!all.length && !edit) return '';
-  const marks = [...new Set(all.flatMap(x => sectionsOf(x.t)))].sort();
-  const f = rviFilter[p.id] || '', list = f ? all.filter(x => sectionsOf(x.t).includes(f)) : all;
-  const by = r => state.users.get(r.by)?.name || '';
-  const body = `<div class="let"><div class="let-bar">${marks.length > 1 ? `<select class="rvi-f" data-rvi-filter="${esc(p.id)}" aria-label="Раздел"><option value="">Все разделы</option>${marks.map(m => `<option value="${esc(m)}"${m === f ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>` : ''}<span class="spacer"></span>
-      ${all.length ? `<button class="btn ghostbtn sm" type="button" data-act="rvi-copy" data-id="${esc(p.id)}" title="Скопировать таблицу — вставьте в Excel">Скопировать для Excel</button>` : ''}${edit ? `<button class="btn primary sm" type="button" data-act="rvi-new" data-id="${esc(p.id)}">＋ Новое изменение</button>` : ''}</div>
-    ${list.length ? `<table class="let-t rvi-t"><thead><tr><th>№ РВИ</th><th>Раздел</th><th>Изм.</th><th>Листы</th><th>Что изменено и почему</th><th>Кто</th><th>Дата</th></tr></thead><tbody>${list.map(({ t, r }) => `<tr>
-      <td class="num"><b>${r.rvi ? rviNo(r.rvi) : '<span class="hint">без №</span>'}</b></td><td>${marksHtml(t)}</td><td class="num">${esc(r.no)}</td><td class="num">${esc(r.sheets || '—')}</td>
-      <td>${esc(r.note || '')}</td><td>${esc(by(r))}</td><td class="num">${fmtDate(r.date)}</td></tr>`).join('')}</tbody></table>`
-      : '<p class="hint let-empty">Изменений пока нет. «Новое изменение» выдаст номер РВИ и запишет изменение в карточку раздела (поле «Изм.»).</p>'}</div>`;
-  return auxBlock('rv:' + p.id, 'Изменения (РВИ)', `<span class="meta">${all.length}</span>`, body);
-}
-function rviTsv(p) {
-  const rows = rviRows(p).map(({ t, r }) => [r.rvi ? rviNo(r.rvi) : '', marksText(t), r.no, r.sheets || '', r.note || '', state.users.get(r.by)?.name || '', fmtDate(r.date)]);
-  return [['№ РВИ', 'Раздел', 'Изм.', 'Листы', 'Что изменено и почему', 'Кто', 'Дата'], ...rows].map(r => r.map(c => String(c).replace(/[\t\n]+/g, ' ')).join('\t')).join('\n');
-}
-// «Новое изменение»: pick the section's card, the sheets and the reason — the number of the change in the card and the
-// through РВИ number are given here.
-function askRvi(p) {
-  const cards = [...state.tasks.values()].filter(t => t.projectId === p.id && !t.deletedAt && sectionsOf(t).length).sort((a, b) => marksText(a).localeCompare(marksText(b), 'ru'));
-  if (!cards.length) return toast('В проекте нет карточек разделов — изменение не к чему привязать.', true);
-  const n = nextRvi(p.id);
-  const { root, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="rvi-t" novalidate><h2 id="rvi-t">Новое изменение <span class="rvi-big">${rviNo(n)}</span></h2>
-    <div class="fgrid"><div class="f wide"><label for="rvi-card">Раздел</label><select id="rvi-card">${cards.map(t => `<option value="${esc(t.id)}">${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}</option>`).join('')}</select></div>
-      <div class="f"><label for="rvi-sheets">Листы</label><input id="rvi-sheets" maxlength="60" placeholder="3, 5, 12"></div>
-      <div class="f"><label for="rvi-date">Дата</label><input id="rvi-date" type="date" value="${esc(state.today)}"></div>
-      <div class="f wide"><label class="req" for="rvi-note">Что изменено и почему</label><input id="rvi-note" maxlength="200" placeholder="Замечание экспертизы № 14: армирование плиты"></div></div>
-    <p class="hint" id="rvi-hint"></p><div class="err" id="rvi-err" hidden></div>
-    <div class="modal-f"><button class="btn primary" type="submit">Выдать номер</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
-  const q = s => root.querySelector(s);
-  const hint = () => { const t = state.tasks.get(q('#rvi-card').value), next = (t.revisions || []).reduce((m, r) => Math.max(m, parseInt(r.no, 10) || 0), 0) + 1; q('#rvi-hint').textContent = `В карточке «${marksText(t)}» будет «Изм. ${next}».`; return next; };
-  hint();
-  q('#rvi-card').addEventListener('change', hint);
-  q('#rvi-note').focus();
-  q('form').addEventListener('submit', async e => {
-    e.preventDefault(); e.stopPropagation();
-    const note = q('#rvi-note').value.trim(), date = isDate(q('#rvi-date').value) ? q('#rvi-date').value : state.today;
-    if (!note) { q('#rvi-err').textContent = 'Напишите, что изменено и почему.'; q('#rvi-err').hidden = false; q('#rvi-note').classList.add('field-bad'); return q('#rvi-note').focus(); }
-    const t = state.tasks.get(q('#rvi-card').value), no = hint(), rvi = nextRvi(p.id);
-    const rev = { id: newId(), no: String(no), rvi, date, note, by: state.me?.id || '', ...(q('#rvi-sheets').value.trim() ? { sheets: q('#rvi-sheets').value.trim() } : {}) };
-    if (await write(op.update('tasks', t.id, { revisions: [...(t.revisions || []), rev] }), `${rviNo(rvi)}: ${marksText(t)}, изм. ${no}`)) close();
-  });
-}
 
 const initials = name => String(name || '').replace(/^Пример:\s*/, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
-  'rvi-new': ({ id }) => { const p = state.projects.get(id); if (p) askRvi(p); },
-  'rvi-copy': ({ id }) => { const p = state.projects.get(id); if (p) navigator.clipboard.writeText(rviTsv(p)).then(() => toast('Таблица изменений скопирована — вставьте в Excel (Ctrl+V).'), () => toast('Не удалось скопировать.', true)); },
   'ird-folder': ({ el }) => { irdOpen[el.dataset.id] = el.dataset.v; renderNow(); },
   'ird-upload': ({ el }) => { const pid = el.dataset.id, folder = el.closest('.ird')?.querySelector('[data-ird-folder]')?.dataset.irdFolder || 'other'; api.attachAdd(pid).then(r => irdAdd(pid, [r], folder)); },
   'sv-upload': ({ el }) => { const pid = el.dataset.id, folder = el.dataset.folder; api.attachAdd(pid).then(r => irdAdd(pid, [r], folder)); },
@@ -6448,7 +6223,6 @@ function taskStrip(t) {
       ${cell('Статус', `${statusChip(t)} <span class="num hint" title="Готовность">${L.readiness(t)}%</span>`, 'st-status')}
       ${cell('Изм.', rev ? `<b class="num" title="от ${fmtDate(rev.date)}${rev.note ? ': ' + esc(rev.note) : ''}">${esc(rev.no)}</b><br><span class="hint num">${fmtDate(rev.date).slice(0, 5)}</span>` : '<span class="hint">—</span>', 'st-rev')}
     </div>
-    ${(rs => (rs.length ? `<div class="st-wait"><span class="chip tone-warn">замечания экспертизы: ${rs.length}</span> ${esc(rs.slice(0, 3).map(r => `№ ${r.n}`).join(', '))}${rs.length > 3 ? '…' : ''} <button class="linkbtn" type="button" data-act="project-page" data-id="${esc(t.projectId)}">к экспертизе</button></div>` : ''))(exRemarksOf(t))}
     ${(w => (w.length ? `<div class="st-wait"><span class="chip tone-bad">ждёт исходные данные</span> ${esc(irdWaitText(w))} <button class="linkbtn" type="button" data-act="goto-ird" data-id="${esc(t.projectId)}">к списку ИД</button></div>` : ''))(irdWaitOf(t))}
     <div class="st-acts" data-transient>
       ${keys.map(k => `<button class="btn sm ${k === 'accept' ? 'okbtn' : k === 'remarks' ? 'warnbtn' : k === 'submit' || k === 'start' ? 'primary' : ''}" data-act="quick" data-q="${k}" type="button">${QUICK[k].label}</button>`).join('')}
@@ -7716,7 +7490,7 @@ const ACT_PERM = {
   'bulk-trash': 'deleteTasks',
   'bulk-shift': 'editTasks', 'bulk-owner': 'editTasks', 'bulk-contr': 'editTasks', 'cm-plus1': 'editTasks', 'cm-assign': 'editTasks', 'move-task': 'editTasks',
   'new-project': 'catalog', 'new-contractor': 'catalog', 'archive': 'catalog', 'unarchive': 'catalog', 'member-add': 'catalog', 'member-del': 'catalog',
-  'rvi-new': 'catalog', 'ex-new': 'catalog', 'ex-cycle-new': 'catalog', 'let-new': 'catalog',
+  'let-new': 'catalog',
   'new-user': 'users', 'org-add': 'orgStructure',
   'import': 'dataTools', 'do-import': 'dataTools', 'backup-save': 'dataTools', 'backup-restore': 'dataTools', 'delete-all-projects': 'dataTools',
   'cab-publish': 'cabinet', 'cab-unpublish': 'cabinet', 'cab-add': 'cabinet',
@@ -10023,7 +9797,6 @@ function phDay() {
     const late = dayNum(state.today) - dayNum(t.finish), crit = cpOf(t.projectId).critical.has(t.id);
     first.push(phFirst('r', 'clock', `${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}`, `${esc(projectOf(t)?.name || '')} · ${esc(phWho(t))}${crit ? ' · на критическом пути' : ''}`, `−${late} дн`, `data-act="open-task" data-id="${esc(t.id)}"`));
   }
-  for (const { p, r } of myRemarks().slice(0, 4)) first.push(phFirst(exLate(r) ? 'r' : '', 'exp', `Замечание экспертизы ${esc(r.n || '')}${r.mark ? ' · ' + esc(r.mark) : ''}`, `${esc(p.name)} · ${esc(String(r.text || '').slice(0, 70))}`, isDate(r.due) ? `до ${fmtDate(r.due).slice(0, 5)}` : '', `data-act="ph-remark" data-id="${esc(p.id)}" data-v="${esc(r.id)}"`));
   const asgIn = tasksArr().filter(t => t.kind === 'assign' && t.status === 'review' && asgTo(t).some(x => hasOwner(x, me?.id)));
   for (const t of asgCompact(asgIn).slice(0, 3)) first.push(phFirst('b', 'arrow', t.group ? `Вам выданы задания: ${esc(t.group.label)} · ${t.group.n}` : `Вам выдано задание: ${esc(t.note || t.title)}`, `${esc(projectOf(t)?.name || '')} · примите или верните`, '', `data-act="ph-go" data-v="proj" data-id="${esc(t.projectId)}"`));
   const asgLateMine = asgToGive(me?.id).filter(asgLate);
@@ -10158,14 +9931,13 @@ function phProj() {
   const waitIrd = ird.filter(r => !L.IRD_RECEIVED.includes(r.status)).slice(0, 6);
   const letters = lettersOf(p.id).filter(l => l.dir === 'in' && l.status === 'answer').slice(0, 5);
   const asg = asgOf(p.id).filter(t => t.status !== 'done').slice(0, 6);
-  const remarksOpen = [...state.remarks.values()].filter(r => r.projectId === p.id && r.status !== 'closed').length;
   const kpi = (v, l, cls = '') => `<div><b class="num ${cls}">${v}</b><span>${l}</span></div>`;
   return { title: p.name, sub: [p.code, dl ? `сдача ${fmtDate(dl)}` : ''].filter(Boolean).join(' · '), body: `
     <div class="ph-card ph-k3">${kpi(toEnd === null ? '—' : toEnd, dl ? 'дней до сдачи' : 'дней до конца работ', 'o')}${kpi(slack === null ? '—' : slack, 'запас крит. пути', slack !== null && slack < 0 ? 'bad' : '')}${kpi(ird.length ? `${got}/${ird.length}` : '—', 'ИРД получено')}</div>
     <div class="ph-h3">Критический путь <button class="ph-tog${ph.cpAll ? ' off' : ''}" type="button" data-act="ph-cp" aria-pressed="${!ph.cpAll}">только критические</button></div>
     <div class="ph-card"><ul class="ph-cp">${rows || '<li class="ph-empty">Работ с датами нет.</li>'}</ul></div>
     ${A.canEditTaskFields(state.me) && act.length ? `<button class="ph-btn ghost" type="button" data-act="ph-shift" data-id="${esc(p.id)}">Перенести срок…</button>` : ''}
-    ${remarksOpen ? `<div class="ph-h3">Экспертиза</div>${phFirst('', 'exp', `Замечаний без закрытия: ${remarksOpen}`, esc(exOf(p).org || 'экспертиза'), '', `data-act="ph-full" data-id="${esc(p.id)}"`)}` : ''}
+    ${exUrlOf(p) ? `<div class="ph-h3">Экспертиза</div>${phFirst('', 'exp', 'Таблица замечаний', esc(exHost(exUrlOf(p))), '', `data-act="ex-link-open" data-id="${esc(p.id)}"`)}` : ''}
     ${asg.length ? `<div class="ph-h3">Задания смежникам</div><div class="ph-card ph-rows">${asg.map(t => { const [tone, l] = ASG_STATE[t.status] || ['idle', '']; return `<div class="ph-row"><span class="mn"><b>${esc(t.note || t.title)}</b><small>${esc(asgFrom(t) ? marksText(asgFrom(t)) : '—')} → ${esc(asgTo(t).map(x => marksText(x)).join(', ') || '—')} · ${isDate(t.finish) ? fmtDate(t.finish) : '—'}</small></span><span class="chip tone-${asgLate(t) ? 'bad' : tone}">${asgLate(t) ? 'сорвано' : l}</span></div>`; }).join('')}</div>` : ''}
     ${waitIrd.length || letters.length ? `<div class="ph-h3">Исходные данные и письма</div><div class="ph-card ph-rows">
       ${waitIrd.map(r => `<div class="ph-row"><span class="ext x">ИРД</span><span class="mn"><b>${esc(r.title)}</b><small>${esc(r.who || '')}${isDate(r.due) ? ' · до ' + fmtDate(r.due) : ''}</small></span>${isDate(r.due) && phDays(r.due) <= 3 ? `<span class="chip tone-${phDays(r.due) < 0 ? 'bad' : 'warn'}">${phDays(r.due)} дн</span>` : ''}</div>`).join('')}
@@ -10514,8 +10286,7 @@ document.addEventListener('change', e => {
     if (['mark', 'on', 'tom', 'code', 'pdId'].includes(k)) { const y = $('#dform .drawer-b')?.scrollTop; renderComposition(); if (y != null) $('#dform .drawer-b').scrollTop = y; }
     return;
   }
-  if (t.dataset.exOrg !== undefined) { const p = state.projects.get(t.dataset.exOrg); if (p) exSave(p, x => { x.org = t.value.trim().slice(0, 160); }, 'Экспертиза: организация сохранена'); return; }
-  if (t.dataset.rviFilter !== undefined) { rviFilter[t.dataset.rviFilter] = t.value; renderNow(); return; }
+  if (t.dataset.exUrl !== undefined) { const p = state.projects.get(t.dataset.exUrl); if (p) exUrlSave(p, t); return; }
   if (t.dataset.ird) { irdPatch(t.dataset.pid, t.dataset.fid, { [t.dataset.ird]: t.value }); return; }
   if (t.dataset.sv) { surveyPatch(t.dataset.pid, t.dataset.k, { [t.dataset.sv]: t.dataset.sv === 'on' ? t.checked : t.value.trim() }); return; }
   if (t.dataset.pd && /^docs\.\d+\.(kind|issued)$/.test(t.dataset.pd)) {

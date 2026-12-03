@@ -36,8 +36,6 @@ function viewDay() {
     ...docs.slice(0, 4).map(({ p, d, left }) => `<div class="day-row"><span class="chip tone-${left < 0 ? 'bad' : 'warn'}">${left < 0 ? 'документ истёк' : `истекает через ${left} дн.`}</span><button class="linkbtn day-t" type="button" data-act="goto-project" data-id="${esc(p.id)}">${esc(d.title)}<span class="hint"> — ${esc(p.name)}</span></button>${A.canManageCatalog(state.me) && d.id ? (docLetter(p, d.id) ? `<span class="chip tone-work">${esc(letterNo(docLetter(p, d.id)))}</span>` : `<button class="btn ghostbtn sm" type="button" data-act="doc-renew-day" data-id="${esc(p.id)}" data-doc="${esc(d.id)}" title="Письмо на продление по шаблону">✉ Запросить</button>`) : ''}</div>`),
   ];
   // 4.15: remarks of the expertise this user answers.
-  const rems = myRemarks().slice(0, 6).map(({ p, r }) => `<div class="day-row"><span class="chip tone-${exLate(r) ? 'bad' : 'warn'}">${exLate(r) ? 'замечание просрочено' : `замечание${isDate(r.due) ? ' до ' + fmtDate(r.due).slice(0, 5) : ''}`}</span><button class="linkbtn day-t" type="button" data-act="ex-open" data-id="${esc(p.id)}" data-v="${esc(r.id)}">№ ${esc(r.n)}${r.mark ? ' · ' + esc(r.mark) : ''} · ${esc(String(r.text).slice(0, 70))}<span class="hint"> — ${esc(p.name)}</span></button></div>`);
-  first.push(...rems);
   // 4.16: assignments issued to my sections — accept or return them.
   const asgIn = tasksArr().filter(t => t.kind === 'assign' && t.status === 'review' && asgTo(t).some(x => hasOwner(x, me?.id)));
   first.push(...asgCompact(asgIn).slice(0, 6).map(t => t.group

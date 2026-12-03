@@ -51,36 +51,15 @@ app.on('browser-window-created', (_e, win) => {
         check('the project keeps the old copies, marked moved', d.projects.p1.expertise.moved === true && d.projects.p1.expertise.cycles[0].remarks.length === 2 && d.projects.p1.lettersMoved === true && d.projects.p1.letters.length === 2);
         await js(`window.AppBridge.openTarget('project:p1')`); await wait(800);
         const page = await text('#app');
-        check('the project page shows both remarks and both letters', page.includes('Нет плана кровли') && page.includes('Нет узла опирания') && page.includes('Замечания экспертизы') && page.includes('График выдачи'));
+        check('4.40: the page shows the letters, the old remarks are kept in the base but not shown', page.includes('Замечания экспертизы') && !page.includes('Нет плана кровли') && !page.includes('Изменения (РВИ)'), page.replace(/\s+/g, ' ').slice(0, 300));
         await shot('422-01-page');
       });
 
-      await step('a new remark and a new letter go to the collections', async () => {
-        await click('[data-act="ex-new"][data-id="p1"]'); await wait(300);
-        await setVal('#exr-mark', 'АР'); await setVal('#exr-text', 'Нет разреза 2-2');
-        await js(`document.querySelector('#exr-t').closest('form').requestSubmit()`); await wait(700);
-        const d = data(), r = Object.entries(d.remarks).find(([, x]) => x.text === 'Нет разреза 2-2');
-        check('a remark record with the next position; the project copy untouched', !!r && r[1].pos === 3 && r[1].cycleId === 'c1' && d.projects.p1.expertise.cycles[0].remarks.length === 2, JSON.stringify(r));
+      await step('a new letter goes to the collection', async () => {
         await click('[data-act="let-new"][data-v="out"]'); await wait(300);
         await setVal('#let-subj', 'Ответ на замечания'); await js(`document.querySelector('.let-modal').requestSubmit()`); await wait(700);
         const l = Object.values(data().letters).find(x => x.subject === 'Ответ на замечания');
         check('a letter record, Исх. 2 (numbering over the records)', !!l && l.seq === 2 && l.projectId === 'p1', JSON.stringify(l));
-      });
-
-      await step('the person answering a remark', async () => {
-        await js(`window.api.switchUser('u-spec')`); await wait(800);
-        await js(`window.AppBridge.openTarget('project:p1')`); await wait(800);
-        await click('[data-act="ex-open"][data-v="r1"]'); await wait(300);
-        const st = await js(`({ text: document.querySelector('#exr-text').disabled, ans: document.querySelector('#exr-ans').disabled, opts: [...document.querySelectorAll('#exr-st option')].map(o => o.value).join(), save: !!document.querySelector('#exr-t').closest('form').querySelector('[type=submit]') })`);
-        check('only the answer, РВИ and «ответ готов» are open to him', st.text && !st.ans && st.opts === 'work,ready' && st.save, JSON.stringify(st));
-        await setVal('#exr-ans', 'План кровли — лист 7'); await js(`(() => { const s = document.querySelector('#exr-st'); s.value = 'ready'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-        await shot('422-02-answer');
-        await js(`document.querySelector('#exr-t').closest('form').requestSubmit()`); await wait(700);
-        const r = data().remarks.r1;
-        check('the answer saved, «ответ готов»', r.answer === 'План кровли — лист 7' && r.status === 'ready', JSON.stringify(r));
-        await click('[data-act="ex-open"][data-v="r2"]'); await wait(300);
-        check('someone else\'s remark is read-only for him', await js(`!document.querySelector('#exr-t').closest('form').querySelector('[type=submit]') && document.querySelector('#exr-ans').disabled`));
-        await js(`document.querySelector('.modal-back [data-m="cancel"]').click()`); await wait(200);
       });
 
       await step('a letter deleted; samples removed', async () => {

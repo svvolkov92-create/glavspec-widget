@@ -86,8 +86,8 @@ function pageModel({ project: p, tasks, contact, today, team = [], remarks = nul
       rdMode: p.rdMode || '',
       // 4.17: «Паспорт объекта»: the object's data and ТЭП as the GIP filled them, the expertise in short.
       passport: show.passport && p.passport ? { ...Object.fromEntries(Object.entries(p.passport).filter(([k, v]) => k !== 'tep' && typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.slice(0, 300)])), tep: pick(p.passport.tep, ['k', 'v']).filter(x => x.k) } : null,
-      // 4.22: the remarks are records of their own (`remarks`, with cycleId); an older call passes none — the copy in the cycle.
-      expertiseSum: show.passport && p.expertise?.cycles?.length ? (c => { const rs = Array.isArray(remarks) ? remarks.filter(r => r.projectId === p.id && r.cycleId === c.id) : (c.remarks || []); return { org: p.expertise.org || '', cycle: c.no || '', total: rs.length, closed: rs.filter(r => r.status === 'closed').length }; })(p.expertise.cycles[p.expertise.cycles.length - 1]) : null,
+      // 4.40: the remarks of the expertise are kept in an outside table now — the passport no longer counts them.
+      expertiseSum: null,
       closed: p.status === 'done' || !!p.archived, // 4.11: a finished project — the customer only reads it
       show,
     },

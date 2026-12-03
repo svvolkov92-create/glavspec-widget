@@ -329,6 +329,8 @@
     if (p.protocol !== undefined && p.protocol !== null && (typeof p.protocol !== 'object' || !list(p.protocol.items, 60))) return 'Протокол повреждён.';
     // 4.24: the team's replies in the customer chat.
     if (p.custChat !== undefined && (!list(p.custChat, 300) || p.custChat.some(x => !x || typeof x.text !== 'string' || !x.text || x.text.length > 2000 || String(x.user ?? '').length > 120 || String(x.role ?? '').length > 60 || typeof x.ts !== 'string'))) return 'Переписка с заказчиком повреждена.';
+    // 4.40: the expertise is a link to an outside table of remarks.
+    if (p.expertise !== undefined && p.expertise !== null && p.expertise.url !== undefined && (typeof p.expertise.url !== 'string' || p.expertise.url.length > 2000 || !/^https?:\/\/\S+$/i.test(p.expertise.url))) return 'Ссылка на таблицу замечаний экспертизы должна начинаться с https://';
     // 4.17: the object's passport.
     if (p.passport !== undefined && p.passport !== null) {
       const pp = p.passport;

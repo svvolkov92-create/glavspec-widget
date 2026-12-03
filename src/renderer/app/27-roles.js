@@ -76,7 +76,7 @@ const ACT_PERM = {
   'bulk-trash': 'deleteTasks',
   'bulk-shift': 'editTasks', 'bulk-owner': 'editTasks', 'bulk-contr': 'editTasks', 'cm-plus1': 'editTasks', 'cm-assign': 'editTasks', 'move-task': 'editTasks',
   'new-project': 'catalog', 'new-contractor': 'catalog', 'archive': 'catalog', 'unarchive': 'catalog', 'member-add': 'catalog', 'member-del': 'catalog',
-  'rvi-new': 'catalog', 'ex-new': 'catalog', 'ex-cycle-new': 'catalog', 'let-new': 'catalog',
+  'let-new': 'catalog',
   'new-user': 'users', 'org-add': 'orgStructure',
   'import': 'dataTools', 'do-import': 'dataTools', 'backup-save': 'dataTools', 'backup-restore': 'dataTools', 'delete-all-projects': 'dataTools',
   'cab-publish': 'cabinet', 'cab-unpublish': 'cabinet', 'cab-add': 'cabinet',

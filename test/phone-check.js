@@ -50,7 +50,7 @@ const { createServer } = require(path.join(root, 'server/pult-server.js'));
 
     check('phone screens instead of the desktop', await p.evaluate(() => document.documentElement.classList.contains('phone') && !!document.querySelector('#phone .ph-nav') && getComputedStyle(document.getElementById('shell')).display === 'none'));
     const dayTxt = await text('#phone .ph-body');
-    check('Мой день: greeting, 2 on review, overdue, «Сначала это» with the remark and the source data', dayTxt.includes('Сергей Вадимович') && /2\s*на проверке/i.test(dayTxt) && dayTxt.includes('Замечание экспертизы 14.3') && dayTxt.includes('Ответ на замечания экспертизы'), dayTxt.replace(/\s+/g, ' ').slice(0, 300));
+    check('Мой день: greeting, 2 on review, overdue, «Сначала это» with the source data (4.40: no remarks of the expertise)', dayTxt.includes('Сергей Вадимович') && /2\s*на проверке/i.test(dayTxt) && !dayTxt.includes('Замечание экспертизы 14.3') && dayTxt.includes('Ответ на замечания экспертизы'), dayTxt.replace(/\s+/g, ' ').slice(0, 300));
     check('free people to give work to', dayTxt.includes('Кузнецова'));
     await shot('day');
 

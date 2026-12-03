@@ -56,7 +56,6 @@ function phDay() {
     const late = dayNum(state.today) - dayNum(t.finish), crit = cpOf(t.projectId).critical.has(t.id);
     first.push(phFirst('r', 'clock', `${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}`, `${esc(projectOf(t)?.name || '')} · ${esc(phWho(t))}${crit ? ' · на критическом пути' : ''}`, `−${late} дн`, `data-act="open-task" data-id="${esc(t.id)}"`));
   }
-  for (const { p, r } of myRemarks().slice(0, 4)) first.push(phFirst(exLate(r) ? 'r' : '', 'exp', `Замечание экспертизы ${esc(r.n || '')}${r.mark ? ' · ' + esc(r.mark) : ''}`, `${esc(p.name)} · ${esc(String(r.text || '').slice(0, 70))}`, isDate(r.due) ? `до ${fmtDate(r.due).slice(0, 5)}` : '', `data-act="ph-remark" data-id="${esc(p.id)}" data-v="${esc(r.id)}"`));
   const asgIn = tasksArr().filter(t => t.kind === 'assign' && t.status === 'review' && asgTo(t).some(x => hasOwner(x, me?.id)));
   for (const t of asgCompact(asgIn).slice(0, 3)) first.push(phFirst('b', 'arrow', t.group ? `Вам выданы задания: ${esc(t.group.label)} · ${t.group.n}` : `Вам выдано задание: ${esc(t.note || t.title)}`, `${esc(projectOf(t)?.name || '')} · примите или верните`, '', `data-act="ph-go" data-v="proj" data-id="${esc(t.projectId)}"`));
   const asgLateMine = asgToGive(me?.id).filter(asgLate);
@@ -191,14 +190,13 @@ function phProj() {
   const waitIrd = ird.filter(r => !L.IRD_RECEIVED.includes(r.status)).slice(0, 6);
   const letters = lettersOf(p.id).filter(l => l.dir === 'in' && l.status === 'answer').slice(0, 5);
   const asg = asgOf(p.id).filter(t => t.status !== 'done').slice(0, 6);
-  const remarksOpen = [...state.remarks.values()].filter(r => r.projectId === p.id && r.status !== 'closed').length;
   const kpi = (v, l, cls = '') => `<div><b class="num ${cls}">${v}</b><span>${l}</span></div>`;
   return { title: p.name, sub: [p.code, dl ? `сдача ${fmtDate(dl)}` : ''].filter(Boolean).join(' · '), body: `
     <div class="ph-card ph-k3">${kpi(toEnd === null ? '—' : toEnd, dl ? 'дней до сдачи' : 'дней до конца работ', 'o')}${kpi(slack === null ? '—' : slack, 'запас крит. пути', slack !== null && slack < 0 ? 'bad' : '')}${kpi(ird.length ? `${got}/${ird.length}` : '—', 'ИРД получено')}</div>
     <div class="ph-h3">Критический путь <button class="ph-tog${ph.cpAll ? ' off' : ''}" type="button" data-act="ph-cp" aria-pressed="${!ph.cpAll}">только критические</button></div>
     <div class="ph-card"><ul class="ph-cp">${rows || '<li class="ph-empty">Работ с датами нет.</li>'}</ul></div>
     ${A.canEditTaskFields(state.me) && act.length ? `<button class="ph-btn ghost" type="button" data-act="ph-shift" data-id="${esc(p.id)}">Перенести срок…</button>` : ''}
-    ${remarksOpen ? `<div class="ph-h3">Экспертиза</div>${phFirst('', 'exp', `Замечаний без закрытия: ${remarksOpen}`, esc(exOf(p).org || 'экспертиза'), '', `data-act="ph-full" data-id="${esc(p.id)}"`)}` : ''}
+    ${exUrlOf(p) ? `<div class="ph-h3">Экспертиза</div>${phFirst('', 'exp', 'Таблица замечаний', esc(exHost(exUrlOf(p))), '', `data-act="ex-link-open" data-id="${esc(p.id)}"`)}` : ''}
     ${asg.length ? `<div class="ph-h3">Задания смежникам</div><div class="ph-card ph-rows">${asg.map(t => { const [tone, l] = ASG_STATE[t.status] || ['idle', '']; return `<div class="ph-row"><span class="mn"><b>${esc(t.note || t.title)}</b><small>${esc(asgFrom(t) ? marksText(asgFrom(t)) : '—')} → ${esc(asgTo(t).map(x => marksText(x)).join(', ') || '—')} · ${isDate(t.finish) ? fmtDate(t.finish) : '—'}</small></span><span class="chip tone-${asgLate(t) ? 'bad' : tone}">${asgLate(t) ? 'сорвано' : l}</span></div>`; }).join('')}</div>` : ''}
     ${waitIrd.length || letters.length ? `<div class="ph-h3">Исходные данные и письма</div><div class="ph-card ph-rows">
       ${waitIrd.map(r => `<div class="ph-row"><span class="ext x">ИРД</span><span class="mn"><b>${esc(r.title)}</b><small>${esc(r.who || '')}${isDate(r.due) ? ' · до ' + fmtDate(r.due) : ''}</small></span>${isDate(r.due) && phDays(r.due) <= 3 ? `<span class="chip tone-${phDays(r.due) < 0 ? 'bad' : 'warn'}">${phDays(r.due)} дн</span>` : ''}</div>`).join('')}
