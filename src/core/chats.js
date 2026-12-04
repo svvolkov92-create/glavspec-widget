@@ -41,18 +41,44 @@
     }
   }
 
+  // 4.43: files of a message — kept beside the chat (<data>/attachments/chats/<chat>/<id>), the message has
+  // { id, name, size, type } of each, up to 10 files of up to 50 MB.
+  const CHAT_FILE_MAX = 50 * 1024 * 1024;
+  function cleanFiles(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 10).filter(f => f && typeof f.id === 'string' && /^f[a-z0-9]{6,40}$/.test(f.id) && typeof f.name === 'string' && Number.isFinite(f.size) && f.size > 0 && f.size <= CHAT_FILE_MAX)
+      .map(f => ({ id: f.id, name: f.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200) || 'файл', size: f.size, type: String(f.type || '').slice(0, 100) }));
+  }
+  // A chat the person may see — also the project chat that has no messages yet (it is made by its first message).
+  function chatFor(chatId, me) {
+    const chat = typeof chatId === 'string' ? store.data.chats[chatId] : null;
+    if (chat) return A.canSeeChat(me, chat, store.snapshot().projects) ? chat : null;
+    const pid = typeof chatId === 'string' && chatId.startsWith('p_') ? chatId.slice(2) : '';
+    const p = pid && store.data.projects[pid];
+    return p && !p.deletedAt && A.canChat(me, { ...p, id: pid }) ? { kind: 'project', projectId: pid, messages: [] } : null;
+  }
+  // The file of a message, when the person sees the chat (the server and the window give the bytes only then).
+  function fileOf(chatId, fileId, me = currentUser()) {
+    const chat = me && chatFor(chatId, me);
+    if (!chat) return null;
+    for (const m of chat.messages || []) for (const f of m.files || []) if (f && f.id === fileId) return f;
+    return null;
+  }
+  const canAttach = (chatId, me = currentUser()) => !!(me && chatFor(chatId, me));
+
   // Messenger (3.8): project chats (GIP and participants), personal chats and group chats without a project.
   // Written only here; the renderer cannot write the chats collection directly.
-  function send(chatId, text, projectId) {
+  function send(chatId, text, projectId, fileList) {
     const me = currentUser();
     const body = typeof text === 'string' ? text.trim().slice(0, 2000) : '';
+    const files = cleanFiles(fileList);
     if (!me) return { ok: false, message: 'Не выбран пользователь.' };
-    if (!body) return { ok: false, message: 'Напишите сообщение.' };
+    if (!body && !files.length) return { ok: false, message: 'Напишите сообщение.' };
     let chat = store.data.chats[chatId];
     if (!chat && typeof projectId === 'string' && chatId === projectChatId(projectId)) chat = { kind: 'project', projectId, messages: [], seen: {}, createdAt: new Date().toISOString() };
     if (!chat || !A.canSeeChat(me, chat, store.snapshot().projects)) return { ok: false, message: 'Этот чат вам недоступен.' };
     const now = new Date().toISOString();
-    const msg = { id: now.replace(/\D/g, '') + Math.random().toString(36).slice(2, 6), ts: now, userId: me.id, user: me.name, text: body, mentions: mentionsIn(body, chatMembers(chat)).filter(id => id !== me.id) };
+    const msg = { id: now.replace(/\D/g, '') + Math.random().toString(36).slice(2, 6), ts: now, userId: me.id, user: me.name, text: body, mentions: mentionsIn(body, chatMembers(chat)).filter(id => id !== me.id), ...(files.length ? { files } : {}) };
     let messages = [...(chat.messages || []), msg];
     while (messages.length > 20 && JSON.stringify(messages).length > 200 * 1024) messages = messages.slice(1); // the store keeps a record under 256 KB
     store.apply({ type: 'set', col: 'chats', id: chatId, data: { ...chat, messages, seen: { ...(chat.seen || {}), [me.id]: now }, lastTs: now } });
@@ -65,10 +91,10 @@
     const me = currentUser(), chat = typeof chatId === 'string' ? store.data.chats[chatId] : null;
     const body = typeof text === 'string' ? text.trim().slice(0, 2000) : '';
     if (!me || !chat || !A.canSeeChat(me, chat, store.snapshot().projects)) return { ok: false, message: 'Этот чат вам недоступен.' };
-    if (!body) return { ok: false, message: 'Сообщение не может быть пустым.' };
     const messages = (chat.messages || []).map(m => ({ ...m }));
     const m = messages.find(x => x.id === msgId);
     if (!m) return { ok: false, message: 'Сообщение не найдено.' };
+    if (!body && !(m.files || []).length) return { ok: false, message: 'Сообщение не может быть пустым.' };
     if (m.userId !== me.id) return { ok: false, message: 'Исправить можно только своё сообщение.' };
     if (m.text === body) return { ok: true };
     Object.assign(m, { text: body, editedAt: new Date().toISOString(), mentions: mentionsIn(body, chatMembers(chat)).filter(id => id !== me.id) });
@@ -181,5 +207,5 @@
     return { ok: true };
   }
 
-  return { projectChatId, surname, chatMembers, mentionsIn, migrateProjectChats, send, edit, seen, direct, create, update, leave, seedDemo };
+  return { projectChatId, surname, chatMembers, mentionsIn, migrateProjectChats, send, edit, seen, direct, create, update, leave, seedDemo, fileOf, canAttach, CHAT_FILE_MAX };
 });

@@ -159,8 +159,10 @@ const chatIcon = c => {
 // Text with @mentions highlighted (mine stronger).
 function msgText(t, c, preview = false) {
   const people = chatPeople(c), meSur = surnameOf(state.me?.name).toLowerCase();
-  return cardLinks(esc(t).replace(/@([\p{L}-]+)/gu, (all, w) => { const lw = w.toLowerCase(); const hit = lw === 'все' || people.some(u => surnameOf(u.name).toLowerCase() === lw);
-    return hit ? `<b class="mention${lw === meSur || lw === 'все' ? ' me' : ''}">${all}</b>` : all; }), preview);
+  const plain = part => esc(part).replace(/@([\p{L}-]+)/gu, (all, w) => { const lw = w.toLowerCase(); const hit = lw === 'все' || people.some(u => surnameOf(u.name).toLowerCase() === lw);
+    return hit ? `<b class="mention${lw === meSur || lw === 'все' ? ' me' : ''}">${all}</b>` : all; });
+  // 4.43: links are clickable (a preview of the list keeps them as text).
+  return cardLinks(preview ? plain(t) : msgLinkify(String(t || ''), plain), preview);
 }
 // 12: a card dropped into a chat travels as «[[task:<id>]]»; the reader sees the card and opens it with a click.
 // Someone who may not see that card gets «карточка недоступна».
@@ -260,7 +262,7 @@ function msgChatHtml(c) {
     const editing = out && msg.edit?.mid === m.id;
     return `${sep}<div class="chat-msg ${out ? 'out' : 'in'}${tome ? ' tome' : ''}${fresh ? ' fresh' : ''}${m.pending ? ' pending' : ''}"><div class="chat-meta"><b>${out ? 'Вы' : esc(m.user)}</b> <span class="hint">${lt.slice(11, 16)}${m.editedAt ? ' · изменено' : ''}</span>${tome ? ' <span class="chip tone-work">вас упомянули</span>' : ''}${m.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : out && !editing ? `<button class="edit-msg" type="button" data-act="mc-edit" data-id="${esc(m.id)}" title="Исправить сообщение">✎</button>` : ''}</div>${editing
       ? `<div class="msg-edit"><textarea id="mc-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(msg.edit.text)}</textarea><div class="row-in"><button class="btn primary sm" type="button" data-act="mc-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="mc-edit-cancel">Отмена</button></div></div>`
-      : `<div class="chat-text">${msgText(m.text, c)}</div>`}</div>`;
+      : `${m.text ? `<div class="chat-text">${msgText(m.text, c)}</div>` : ''}${msgfFilesHtml(c, m)}${msgfLinksHtml(m.text)}`}</div>`;
   }).join('');
   const subT = c.kind === 'topic' ? `чат в проекте «${esc(state.projects.get(c.projectId)?.name || '')}» · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}` : c.kind === 'project' ? `чат проекта · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}` : c.kind === 'direct' ? 'личный чат' : `группа · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}`;
   const canEdit = c.kind === 'group' && (c.createdBy === me || A.isGip(state.me));
@@ -269,9 +271,9 @@ function msgChatHtml(c) {
       ${canEdit ? `<div class="row-in"><span class="hint">Значок чата:</span><button class="btn sm" type="button" data-act="chat-icon" data-id="${esc(c.id)}">Выбрать картинку…</button>${ICON_OK(c.icon) ? `<button class="btn ghostbtn sm" type="button" data-act="chat-icon-clear" data-id="${esc(c.id)}">Убрать</button>` : ''}</div>` : ''}
       ${c.kind === 'group' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-leave">Выйти из чата</button>' : ''}${c.kind === 'topic' && (c.createdBy === me || A.isGip(state.me)) ? `<button class="btn ghostbtn sm" type="button" data-act="msg-topic-close" data-id="${esc(c.id)}" title="Чат уйдёт из списка, переписка сохранится">Закрыть чат</button>` : ''}${c.kind === 'topic' ? '<span class="hint">Участники — люди проекта.</span>' : ''}${c.kind === 'project' ? `<button class="btn ghostbtn sm" type="button" data-act="project-page" data-id="${esc(c.projectId)}">Открыть проект</button><span class="hint">Участники проекта меняются на его странице.</span>` : ''}</div>` : '';
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку чатов">←</button>' : ''}${c.kind === 'topic' ? '<span class="mc-ic grp">#</span>' : chatIcon(c)}<span class="mc-ht"><b>${esc(chatTitle(c))}</b><span class="hint">${subT}</span></span>
-      ${msgFindBtn(c.id)}${msgPinBtn(c.id)}${winBtn('chat', c.id)}${SOLO || docTabs.includes('chat:' + c.id) ? '' : `<button class="btn ghostbtn sm" type="button" data-act="ws-chat" data-id="${esc(c.id)}" title="Положить чат во вкладки сверху — рядом с проектами и разделами">Во вкладку</button>`}<button class="btn ghostbtn sm" type="button" data-act="msg-info" aria-pressed="${msg.info}">Участники</button></div>${msgFindBar(c.id)}${info}
+      ${msgfPanelBtn(c)}${msgFindBtn(c.id)}${msgPinBtn(c.id)}${winBtn('chat', c.id)}${SOLO || docTabs.includes('chat:' + c.id) ? '' : `<button class="btn ghostbtn sm" type="button" data-act="ws-chat" data-id="${esc(c.id)}" title="Положить чат во вкладки сверху — рядом с проектами и разделами">Во вкладку</button>`}<button class="btn ghostbtn sm" type="button" data-act="msg-info" aria-pressed="${msg.info}">Участники</button></div>${msgFindBar(c.id)}${info}
     <div class="mc-msgs" id="mc-msgs">${rows || `<p class="hint mc-empty">Напишите первое сообщение. «@» и фамилия — упомянуть коллегу${c.kind !== 'direct' ? ', «@все» — всех' : ''}.</p>`}</div>
-    <div class="mc-compose"><div class="mc-ac" id="mc-ac" hidden></div><textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение… Enter — отправить, Shift+Enter — новая строка, @ — упомянуть">${esc(msg.drafts[c.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
+    ${msgfPanelHtml(c)}${msgfAttArea(c.id)}<div class="mc-compose"><div class="mc-ac" id="mc-ac" hidden></div>${msgfClip(c.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение… Enter — отправить, Shift+Enter — новая строка, @ — упомянуть${msgfCan(c.id) ? ', 📎 или Ctrl+V — файлы' : ''}">${esc(msg.drafts[c.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
 }
 // A card discussion inside the messenger: the same messages as the card's «Обсуждение».
 function msgTaskHtml(t) {
@@ -283,12 +285,12 @@ function msgTaskHtml(t) {
     const out = c.userId === me, editing = out && msg.edit?.mid === c.id;
     return `${sep}<div class="chat-msg ${out ? 'out' : 'in'}${c.kind === 'submit' ? ' submit' : ''}${c.pending ? ' pending' : ''}"><div class="chat-meta"><b>${out ? 'Вы' : esc(c.user || '—')}</b> <span class="hint">${lt.slice(11, 16)}${c.editedAt ? ' · изменено' : ''}</span>${c.kind === 'submit' ? ' <span class="chip tone-review">сдал на проверку</span>' : ''}${c.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : out && !editing ? `<button class="edit-msg" type="button" data-act="mc-edit" data-id="${esc(c.id)}" title="Исправить сообщение">✎</button>` : ''}</div>${editing
       ? `<div class="msg-edit"><textarea id="mc-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(msg.edit.text)}</textarea><div class="row-in"><button class="btn primary sm" type="button" data-act="mc-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="mc-edit-cancel">Отмена</button></div></div>`
-      : `<div class="chat-text">${cardLinks(esc(c.text))}</div>`}${thankBtn(t, c)}</div>`;
+      : `<div class="chat-text">${cardLinks(msgLinkify(String(c.text || ''), esc))}</div>`}${thankBtn(t, c)}</div>`;
   }).join('');
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку">←</button>' : ''}<span class="mc-ic task">✎</span><span class="mc-ht"><b>${esc(marksText(t) || t.title || 'Карточка')}</b><span class="hint">обсуждение карточки · ${esc(projectOf(t)?.name || '')}</span></span>
       ${msgFindBtn('t:' + t.id)}${msgPinBtn('t:' + t.id)}${winBtn('chat', 't:' + t.id)}<button class="btn ghostbtn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку</button></div>${msgFindBar('t:' + t.id)}
     <div class="mc-msgs" id="mc-msgs">${rows || '<p class="hint mc-empty">Сообщений нет.</p>'}</div>
-    <div class="mc-compose"><textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение в обсуждение карточки… Enter — отправить, Shift+Enter — новая строка">${esc(msg.drafts['t:' + t.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
+    ${msgfAttArea('t:' + t.id)}<div class="mc-compose">${msgfClip('t:' + t.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение в обсуждение карточки… Enter — отправить, Shift+Enter — новая строка${msgfCan('t:' + t.id) ? ', 📎 — файлы в карточку' : ''}">${esc(msg.drafts['t:' + t.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
 }
 // Messages from a project's customer (cabinet): read here, answered by the actions in the project.
 // 4.24: the customer chat — the customer writes from the cabinet, the team replies here: the reply goes to the
@@ -355,7 +357,7 @@ function renderMsg() {
   // 4.36: the messenger is in its own window — here only the button, which brings that window forward.
   if (!SOLO && msgDetached && msg.mode !== 'pill') msg.mode = 'pill';
   const focus = document.activeElement?.id === 'msg-text', caret = focus ? document.activeElement.selectionStart : 0;
-  const sFocus = ['mc-q', 'mc-find', 'mt-title'].includes(document.activeElement?.id) ? document.activeElement.id : '', sCaret = sFocus ? document.activeElement.selectionStart : 0;
+  const sFocus = ['mc-q', 'mc-find', 'mt-title', 'mf-q'].includes(document.activeElement?.id) ? document.activeElement.id : '', sCaret = sFocus ? document.activeElement.selectionStart : 0;
   const editFocus = document.activeElement?.id === 'mc-edit';
   if (msg.edit && document.getElementById('mc-edit')) msg.edit.text = document.getElementById('mc-edit').value; // keep the edit through a re-render
   const t = msgTotals(), th = msgThread(msg.chatId), c = th?.type === 'chat' ? th.c : null;
@@ -480,22 +482,34 @@ async function msgSend() {
   const c = chatById(msg.chatId), ta = document.getElementById('msg-text');
   if (!c || !ta) return;
   const text = ta.value.trim();
-  if (!text) return ta.focus();
+  const files = msgfReady(c.id); // 4.43
+  if (files === null) return;
+  if (!text && !files.length) return ta.focus();
   // Emptied before sending: the panel re-renders from the draft while the message is saved.
   msg.drafts[c.id] = '';
   ta.value = '';
-  const r = await api.chatSend(c.id, text, c.kind === 'project' ? c.projectId : undefined);
+  const r = await api.chatSend(c.id, text, c.kind === 'project' ? c.projectId : undefined, files.length ? files : undefined);
   if (!r?.ok) {
     if (!msg.drafts[c.id]) { msg.drafts[c.id] = text; const cur = document.getElementById('msg-text'); if (cur && !cur.value) cur.value = text; }
     return toast(r?.message || 'Не отправлено', true);
   }
+  msgfClear(c.id);
   await refresh();
 }
 async function msgTaskSend() {
   const key = msg.chatId, id = key.slice(2), ta = document.getElementById('msg-text');
   if (!ta) return;
-  const text = ta.value.trim();
-  if (!text) return ta.focus();
+  let text = ta.value.trim();
+  // 4.43: in a card's discussion files go into the card's files; the message says which.
+  const files = msgfReady(key);
+  if (files === null) return;
+  if (!text && !files.length) return ta.focus();
+  if (files.length) {
+    const t = state.tasks.get(id);
+    if (!t || !await write(op.update('tasks', id, { files: [...(Array.isArray(t.files) ? t.files : []), ...files] }), `${marksText(t)}: ${files.length === 1 ? `приложен «${files[0].name}»` : `приложено файлов: ${files.length}`}`, { undo: false })) return;
+    msgfClear(key);
+    text = `${text}${text ? '\n' : ''}📎 В карточку: ${files.map(f => f.name).join(', ')}`.slice(0, 2000);
+  }
   msg.drafts[key] = ''; ta.value = '';
   const r = await api.addComment(id, text);
   if (!r?.ok) {

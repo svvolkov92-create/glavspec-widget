@@ -375,7 +375,9 @@
     clearDemo: async () => { const c = await ready(); return saved(c.core.demoClear()); },
     getJournal: async since => { const c = await ready(); return c.core.journalGet({ since }); },
     // Messenger: the shared rules (src/core/chats.js); each answer waits until the file is written.
-    chatSend: async (chatId, text, projectId) => { const c = await ready(); return saved(c.chats.send(chatId, text, projectId)); },
+    // 4.43: the card of a link — on a server only (the server opens the page); without one the window shows the site.
+    linkPreview: async url => { const c = await ready(); if (!c.remote) return null; try { return await c.remote.call('linkPreview', url); } catch { return null; } },
+    chatSend: async (chatId, text, projectId, files) => { const c = await ready(); return saved(c.chats.send(chatId, text, projectId, files)); },
     chatEdit: async (chatId, msgId, text) => { const c = await ready(); return saved(c.chats.edit(chatId, msgId, text)); },
     chatSeen: async chatId => { const c = await ready(); return saved(c.chats.seen(chatId)); },
     chatDirect: async uid => { const c = await ready(); return saved(c.chats.direct(uid)); },

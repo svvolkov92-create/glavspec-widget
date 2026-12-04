@@ -348,9 +348,14 @@
   /* ---------- files attached to requests to the customer (for approval) ---------- */
   // Kept on this computer in <data folder>/attachments/<project>/<file id>; the request stores { id, name, size, type }.
   const ATTACH_MAX = 30 * 1024 * 1024;
-  const attachDir = projectId => io.join(io.dirs().userData, 'attachments', safeId(projectId));
+  // 4.43: a chat's files go under the scope «c~<chat id>» (the same calls as a project's): attachments/chats/<chat>.
+  const CHAT_SCOPE = 'c~';
+  const isChat = scope => typeof scope === 'string' && scope.startsWith(CHAT_SCOPE);
+  const chatOf = scope => scope.slice(CHAT_SCOPE.length);
+  const maxOf = scope => (isChat(scope) ? 50 * 1024 * 1024 : ATTACH_MAX);
+  const attachDir = scope => (isChat(scope) ? io.join(io.dirs().userData, 'attachments', 'chats', safeId(chatOf(scope))) : io.join(io.dirs().userData, 'attachments', safeId(scope)));
   const safeId = id => String(id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
-  const TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  const TYPES = { gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     dwg: 'image/vnd.dwg', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', zip: 'application/zip', txt: 'text/plain' };
   async function attachAdd(projectId) {
     const me = currentUser();
@@ -377,10 +382,10 @@
   async function attachBytes(projectId, name, bytes) {
     const me = currentUser();
     if (!me) return { ok: false, message: 'Сначала выберите пользователя.' };
-    if (!store.data.projects[projectId]) return { ok: false, message: 'Проект не найден.' };
+    if (isChat(projectId) ? !deps.chats?.canAttach(chatOf(projectId), me) : !store.data.projects[projectId]) return { ok: false, message: isChat(projectId) ? 'Этот чат вам недоступен.' : 'Проект не найден.' };
     const data = bytes instanceof Uint8Array ? bytes : Uint8Array.from(Array.isArray(bytes) ? bytes : Object.values(bytes || {}));
     if (!data.length) return { ok: false, message: 'Пустой файл.' };
-    if (data.length > ATTACH_MAX) return { ok: false, message: 'Файл больше 30 МБ — такие лучше класть в папку проекта и давать ссылку.' };
+    if (data.length > maxOf(projectId)) return { ok: false, message: isChat(projectId) ? 'Файл больше 50 МБ — такие лучше передать ссылкой на облако или папку проекта.' : 'Файл больше 30 МБ — такие лучше класть в папку проекта и давать ссылку.' };
     const id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const dir = attachDir(projectId);
     await io.mkdir(dir);
@@ -391,6 +396,7 @@
   }
   // A file of a project: in a request, the source data / survey folders, a letter or a card (as tauri-core fileRefs).
   function attachRef(projectId, fileId) {
+    if (isChat(projectId)) return deps.chats?.fileOf(chatOf(projectId), fileId) || null;
     const p = store.data.projects[projectId];
     if (!p) return null;
     const cards = Object.values(store.data.tasks || {}).filter(t => t.projectId === projectId);

@@ -77,11 +77,13 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   };
   const refs = pid => {
-    const v = remote.view() || {}, p = (v.projects || []).find(x => x.id === pid) || {};
+    const v = remote.view() || {};
+    if (String(pid).startsWith('c~')) return ((v.chats || []).find(c => c.id === pid.slice(2))?.messages || []).flatMap(m => m.files || []); // 4.43: a chat's files
+    const p = (v.projects || []).find(x => x.id === pid) || {};
     return [...(p.requests || []).flatMap(r => r.files || []), ...(p.irdFiles || []), ...(p.letters || []).flatMap(l => l.files || []), ...(v.tasks || []).filter(t => t.projectId === pid).flatMap(t => t.files || [])];
   };
   const up = async (pid, name, bytes, type) => {
-    if (bytes.length > 30 * 1024 * 1024) return { ok: false, message: 'Файл больше 30 МБ.' };
+    if (bytes.length > (String(pid).startsWith('c~') ? 50 : 30) * 1024 * 1024) return { ok: false, message: `Файл больше ${String(pid).startsWith('c~') ? 50 : 30} МБ.` };
     try { return await remote.upload(pid, name, type || 'application/octet-stream', bytes); } catch (e) { return { ok: false, message: e.message }; }
   };
   const C = (fn, ...a) => readyP.then(() => remote.call(fn, ...a));
@@ -94,7 +96,7 @@
     switchUser: async () => ({ ok: false, message: 'На сервере каждый входит своим логином.' }),
     taskSeen: id => C('taskSeen', id), addComment: (id, t) => C('addComment', id, t), thankComment: (id, c) => C('thankComment', id, c),
     editComment: (id, c, t) => C('editComment', id, c, t), clearDemo: () => C('clearDemo'), getJournal: since => C('getJournal', since || ''),
-    chatSend: (a, b, c) => C('chatSend', a, b, c), chatEdit: (a, b, c) => C('chatEdit', a, b, c), chatSeen: a => C('chatSeen', a), chatDirect: a => C('chatDirect', a),
+    linkPreview: url => C('linkPreview', url).catch(() => null), chatSend: (a, b, c, d) => C('chatSend', a, b, c, d), chatEdit: (a, b, c) => C('chatEdit', a, b, c), chatSeen: a => C('chatSeen', a), chatDirect: a => C('chatDirect', a),
     chatCreate: a => C('chatCreate', a), chatUpdate: (a, b) => C('chatUpdate', a, b), chatLeave: a => C('chatLeave', a), chatSeedDemo: () => C('chatSeedDemo'),
     // The customer cabinet (on the server).
     cabinetGet: () => C('cabinet', 'view'), onCabinet: cb => { cabListeners.push(cb); return () => {}; },

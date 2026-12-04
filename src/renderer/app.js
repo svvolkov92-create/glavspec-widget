@@ -11,6 +11,7 @@ const A = window.Access;
 // Tab icons: 16×16 strokes in currentColor.
 const ICON = {
   find: '<circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14" stroke-linecap="round"/>',
+  clip: '<path d="M13 7.5 8 12.5a3.2 3.2 0 0 1-4.5-4.5l5.2-5.2a2.1 2.1 0 0 1 3 3L6.6 10.9a1 1 0 0 1-1.5-1.5l4.6-4.6" stroke-linecap="round" stroke-linejoin="round"/>',
   file: '<path d="M4 1.8h5.4L12.6 5v9.2H4z" stroke-linejoin="round"/><path d="M9.2 1.8V5.2h3.4" stroke-linejoin="round"/>',
   pin: '<path d="M6 2h4l-.6 4 2.4 2.2v1.2H4.2V8.2L6.6 6z" stroke-linejoin="round"/><path d="M8 9.4V14" stroke-linecap="round"/>',
   chat: '<path d="M2 3.2h12v7.6H7.2L4.4 13.2v-2.4H2z" stroke-linejoin="round"/><path d="M4.8 6.2h6.4M4.8 8.2h4" stroke-linecap="round"/>',
@@ -3032,8 +3033,10 @@ const chatIcon = c => {
 // Text with @mentions highlighted (mine stronger).
 function msgText(t, c, preview = false) {
   const people = chatPeople(c), meSur = surnameOf(state.me?.name).toLowerCase();
-  return cardLinks(esc(t).replace(/@([\p{L}-]+)/gu, (all, w) => { const lw = w.toLowerCase(); const hit = lw === 'все' || people.some(u => surnameOf(u.name).toLowerCase() === lw);
-    return hit ? `<b class="mention${lw === meSur || lw === 'все' ? ' me' : ''}">${all}</b>` : all; }), preview);
+  const plain = part => esc(part).replace(/@([\p{L}-]+)/gu, (all, w) => { const lw = w.toLowerCase(); const hit = lw === 'все' || people.some(u => surnameOf(u.name).toLowerCase() === lw);
+    return hit ? `<b class="mention${lw === meSur || lw === 'все' ? ' me' : ''}">${all}</b>` : all; });
+  // 4.43: links are clickable (a preview of the list keeps them as text).
+  return cardLinks(preview ? plain(t) : msgLinkify(String(t || ''), plain), preview);
 }
 // 12: a card dropped into a chat travels as «[[task:<id>]]»; the reader sees the card and opens it with a click.
 // Someone who may not see that card gets «карточка недоступна».
@@ -3133,7 +3136,7 @@ function msgChatHtml(c) {
     const editing = out && msg.edit?.mid === m.id;
     return `${sep}<div class="chat-msg ${out ? 'out' : 'in'}${tome ? ' tome' : ''}${fresh ? ' fresh' : ''}${m.pending ? ' pending' : ''}"><div class="chat-meta"><b>${out ? 'Вы' : esc(m.user)}</b> <span class="hint">${lt.slice(11, 16)}${m.editedAt ? ' · изменено' : ''}</span>${tome ? ' <span class="chip tone-work">вас упомянули</span>' : ''}${m.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : out && !editing ? `<button class="edit-msg" type="button" data-act="mc-edit" data-id="${esc(m.id)}" title="Исправить сообщение">✎</button>` : ''}</div>${editing
       ? `<div class="msg-edit"><textarea id="mc-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(msg.edit.text)}</textarea><div class="row-in"><button class="btn primary sm" type="button" data-act="mc-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="mc-edit-cancel">Отмена</button></div></div>`
-      : `<div class="chat-text">${msgText(m.text, c)}</div>`}</div>`;
+      : `${m.text ? `<div class="chat-text">${msgText(m.text, c)}</div>` : ''}${msgfFilesHtml(c, m)}${msgfLinksHtml(m.text)}`}</div>`;
   }).join('');
   const subT = c.kind === 'topic' ? `чат в проекте «${esc(state.projects.get(c.projectId)?.name || '')}» · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}` : c.kind === 'project' ? `чат проекта · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}` : c.kind === 'direct' ? 'личный чат' : `группа · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}`;
   const canEdit = c.kind === 'group' && (c.createdBy === me || A.isGip(state.me));
@@ -3142,9 +3145,9 @@ function msgChatHtml(c) {
       ${canEdit ? `<div class="row-in"><span class="hint">Значок чата:</span><button class="btn sm" type="button" data-act="chat-icon" data-id="${esc(c.id)}">Выбрать картинку…</button>${ICON_OK(c.icon) ? `<button class="btn ghostbtn sm" type="button" data-act="chat-icon-clear" data-id="${esc(c.id)}">Убрать</button>` : ''}</div>` : ''}
       ${c.kind === 'group' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-leave">Выйти из чата</button>' : ''}${c.kind === 'topic' && (c.createdBy === me || A.isGip(state.me)) ? `<button class="btn ghostbtn sm" type="button" data-act="msg-topic-close" data-id="${esc(c.id)}" title="Чат уйдёт из списка, переписка сохранится">Закрыть чат</button>` : ''}${c.kind === 'topic' ? '<span class="hint">Участники — люди проекта.</span>' : ''}${c.kind === 'project' ? `<button class="btn ghostbtn sm" type="button" data-act="project-page" data-id="${esc(c.projectId)}">Открыть проект</button><span class="hint">Участники проекта меняются на его странице.</span>` : ''}</div>` : '';
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку чатов">←</button>' : ''}${c.kind === 'topic' ? '<span class="mc-ic grp">#</span>' : chatIcon(c)}<span class="mc-ht"><b>${esc(chatTitle(c))}</b><span class="hint">${subT}</span></span>
-      ${msgFindBtn(c.id)}${msgPinBtn(c.id)}${winBtn('chat', c.id)}${SOLO || docTabs.includes('chat:' + c.id) ? '' : `<button class="btn ghostbtn sm" type="button" data-act="ws-chat" data-id="${esc(c.id)}" title="Положить чат во вкладки сверху — рядом с проектами и разделами">Во вкладку</button>`}<button class="btn ghostbtn sm" type="button" data-act="msg-info" aria-pressed="${msg.info}">Участники</button></div>${msgFindBar(c.id)}${info}
+      ${msgfPanelBtn(c)}${msgFindBtn(c.id)}${msgPinBtn(c.id)}${winBtn('chat', c.id)}${SOLO || docTabs.includes('chat:' + c.id) ? '' : `<button class="btn ghostbtn sm" type="button" data-act="ws-chat" data-id="${esc(c.id)}" title="Положить чат во вкладки сверху — рядом с проектами и разделами">Во вкладку</button>`}<button class="btn ghostbtn sm" type="button" data-act="msg-info" aria-pressed="${msg.info}">Участники</button></div>${msgFindBar(c.id)}${info}
     <div class="mc-msgs" id="mc-msgs">${rows || `<p class="hint mc-empty">Напишите первое сообщение. «@» и фамилия — упомянуть коллегу${c.kind !== 'direct' ? ', «@все» — всех' : ''}.</p>`}</div>
-    <div class="mc-compose"><div class="mc-ac" id="mc-ac" hidden></div><textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение… Enter — отправить, Shift+Enter — новая строка, @ — упомянуть">${esc(msg.drafts[c.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
+    ${msgfPanelHtml(c)}${msgfAttArea(c.id)}<div class="mc-compose"><div class="mc-ac" id="mc-ac" hidden></div>${msgfClip(c.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение… Enter — отправить, Shift+Enter — новая строка, @ — упомянуть${msgfCan(c.id) ? ', 📎 или Ctrl+V — файлы' : ''}">${esc(msg.drafts[c.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
 }
 // A card discussion inside the messenger: the same messages as the card's «Обсуждение».
 function msgTaskHtml(t) {
@@ -3156,12 +3159,12 @@ function msgTaskHtml(t) {
     const out = c.userId === me, editing = out && msg.edit?.mid === c.id;
     return `${sep}<div class="chat-msg ${out ? 'out' : 'in'}${c.kind === 'submit' ? ' submit' : ''}${c.pending ? ' pending' : ''}"><div class="chat-meta"><b>${out ? 'Вы' : esc(c.user || '—')}</b> <span class="hint">${lt.slice(11, 16)}${c.editedAt ? ' · изменено' : ''}</span>${c.kind === 'submit' ? ' <span class="chip tone-review">сдал на проверку</span>' : ''}${c.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : out && !editing ? `<button class="edit-msg" type="button" data-act="mc-edit" data-id="${esc(c.id)}" title="Исправить сообщение">✎</button>` : ''}</div>${editing
       ? `<div class="msg-edit"><textarea id="mc-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(msg.edit.text)}</textarea><div class="row-in"><button class="btn primary sm" type="button" data-act="mc-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="mc-edit-cancel">Отмена</button></div></div>`
-      : `<div class="chat-text">${cardLinks(esc(c.text))}</div>`}${thankBtn(t, c)}</div>`;
+      : `<div class="chat-text">${cardLinks(msgLinkify(String(c.text || ''), esc))}</div>`}${thankBtn(t, c)}</div>`;
   }).join('');
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку">←</button>' : ''}<span class="mc-ic task">✎</span><span class="mc-ht"><b>${esc(marksText(t) || t.title || 'Карточка')}</b><span class="hint">обсуждение карточки · ${esc(projectOf(t)?.name || '')}</span></span>
       ${msgFindBtn('t:' + t.id)}${msgPinBtn('t:' + t.id)}${winBtn('chat', 't:' + t.id)}<button class="btn ghostbtn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку</button></div>${msgFindBar('t:' + t.id)}
     <div class="mc-msgs" id="mc-msgs">${rows || '<p class="hint mc-empty">Сообщений нет.</p>'}</div>
-    <div class="mc-compose"><textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение в обсуждение карточки… Enter — отправить, Shift+Enter — новая строка">${esc(msg.drafts['t:' + t.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
+    ${msgfAttArea('t:' + t.id)}<div class="mc-compose">${msgfClip('t:' + t.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение в обсуждение карточки… Enter — отправить, Shift+Enter — новая строка${msgfCan('t:' + t.id) ? ', 📎 — файлы в карточку' : ''}">${esc(msg.drafts['t:' + t.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
 }
 // Messages from a project's customer (cabinet): read here, answered by the actions in the project.
 // 4.24: the customer chat — the customer writes from the cabinet, the team replies here: the reply goes to the
@@ -3228,7 +3231,7 @@ function renderMsg() {
   // 4.36: the messenger is in its own window — here only the button, which brings that window forward.
   if (!SOLO && msgDetached && msg.mode !== 'pill') msg.mode = 'pill';
   const focus = document.activeElement?.id === 'msg-text', caret = focus ? document.activeElement.selectionStart : 0;
-  const sFocus = ['mc-q', 'mc-find', 'mt-title'].includes(document.activeElement?.id) ? document.activeElement.id : '', sCaret = sFocus ? document.activeElement.selectionStart : 0;
+  const sFocus = ['mc-q', 'mc-find', 'mt-title', 'mf-q'].includes(document.activeElement?.id) ? document.activeElement.id : '', sCaret = sFocus ? document.activeElement.selectionStart : 0;
   const editFocus = document.activeElement?.id === 'mc-edit';
   if (msg.edit && document.getElementById('mc-edit')) msg.edit.text = document.getElementById('mc-edit').value; // keep the edit through a re-render
   const t = msgTotals(), th = msgThread(msg.chatId), c = th?.type === 'chat' ? th.c : null;
@@ -3353,22 +3356,34 @@ async function msgSend() {
   const c = chatById(msg.chatId), ta = document.getElementById('msg-text');
   if (!c || !ta) return;
   const text = ta.value.trim();
-  if (!text) return ta.focus();
+  const files = msgfReady(c.id); // 4.43
+  if (files === null) return;
+  if (!text && !files.length) return ta.focus();
   // Emptied before sending: the panel re-renders from the draft while the message is saved.
   msg.drafts[c.id] = '';
   ta.value = '';
-  const r = await api.chatSend(c.id, text, c.kind === 'project' ? c.projectId : undefined);
+  const r = await api.chatSend(c.id, text, c.kind === 'project' ? c.projectId : undefined, files.length ? files : undefined);
   if (!r?.ok) {
     if (!msg.drafts[c.id]) { msg.drafts[c.id] = text; const cur = document.getElementById('msg-text'); if (cur && !cur.value) cur.value = text; }
     return toast(r?.message || 'Не отправлено', true);
   }
+  msgfClear(c.id);
   await refresh();
 }
 async function msgTaskSend() {
   const key = msg.chatId, id = key.slice(2), ta = document.getElementById('msg-text');
   if (!ta) return;
-  const text = ta.value.trim();
-  if (!text) return ta.focus();
+  let text = ta.value.trim();
+  // 4.43: in a card's discussion files go into the card's files; the message says which.
+  const files = msgfReady(key);
+  if (files === null) return;
+  if (!text && !files.length) return ta.focus();
+  if (files.length) {
+    const t = state.tasks.get(id);
+    if (!t || !await write(op.update('tasks', id, { files: [...(Array.isArray(t.files) ? t.files : []), ...files] }), `${marksText(t)}: ${files.length === 1 ? `приложен «${files[0].name}»` : `приложено файлов: ${files.length}`}`, { undo: false })) return;
+    msgfClear(key);
+    text = `${text}${text ? '\n' : ''}📎 В карточку: ${files.map(f => f.name).join(', ')}`.slice(0, 2000);
+  }
   msg.drafts[key] = ''; ta.value = '';
   const r = await api.addComment(id, text);
   if (!r?.ok) {
@@ -3687,6 +3702,275 @@ onAct({
   'msg-create': () => { const title = ($('#mc-title')?.value || '').trim(); api.chatCreate({ title, members: [...msg.newPick] }).then(async r => { if (!r?.ok) return toast(r?.message || 'Ошибка', true); msg.newPick = new Set(); msg.newTitle = ''; await refresh(); msgOpen(r.id); toast(`Чат «${title}» создан`); }); },
   'msg-add-member': () => { const c = chatById(msg.chatId), uid = $('#mc-add')?.value; if (c && uid) api.chatUpdate(c.id, { members: [...(c.members || []), uid] }).then(r => (r?.ok ? refresh() : toast(r?.message || 'Ошибка', true))); },
   'msg-leave': () => { const c = chatById(msg.chatId); if (c) confirmBox(`Выйти из чата «${chatTitle(c)}»? Вернуть может автор чата.`, 'Выйти').then(ok => ok && api.chatLeave(c.id).then(() => { msg.chatId = ''; refresh(); })); },
+});
+/* ---------- 4.43: files, pictures and links in chats ---------- */
+// A file is put the moment it is chosen (📎, dropped from Explorer, Ctrl+V of a screenshot) — the message goes
+// with what is ready. A chat's files live under the scope «c~<chat id>» (files.js, the server's /api/chatfiles):
+// only the people of the chat get them. In a card's discussion a file goes into the card's files.
+// Pictures — thumbnails, a click opens the viewer (← → through the chat's pictures and PDF); other files — a card
+// that opens the file in its program (downloads it in the web version); links — a card with the page's title
+// (the server reads it, server/link-preview.js; without a server — the site only).
+const MSGF_COUNT = 10;
+const msgAtt = {}; // chat key → [{ k, name, size, type, url, status: 'up' | 'ok' | 'err', file, error }]
+const msgfScope = key => (!key || key === 'new' || key.startsWith('c:') ? '' : key.startsWith('t:') ? state.tasks.get(key.slice(2))?.projectId || '' : 'c~' + key);
+const msgfCan = key => !!msgfScope(key) && typeof api.attachBytes === 'function';
+const msgfMax = key => (key.startsWith('t:') ? 30 : 50) * 1024 * 1024;
+const EXT_COLORS = { pdf: '#d6453d', dwg: '#2f6fbf', dxf: '#2f6fbf', rvt: '#2f6fbf', ifc: '#2f6fbf', xls: '#1d7a46', xlsx: '#1d7a46', csv: '#1d7a46', doc: '#2b5797', docx: '#2b5797', rtf: '#2b5797', zip: '#7a5c1d', rar: '#7a5c1d', '7z': '#7a5c1d', ppt: '#c24f1c', pptx: '#c24f1c', txt: '#6b7785' };
+const extBadge = (name, cls = 'mf-ext') => { const e = extOfName(name); return `<span class="${cls}" style="background:${EXT_COLORS[e] || '#6b7785'}" aria-hidden="true">${esc((e || 'файл').slice(0, 4).toUpperCase())}</span>`; };
+const msgfName = f => (f.name && f.name !== 'image.png' ? f.name : `Скриншот ${new Date().toLocaleString('ru-RU').replace(/[:.,]/g, '-').replace(/\s+/g, ' ')}.png`);
+
+/* ---------- putting files on ---------- */
+async function msgfAdd(fileList, key = msg.chatId) {
+  if (!msgfCan(key)) return toast('Сюда файлы не прикладываются.', true);
+  const scope = msgfScope(key), list = msgAtt[key] || (msgAtt[key] = []), max = msgfMax(key);
+  for (const f of [...(fileList || [])]) {
+    if (!f || !f.size) continue;
+    if (list.length >= MSGF_COUNT) { toast(`Не больше ${MSGF_COUNT} файлов в одном сообщении.`, true); break; }
+    const name = msgfName(f);
+    if (f.size > max) { toast(`«${name}» больше ${max / 1048576} МБ — такие лучше передать ссылкой.`, true); continue; }
+    const item = { k: newId(), name, size: f.size, type: f.type || '', url: /^image\//.test(f.type) ? URL.createObjectURL(f) : '', status: 'up' };
+    list.push(item);
+    msgfDraw(key);
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    Promise.resolve(api.attachBytes(scope, name, bytes)).then(r => {
+      if (r?.ok) { item.status = 'ok'; item.file = r.file; } else { item.status = 'err'; item.error = r?.message || 'не загрузился'; }
+    }).catch(e => { item.status = 'err'; item.error = e?.message || 'не загрузился'; }).finally(() => msgfDraw(key));
+  }
+}
+function msgfDel(key, k) {
+  const list = msgAtt[key] || [], i = list.findIndex(x => x.k === k);
+  if (i < 0) return;
+  if (list[i].url) URL.revokeObjectURL(list[i].url);
+  list.splice(i, 1);
+  msgfDraw(key);
+}
+function msgfClear(key) { for (const x of msgAtt[key] || []) if (x.url) URL.revokeObjectURL(x.url); delete msgAtt[key]; msgfDraw(key); }
+// What goes with the message: null while something is still being put (the person waits a moment).
+function msgfReady(key) {
+  const list = msgAtt[key] || [];
+  if (list.some(x => x.status === 'up')) { toast('Файлы ещё загружаются — секунду…'); return null; }
+  return list.filter(x => x.status === 'ok' && x.file).map(x => ({ id: x.file.id, name: x.file.name, size: x.file.size, type: x.file.type || '' }));
+}
+function msgfPendingHtml(key) {
+  return (msgAtt[key] || []).map(x => `<span class="mf-pend${x.status === 'err' ? ' err' : ''}" title="${esc(x.error || x.name)}">${x.url ? `<img class="mf-pthumb" src="${esc(x.url)}" alt="">` : extBadge(x.name, 'mf-ext sm')}
+    <span class="mf-n"><b>${esc(x.name)}</b><span class="hint">${x.status === 'up' ? 'загружается…' : x.status === 'err' ? esc(x.error || 'не загрузился') : fileSize(x.size)}</span></span>
+    <button class="mf-x" type="button" data-act="mf-del" data-k="${esc(x.k)}" aria-label="Убрать ${esc(x.name)}">×</button></span>`).join('');
+}
+function msgfDraw(key) {
+  const box = document.getElementById('mc-att');
+  if (!box || box.dataset.key !== key) return;
+  box.innerHTML = msgfPendingHtml(key);
+  box.hidden = !(msgAtt[key] || []).length;
+}
+// Over the compose field: what is waiting to go; in it: 📎 and the hidden file picker.
+const msgfAttArea = key => (msgfCan(key) ? `<div class="mc-att" id="mc-att" data-key="${esc(key)}"${(msgAtt[key] || []).length ? '' : ' hidden'}>${msgfPendingHtml(key)}</div>` : '');
+const msgfClip = key => (msgfCan(key) ? `<button class="btn ghostbtn sm mc-clip" type="button" data-act="mf-pick" title="Приложить файлы (или перетащите их сюда, Ctrl+V — картинка из буфера)" aria-label="Приложить файлы">${icon('clip')}</button><input type="file" id="mc-file" multiple hidden>` : '');
+
+/* ---------- files and links in a message ---------- */
+const chatScope = cid => 'c~' + cid;
+const chatFilesAll = c => (c.messages || []).flatMap(m => (m.files || []).map(f => ({ ...f, by: m.user, userId: m.userId, ts: m.ts }))).filter(f => f && f.id);
+function msgfFilesHtml(c, m) {
+  const files = (m.files || []).filter(f => f && f.id);
+  if (!files.length) return '';
+  const web = !window.__TAURI__, scope = chatScope(c.id);
+  const imgs = files.filter(f => viewKind(f) === 'img' && f.size <= THUMB_MAX), rest = files.filter(f => !imgs.includes(f));
+  const pics = imgs.length ? `<div class="mf-imgs n${Math.min(imgs.length, 4)}">${imgs.slice(0, 4).map((f, i) => `<button class="mf-img" type="button" data-act="mc-file" data-chat="${esc(c.id)}" data-fid="${esc(f.id)}" title="${esc(f.name)}">${fileThumb(scope, f, extBadge(f.name), 'mc-file', ` data-chat="${esc(c.id)}"`)}${i === 3 && imgs.length > 4 ? `<span class="mf-more">+${imgs.length - 4}</span>` : ''}</button>`).join('')}</div>` : '';
+  const cards = rest.map(f => `<button class="mf-file" type="button" data-act="mc-file" data-chat="${esc(c.id)}" data-fid="${esc(f.id)}" title="${esc(f.name)}">${extBadge(f.name)}<span class="mf-n"><b>${esc(f.name)}</b><span class="hint">${fileSize(f.size)}${viewKind(f) === 'pdf' ? ' · откроется в Пульте' : ''}</span></span><span class="mf-open">${viewKind(f) || !web ? 'Открыть' : 'Скачать'}</span></button>`).join('');
+  return `<div class="mf-box">${pics}${cards}</div>`;
+}
+
+const URL_RE = /\bhttps?:\/\/[^\s<>"«»]+[^\s<>"«».,;:!?)\]]/gi;
+const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const shortUrl = url => (url.length > 70 ? url.slice(0, 60) + '…' + url.slice(-8) : url);
+// The text of a message: links clickable, the rest as msgText did it (@mentions, cards).
+function msgLinkify(t, rest) {
+  let out = '', at = 0;
+  for (const m of String(t || '').matchAll(URL_RE)) {
+    out += rest(t.slice(at, m.index));
+    out += `<a class="mc-link" href="${esc(m[0])}" data-act="mc-link" data-url="${esc(m[0])}" title="${esc(m[0])}">${esc(shortUrl(m[0]))}</a>`;
+    at = m.index + m[0].length;
+  }
+  return out + rest(String(t || '').slice(at));
+}
+const linkCache = new Map(); // url → { title, site, host } | null (asked, nothing)
+const linkAsk = new Map();   // url → Promise
+function msgfLinksHtml(text) {
+  const urls = [...new Set([...String(text || '').matchAll(URL_RE)].map(m => m[0]))].slice(0, 2);
+  return urls.map(u => {
+    const host = hostOf(u), info = linkCache.get(u);
+    return `<button class="mf-link" type="button" data-act="mc-link" data-url="${esc(u)}" data-lurl="${esc(u)}" title="${esc(u)}"><span class="mf-fav" aria-hidden="true">${esc((host[0] || '?').toUpperCase())}</span>
+      <span class="mf-n"><b class="mf-lt">${esc(info?.title || host)}</b><span class="hint mf-ls">${esc(info ? [info.site, host].filter(Boolean).join(' · ') : 'откроется в браузере')}</span></span></button>`;
+  }).join('');
+}
+// The cards fill in after the render: the server reads each page once (the window remembers the answer).
+let linkQueued = false;
+function fillLinks() {
+  linkQueued = false;
+  if (typeof api.linkPreview !== 'function') return;
+  for (const el of document.querySelectorAll('.mf-link[data-lurl]:not([data-on])')) {
+    el.dataset.on = '1';
+    const url = el.dataset.lurl;
+    if (linkCache.has(url)) continue;
+    if (!linkAsk.has(url)) {
+      linkAsk.set(url, Promise.resolve(api.linkPreview(url)).then(r => {
+        const info = r?.ok && (r.title || r.site) ? { title: r.title || '', site: r.site || '', host: r.host || hostOf(url) } : null;
+        if (linkCache.size > 300) linkCache.delete(linkCache.keys().next().value);
+        linkCache.set(url, info);
+        if (!info) return;
+        for (const n of document.querySelectorAll('.mf-link[data-lurl]')) {
+          if (n.dataset.lurl !== url) continue;
+          n.querySelector('.mf-lt').textContent = info.title || info.host;
+          n.querySelector('.mf-ls').textContent = [info.site, info.host].filter(Boolean).join(' · ');
+        }
+      }).catch(() => linkCache.set(url, null)));
+    }
+  }
+}
+new MutationObserver(() => { if (!linkQueued) { linkQueued = true; requestAnimationFrame(fillLinks); } }).observe(document.body, { childList: true, subtree: true });
+// A picture of the last messages loads after the render: the conversation stays at its end.
+document.addEventListener('load', e => {
+  if (!e.target?.matches?.('#mc-msgs img.fthumb')) return;
+  const box = document.getElementById('mc-msgs');
+  if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 400) box.scrollTop = box.scrollHeight;
+}, true);
+
+function openLink(url) {
+  if (!/^https?:\/\//i.test(String(url || ''))) return;
+  if (typeof api.openExternal === 'function') Promise.resolve(api.openExternal(url)).catch(e => toast(e?.message || 'Не удалось открыть ссылку.', true));
+  else window.open(url, '_blank', 'noopener');
+}
+
+/* ---------- «Файлы чата» ---------- */
+function msgfCount(c) { return chatFilesAll(c).length + new Set((c.messages || []).flatMap(m => [...String(m.text || '').matchAll(URL_RE)].map(x => x[0]))).size; }
+const msgfPanelBtn = c => { const n = msgfCount(c); return n ? `<button class="btn ghostbtn sm mf-pbtn${msg.files === c.id ? ' on' : ''}" type="button" data-act="mf-panel" aria-pressed="${msg.files === c.id}" aria-label="Файлы чата: ${n}" title="Файлы чата — все файлы, картинки и ссылки (${n})">${icon('clip')} ${n}</button>` : ''; };
+function msgfPanelList(c) {
+  const q = String(msg.filesQ || '').trim().toLowerCase().replace(/ё/g, 'е');
+  const hit = s => !q || String(s).toLowerCase().replace(/ё/g, 'е').includes(q);
+  const when = ts => `${fmtDate(localTs(ts).slice(0, 10))} ${localTs(ts).slice(11, 16)}`;
+  const all = chatFilesAll(c).reverse(), scope = chatScope(c.id);
+  const tab = msg.filesTab || 'img';
+  if (tab === 'img') {
+    const imgs = all.filter(f => viewKind(f) === 'img' && hit(f.name));
+    return imgs.length ? `<div class="mf-grid">${imgs.map(f => `<button class="mf-img" type="button" data-act="mc-file" data-chat="${esc(c.id)}" data-fid="${esc(f.id)}" title="${esc(`${f.name} · ${f.by || ''} · ${when(f.ts)}`)}">${fileThumb(scope, f, extBadge(f.name), 'mc-file', ` data-chat="${esc(c.id)}"`)}</button>`).join('')}</div>` : '<p class="hint mf-none">Картинок нет.</p>';
+  }
+  if (tab === 'file') {
+    const files = all.filter(f => viewKind(f) !== 'img' && hit(f.name));
+    return files.length ? files.map(f => `<button class="mf-row" type="button" data-act="mc-file" data-chat="${esc(c.id)}" data-fid="${esc(f.id)}">${extBadge(f.name, 'mf-ext sm')}<span class="mf-n"><b>${esc(f.name)}</b><span class="hint">${esc(f.userId === state.me?.id ? 'Вы' : f.by || '')} · ${when(f.ts)} · ${fileSize(f.size)}</span></span></button>`).join('') : '<p class="hint mf-none">Файлов нет.</p>';
+  }
+  const seen = new Set(), links = [];
+  for (const m of [...(c.messages || [])].reverse()) for (const x of String(m.text || '').matchAll(URL_RE)) if (!seen.has(x[0])) { seen.add(x[0]); links.push({ url: x[0], m }); }
+  const list = links.filter(l => hit(l.url) || hit(linkCache.get(l.url)?.title || ''));
+  return list.length ? list.map(({ url, m }) => `<button class="mf-row" type="button" data-act="mc-link" data-url="${esc(url)}"><span class="mf-fav" aria-hidden="true">${esc((hostOf(url)[0] || '?').toUpperCase())}</span><span class="mf-n"><b>${esc(linkCache.get(url)?.title || shortUrl(url))}</b><span class="hint">${esc(m.userId === state.me?.id ? 'Вы' : m.user || '')} · ${when(m.ts)} · ${esc(hostOf(url))}</span></span></button>`).join('') : '<p class="hint mf-none">Ссылок нет.</p>';
+}
+function msgfPanelHtml(c) {
+  if (msg.files !== c.id) return '';
+  const all = chatFilesAll(c), nImg = all.filter(f => viewKind(f) === 'img').length;
+  const nLinks = new Set((c.messages || []).flatMap(m => [...String(m.text || '').matchAll(URL_RE)].map(x => x[0]))).size;
+  const tab = msg.filesTab || 'img';
+  const t = (k, label, n) => `<button class="mf-tab${tab === k ? ' on' : ''}" type="button" data-act="mf-tab" data-v="${k}" aria-pressed="${tab === k}">${label} · ${n}</button>`;
+  return `<div class="mf-panel" role="region" aria-label="Файлы чата"><div class="mf-ph"><b>Файлы чата</b><span class="spacer"></span><input id="mf-q" type="search" placeholder="по названию" value="${esc(msg.filesQ || '')}" aria-label="Найти файл по названию"><button class="btn ghostbtn sm" type="button" data-act="mf-panel" aria-label="Закрыть">✕</button></div>
+    <div class="mf-tabs">${t('img', 'Картинки', nImg)}${t('file', 'Файлы', all.length - nImg)}${t('link', 'Ссылки', nLinks)}</div><div class="mf-plist" id="mf-plist">${msgfPanelList(c)}</div></div>`;
+}
+
+/* ---------- a file of a chat into a card ---------- */
+async function msgfToTask(cid, fid) {
+  const c = chatById(cid), f = c && chatFilesAll(c).find(x => x.id === fid);
+  if (!f) return;
+  const pid = c.kind === 'project' || c.kind === 'topic' ? c.projectId : '';
+  const list = tasksArr().filter(t => (!pid || t.projectId === pid) && t.kind !== 'assign' && t.status !== 'done')
+    .sort((a, b) => (projectOf(a)?.name || '').localeCompare(projectOf(b)?.name || '', 'ru') || sortByDeadline(a, b)).slice(0, 400);
+  if (!list.length) return toast(pid ? 'В проекте нет открытых карточек.' : 'Открытых карточек нет.');
+  const { q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="mft-t" novalidate><h2 id="mft-t">Файл в карточку</h2>
+    <p class="hint">${esc(f.name)} · ${fileSize(f.size)}</p><div class="f"><label for="mft-task">Карточка</label><select id="mft-task">${list.map(t => `<option value="${esc(t.id)}">${esc(marksText(t))}${t.title ? ' — ' + esc(t.title) : ''}${pid ? '' : ' · ' + esc(projectOf(t)?.name || '')}</option>`).join('')}</select></div>
+    <div class="modal-f"><button class="btn primary" type="submit">Приложить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
+  q('form').addEventListener('submit', async e => {
+    e.preventDefault(); e.stopPropagation();
+    const tid = q('#mft-task').value, t = state.tasks.get(tid);
+    close();
+    if (!t) return;
+    const r = await api.attachRead(chatScope(cid), fid);
+    if (!r?.ok) return toast(r?.message || 'Файл не прочитался.', true);
+    const put = await api.attachBytes(t.projectId, f.name, bytesFrom(r.data));
+    if (!put?.ok) return toast(put?.message || 'Не приложилось.', true);
+    const cur = state.tasks.get(tid);
+    if (await write(op.update('tasks', tid, { files: [...(Array.isArray(cur.files) ? cur.files : []), put.file] }), `${marksText(t)}: приложен «${f.name}» из чата`)) toast(`«${f.name}» — в карточке «${marksText(t)}»`);
+  });
+}
+function msgfMenu(el, x, y) {
+  document.getElementById('mf-menu')?.remove();
+  const m = document.createElement('div');
+  m.className = 'menu card-menu'; m.id = 'mf-menu'; m.setAttribute('role', 'menu');
+  m.innerHTML = `<button type="button" role="menuitem" data-mf="open">Открыть</button><button type="button" role="menuitem" data-mf="task">В карточку задачи…</button>`;
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = `${Math.max(4, Math.min(x, innerWidth - r.width - 6))}px`;
+  m.style.top = `${Math.max(4, Math.min(y, innerHeight - r.height - 6))}px`;
+  m.addEventListener('click', e => {
+    const b = e.target.closest('[data-mf]'); if (!b) return;
+    m.remove();
+    if (b.dataset.mf === 'open') msgfOpen(el.dataset.chat, el.dataset.fid);
+    else msgfToTask(el.dataset.chat, el.dataset.fid);
+  });
+  m.querySelector('button').focus();
+}
+function msgfOpen(cid, fid) {
+  const c = chatById(cid);
+  if (!c) return;
+  openFile(chatScope(cid), fid, chatFilesAll(c));
+}
+
+/* ---------- drag, paste, the picker ---------- */
+const mfHasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+const mfChatEl = e => e.target.closest?.('#msg-root .mc-chat');
+document.addEventListener('dragover', e => {
+  if (!mfHasFiles(e) || !mfChatEl(e) || !msgfCan(msg.chatId)) return;
+  e.preventDefault(); e.stopPropagation();
+  e.dataTransfer.dropEffect = 'copy';
+  const el = mfChatEl(e);
+  if (!el.classList.contains('mf-drop')) { el.classList.add('mf-drop'); el.dataset.n = String(e.dataTransfer.items?.length || ''); }
+}, true);
+document.addEventListener('dragleave', e => { if (mfHasFiles(e) && (!e.relatedTarget || !e.relatedTarget.closest?.('.mc-chat'))) document.querySelectorAll('.mc-chat.mf-drop').forEach(x => x.classList.remove('mf-drop')); }, true);
+document.addEventListener('drop', e => {
+  if (!mfHasFiles(e) || !mfChatEl(e) || !msgfCan(msg.chatId)) return;
+  e.preventDefault(); e.stopPropagation();
+  document.querySelectorAll('.mc-chat.mf-drop').forEach(x => x.classList.remove('mf-drop'));
+  msgfAdd(e.dataTransfer.files);
+}, true);
+// Ctrl+V in the message field: a picture or files without text (Win+Shift+S) are put on; text pastes as text.
+document.addEventListener('paste', e => {
+  if (e.target?.id !== 'msg-text' || !msgfCan(msg.chatId)) return;
+  const files = [...(e.clipboardData?.files || [])];
+  if (!files.length || e.clipboardData.getData('text/plain')) return;
+  e.preventDefault(); e.stopPropagation();
+  msgfAdd(files);
+}, true);
+document.addEventListener('change', e => {
+  if (e.target?.id !== 'mc-file') return;
+  msgfAdd(e.target.files);
+  e.target.value = '';
+});
+document.addEventListener('input', e => {
+  if (e.target?.id !== 'mf-q') return;
+  msg.filesQ = e.target.value;
+  const c = chatById(msg.chatId), box = document.getElementById('mf-plist');
+  if (c && box) box.innerHTML = msgfPanelList(c);
+});
+document.addEventListener('contextmenu', e => {
+  const el = e.target.closest?.('[data-act="mc-file"][data-chat][data-fid]');
+  if (!el) return;
+  e.preventDefault(); e.stopPropagation();
+  msgfMenu(el, e.clientX, e.clientY);
+}, true);
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('#mf-menu')) document.getElementById('mf-menu')?.remove(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('mf-menu')) { e.stopPropagation(); document.getElementById('mf-menu').remove(); } }, true);
+
+onAct({
+  'mf-pick': () => document.getElementById('mc-file')?.click(),
+  'mf-del': ({ el }) => msgfDel(msg.chatId, el.dataset.k),
+  'mc-file': ({ el, e }) => { e?.preventDefault?.(); const b = el.closest('[data-chat][data-fid]') || el; msgfOpen(b.dataset.chat, b.dataset.fid); },
+  'mc-link': ({ el, e }) => { e?.preventDefault?.(); openLink(el.dataset.url); },
+  'mf-panel': () => { const id = msg.chatId; msg.files = msg.files === id ? '' : id; renderMsg(); },
+  'mf-tab': ({ el }) => { msg.filesTab = el.dataset.v; renderMsg(); },
 });
 /* ---------- 4.16: «Задания смежникам» — one list per project: выдал → получил → принял / вернул ---------- */
 // The assignments are cards (kind 'assign', from the composition by the tech card). Their statuses read here as the

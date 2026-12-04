@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -50,6 +50,7 @@ function loadConfig(overrides = {}) {
     updateRepo: env.PULT_UPDATE_REPO || fromFile.updateRepo || '', // 4.42: where the signed releases are (owner/repo)
     updateFetch: null, // tests: a stand-in for fetch to GitHub
     updateKey: '',     // tests: their own public key
+    linkFetch: null,   // tests: a stand-in for opening a page (link cards)
     webDir: fromFile.webDir || path.join(__dirname, 'web'),
     rendererDir: fromFile.rendererDir || path.join(LIB, 'renderer'),
     ...overrides,
@@ -245,6 +246,8 @@ function createServer(cfgIn = {}) {
   const updDir = path.join(cfg.dataDir, 'updates');
   const updates = require('./update-hub.js')({ dataDir: cfg.dataDir, serverVersion: VERSION, repo: cfg.updateRepo || undefined, ...(cfg.updateFetch ? { fetchImpl: cfg.updateFetch } : {}), ...(cfg.updateKey ? { keyB64: cfg.updateKey } : {}), onChange: () => store.save() });
   const pultUpdate = () => updates.released();
+  // 4.43: cards of links in chats (title and site of the page; inner addresses never opened).
+  const links = require('./link-preview.js').createLinkPreview(cfg.linkFetch ? { fetchPage: cfg.linkFetch } : {});
 
   /* ----- who is asking ----- */
   const sessionDays = cfg.sessionDays;
@@ -359,7 +362,8 @@ function createServer(cfgIn = {}) {
     thankComment: (me, id, cid) => core.taskThank(id, cid),
     clearDemo: me => core.demoClear(),
     getJournal: (me, since) => core.journalGet({ since }),
-    chatSend: (me, chatId, text, projectId) => chats.send(chatId, text, projectId),
+    chatSend: (me, chatId, text, projectId, files) => chats.send(chatId, text, projectId, files),
+    linkPreview: async (me, url) => links.preview(url, me.userId),
     chatEdit: (me, chatId, msgId, text) => chats.edit(chatId, msgId, text),
     chatSeen: (me, chatId) => chats.seen(chatId),
     chatDirect: (me, uid) => chats.direct(uid),
@@ -728,6 +732,30 @@ function createServer(cfgIn = {}) {
         fs.writeFileSync(path.join(dir, id), bytes);
         const name = decodeURIComponent(String(req.headers['x-file-name'] || 'файл')).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200) || 'файл';
         return json(res, 200, { ok: true, file: { id, name, size: bytes.length, type: String(req.headers['x-file-type'] || 'application/octet-stream').slice(0, 100), at: new Date().toISOString(), by: me.userId } });
+      }
+      // 4.43: files of chat messages — only the people of the chat put and get them (also a project chat with no
+      // messages yet: it is made by its first message, the file goes first).
+      if (p === '/api/chatfiles' && req.method === 'POST') {
+        const cid = safeId(url.searchParams.get('chat'));
+        if (!cid || !(await asUser(me.userId, () => chats.canAttach(cid, store.data.users[me.userId] && { ...store.data.users[me.userId], id: me.userId })))) return json(res, 404, { ok: false, message: 'Чат не найден.' });
+        const bytes = await readBody(req, chats.CHAT_FILE_MAX + 1024);
+        if (!bytes.length) return json(res, 400, { ok: false, message: 'Пустой файл.' });
+        if (bytes.length > chats.CHAT_FILE_MAX) return json(res, 413, { ok: false, message: 'Файл больше 50 МБ.' });
+        const id = 'f' + Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
+        const dir = path.join(cfg.dataDir, 'attachments', 'chats', cid);
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, id), bytes);
+        const name = decodeURIComponent(String(req.headers['x-file-name'] || 'файл')).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200) || 'файл';
+        return json(res, 200, { ok: true, file: { id, name, size: bytes.length, type: String(req.headers['x-file-type'] || 'application/octet-stream').slice(0, 100), at: new Date().toISOString(), by: me.userId } });
+      }
+      const cf = /^\/api\/chatfiles\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9_-]{1,64})$/.exec(p);
+      if (cf) {
+        const [, cid, fid] = cf;
+        const u = store.data.users[me.userId];
+        const f = u && (await asUser(me.userId, () => chats.fileOf(cid, fid, { ...u, id: me.userId })));
+        const file = path.join(cfg.dataDir, 'attachments', 'chats', cid, fid);
+        if (!f || !fs.existsSync(file)) return json(res, 404, { ok: false, message: 'Файл не найден.' });
+        return send(res, 200, fs.readFileSync(file), 'application/octet-stream', { 'Cache-Control': 'private, max-age=3600' });
       }
       const fm = /^\/api\/files\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9_-]{1,64})$/.exec(p);
       if (fm) {

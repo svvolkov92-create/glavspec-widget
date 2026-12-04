@@ -130,7 +130,7 @@
     const files = window.createFiles({
       store, journal, settings, A: window.Access, L, Composition: window.Composition, StoreError: SC.StoreError, Buffer: window.Buffer,
       io: tauriIo(dirs), appVersion: APP_VERSION, R: reportCode(),
-      currentUser: () => core.currentUser(), userView: () => core.userView(), changed: () => onChanged(),
+      currentUser: () => core.currentUser(), userView: () => core.userView(), changed: () => onChanged(), chats,
     });
     const cabinetRules = await cabinetOf({ store, settings, files, core, dirs, onCabinet: () => onCabinet?.() });
     core.migrateUsers();
@@ -282,6 +282,8 @@
   const protect = async text => { try { return 'dpapi:' + await invoke('secret_protect', { text }); } catch { return 'plain:' + text; } };
   // Every file a project refers to: request files, source data, letters, cards.
   function fileRefs(view, projectId) {
+    // 4.43: «c~<chat>» — the files of a chat's messages.
+    if (String(projectId).startsWith('c~')) return ((view?.chats || []).find(c => c.id === projectId.slice(2))?.messages || []).flatMap(m => m.files || []);
     const p = (view?.projects || []).find(x => x.id === projectId) || {};
     return [...(p.requests || []).flatMap(r => r.files || []), ...(p.irdFiles || []), ...(view?.letters || []).filter(l => l.projectId === projectId).flatMap(l => l.files || []), ...(p.letters || []).flatMap(l => l.files || []),
       ...(view?.tasks || []).filter(t => t.projectId === projectId).flatMap(t => t.files || [])].filter((f, i, all) => f && f.id && all.findIndex(x => x?.id === f.id) === i);
@@ -331,7 +333,7 @@
       migrateUsers() {}, purgeTrash() {},
     };
     const chats = {
-      send: (a, b, c) => remote.call('chatSend', a, b, c), edit: (a, b, c) => remote.call('chatEdit', a, b, c), seen: a => remote.call('chatSeen', a),
+      send: (a, b, c, d) => remote.call('chatSend', a, b, c, d), edit: (a, b, c) => remote.call('chatEdit', a, b, c), seen: a => remote.call('chatSeen', a),
       direct: a => remote.call('chatDirect', a), create: a => remote.call('chatCreate', a), update: (a, b) => remote.call('chatUpdate', a, b),
       leave: a => remote.call('chatLeave', a), seedDemo: () => remote.call('chatSeedDemo'), migrateProjectChats() {},
     };
@@ -343,7 +345,7 @@
     const TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', dwg: 'image/vnd.dwg', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', zip: 'application/zip' };
     const typeOf = name => TYPES[io.extname(name).slice(1).toLowerCase()] || 'application/octet-stream';
     const up = async (pid, name, bytes) => {
-      if (bytes.length > 30 * 1024 * 1024) return { ok: false, message: 'Файл больше 30 МБ — такие лучше класть в папку проекта и давать ссылку.' };
+      if (String(pid).startsWith('c~') ? bytes.length > 50 * 1024 * 1024 : bytes.length > 30 * 1024 * 1024) return { ok: false, message: String(pid).startsWith('c~') ? 'Файл больше 50 МБ — такие лучше передать ссылкой.' : 'Файл больше 30 МБ — такие лучше класть в папку проекта и давать ссылку.' };
       try { return await remote.upload(pid, name, typeOf(name), bytes); } catch (e) { return { ok: false, message: `Не удалось отправить файл на сервер: ${e.message}` }; }
     };
     files.attachAdd = async pid => {
@@ -364,7 +366,7 @@
       if (!f) return { ok: false, message: 'Файл не найден.' };
       let bytes;
       try { bytes = await remote.download(pid, fid); } catch (e) { return { ok: false, message: e.message }; }
-      const view = io.join(dirs.userData, 'attachments', pid.replace(/[^A-Za-z0-9_-]/g, ''), 'open', `${fid}-${files.safeName(f.name) || 'файл'}`);
+      const view = io.join(dirs.userData, 'attachments', String(pid).startsWith('c~') ? 'chats' : '', pid.replace(/[^A-Za-z0-9_-]/g, ''), 'open', `${fid}-${files.safeName(f.name) || 'файл'}`);
       await io.mkdir(io.dirname(view));
       await io.writeFile(view, bytes);
       const err = await io.openPath(view);
@@ -451,7 +453,7 @@
     };
     return ctx;
   }
-  const APP_VERSION = '4.42.0';
+  const APP_VERSION = '4.43.0';
   // Sign in / join / move the base (no ctx yet, or switching from the local file).
   const server = {
     async signIn({ url, login, password, code }) {

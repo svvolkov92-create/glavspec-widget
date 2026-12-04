@@ -97,8 +97,8 @@ function createRemote(deps) {
     if (fn === 'write') return overlay(args[0]);
     const me = state.view?.me, meId = me?.id;
     if (meId && (fn === 'addComment' || fn === 'chatSend')) {
-      const item = { id: 'q' + String(at).replace(/\D/g, ''), ts: at, userId: meId, user: me.name || '', text: String(args[1] || '').trim(), pending: true };
-      if (!item.text) return;
+      const item = { id: 'q' + String(at).replace(/\D/g, ''), ts: at, userId: meId, user: me.name || '', text: String(args[1] || '').trim(), pending: true, ...(fn === 'chatSend' && Array.isArray(args[3]) && args[3].length ? { files: args[3] } : {}) };
+      if (!item.text && !item.files) return;
       if (fn === 'addComment') {
         const t = (state.view.tasks || []).find(x => x.id === args[0]);
         if (t) t.comments = [...(t.comments || []), item];
@@ -236,13 +236,15 @@ function createRemote(deps) {
   }
 
   /* ---------- files ---------- */
+  // 4.43: «c~<chat>» — a file of a chat's message (/api/chatfiles: only the chat's people get it).
+  const isChat = s => String(s).startsWith('c~');
   async function upload(projectId, name, type, bytes, fileId = '') {
-    const r = await request('POST', `/api/files?project=${encodeURIComponent(projectId)}`, bytes, { raw: true, timeout: 300000,
+    const r = await request('POST', isChat(projectId) ? `/api/chatfiles?chat=${encodeURIComponent(projectId.slice(2))}` : `/api/files?project=${encodeURIComponent(projectId)}`, bytes, { raw: true, timeout: 300000,
       headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(name), 'X-File-Type': type || 'application/octet-stream', ...(fileId ? { 'X-File-Id': fileId } : {}) } });
     return r;
   }
   async function download(projectId, fileId) {
-    const r = await request('GET', `/api/files/${encodeURIComponent(projectId)}/${encodeURIComponent(fileId)}`, undefined, { timeout: 300000 });
+    const r = await request('GET', isChat(projectId) ? `/api/chatfiles/${encodeURIComponent(projectId.slice(2))}/${encodeURIComponent(fileId)}` : `/api/files/${encodeURIComponent(projectId)}/${encodeURIComponent(fileId)}`, undefined, { timeout: 300000 });
     if (r instanceof Uint8Array) return r;
     throw new Error(r?.message || 'Файл не найден на сервере.');
   }

@@ -300,6 +300,30 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     expect('K12 the journal of a specialist has no letters of a hidden project (but his own answer is there)', !jsl.some(e => e.id === 'l9') && jsl.some(e => e.id === 'r1'), `${jsl.length} entries ${JSON.stringify(jk).slice(0, 200)}`);
     // Party lookup for a specialist.
     expect('I1 a specialist uses the INN lookup (the team\'s DaData limit)', (await call('POST', '/api/party', { inns: ['7707083893'] }, spec2)).status === 403);
+    /* ===== M. Files of chats and link cards (4.43) ===== */
+    {
+      const g = await rpc(gip, 'chatCreate', { title: 'ГИП и Орлов', members: ['u-chief'] });
+      const up = (tok, chat) => call('POST', `/api/chatfiles?chat=${encodeURIComponent(chat)}`, new Uint8Array([1, 2, 3, 4]), tok, { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent('план.dwg') });
+      const put = await up(gip, g.id);
+      const fid = put.body?.file?.id;
+      await rpc(gip, 'chatSend', g.id, 'чертёж', undefined, [put.body.file]);
+      expect('M a chat member downloads the chat\'s file', (await call('GET', `/api/chatfiles/${g.id}/${fid}`, null, chief)).status === 200);
+      expect('M someone not in the chat downloads its file', (await call('GET', `/api/chatfiles/${g.id}/${fid}`, null, spec2)).status === 404);
+      expect('M someone not in the chat puts a file into it', (await up(spec2, g.id)).status === 404);
+      expect('M a file of a chat through a project chat id the person cannot see', (await up(spec2, 'p_p2')).status === 404);
+      expect('M a path in the chat id', (await call('GET', `/api/chatfiles/..%2F..%2Fdata/${fid}`, null, chief)).status !== 200);
+      // A message in my own chat that names a file of another chat: the file is looked for in my chat's folder only.
+      const mine = await rpc(spec2, 'chatDirect', 'u-other');
+      await rpc(spec2, 'chatSend', mine.id, 'чужой файл', undefined, [{ id: fid, name: 'план.dwg', size: 4, type: '' }]);
+      expect('M a file of another chat named in my message', (await call('GET', `/api/chatfiles/${mine.id}/${fid}`, null, spec2)).status === 404);
+      const bad = await rpc(spec2, 'chatSend', mine.id, '', undefined, [{ id: '../../x', name: 'a', size: 1 }]);
+      expect('M a broken file in a message is dropped (empty message refused)', bad.ok === false, JSON.stringify(bad));
+      for (const u of ['http://127.0.0.1:8090/healthz', 'http://localhost/', 'http://169.254.169.254/latest/meta-data/', 'http://10.0.0.1/', 'http://[::1]/', 'file:///etc/passwd', 'http://192.168.1.1:8080/', 'http://user:pw@example.com/']) {
+        const r = await rpc(spec2, 'linkPreview', u);
+        expect(`M link card of an inner address ${u}`, r.ok === false && !r.title, JSON.stringify(r).slice(0, 120));
+      }
+    }
+
     /* ===== L. Automatic updates (4.42) ===== */
     for (const [fn, args] of [['updStatus', []], ['updToken', ['ghp_' + 'a'.repeat(36)]], ['updCheck', []], ['updAuto', [{ release: true, server: true }]], ['updRelease', []], ['updRollback', []], ['updServerNow', []]]) {
       const r1 = await rpc(chief, fn, ...args), r2 = await rpc(spec2, fn, ...args);
