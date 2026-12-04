@@ -119,7 +119,8 @@ async function rust(cmd, a) {
     case 'desktop_supported': return true;
     case 'autostart_get': return false;
     case 'autostart_set': return a.on;
-    case 'tray_set': case 'window_to_bottom': case 'app_quit': case 'snap_layouts': case 'update_run': sysCalls.push(cmd); return null;
+    case 'tray_set': case 'window_to_bottom': case 'app_quit': case 'snap_layouts': case 'update_stage': case 'update_apply': sysCalls.push(cmd); return null;
+    case 'update_pending': return null;
     case 'app_icon': return a.variant ?? 1;
     default: throw new Error('unknown command ' + cmd);
   }

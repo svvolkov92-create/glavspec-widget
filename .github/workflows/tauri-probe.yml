@@ -48,9 +48,58 @@ jobs:
           (Get-Content -Raw -Encoding utf8 README-win.txt) -replace "`r?`n", "`r`n" | Set-Content -NoNewline -Encoding utf8 "release/ПРОЧТИ.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: Pult.TANDEM-4.41.0-setup
+          name: Pult.TANDEM-4.42.0-setup
           path: release/*
       - uses: actions/upload-artifact@v4
         with:
-          name: Pult.TANDEM-4.41.0-portable
+          name: Pult.TANDEM-4.42.0-portable
           path: src-tauri/target/release/pult-glavspeca.exe
+
+  # 4.42: a signed GitHub release — the Сервер Пульта takes it from here by itself (server/update-hub.js) and hands
+  # the new Пульт to every computer. One release per version: a push without a new version changes nothing.
+  # Needs the secret PULT_UPDATE_KEY (the Ed25519 private key; the public half is in server/update-key.js).
+  release:
+    name: Signed release for automatic updates
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Versions and whether this one is already released
+        id: v
+        run: |
+          P=$(node -p "require('./package.json').version")
+          S=$(node -p "require('./server/pult-server.js').VERSION")
+          echo "pult=$P" >> "$GITHUB_OUTPUT"; echo "server=$S" >> "$GITHUB_OUTPUT"
+          if gh release view "v$P" >/dev/null 2>&1; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "Выпуск v$P уже есть — пропускаю."; fi
+          if [ -z "${{ secrets.PULT_UPDATE_KEY != '' && 'yes' || '' }}" ]; then echo "nokey=1" >> "$GITHUB_OUTPUT"; echo "::warning::Нет секрета PULT_UPDATE_KEY — выпуск не публикуется, автообновление его не увидит."; fi
+      - uses: actions/download-artifact@v4
+        if: steps.v.outputs.skip != '1' && steps.v.outputs.nokey != '1'
+        with:
+          name: Pult.TANDEM-4.42.0-setup
+          path: setup
+      - name: Server installer
+        if: steps.v.outputs.skip != '1' && steps.v.outputs.nokey != '1'
+        run: bash server/build-installer.sh
+      - name: Sign
+        if: steps.v.outputs.skip != '1' && steps.v.outputs.nokey != '1'
+        env:
+          PULT_UPDATE_KEY: ${{ secrets.PULT_UPDATE_KEY }}
+        run: |
+          SETUP=$(ls setup/*.exe | head -1)
+          node tools/sign-release.js --pult "$SETUP" --pult-version "${{ steps.v.outputs.pult }}" \
+            --server dist/PultServer/install-pult-server.sh --server-version "${{ steps.v.outputs.server }}" --out dist/release
+          node tools/release-notes.js "${{ steps.v.outputs.pult }}" > dist/notes.md
+          ls -la dist/release
+      - name: Publish
+        if: steps.v.outputs.skip != '1' && steps.v.outputs.nokey != '1'
+        run: |
+          gh release create "v${{ steps.v.outputs.pult }}" dist/release/* --target "${{ github.sha }}" \
+            --title "Пульт ${{ steps.v.outputs.pult }} · сервер ${{ steps.v.outputs.server }}" --notes-file dist/notes.md

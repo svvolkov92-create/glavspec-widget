@@ -300,6 +300,24 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     expect('K12 the journal of a specialist has no letters of a hidden project (but his own answer is there)', !jsl.some(e => e.id === 'l9') && jsl.some(e => e.id === 'r1'), `${jsl.length} entries ${JSON.stringify(jk).slice(0, 200)}`);
     // Party lookup for a specialist.
     expect('I1 a specialist uses the INN lookup (the team\'s DaData limit)', (await call('POST', '/api/party', { inns: ['7707083893'] }, spec2)).status === 403);
+    /* ===== L. Automatic updates (4.42) ===== */
+    for (const [fn, args] of [['updStatus', []], ['updToken', ['ghp_' + 'a'.repeat(36)]], ['updCheck', []], ['updAuto', [{ release: true, server: true }]], ['updRelease', []], ['updRollback', []], ['updServerNow', []]]) {
+      const r1 = await rpc(chief, fn, ...args), r2 = await rpc(spec2, fn, ...args);
+      expect(`L ${fn} by a chief / a specialist`, r1.ok === false && r2.ok === false, JSON.stringify([r1, r2]).slice(0, 160));
+    }
+    {
+      const fs = require('fs'), path = require('path');
+      const dir = path.join(app.cfg.dataDir, 'updates');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'pult-9.9.9.exe'), Buffer.concat([Buffer.from('MZ'), Buffer.alloc(2000)]));
+      fs.writeFileSync(path.join(dir, 'pult-next.json'), JSON.stringify({ version: '9.9.9', file: 'pult-9.9.9.exe', size: 2002, sha256: 'x', sig: 'y', at: 'now' }));
+      const nx = await call('GET', '/api/update/file?which=next', undefined, spec2);
+      expect('L the version waiting for the GIP downloaded by a specialist', nx.status === 403, String(nx.status));
+      const vs = await view(spec2), vgip = await call('GET', '/api/view', undefined, gip);
+      expect('L the version waiting for the GIP is not shown to a specialist (but to the GIP)', !(await call('GET', '/api/view', undefined, spec2)).body.server?.pultNext && vgip.body.server?.pultNext?.version === '9.9.9', JSON.stringify(vs ? 'ok' : ''));
+      const st = await rpc(gip, 'updStatus');
+      expect('L the GitHub token never comes back to the window', st.ok && st.token === false && !JSON.stringify(st).includes('ghp_'), JSON.stringify(st).slice(0, 120));
+    }
   } catch (e) { out.push('ERROR ' + (e.stack || e)); }
   finally { app.close(); app.server.closeAllConnections?.(); await new Promise(r => app.server.close(r)); }
   console.log(out.join('\n'));

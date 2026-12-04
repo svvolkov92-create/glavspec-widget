@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.14.2';
+const VERSION = '1.15.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -47,6 +47,9 @@ function loadConfig(overrides = {}) {
     trustProxy: !!(env.PULT_TRUST_PROXY || fromFile.trustProxy),
     sessionDays: Number(fromFile.sessionDays || 60),
     backupDays: Number(fromFile.backupDays || 30),
+    updateRepo: env.PULT_UPDATE_REPO || fromFile.updateRepo || '', // 4.42: where the signed releases are (owner/repo)
+    updateFetch: null, // tests: a stand-in for fetch to GitHub
+    updateKey: '',     // tests: their own public key
     webDir: fromFile.webDir || path.join(__dirname, 'web'),
     rendererDir: fromFile.rendererDir || path.join(LIB, 'renderer'),
     ...overrides,
@@ -237,14 +240,11 @@ function createServer(cfgIn = {}) {
   // 4.29: the team's own neural network (a local model on an office computer), reached through an «AI node».
   const ai = require('./ai-hub.js')({ dataDir: cfg.dataDir });
 
-  // 65: the Пульт installer the GIP put on the server (version, size, SHA-256 — the Пульт checks the file by it).
+  // 65: the Пульт installer for everyone (version, size, SHA-256 and, from GitHub, the signature — the Пульт checks
+  // the file by them). 4.42: the server takes the signed releases from GitHub by itself (server/update-hub.js).
   const updDir = path.join(cfg.dataDir, 'updates');
-  function pultUpdate() {
-    try {
-      const i = readJson(path.join(updDir, 'pult.json'), null);
-      return i && fs.existsSync(path.join(updDir, i.file)) ? { version: i.version, size: i.size, sha256: i.sha256, at: i.at } : null;
-    } catch { return null; }
-  }
+  const updates = require('./update-hub.js')({ dataDir: cfg.dataDir, serverVersion: VERSION, repo: cfg.updateRepo || undefined, ...(cfg.updateFetch ? { fetchImpl: cfg.updateFetch } : {}), ...(cfg.updateKey ? { keyB64: cfg.updateKey } : {}), onChange: () => store.save() });
+  const pultUpdate = () => updates.released();
 
   /* ----- who is asking ----- */
   const sessionDays = cfg.sessionDays;
@@ -422,6 +422,24 @@ function createServer(cfgIn = {}) {
       ai.setCustomer(on);
       return { ok: true, ...ai.status() };
     },
+    // 4.42: automatic updates — the GIP (or the director) sees and steers them.
+    updStatus: me => (A.isGip(store.data.users[me.userId]) ? { ok: true, ...updates.status() } : { ok: false, message: 'Обновлениями управляет ГИП.' }),
+    updToken: async (me, token) => (A.isGip(store.data.users[me.userId]) ? updates.setToken(token) : { ok: false, message: 'Токен GitHub вводит ГИП.' }),
+    updCheck: async me => (A.isGip(store.data.users[me.userId]) ? { ok: true, ...(await updates.check()) } : { ok: false, message: 'Обновлениями управляет ГИП.' }),
+    updAuto: (me, opts) => (A.isGip(store.data.users[me.userId]) ? updates.setAuto(opts || {}) : { ok: false, message: 'Обновлениями управляет ГИП.' }),
+    updRelease: me => {
+      if (!A.isGip(store.data.users[me.userId])) return { ok: false, message: 'Выпускает ГИП.' };
+      const r = updates.releaseNext();
+      if (r.ok) store.save(); // every Пульт sees the new version in /api/view
+      return r;
+    },
+    updRollback: me => {
+      if (!A.isGip(store.data.users[me.userId])) return { ok: false, message: 'Откатывает ГИП.' };
+      const r = updates.rollback();
+      if (r.ok) store.save();
+      return r;
+    },
+    updServerNow: me => (A.isGip(store.data.users[me.userId]) ? updates.serverNow(me.userId) : { ok: false, message: 'Сервер обновляет ГИП.' }),
     partyKeySet: async (me, k) => {
       if (!A.isGip(store.data.users[me.userId])) return { ok: false, message: 'Ключ DaData вводит ГИП.' };
       const r = await party.setKey(k);
@@ -589,7 +607,8 @@ function createServer(cfgIn = {}) {
 
       if (p === '/api/view') {
         const data = await asUser(me.userId, () => core.userView());
-        return json(res, 200, { ok: true, rev: store.rev, data, server: { name: cfg.name, version: VERSION, protocol: PROTOCOL, cabinetUrl: cfg.cabinetUrl || '', pult: pultUpdate(), party: !!partyKey, ai: { online: ai.online(), customer: ai.customerOn() } } });
+        const isGipNow = A.isGip(store.data.users[me.userId]);
+        return json(res, 200, { ok: true, rev: store.rev, data, server: { name: cfg.name, version: VERSION, protocol: PROTOCOL, cabinetUrl: cfg.cabinetUrl || '', pult: pultUpdate(), ...(isGipNow ? { pultNext: updates.next() } : {}), party: !!partyKey, ai: { online: ai.online(), customer: ai.customerOn() } } });
       }
 
       /* --- 4.9.2: requisites by INN (up to 50 at a time) for those who work with counterparties --- */
@@ -655,16 +674,17 @@ function createServer(cfgIn = {}) {
         fs.writeFileSync(path.join(updDir, file + '.tmp'), bytes);
         fs.renameSync(path.join(updDir, file + '.tmp'), path.join(updDir, file));
         const info = { version, file, size: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex'), at: new Date().toISOString(), by: me.userId };
-        writeAtomic(path.join(updDir, 'pult.json'), JSON.stringify(info, null, 1));
-        for (const f of fs.readdirSync(updDir)) if (/^pult-.*\.exe$/.test(f) && f !== file) fs.rmSync(path.join(updDir, f), { force: true });
+        updates.putManual(info); // released at once; the one before is kept for «Откатить»
         store.save(); // every connected Пульт takes a fresh copy — and sees the update
         return json(res, 200, { ok: true, update: pultUpdate() });
       }
       if (p === '/api/update/file') {
-        const info = readJson(path.join(updDir, 'pult.json'), null);
-        const f = info && path.join(updDir, info.file);
-        if (!f || !fs.existsSync(f)) return json(res, 404, { ok: false, message: 'Обновления на сервере нет.' });
-        return send(res, 200, fs.readFileSync(f), 'application/octet-stream', { 'Content-Disposition': `attachment; filename="Pult.TANDEM_${info.version}_x64-setup.exe"` });
+        // 4.42: ?which=next — the version waiting for «Выпустить для всех», only for the GIP (he tries it first).
+        const which = url.searchParams.get('which') === 'next' ? 'next' : 'released';
+        if (which === 'next' && !A.isGip(store.data.users[me.userId])) return json(res, 403, { ok: false, message: 'Эту версию ещё не выпустили.' });
+        const f = updates.file(which);
+        if (!f || !fs.existsSync(f.path)) return json(res, 404, { ok: false, message: 'Обновления на сервере нет.' });
+        return send(res, 200, fs.readFileSync(f.path), 'application/octet-stream', { 'Content-Disposition': `attachment; filename="Pult.TANDEM_${f.version}_x64-setup.exe"` });
       }
       // Live updates: answers when the base changes (or after 25 s with the same number).
       if (p === '/api/wait') {
@@ -745,8 +765,10 @@ function createServer(cfgIn = {}) {
     } catch (e) { console.error('Копия базы:', e); }
   };
   const timers = [setInterval(tick, 30 * 60e3), setTimeout(tick, 5e3)];
+  // 4.42: GitHub — once an hour (and a minute after the start); nothing is asked without the GIP's token.
+  if (!cfg.updateFetch) timers.push(setInterval(() => updates.check(), 60 * 60e3), setTimeout(() => updates.check(), 60e3));
   for (const t of timers) t.unref?.();
-  return { server, cfg, base, store, acc, core, cabinet, close: () => { for (const t of timers) clearInterval(t); base.flush(); base.db.close(); cabinet?.stop(); } };
+  return { server, cfg, base, store, acc, core, cabinet, updates, close: () => { for (const t of timers) clearInterval(t); base.flush(); base.db.close(); cabinet?.stop(); } };
 }
 
 module.exports = { createServer, loadConfig, hashPassword, checkPassword, VERSION, PROTOCOL, MIN_CLIENT };

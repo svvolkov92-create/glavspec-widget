@@ -11,6 +11,7 @@ mod files;
 mod io;
 mod native;
 mod system;
+mod update;
 use files::Files;
 use tauri::State;
 
@@ -133,7 +134,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             store_load, store_write, store_replace, settings_load, settings_save, journal_append, journal_read,
             system::tray_set, system::notify, system::autostart_get, system::autostart_set,
-            system::window_to_bottom, system::desktop_supported, system::open_data_folder, system::app_quit, system::update_run, system::app_icon,
+            system::window_to_bottom, system::desktop_supported, system::open_data_folder, system::app_quit, system::app_icon,
+            update::update_stage, update::update_pending, update::update_apply,
             io::dialog_save, io::dialog_open, io::dialog_confirm, io::fs_write, io::fs_read, io::fs_exists, io::fs_mkdir,
             io::fs_list, io::fs_remove, io::open_path, io::open_url, io::known_dirs, io::print_html,
             cabinet::http_request, cabinet::secret_protect, cabinet::secret_unprotect,

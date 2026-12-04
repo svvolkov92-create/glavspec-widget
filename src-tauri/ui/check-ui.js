@@ -52,7 +52,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       case 'window_to_bottom': sysCalls.push('bottom'); return true;
       case 'open_data_folder': sysCalls.push('folder'); return null;
       case 'app_quit': sysCalls.push('quit'); return null;
-      case 'update_run': sysCalls.push('update:' + args.version); fsMem.__update = Buffer.from(args.base64, 'base64'); return null;
+      // 4.42: the core keeps a checked installer (update.rs) and starts it; here — kept in memory.
+      case 'update_stage': if (args.sig && args.sig !== 'GOOD') throw 'Подпись обновления не сходится — файл не наш, ставить нельзя.'; if (!args.sig && !args.manual) throw 'У обновления нет подписи.'; fsMem.__staged = { version: args.version, sig: args.sig, bytes: Buffer.from(args.base64, 'base64'), tries: 0 }; sysCalls.push('stage:' + args.version); return null;
+      case 'update_pending': return fsMem.__staged ? { version: fsMem.__staged.version, tries: fsMem.__staged.tries, failed: fsMem.__staged.tries >= 2, signed: !!fsMem.__staged.sig } : null;
+      case 'update_apply': if (!fsMem.__staged) throw 'Обновление не подготовлено.'; fsMem.__staged.tries++; sysCalls.push('update:' + fsMem.__staged.version); fsMem.__update = fsMem.__staged.bytes; return null;
       case 'known_dirs': return { documents: 'C:\\Users\\gip\\Documents', userData: 'C:\\Users\\gip\\AppData\\Roaming\\GlavspecWidget' };
       case 'dialog_save': case 'dialog_open': dialogs.push({ cmd, ...args }); return nextPath;
       case 'dialog_confirm': dialogs.push({ cmd, ...args }); return confirmAnswer;
@@ -830,6 +833,32 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await js(() => [...document.querySelectorAll('.modal [data-m="yes"]')].pop()?.click()); await wait(2500);
     check('update: the same installer is started', sysCalls.includes('update:9.1.0') && fsMem.__update?.equals(exe), sysCalls.filter(x => x.startsWith('update')).join(','));
     await js(() => document.querySelector('.srv-modal')?.remove());
+    // 4.42: a signed version from GitHub waits for the GIP («pult-next»): he gets it first, then «Выпустить для всех».
+    {
+      const fs = require('fs'), path = require('path');
+      const exe2 = Buffer.concat([Buffer.from('MZ'), Buffer.alloc(5000, 9)]);
+      fs.writeFileSync(path.join(pDir, 'updates', 'pult-9.2.0.exe'), exe2);
+      fs.writeFileSync(path.join(pDir, 'updates', 'pult-next.json'), JSON.stringify({ version: '9.2.0', file: 'pult-9.2.0.exe', size: exe2.length, sha256: require('crypto').createHash('sha256').update(exe2).digest('hex'), sig: 'GOOD', at: new Date().toISOString(), source: 'github', notes: 'ЧТО НОВОГО В 9.2 — проверка' }));
+      pult.store.save(); await wait(3000);
+      await js(() => document.querySelector('#srv-chip').click()); await wait(900);
+      const t = await js(() => document.querySelector('.srv-modal')?.textContent || '');
+      check('update 4.42: the GIP sees the version waiting for release, first for him', /ждёт выпуска 9\.2\.0/.test(t) && /вы получаете её первым/.test(t) && /Выпустить для всех/.test(t), t.slice(0, 300));
+      check('update 4.42: GitHub not connected is said', /GitHub/.test(t) && /не подключён/.test(t));
+      await p.screenshot({ path: require('os').tmpdir() + '/tauri-ui-updates.png' }).catch(() => {});
+      await js(() => document.querySelector('.srv-modal [data-sv="upd-run"]').click()); await wait(2500);
+      check('update 4.42: a signed version — no question, checked and installed', sysCalls.includes('stage:9.2.0') && sysCalls.includes('update:9.2.0') && fsMem.__update?.equals(exe2), sysCalls.filter(x => /^(stage|update)/.test(x)).join(','));
+      await js(() => document.querySelector('.srv-modal')?.remove());
+      await js(() => document.querySelector('#srv-chip').click()); await wait(900);
+      const t1 = await js(() => document.querySelector('.srv-modal')?.textContent || 'нет окна');
+      check('update 4.42: after installing, «Выпустить для всех» still there', /Выпустить для всех/.test(t1), t1.slice(0, 400));
+      await js(() => document.querySelector('.srv-modal [data-sv="upd-release"]')?.click()); await wait(300);
+      await js(() => [...document.querySelectorAll('.modal [data-m="yes"]')].pop()?.click()); await wait(1500);
+      const rel = JSON.parse(fs.readFileSync(path.join(pDir, 'updates', 'pult.json'), 'utf8'));
+      check('update 4.42: «Выпустить для всех» — the version for everyone, the old one kept for «Откатить»', rel.version === '9.2.0' && JSON.parse(fs.readFileSync(path.join(pDir, 'updates', 'pult-prev.json'), 'utf8')).version === '9.1.0', rel.version);
+      const t2 = await js(() => document.querySelector('.srv-modal')?.textContent || '');
+      check('update 4.42: «Откатить на 9.1.0» offered', /Откатить на 9\.1\.0/.test(t2), t2.slice(0, 300));
+      await js(() => document.querySelector('.srv-modal')?.remove());
+    }
     // 4.9.2: requisites by INN through the server — the GIP enters the DaData key once, a card fills by INN, «Сверить с ЕГРЮЛ».
     {
       const REG = {

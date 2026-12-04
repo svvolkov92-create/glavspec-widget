@@ -29,9 +29,9 @@ function renderRemote() {
     if (!again) { location.reload(); return; }
   } else if (r.web && r.online) { try { sessionStorage.removeItem('pult.reloaded'); } catch { /* no storage */ } }
   const old = r.outdated ? (r.outdated.who === 'server' ? 'Сервер устарел' : 'Обновите Пульт') : '';
-  // 65: the GIP put a newer Пульт on the server — said once per version, then a word on the chip.
-  const upd = r.app && r.server?.pult && newerVersion(r.server.pult.version, r.app) ? r.server.pult.version : '';
-  if (upd && loadLocal('updToldFor', '') !== upd) { saveLocal('updToldFor', upd); toast(`Есть новый Пульт ${upd} — «Сервер» вверху → «Обновить»`); }
+  // 65 / 4.42: a newer Пульт on the server — downloaded and checked in the background (04-updates.js).
+  const upd = !!r.app && [r.server?.pult, r.server?.pultNext].some(x => x && newerVersion(x.version, r.app));
+  if (upd) updAuto();
   chip.hidden = false;
   chip.className = `srv-chip${r.authLost || old ? ' bad' : off ? ' off' : wait ? ' wait' : ''}`;
   chip.innerHTML = `<i></i>${old ? `${old}${wait ? ` · ждут отправки ${wait}` : ''}` : r.authLost ? 'Войдите заново' : off ? `Нет связи${wait ? ` · ждут отправки ${wait}` : ''}` : wait ? `Отправляю ${wait}…` : upd ? 'Сервер · обновление' : 'Сервер'}`;
@@ -90,7 +90,7 @@ async function serverDialog(tab = '') {
   } else {
     let acc = null;
     if (gip) acc = await api.serverCall('accounts');
-    const upd = await api.updateInfo?.(); // 65: only the desktop Пульт updates itself (the web version is always new)
+    const updHtml = await updSectionHtml(); // 4.42: only the desktop Пульт updates itself (the web version is always new)
     const devs = n => (n ? `${n} ${plural(n, 'устройство', 'устройства', 'устройств')}` : 'не входил');
     html = `<h2 id="srv-t">Сервер Пульта</h2>
       <p>${info.online ? '<span class="chip tone-ok">на связи</span>' : `<span class="chip tone-warn">нет связи</span> <span class="hint">${esc(info.lastError || '')}</span>`} ${info.pending ? `<span class="chip tone-warn">ждут отправки: ${info.pending}</span>` : ''}</p>
@@ -104,12 +104,7 @@ async function serverDialog(tab = '') {
             ${a.userId === state.me?.id ? '<span class="hint">это вы</span>' : `${!a.login || a.invite ? `<button class="btn sm" type="button" data-sv="invite" data-id="${esc(a.userId)}">${a.invite ? 'Новый код' : 'Пригласить'}</button>` : `<button class="btn sm" type="button" data-sv="reset" data-id="${esc(a.userId)}">Сбросить пароль</button>`}
             ${a.login ? `<button class="btn ghostbtn sm" type="button" data-sv="${a.disabled ? 'enable' : 'disable'}" data-id="${esc(a.userId)}">${a.disabled ? 'Включить вход' : 'Отключить вход'}</button>` : ''}`}</td></tr>`).join('')}</tbody></table>
         <div class="srv-invite" id="sv-inv" hidden></div>` : ''}
-      ${upd ? `<h3>Обновление Пульта</h3>
-        <p>${upd.newer ? `<span class="chip tone-work">есть новая версия ${esc(upd.server.version)}</span> у вас ${esc(upd.app)} <button class="btn primary sm" type="button" data-sv="upd-run">Обновить</button>`
-          : `<span class="hint">У вас Пульт ${esc(upd.app)}${upd.server ? ` · на сервере ${esc(upd.server.version)}` : ''} — обновлять нечего.</span>`}</p>
-        <p class="hint">Пульт скачает установщик с сервера, проверит, что файл тот самый, и запустит его — нажмите в нём «Далее». Ваши данные не затрагиваются.</p>
-        ${upd.gip ? `<p class="hint">ГИП: скачайте с GitHub новый установщик (Пульт.ТАНДЕМ_…_x64-setup.exe) и положите его сюда — у всех появится «Обновить».</p>
-          <div class="row-in"><button class="btn sm" type="button" data-sv="upd-put">Положить новую версию на сервер…</button><span class="hint" id="sv-upd-st"></span></div>` : ''}` : ''}
+      ${updHtml}
       ${gip ? `<h3>Реквизиты по ИНН</h3><p class="hint">${info.server?.party ? 'Ключ DaData введён: у всех, кому открыты контрагенты, реквизиты подтягиваются по ИНН, работает «Сверить с ЕГРЮЛ».' : 'Введите ключ DaData один раз — и у всех, кому открыты контрагенты, название, КПП, ОГРН, адрес и руководитель будут подтягиваться по ИНН.'}</p>
         <div class="row-in"><button class="btn sm" type="button" data-sv="party-key">${info.server?.party ? 'Изменить ключ…' : 'Ввести ключ DaData…'}</button></div>` : ''}
       <h3>Мой вход</h3>
@@ -124,6 +119,7 @@ async function serverDialog(tab = '') {
   const err = (m, f) => modalErr(root, '#sv-err', m, f);
   const busy = (b, on) => { b.disabled = on; b.dataset.label = b.dataset.label || b.textContent; b.textContent = on ? 'Подождите…' : b.dataset.label; };
   root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); root.remove(); } });
+  root.addEventListener('change', e => { const c = e.target.closest('[data-sv-auto]'); if (c) updAutoToggle(c.dataset.svAuto, c.checked, err); });
   root.addEventListener('click', async e => {
     if (e.target === root) return root.remove();
     const st = e.target.closest('[data-st]');
@@ -174,14 +170,7 @@ async function serverDialog(tab = '') {
       if (!r?.ok) return err(r?.message || 'Не получилось.', '#sv-old');
       toast(r.signedOut ? 'Пароль изменён — на других устройствах нужно войти заново' : 'Пароль изменён'); q('#sv-old').value = ''; q('#sv-new').value = ''; return;
     }
-    if (a === 'upd-run') {
-      if (!(await confirmBox('Обновить Пульт сейчас? Он закроется и запустится установщик новой версии. Несохранённые карточки сохраните заранее.', 'Обновить'))) return;
-      busy(b, true);
-      const r = await api.updateInstall(m => toast(m));
-      busy(b, false);
-      if (!r?.ok) return err(r?.message || 'Не получилось.');
-      return;
-    }
+    if (a.startsWith('upd-') && a !== 'upd-put' && await updSectionClick(a, b, { err, busy, reopen: () => { root.remove(); serverDialog(); } })) return;
     if (a === 'upd-put') {
       const f = await api.updatePick();
       if (!f) return;

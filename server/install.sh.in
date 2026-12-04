@@ -45,11 +45,20 @@ fi
 caddy version
 
 say "Адрес сервера"
-IP=$(curl -fsS4 --max-time 8 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
-[ -n "$IP" ] || die "не удалось узнать внешний IP сервера"
-if [ -n "$DOMAIN" ]; then PULT_HOST="pult.$DOMAIN"; CAB_HOST="kabinet.$DOMAIN"
-else DASH=$(echo "$IP" | tr . -); PULT_HOST="pult.$DASH.sslip.io"; CAB_HOST="kabinet.$DASH.sslip.io"; fi
-echo "IP: $IP   Пульт: https://$PULT_HOST   Кабинет заказчика: https://$CAB_HOST"
+# 4.42: an update (a re-run without --domain, also by the automatic updater) keeps the addresses of config.json —
+# they are not guessed again from the IP (that would break a server set up with --domain).
+PULT_HOST=""; CAB_HOST=""
+if [ -z "$DOMAIN" ] && [ -f "$APP/config.json" ]; then
+  PULT_HOST=$(node -e "const c=require('$APP/config.json');process.stdout.write(new URL(c.publicUrl).host)" 2>/dev/null || true)
+  CAB_HOST=$(node -e "const c=require('$APP/config.json');process.stdout.write(new URL(c.cabinetUrl).host)" 2>/dev/null || true)
+fi
+if [ -z "$PULT_HOST" ] || [ -z "$CAB_HOST" ]; then
+  IP=$(curl -fsS4 --max-time 8 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
+  [ -n "$IP" ] || die "не удалось узнать внешний IP сервера"
+  if [ -n "$DOMAIN" ]; then PULT_HOST="pult.$DOMAIN"; CAB_HOST="kabinet.$DOMAIN"
+  else DASH=$(echo "$IP" | tr . -); PULT_HOST="pult.$DASH.sslip.io"; CAB_HOST="kabinet.$DASH.sslip.io"; fi
+fi
+echo "Пульт: https://$PULT_HOST   Кабинет заказчика: https://$CAB_HOST"
 
 say "Файлы сервера → $APP"
 id pult >/dev/null 2>&1 || useradd --system --home "$DATA" --shell /usr/sbin/nologin pult
@@ -107,6 +116,48 @@ UNIT
 systemctl daemon-reload
 systemctl enable pult-server >/dev/null 2>&1
 systemctl restart pult-server
+
+say "Автообновление сервера"
+# 4.42: the root updater (server/pult-update.sh). A new file is put next to the old one and renamed: an updater
+# that is running this very installer keeps reading its own (old) copy.
+install -m 755 "$APP/pult-update.sh" /usr/local/sbin/pult-update.new && mv -f /usr/local/sbin/pult-update.new /usr/local/sbin/pult-update
+cat > /etc/systemd/system/pult-update.service <<UNIT
+[Unit]
+Description=Обновление Сервера Пульта (по кнопке ГИПа)
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pult-update request
+TimeoutStartSec=1800
+UNIT
+cat > /etc/systemd/system/pult-update.path <<UNIT
+[Unit]
+Description=Ждёт «Обновить сервер сейчас» от ГИПа
+[Path]
+PathExists=$DATA/updates/server-request.json
+Unit=pult-update.service
+[Install]
+WantedBy=multi-user.target
+UNIT
+cat > /etc/systemd/system/pult-update-nightly.service <<UNIT
+[Unit]
+Description=Ночное обновление Сервера Пульта (если ГИП его включил)
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pult-update nightly
+TimeoutStartSec=1800
+UNIT
+cat > /etc/systemd/system/pult-update-nightly.timer <<UNIT
+[Unit]
+Description=Ночное обновление Сервера Пульта — 03:30
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10min
+[Install]
+WantedBy=timers.target
+UNIT
+mkdir -p "$DATA/updates" && chown pult:pult "$DATA/updates"
+systemctl daemon-reload
+systemctl enable --now pult-update.path pult-update-nightly.timer >/dev/null 2>&1 || echo "Не удалось включить автообновление (systemd) — сервер работает и без него."
 
 say "Caddy: https://$PULT_HOST и https://$CAB_HOST"
 cat > /etc/caddy/Caddyfile <<CADDY

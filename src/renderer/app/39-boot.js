@@ -37,6 +37,7 @@ api.onOpenTask?.(id => { if (state.tasks.has(id)) openTask(id); });
     renderRemote();
     if (warning) toast(warning, true);
     api.cabinetGet?.().then(setCab).catch(() => {});
+    if (!SOLO) setTimeout(() => updAtStart().catch(() => {}), 1500); // 4.42: a downloaded update goes in now
   } catch (e) {
     if (state.loaded) return; // a separate window already got the data pushed by the main one
     $('#app').innerHTML = `<section class="empty"><h2>Не удалось загрузить данные</h2><p class="hint">${esc(e?.message || e)}</p><p><button class="btn" type="button" id="boot-retry">Повторить</button></p></section>`;

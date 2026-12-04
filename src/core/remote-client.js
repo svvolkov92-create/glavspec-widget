@@ -251,8 +251,9 @@ function createRemote(deps) {
   async function uploadUpdate(version, bytes) {
     return request('POST', '/api/update', bytes, { raw: true, timeout: 600000, headers: { 'Content-Type': 'application/octet-stream', 'X-Update-Version': String(version) } });
   }
-  async function downloadUpdate() {
-    const r = await request('GET', '/api/update/file', undefined, { timeout: 600000 });
+  // 4.42: which = 'next' — the version waiting for «Выпустить для всех» (the server gives it only to the GIP).
+  async function downloadUpdate(which = 'released') {
+    const r = await request('GET', `/api/update/file${which === 'next' ? '?which=next' : ''}`, undefined, { timeout: 600000 });
     if (r instanceof Uint8Array) return r;
     throw new Error(r?.message || 'Обновления на сервере нет.');
   }

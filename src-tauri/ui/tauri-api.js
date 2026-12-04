@@ -305,14 +305,19 @@
     serverCall: async (fn, ...args) => {
       const c = await ready();
       if (!c.remote) return { ok: false, message: 'Пульт работает со своим файлом, а не с сервером.' };
-      if (!['accounts', 'inviteCreate', 'accountDisable', 'accountReset', 'passwordChange', 'signOutOthers', 'partyKeySet'].includes(fn)) return { ok: false, message: 'Неизвестная команда.' };
+      if (!['accounts', 'inviteCreate', 'accountDisable', 'accountReset', 'passwordChange', 'signOutOthers', 'partyKeySet', 'updStatus', 'updToken', 'updCheck', 'updAuto', 'updRelease', 'updRollback', 'updServerNow'].includes(fn)) return { ok: false, message: 'Неизвестная команда.' };
       return c.remote.call(fn, ...args);
     },
     // 65 «Обновление Пульта». Compares versions as numbers: 4.10.0 is newer than 4.9.3.
+    // 4.42: what the server offers — for everyone the released version, for the GIP also the one waiting for
+    // «Выпустить для всех» (he gets it first); `staged` — an installer already downloaded and checked here.
     updateInfo: async () => {
       const c = await ready();
-      const st = c.status ? c.status() : null, have = st?.app || '', srv = st?.server?.pult || null;
-      return { app: have, server: srv, newer: !!(srv && newerVersion(srv.version, have)), gip: window.Access.isGip(c.core.currentUser()) };
+      const st = c.status ? c.status() : null, have = st?.app || '', srv = st?.server?.pult || null, nxt = st?.server?.pultNext || null;
+      let staged = null;
+      try { staged = await invoke('update_pending'); } catch { /* an old core */ }
+      const offer = nxt && newerVersion(nxt.version, have) && (!srv || newerVersion(nxt.version, srv.version)) ? { ...nxt, which: 'next' } : srv && newerVersion(srv.version, have) ? { ...srv, which: 'released' } : null;
+      return { app: have, server: srv, next: nxt, offer, newer: !!offer, staged, gip: window.Access.isGip(c.core.currentUser()) };
     },
     // The GIP puts the installer from GitHub on the server: chosen here, the version is read from its name.
     updatePick: async () => {
@@ -329,23 +334,36 @@
         return await c.remote.uploadUpdate(version, bytes);
       } catch (e) { return { ok: false, message: e.message || String(e) }; }
     },
-    // Downloads the installer, checks it by its SHA-256 (the file is exactly the one the GIP put), starts it; the
-    // program closes so the installer can replace it.
-    updateInstall: async progress => {
+    // 4.42: downloads the offered installer, checks its SHA-256 here and its signature in the core (update.rs),
+    // keeps it in updates\. `manual`: an installer the GIP put by hand (no signature) — only after the person agreed.
+    updateFetch: async ({ manual = false } = {}) => {
       const c = await ready();
-      const srv = c.status?.()?.server?.pult;
-      if (!c.remote || !srv) return { ok: false, message: 'Обновления на сервере нет.' };
+      const info = await known.updateInfo();
+      const o = info.offer;
+      if (!c.remote || !o) return { ok: false, message: 'Обновления на сервере нет.' };
+      if (info.staged?.version === o.version) return { ok: true, version: o.version, already: true };
+      if (!o.sig && !manual) return { ok: false, unsigned: true, version: o.version, message: 'Эту версию ГИП положил вручную — обновление по кнопке «Обновить».' };
       try {
-        progress?.('Скачиваю обновление…');
-        const bytes = await c.remote.downloadUpdate();
+        const bytes = await c.remote.downloadUpdate(o.which);
         const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
-        if (hash !== srv.sha256) return { ok: false, message: 'Скачанный файл не совпал с тем, что положил ГИП (повреждён при загрузке). Попробуйте ещё раз.' };
-        progress?.('Запускаю установщик…');
+        if (hash !== o.sha256) return { ok: false, message: 'Скачанный файл не совпал с тем, что на сервере (повреждён при загрузке). Попробуйте ещё раз.' };
+        await invoke('update_stage', { version: o.version, base64: window.Buffer.from(bytes).toString('base64'), sig: o.sig || '', manual: !o.sig });
+        return { ok: true, version: o.version };
+      } catch (e) { return { ok: false, message: e.message || String(e) }; }
+    },
+    // Installs the kept installer: everything unsent goes to the server first, then the program closes, the installer
+    // works with a progress bar only and starts the new Пульт.
+    updateApply: async ({ force = false } = {}) => {
+      const c = await ready();
+      try {
         await c.flush?.();
-        await invoke('update_run', { version: srv.version, base64: window.Buffer.from(bytes).toString('base64') });
+        // On a server: what waits to be sent goes first (it would survive a restart anyway, in the local copy).
+        for (let i = 0; i < 40 && c.status?.()?.pending; i++) await new Promise(r => setTimeout(r, 250));
+        await invoke('update_apply', { force });
         return { ok: true };
       } catch (e) { return { ok: false, message: e.message || String(e) }; }
     },
+    updatePending: async () => { try { return await invoke('update_pending'); } catch { return null; } },
     serverResolve: async (i, keepMine) => { const c = await ready(); return c.remote ? c.remote.resolve(i, keepMine) : { ok: false }; },
     onData: cb => { dataListeners.push(cb); return () => dataListeners.splice(dataListeners.indexOf(cb), 1); },
     write: async (ops, meta) => { const c = await ready(); return saved(c.core.write(ops, meta)); },
