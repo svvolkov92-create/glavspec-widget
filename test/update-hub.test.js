@@ -207,4 +207,16 @@ test('the root updater checks the new server again by itself (verify-update.js)'
   // A path in the description — refused before anything is read.
   fs.writeFileSync(path.join(data, 'updates', 'server', 'next.json'), JSON.stringify({ ...next, file: '../../../etc/shadow' }));
   assert.throws(() => main([path.join(data, 'updates'), work, '1.14.2'], key.pub), /испорчено/);
+  // 4.45: links put by the service instead of the files — not followed, and the text of the target never shows.
+  const secret = path.join(root, 'root-only.txt');
+  fs.writeFileSync(secret, 'root:$6$SECRETHASH:19000:0:99999:7:::\n');
+  const nj = path.join(data, 'updates', 'server', 'next.json');
+  fs.rmSync(nj); fs.symlinkSync(secret, nj);
+  assert.throws(() => main([path.join(data, 'updates'), work, '1.14.2'], key.pub), e => /ссылка/.test(e.message) && !/SECRET/.test(e.message));
+  fs.rmSync(nj); fs.writeFileSync(nj, 'root:$6$SECRETHASH');
+  assert.throws(() => main([path.join(data, 'updates'), work, '1.14.2'], key.pub), e => /испорчено/.test(e.message) && !/SECRET/.test(e.message), 'a broken description is not echoed');
+  fs.writeFileSync(nj, JSON.stringify(next));
+  const pkgFile = path.join(data, 'updates', 'server', next.file);
+  fs.rmSync(pkgFile); fs.symlinkSync(secret, pkgFile);
+  assert.throws(() => main([path.join(data, 'updates'), work, '1.14.2'], key.pub), /ссылка/);
 });

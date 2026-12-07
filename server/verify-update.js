@@ -16,13 +16,27 @@ const newer = (a, b) => {
   return false;
 };
 
+// 4.45: the files of the service are read as plain files only: a link put there by `pult` (to /etc/shadow, say) is
+// refused — not followed, and its text never shows in a message.
+function readPlain(file) {
+  let fd;
+  try { fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0)); }
+  catch (e) { throw new Error(e.code === 'ELOOP' ? `${path.basename(file)} — ссылка, а не файл` : `нет файла ${path.basename(file)}`); }
+  try {
+    if (!fs.fstatSync(fd).isFile()) throw new Error(`${path.basename(file)} — не обычный файл`);
+    return fs.readFileSync(fd);
+  } finally { fs.closeSync(fd); }
+}
+
 function main([updates, work, current], keyB64 = undefined) { // keyB64: tests only (the CLI always takes the built-in key)
-  const next = JSON.parse(fs.readFileSync(path.join(updates, 'server', 'next.json'), 'utf8'));
+  let next;
+  try { next = JSON.parse(readPlain(path.join(updates, 'server', 'next.json')).toString('utf8')); }
+  catch (e) { throw new Error(/ссылка|не обычный|нет файла/.test(e.message) ? e.message : 'описание новой версии испорчено'); }
   if (!VER.test(String(next.version)) || !/^install-pult-server-\d{1,3}\.\d{1,3}\.\d{1,4}\.sh$/.test(String(next.file))) throw new Error('описание новой версии испорчено');
   if (VER.test(String(current)) && !newer(next.version, current)) throw new Error(`версия ${next.version} не новее установленной ${current}`);
   fs.mkdirSync(work, { recursive: true, mode: 0o700 });
   const pkg = path.join(work, 'pkg.sh');
-  fs.copyFileSync(path.join(updates, 'server', next.file), pkg);
+  fs.writeFileSync(pkg, readPlain(path.join(updates, 'server', next.file)), { mode: 0o600 });
   const bytes = fs.readFileSync(pkg);
   if (bytes.length !== next.size || sha256(bytes) !== next.sha256) throw new Error('файл не совпал с описанием (повреждён)');
   if (!verify(bytes, next.sig, keyB64)) throw new Error('подпись не сходится — файл не наш, не ставлю');

@@ -41,3 +41,11 @@ test('answers are kept a day; a person cannot make the server read 60+ pages a m
   const bad = await createLinkPreview({ fetchPage: async () => { throw new Error('Страница ответила 404.'); } }).preview('https://example.com/x');
   assert.deepStrictEqual([bad.ok, bad.host], [false, 'example.com']);
 });
+
+test('4.45: inner addresses written the IPv6 way are refused too', () => {
+  for (const ip of ['::ffff:7f00:1', '::ffff:c0a8:101', '0:0:0:0:0:ffff:c0a8:101', '::7f00:1', '::127.0.0.1', '64:ff9b::c0a8:101', '2002:c0a8:101::1', '2001:0:4136:e378::1', 'fec0::1', 'fe80::1%eth0', 'FD12:3456::1'])
+    assert.ok(blocked(ip), ip);
+  for (const ip of ['::ffff:8.8.8.8', '2a00:1450:4010:c0e::8b', '2606:4700::6810:84e5']) assert.ok(!blocked(ip), ip);
+  for (const u of ['http://[::ffff:127.0.0.1]/', 'http://[::ffff:192.168.1.1]/', 'http://[0:0:0:0:0:ffff:c0a8:101]/', 'http://[::127.0.0.1]/', 'http://router.home.lan/', 'http://x.localhost/'])
+    assert.strictEqual(checkUrl(u), null, u);
+});

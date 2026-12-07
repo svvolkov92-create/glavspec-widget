@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.8.0';
+const VERSION = '1.8.1';
 // Shared code: in the repository it lives in ../src, in the server package in ./lib.
 const LIB = fs.existsSync(path.join(__dirname, 'lib')) ? path.join(__dirname, 'lib') : path.join(__dirname, '..', 'src');
 const { renderPage, renderProjects, meetingIcs } = require(path.join(LIB, 'report', 'customer.js'));
@@ -137,7 +137,7 @@ function createServer(cfgIn = {}) {
   async function pushTo(customerId, msg) {
     const subs = (D().push ||= {})[customerId] || [];
     for (const sub of [...subs]) {
-      const r = await WebPush.send(sub, msg, { vapid: D().secrets.vapid, subject: pushSubject(), fetchImpl: cfg.pushFetch || fetch });
+      const r = await WebPush.send(sub, msg, { vapid: D().secrets.vapid, subject: pushSubject(), ...(cfg.pushFetch ? { fetchImpl: cfg.pushFetch } : {}) });
       if (r.gone) { D().push[customerId] = (D().push[customerId] || []).filter(x => x.endpoint !== sub.endpoint); store.save(); }
     }
   }
@@ -420,7 +420,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         // 4.32: the browser's push subscription (from /push.js); up to 5 devices per person.
         if (p === '/c/push') {
           const endpoint = str(f.endpoint, 1000), p256dh = str(f.p256dh, 200), auth = str(f.auth, 100);
-          if (!/^https:\/\//.test(endpoint) || !p256dh || !auth) return json(res, 400, { ok: false });
+          if (!WebPush.validEndpoint(endpoint) || !p256dh || !auth) return json(res, 400, { ok: false });
           const list = ((D().push ||= {})[s.customerId] ||= []).filter(x => x.endpoint !== endpoint);
           list.push({ endpoint, keys: { p256dh, auth }, at: new Date().toISOString() });
           D().push[s.customerId] = list.slice(-5);

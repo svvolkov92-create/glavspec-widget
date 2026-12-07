@@ -86,6 +86,9 @@ if [ ! -f "$APP/config.json" ] || [ -n "$DOMAIN" ]; then
 JSON
 fi
 chown -R pult:pult "$DATA"
+# 4.45: the base, the logins and the files are read by the service only (they were readable by every user of the
+# machine: 0755 / 0644). Also fixes a server installed by an earlier version.
+chmod 750 "$DATA" && chmod -R go-rwx "$DATA"
 chown -R root:root "$APP" && chmod -R a+rX "$APP"
 
 say "Служба pult-server"
@@ -104,6 +107,7 @@ Environment=NODE_ENV=production
 Environment=PULT_CONFIG=$APP/config.json
 Restart=always
 RestartSec=3
+UMask=0027
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

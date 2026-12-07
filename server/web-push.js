@@ -3,6 +3,24 @@
 // Encryption of the message: RFC 8291 (aes128gcm, RFC 8188); the server's signature: VAPID, RFC 8292 (ES256 JWT).
 // The keys of the server are made once and kept with the cabinet's data.
 const crypto = require('node:crypto');
+const https = require('node:https');
+const { checkUrl, safeLookup } = require('./net-guard.js');
+
+// 4.45: the address of a subscription is written by the customer's browser — that is, by anyone with a login. It is
+// taken only as https on port 443 to an outside host; the message goes there with the address checked at
+// connecting (no inner addresses of the office) and without following redirects.
+const validEndpoint = endpoint => !!checkUrl(endpoint, { schemes: ['https:'], ports: ['443'] }) && String(endpoint).length <= 1000;
+function safePost(url, { headers, body }) {
+  return new Promise((resolve, reject) => {
+    const req = https.request(url, { method: 'POST', headers: { ...headers, 'Content-Length': body.length }, lookup: safeLookup, timeout: 15_000 }, res => {
+      res.resume();
+      resolve({ status: res.statusCode });
+    });
+    req.on('timeout', () => req.destroy(new Error('сервис уведомлений не ответил')));
+    req.on('error', reject);
+    req.end(body);
+  });
+}
 
 const b64u = buf => Buffer.from(buf).toString('base64url');
 const fromB64u = s => Buffer.from(String(s || ''), 'base64url');
@@ -51,8 +69,8 @@ function vapidAuth(endpoint, vapid, subject) {
  * @param {{ endpoint: string, keys: { p256dh: string, auth: string } }} sub
  * @param {object} message { title, body, url }
  */
-async function send(sub, message, { vapid, subject = 'mailto:noreply@example.ru', fetchImpl = fetch, ttl = 24 * 3600 } = {}) {
-  if (!/^https:\/\//.test(String(sub?.endpoint || ''))) return { ok: false, gone: true };
+async function send(sub, message, { vapid, subject = 'mailto:noreply@example.ru', fetchImpl = safePost, ttl = 24 * 3600 } = {}) {
+  if (!validEndpoint(sub?.endpoint)) return { ok: false, gone: true };
   try {
     const r = await fetchImpl(sub.endpoint, {
       method: 'POST',
@@ -64,4 +82,4 @@ async function send(sub, message, { vapid, subject = 'mailto:noreply@example.ru'
   } catch (e) { return { ok: false, gone: false, error: e.message }; }
 }
 
-module.exports = { makeVapidKeys, encrypt, vapidAuth, send };
+module.exports = { makeVapidKeys, encrypt, vapidAuth, send, validEndpoint };

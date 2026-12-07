@@ -438,6 +438,9 @@ test('4.32: push — a subscription, a new reply of the team is sent encrypted (
     assert.equal((await web('POST', '/c/push', { csrf, ...sub })).status, 200);
     assert.equal((await web('POST', '/c/push', { csrf: 'forged', ...sub })).status, 403);
     assert.equal((await web('POST', '/c/push', { csrf, ...sub, endpoint: 'http://evil/x' })).status, 400, 'only https push services');
+    // 4.45: a subscription may not point the server into the office network.
+    for (const endpoint of ['https://192.168.1.1/x', 'https://[::ffff:c0a8:101]/x', 'https://localhost/x', 'https://router.lan/x', 'https://push.example.ru:8443/x', 'https://u:p@push.example.ru/x'])
+      assert.equal((await web('POST', '/c/push', { csrf, ...sub, endpoint })).status, 400, endpoint);
     await web('POST', '/c/push', { csrf, endpoint: 'https://push.example.ru/gone/1', p256dh: sub.p256dh, auth: sub.auth });
 
     // Re-published without news: nothing. A new reply of the team: a push to every device of the customer.
@@ -468,4 +471,21 @@ test('4.32: push — a subscription, a new reply of the team is sent encrypted (
     assert.equal(decrypt(sent[0].body).title, 'ЖК «Тест»: нужно от вас');
     assert.ok(WebPush.encrypt('x', { keys: { p256dh: sub.p256dh, auth: sub.auth } }).length > 86);
   } finally { await new Promise(r => { s.store.flush(); s.server.close(r); }); }
+});
+
+test('4.45: the default push transport does not connect to an inner address (even for a stored subscription)', async () => {
+  const WebPush = require('../server/web-push.js');
+  const crypto = require('node:crypto');
+  const ua = crypto.createECDH('prime256v1'); ua.generateKeys();
+  const sub = k => ({ endpoint: k, keys: { p256dh: ua.getPublicKey('base64url'), auth: crypto.randomBytes(16).toString('base64url') } });
+  const vapid = WebPush.makeVapidKeys();
+  assert.deepEqual(await WebPush.send(sub('https://10.0.0.5/x'), { title: 't' }, { vapid }), { ok: false, gone: true });
+  // A name of this machine (it resolves to an inner address here): refused at connecting, nothing is sent.
+  const host = require('node:os').hostname();
+  const addrs = await require('node:dns').promises.lookup(host, { all: true }).catch(() => []);
+  if (addrs.length && addrs.every(a => /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd])/.test(a.address))) {
+    const r = await WebPush.send(sub(`https://${host}/x`), { title: 't' }, { vapid });
+    assert.equal(r.ok, false);
+    assert.match(String(r.error), /Внутренний адрес/);
+  }
 });

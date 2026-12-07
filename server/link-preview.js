@@ -5,48 +5,11 @@
 // also after a redirect. Only http/https, ports 80/443, an HTML page, the first 256 KB, 5 seconds.
 const http = require('node:http');
 const https = require('node:https');
-const dns = require('node:dns');
-const net = require('node:net');
+const { blocked, safeLookup, checkUrl } = require('./net-guard.js'); // 4.45: the address checks live in net-guard.js
 
 const MAX_BYTES = 256 * 1024;
 const TIMEOUT = 5000;
 const MAX_REDIRECTS = 3;
-
-// Addresses a page from a chat may not lead to: private, loopback, link-local, carrier-grade NAT, multicast, …
-function blocked(ip) {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
-      || (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
-  }
-  if (net.isIPv6(ip)) {
-    const v = ip.toLowerCase();
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v);
-    if (mapped) return blocked(mapped[1]);
-    return v === '::' || v === '::1' || /^f[cd]/.test(v) || /^fe[89ab]/.test(v) || /^ff/.test(v) || /^64:ff9b:/.test(v) || /^2001:db8:/.test(v);
-  }
-  return true;
-}
-function safeLookup(host, opts, cb) {
-  dns.lookup(host, { ...opts, all: true }, (err, list) => {
-    if (err) return cb(err);
-    const bad = list.find(a => blocked(a.address));
-    if (bad || !list.length) return cb(Object.assign(new Error('Внутренний адрес — не открываю.'), { code: 'EBLOCKED' }));
-    if (opts && opts.all) return cb(null, list);
-    cb(null, list[0].address, list[0].family);
-  });
-}
-
-function checkUrl(raw) {
-  let u;
-  try { u = new URL(String(raw)); } catch { return null; }
-  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) return null;
-  if (u.port && !['80', '443'].includes(u.port)) return null;
-  const host = u.hostname.replace(/^\[|\]$/g, '');
-  if (net.isIP(host) && blocked(host)) return null;
-  if (/^(localhost|.*\.local|.*\.internal|.*\.lan|.*\.home)$/i.test(host)) return null;
-  return u;
-}
 
 function decodeEntities(s) {
   return String(s).replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp|laquo|raquo|mdash|ndash);/gi, (m, e) => {

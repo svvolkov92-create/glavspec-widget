@@ -19,12 +19,21 @@ exec 9>"$LOCK"
 flock -w 1800 9 || { echo "Другое обновление не закончилось за 30 минут."; exit 1; }
 
 current=$(sed -n "s/^const VERSION = '\([0-9.]*\)';.*/\1/p" "$APP/pult-server.js" | head -1)
+# 4.45: root never writes into the service's folder by name — a link put there by the service would make root
+# overwrite (and hand over) any file of the system. A file is made in root's own folder, given to `pult` and moved
+# in: a rename replaces whatever is at that name, it does not follow a link.
+give() { # give <file in $WORK> <name in $UPD>
+  [ -f "$1" ] || return 0
+  local tmp="$WORK/.give.$$"
+  cp "$1" "$tmp" && chown pult:pult "$tmp" && chmod 0640 "$tmp" && mv -fT "$tmp" "$UPD/$2"
+}
 status() { # status <true|false> <version> <message>
+  mkdir -p "$WORK" && chmod 700 "$WORK"
   node -e '
     const [ok, version, message, file, from] = process.argv.slice(1);
     require("fs").writeFileSync(file, JSON.stringify({ ok: ok === "true", version, from, message, at: new Date().toISOString() }, null, 1));
-  ' "$1" "$2" "$3" "$UPD/server-status.json" "$current"
-  chown pult:pult "$UPD/server-status.json" 2>/dev/null || true
+  ' "$1" "$2" "$3" "$WORK/server-status.json" "$current"
+  give "$WORK/server-status.json" server-status.json || true
   echo "$3"
 }
 
@@ -55,7 +64,7 @@ chown -R pult:pult "$SAVE"
 echo "Ставлю Сервер Пульта $version (сейчас $current)…"
 if bash "$WORK/pkg.sh" >"$WORK/install.log" 2>&1 && curl -fsS --max-time 5 http://127.0.0.1:8090/healthz >/dev/null 2>&1; then
   status true "$version" "Сервер обновлён: $current → $version."
-  cp "$WORK/install.log" "$UPD/server-install.log" 2>/dev/null && chown pult:pult "$UPD/server-install.log"
+  give "$WORK/install.log" server-install.log || true
   rm -rf "$WORK/app"
   exit 0
 fi
@@ -69,6 +78,6 @@ for f in data.sqlite data.sqlite-wal data.sqlite-shm accounts.json; do rm -f "$D
 chown -R pult:pult "$DATA"
 systemctl daemon-reload
 systemctl start pult-server
-cp "$WORK/install.log" "$UPD/server-install.log" 2>/dev/null && chown pult:pult "$UPD/server-install.log"
+give "$WORK/install.log" server-install.log || true
 status false "$current" "Версия $version не запустилась — вернул $current, база как была до обновления. Подробности: $UPD/server-install.log"
 exit 1
