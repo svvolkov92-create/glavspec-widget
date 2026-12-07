@@ -208,6 +208,8 @@ test('the root updater checks the new server again by itself (verify-update.js)'
   fs.writeFileSync(path.join(data, 'updates', 'server', 'next.json'), JSON.stringify({ ...next, file: '../../../etc/shadow' }));
   assert.throws(() => main([path.join(data, 'updates'), work, '1.14.2'], key.pub), /испорчено/);
   // 4.45: links put by the service instead of the files — not followed, and the text of the target never shows.
+  // (The root updater runs on the Linux server only; Windows has no O_NOFOLLOW.)
+  if (process.platform === 'win32') return;
   const secret = path.join(root, 'root-only.txt');
   fs.writeFileSync(secret, 'root:$6$SECRETHASH:19000:0:99999:7:::\n');
   const nj = path.join(data, 'updates', 'server', 'next.json');
