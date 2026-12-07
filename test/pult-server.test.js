@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createServer } = require('../server/pult-server.js');
+const { createServer, backupNow } = require('../server/pult-server.js');
 
 const now = new Date().toISOString();
 const DATA = {
@@ -29,9 +29,9 @@ const DATA = {
   contractors: {}, chats: {}, depts: {},
 };
 
-function start() {
+function start(extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pult-server-'));
-  const app = createServer({ dataDir: dir, port: 0, host: '127.0.0.1', configFile: path.join(dir, 'none.json'), publicUrl: 'https://pult.example.ru' });
+  const app = createServer({ dataDir: dir, port: 0, host: '127.0.0.1', configFile: path.join(dir, 'none.json'), publicUrl: 'https://pult.example.ru', ...extra });
   return new Promise(resolve => app.server.listen(0, '127.0.0.1', () => {
     const base = `http://127.0.0.1:${app.server.address().port}`;
     const call = async (method, p, body, tok, headers = {}) => {
@@ -438,4 +438,42 @@ test('4.29: the AI node — the customer asks the assistant, unknown and «не 
     assert.ok(off.ok);
     assert.equal((await fetch(base + '/api/ai/next', { headers: { Authorization: 'Bearer ' + on.key } })).status, 401, 'the old key is dead');
   } finally { nodeOn = false; app.close(); app.server.closeAllConnections?.(); await new Promise(r => app.server.close(r)); }
+});
+
+test('4.44: a slow page for a link card does not hold the other people\'s requests', async () => {
+  let open;
+  const gate = new Promise(r => { open = r; });
+  const s = await start({ linkFetch: async u => { await gate; return { url: u, html: '<title>Медленная страница</title>' }; } });
+  try {
+    const setup = await s.call('POST', '/api/setup', { code: s.app.acc.setupCode, login: 'volkov', password: 'secret123', userId: 'u-gip', data: DATA });
+    const tok = setup.body.token;
+    let slowDone = false;
+    const slow = s.rpc(tok, 'linkPreview', 'https://example.com/slow').then(r => { slowDone = true; return r; });
+    await new Promise(r => setTimeout(r, 100)); // the slow one is waiting for the page now
+    const quick = await Promise.race([s.rpc(tok, 'chatSeen', 'p_p1'), new Promise(r => setTimeout(() => r('held'), 3000))]);
+    assert.notEqual(quick, 'held', 'a command of the queue waited for a page from the internet');
+    assert.equal(slowDone, false);
+    open();
+    assert.equal((await slow).title, 'Медленная страница');
+    assert.equal((await s.rpc(tok, 'updCheck')).ok, true, 'the GIP still checks updates');
+  } finally { open(); await s.stop(); }
+});
+
+test('4.44: the nightly copy keeps the journal and the logins too', async () => {
+  const s = await start();
+  try {
+    const setup = await s.call('POST', '/api/setup', { code: s.app.acc.setupCode, login: 'volkov', password: 'secret123', userId: 'u-gip', data: DATA });
+    assert.equal(setup.status, 200);
+    const old = path.join(s.dir, 'backups', 'journal-2020-01-01.jsonl.gz');
+    fs.writeFileSync(old, 'x'); fs.writeFileSync(path.join(s.dir, 'backups', 'accounts-2020-01-01.json'), '{}');
+    const file = backupNow(s.app.base, 30);
+    const day = path.basename(file).slice(5, 15);
+    const zlib = require('node:zlib');
+    const journal = zlib.gunzipSync(fs.readFileSync(path.join(s.dir, 'backups', `journal-${day}.jsonl.gz`))).toString('utf8');
+    assert.match(journal, /База перенесена на сервер/, 'the journal is in the copy');
+    const accCopy = path.join(s.dir, 'backups', `accounts-${day}.json`);
+    assert.equal(JSON.parse(fs.readFileSync(accCopy, 'utf8')).byUser['u-gip'].login, 'volkov', 'the logins are in the copy');
+    if (process.platform !== 'win32') assert.equal(fs.statSync(accCopy).mode & 0o777, 0o600, 'only the service reads the logins');
+    assert.ok(!fs.existsSync(old) && !fs.existsSync(path.join(s.dir, 'backups', 'accounts-2020-01-01.json')), 'old copies are removed by the same rule');
+  } finally { await s.stop(); }
 });

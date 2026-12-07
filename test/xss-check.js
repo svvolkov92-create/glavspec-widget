@@ -8,7 +8,10 @@ const { createServer } = require(path.join(REPO, 'server/pult-server.js'));
 const X = n => `«${n}<b data-xss="${n}">B</b><img data-xss="${n}i" src="x"><svg data-xss="${n}s"></svg>»`;
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pult-xss-'));
-  const app = createServer({ dataDir: dir, host: '127.0.0.1', configFile: dir + '/none.json', publicUrl: 'http://127.0.0.1:8793' });
+  // 4.44: a link card — the page's title and site come from a stranger's site, with markup written as entities.
+  const ent = s => s.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const linkFetch = async u => ({ url: u, html: `<meta property="og:site_name" content="${ent(X('lsite'))}"><title>${ent(X('ltitle'))}</title><meta name="description" content="${ent(X('ldesc'))}">` });
+  const app = createServer({ dataDir: dir, host: '127.0.0.1', configFile: dir + '/none.json', publicUrl: 'http://127.0.0.1:8793', linkFetch });
   await new Promise(r => app.server.listen(8793, '127.0.0.1', r));
   const B = 'http://127.0.0.1:8793';
   const post = async (p, b, t) => (await fetch(B + p, { method: 'POST', headers: { 'X-Pult-Protocol': '2', 'Content-Type': 'application/json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: JSON.stringify(b) })).json();
@@ -26,7 +29,13 @@ const X = n => `«${n}<b data-xss="${n}">B</b><img data-xss="${n}i" src="x"><svg
       t2: { projectId: 'p1', marks: ['АР'], title: 'АР', ownerId: 'g', status: 'review', start: '2026-11-01', finish: '2026-12-10', dependsOn: ['t1'] },
     },
     contractors: { k1: { name: X('contractor'), specialty: X('spec'), phone: X('kphone') } },
-    chats: { 'g_x': { kind: 'group', title: X('chattitle'), members: ['g', 'c'], messages: [{ id: 'm1', ts: now, userId: 'c', user: 'Орлов', text: X('msg') + ' [[task:t1]]' }], lastTs: now } },
+    chats: {
+      'g_x': { kind: 'group', title: X('chattitle'), members: ['g', 'c'], messages: [{ id: 'm1', ts: now, userId: 'c', user: 'Орлов', text: X('msg') + ' [[task:t1]]' }], lastTs: now },
+      // 4.43: files of a message (names from another computer) and a link with a card.
+      'p_p1': { kind: 'project', projectId: 'p1', messages: [{ id: 'm2', ts: now, userId: 'c', user: 'Орлов', text: X('pmsg') + ' https://example.com/page',
+        files: [{ id: 'fxss0001', name: X('fname') + '.pdf', size: 1200, type: 'application/pdf' }, { id: 'fxss0002', name: X('fimg') + '.png', size: 900, type: 'image/png' }] }], lastTs: now },
+      'tp1': { kind: 'topic', title: X('topic'), projectId: 'p1', members: ['g', 'c'], messages: [{ id: 'm3', ts: now, userId: 'c', user: 'Орлов', text: X('tmsg') }], lastTs: now },
+    },
     depts: { d1: { name: X('dept'), headId: 'c', members: ['c'] } },
     orgs: { o1: { name: X('org'), roles: ['customer', 'supplier'], inn: '7707083893', address: X('oaddr'), director: X('dir'), fullName: X('ofull'), note: X('onote'),
       contacts: [{ id: 'k1', name: X('contact'), position: X('kpos') }], contracts: [{ id: 'd1', no: X('cno'), date: '2026-11-01', sum: 5, subject: X('csubj') }] } },
@@ -68,9 +77,28 @@ const X = n => `«${n}<b data-xss="${n}">B</b><img data-xss="${n}i" src="x"><svg
   await p.evaluate(() => window.AppBridge.openTarget('project:p1')); await p.waitForTimeout(900); await scan('project page');
   await p.evaluate(() => document.querySelector('[data-act="ex-open"]')?.click()); await p.waitForTimeout(400); await scan('remark'); await p.keyboard.press('Escape');
   await p.evaluate(() => document.querySelector('[data-act="let-edit"]')?.click()); await p.waitForTimeout(400); await scan('letter'); await p.keyboard.press('Escape');
-  // Messages, search, the journal.
-  await p.evaluate(() => document.querySelector('[data-act="msgs"],[data-act="messages"],#btn-msgs')?.click()); await p.waitForTimeout(700); await scan('messages');
-  await p.evaluate(() => document.querySelector('[data-act="chat-open"],[data-act="open-chat"]')?.click()); await p.waitForTimeout(700); await scan('chat');
+  // Messages (4.44: the real buttons; the run fails if a chat did not open — a check that looks at the wrong screen
+  // proves nothing): the list, every chat and project hub, the chats' files and the link cards.
+  const opened = new Set();
+  const seen = async (where, needle) => { if (await p.evaluate(n => document.body.innerText.includes(n), needle)) opened.add(where); };
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => document.querySelector('[data-act="msg-full"],[data-act="msg-open"]')?.click()); await p.waitForTimeout(700); await scan('messages');
+  const clickAll = async (sel, where) => {
+    const ids = await p.evaluate(s => [...document.querySelectorAll(s)].map(e => e.dataset.id).filter(Boolean), sel);
+    for (const id of [...new Set(ids)].slice(0, 8)) {
+      await p.evaluate(([s, id]) => [...document.querySelectorAll(s)].find(e => e.dataset.id === id)?.click(), [sel, id]); await p.waitForTimeout(900);
+      await scan(`${where} ${id}`);
+      for (const [k, n] of [['group chat', 'data-xss="msg"'], ['project chat', 'data-xss="pmsg"'], ['topic chat', 'data-xss="tmsg"'], ['file name', 'data-xss="fname"'], ['link card', 'data-xss="ltitle"']]) await seen(k, n);
+      if (await p.evaluate(() => !!document.querySelector('[data-act="mf-panel"]'))) {
+        await p.evaluate(() => document.querySelector('[data-act="mf-panel"]').click()); await p.waitForTimeout(400); await scan(`${where} ${id} / files of the chat`);
+        for (const v of ['img', 'file', 'link']) { await p.evaluate(v => document.querySelector(`.mf-tab[data-v="${v}"]`)?.click(), v); await p.waitForTimeout(250); await scan(`${where} ${id} / files: ${v}`); }
+        await p.evaluate(() => document.querySelector('.mf-ph [data-act="mf-panel"],[data-act="mf-panel"]')?.click()); await p.waitForTimeout(200);
+      }
+    }
+  };
+  await clickAll('[data-act="msg-chat"]', 'chat');
+  await clickAll('[data-act="msg-proj"]', 'project in messages');
+  await clickAll('.mh [data-id]', 'chat of the project');
   await p.keyboard.press('Escape');
   await p.keyboard.press('Control+k'); await p.waitForTimeout(300);
   for (const q of ['«', 'Цех', 'Орлов', 'org']) { await p.keyboard.type(q); await p.waitForTimeout(400); await scan('search ' + q); for (let i = 0; i < q.length; i++) await p.keyboard.press('Backspace'); }
@@ -83,7 +111,10 @@ const X = n => `«${n}<b data-xss="${n}">B</b><img data-xss="${n}i" src="x"><svg
   await p.evaluate(() => document.querySelector('[data-act="trash"]')?.click()); await p.waitForTimeout(600); await scan('trash');
   await p.screenshot({ path: path.join(os.tmpdir(), 'xss-last.png') });
   console.log(found.size ? [...found].map(([k, w]) => `VULN not escaped: ${k} — at ${w}`).join('\n') : 'HOLD no [data-xss] element appeared anywhere');
-  process.exitCode = found.size ? 1 : 0;
+  const missed = ['group chat', 'project chat', 'topic chat', 'file name', 'link card'].filter(k => !opened.has(k));
+  if (missed.length) console.log(`FAIL not looked at (the check could not open them): ${missed.join(', ')}`);
+  else console.log('HOLD looked at: chats, file names, link cards');
+  process.exitCode = found.size || missed.length ? 1 : 0;
   console.log('tabs visited:', tabs.join(', '));
   if (errs.length) console.log('page errors (not security):', errs.slice(0, 3).map(e => e.split('\n')[0]).join(' | '));
   await b.close(); app.close(); app.server.closeAllConnections?.(); app.server.close();

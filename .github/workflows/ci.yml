@@ -106,16 +106,19 @@ jobs:
   rust-audit:
     name: Rust libraries — known vulnerabilities (cargo audit, RustSec)
     runs-on: ubuntu-latest
-    # Report first: the result is read and decided on; it does not stop the other jobs.
-    continue-on-error: true
+    # 4.44: a known vulnerability fails the run (warnings about unmaintained crates do not). The release job runs
+    # the same audit before it signs anything.
     steps:
       - uses: actions/checkout@v4
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked
-      - name: Audit (the same versions the build takes — no Cargo.lock in the repo)
+      - name: Audit (the versions in src-tauri/Cargo.lock — the ones the build takes)
         working-directory: src-tauri
         run: |
-          cargo generate-lockfile
+          if [ ! -f Cargo.lock ]; then
+            cargo generate-lockfile
+            echo "::group::Cargo.lock (not in the repository yet)"; cat Cargo.lock; echo "::endgroup::"
+          fi
           cargo audit 2>&1 | tee ../cargo-audit.txt
       - uses: actions/upload-artifact@v4
         if: always()

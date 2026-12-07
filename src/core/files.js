@@ -412,6 +412,22 @@
     if (!(await io.exists(src))) return { ok: false, message: 'Файла нет на этом компьютере — его приложили на другом.' };
     return { ok: true, name: f.name, type: f.type || '', data: new Uint8Array(await io.readFile(src)) };
   }
+  // 4.44: an attached file came from someone else (a colleague's chat, another computer). The copy that opens gets
+  // the «from the internet» mark (Zone.Identifier): Windows asks before running it, Office opens it in Protected View.
+  // Programs and scripts are not started from the Пульт at all: the folder with the file opens instead.
+  const RISKY_EXT = /\.(exe|com|scr|pif|msi|msp|msix|msixbundle|appx|appxbundle|bat|cmd|ps1|psm1|psd1|vbs|vbe|js|jse|wsf|wsh|hta|cpl|msc|jar|lnk|url|reg|inf|scf|chm|appref-ms|application|gadget|iso|img|vhd|vhdx)$/i;
+  // Windows ignores trailing dots and spaces in a name («setup.exe .» runs as setup.exe).
+  const isRisky = name => RISKY_EXT.test(String(name || '').replace(/[. ]+$/, ''));
+  async function openAttached(file, name) {
+    try { await io.writeFile(file + ':Zone.Identifier', '[ZoneTransfer]\r\nZoneId=3\r\n'); }
+    catch (e) { console.warn('Пульт: метка «из интернета» не поставлена (диск без потоков NTFS?):', e?.message || e); }
+    if (isRisky(name)) {
+      const err = await io.openPath(io.dirname(file));
+      return { ok: false, risky: true, message: `«${name}» — программа или скрипт. Пульт такие файлы не запускает${err ? '' : ': открыта папка с ним'}. Запускайте, только если точно знаете, откуда он.` };
+    }
+    const err = await io.openPath(file);
+    return err ? { ok: false, message: `Не удалось открыть: ${err}` } : { ok: true };
+  }
   async function attachOpen(projectId, fileId) {
     const f = attachRef(projectId, fileId);
     if (!f) return { ok: false, message: 'Файл не найден.' };
@@ -420,8 +436,7 @@
     const view = io.join(attachDir(projectId), 'open', `${safeId(fileId)}-${safeName(f.name)}`);
     await io.mkdir(io.dirname(view));
     if (!(await io.exists(view))) await io.writeFile(view, await io.readFile(src));
-    const err = await io.openPath(view);
-    return err ? { ok: false, message: `Не удалось открыть: ${err}` } : { ok: true };
+    return openAttached(view, f.name);
   }
   async function attachmentBytes(projectId, fileId) {
     const src = io.join(attachDir(projectId), safeId(fileId));
@@ -445,5 +460,5 @@
   }
 
   return { exportReport, msProject, expertiseAnswers, customerPage, composition, docDefaults, openTemplates, openLast, openProjectFolder, openTaskFolder, pickFolder, contactOpen, mailOpen,
-    backupSave, backupRestore, autoBackup, autoBackupGet, autoBackupSet, importPick, safeName, customerTeam, customerContact, attachAdd, attachBytes, attachOpen, attachRead, attachmentBytes };
+    backupSave, backupRestore, autoBackup, autoBackupGet, autoBackupSet, importPick, safeName, customerTeam, customerContact, attachAdd, attachBytes, attachOpen, attachRead, attachmentBytes, openAttached, isRisky };
 });

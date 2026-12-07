@@ -2317,6 +2317,8 @@ mark.mc-hit.cur { background: #ffb300; color: #1a1200; box-shadow: 0 0 0 2px col
 .mf-more { position: absolute; right: 6px; bottom: 6px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 12px; padding: 1px 7px; border-radius: 6px }
 .mf-file, .mf-link { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 420px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; text-align: left }
 .mf-file:hover, .mf-link:hover, .mf-row:hover { border-color: var(--accent); background: var(--accent-soft) }
+.mf-file.mf-risky { border-style: dashed }
+.mf-file.mf-risky .hint { color: var(--warn, #b26b00) }
 .mf-open { margin-left: auto; color: var(--accent-text, var(--accent)); font-weight: 600; font-size: 12.5px; white-space: nowrap }
 .mf-link { margin-top: 6px; background: var(--sunk) }
 .mf-fav { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 6px; background: var(--accent); color: var(--accent-ink, #fff); font-weight: 700; font-size: 13px }

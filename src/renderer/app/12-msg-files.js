@@ -5,6 +5,8 @@
 // Pictures — thumbnails, a click opens the viewer (← → through the chat's pictures and PDF); other files — a card
 // that opens the file in its program (downloads it in the web version); links — a card with the page's title
 // (the server reads it, server/link-preview.js; without a server — the site only).
+// 4.44: programs and scripts are never started from the Пульт (the list is the one in src/core/files.js: isRisky).
+const riskyName = name => /\.(exe|com|scr|pif|msi|msp|msix|msixbundle|appx|appxbundle|bat|cmd|ps1|psm1|psd1|vbs|vbe|js|jse|wsf|wsh|hta|cpl|msc|jar|lnk|url|reg|inf|scf|chm|appref-ms|application|gadget|iso|img|vhd|vhdx)$/i.test(String(name || '').replace(/[. ]+$/, ''));
 const MSGF_COUNT = 10;
 const msgAtt = {}; // chat key → [{ k, name, size, type, url, status: 'up' | 'ok' | 'err', file, error }]
 const msgfScope = key => (!key || key === 'new' || key.startsWith('c:') ? '' : key.startsWith('t:') ? state.tasks.get(key.slice(2))?.projectId || '' : 'c~' + key);
@@ -70,7 +72,7 @@ function msgfFilesHtml(c, m) {
   const web = !window.__TAURI__, scope = chatScope(c.id);
   const imgs = files.filter(f => viewKind(f) === 'img' && f.size <= THUMB_MAX), rest = files.filter(f => !imgs.includes(f));
   const pics = imgs.length ? `<div class="mf-imgs n${Math.min(imgs.length, 4)}">${imgs.slice(0, 4).map((f, i) => `<button class="mf-img" type="button" data-act="mc-file" data-chat="${esc(c.id)}" data-fid="${esc(f.id)}" title="${esc(f.name)}">${fileThumb(scope, f, extBadge(f.name), 'mc-file', ` data-chat="${esc(c.id)}"`)}${i === 3 && imgs.length > 4 ? `<span class="mf-more">+${imgs.length - 4}</span>` : ''}</button>`).join('')}</div>` : '';
-  const cards = rest.map(f => `<button class="mf-file" type="button" data-act="mc-file" data-chat="${esc(c.id)}" data-fid="${esc(f.id)}" title="${esc(f.name)}">${extBadge(f.name)}<span class="mf-n"><b>${esc(f.name)}</b><span class="hint">${fileSize(f.size)}${viewKind(f) === 'pdf' ? ' · откроется в Пульте' : ''}</span></span><span class="mf-open">${viewKind(f) || !web ? 'Открыть' : 'Скачать'}</span></button>`).join('');
+  const cards = rest.map(f => { const risky = !web && riskyName(f.name); return `<button class="mf-file${risky ? ' mf-risky' : ''}" type="button" data-act="mc-file" data-chat="${esc(c.id)}" data-fid="${esc(f.id)}" title="${esc(f.name)}">${extBadge(f.name)}<span class="mf-n"><b>${esc(f.name)}</b><span class="hint">${fileSize(f.size)}${risky ? ' · программа: Пульт её не запускает' : viewKind(f) === 'pdf' ? ' · откроется в Пульте' : ''}</span></span><span class="mf-open">${risky ? 'Показать в папке' : viewKind(f) || !web ? 'Открыть' : 'Скачать'}</span></button>`; }).join('');
   return `<div class="mf-box">${pics}${cards}</div>`;
 }
 

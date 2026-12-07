@@ -369,8 +369,7 @@
       const view = io.join(dirs.userData, 'attachments', String(pid).startsWith('c~') ? 'chats' : '', pid.replace(/[^A-Za-z0-9_-]/g, ''), 'open', `${fid}-${files.safeName(f.name) || 'файл'}`);
       await io.mkdir(io.dirname(view));
       await io.writeFile(view, bytes);
-      const err = await io.openPath(view);
-      return err ? { ok: false, message: `Не удалось открыть: ${err}` } : { ok: true };
+      return files.openAttached(view, f.name);
     };
     // Copies: the GIP downloads the whole base from the server (also into the auto-copy folder — the «second place»).
     async function serverCopy() {
@@ -453,7 +452,7 @@
     };
     return ctx;
   }
-  const APP_VERSION = '4.43.0';
+  const APP_VERSION = '4.44.0';
   // Sign in / join / move the base (no ctx yet, or switching from the local file).
   const server = {
     async signIn({ url, login, password, code }) {

@@ -12,8 +12,9 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 
-const VERSION = '1.16.0';
+const VERSION = '1.17.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -142,13 +143,24 @@ function openBase(dir) {
 /* ---------------- nightly copies: backups/data-YYYY-MM-DD.json (the base as JSON — readable by any Пульт), kept N days ---------------- */
 function backupNow(base, days) {
   base.flush();
-  const file = path.join(base.dir, 'backups', `data-${today()}.json`);
+  const dir = path.join(base.dir, 'backups'), d = today();
+  const file = path.join(dir, `data-${d}.json`);
   writeAtomic(file, base.db.exportJson());
+  // 4.44: the journal of changes and the logins of people go with it. A disk lost with the base alone means inviting
+  // everyone again and an empty «Журнал». The logins hold password hashes: readable by the service only.
+  writeAtomic(path.join(dir, `journal-${d}.jsonl.gz`), zlib.gzipSync(base.db.journalText()));
+  const accFile = path.join(base.dir, 'accounts.json');
+  if (fs.existsSync(accFile)) {
+    const copy = path.join(dir, `accounts-${d}.json`);
+    writeAtomic(copy, fs.readFileSync(accFile));
+    fs.chmodSync(copy, 0o600);
+  }
   base.db.checkpoint();
   const keep = Date.now() - days * 864e5;
-  for (const name of fs.readdirSync(path.join(base.dir, 'backups'))) {
-    const m = /^data-(\d{4}-\d{2}-\d{2})\.json$/.exec(name);
-    if (m && Date.parse(m[1]) < keep) fs.rmSync(path.join(base.dir, 'backups', name), { force: true });
+  for (const name of fs.readdirSync(dir)) {
+    const m = /^(?:data|accounts)-(\d{4}-\d{2}-\d{2})\.json$|^journal-(\d{4}-\d{2}-\d{2})\.jsonl\.gz$/.exec(name);
+    const day = m && (m[1] || m[2]);
+    if (day && Date.parse(day) < keep) fs.rmSync(path.join(dir, name), { force: true });
   }
   return file;
 }
@@ -363,7 +375,6 @@ function createServer(cfgIn = {}) {
     clearDemo: me => core.demoClear(),
     getJournal: (me, since) => core.journalGet({ since }),
     chatSend: (me, chatId, text, projectId, files) => chats.send(chatId, text, projectId, files),
-    linkPreview: async (me, url) => links.preview(url, me.userId),
     chatEdit: (me, chatId, msgId, text) => chats.edit(chatId, msgId, text),
     chatSeen: (me, chatId) => chats.seen(chatId),
     chatDirect: (me, uid) => chats.direct(uid),
@@ -428,8 +439,6 @@ function createServer(cfgIn = {}) {
     },
     // 4.42: automatic updates — the GIP (or the director) sees and steers them.
     updStatus: me => (A.isGip(store.data.users[me.userId]) ? { ok: true, ...updates.status() } : { ok: false, message: 'Обновлениями управляет ГИП.' }),
-    updToken: async (me, token) => (A.isGip(store.data.users[me.userId]) ? updates.setToken(token) : { ok: false, message: 'Токен GitHub вводит ГИП.' }),
-    updCheck: async me => (A.isGip(store.data.users[me.userId]) ? { ok: true, ...(await updates.check()) } : { ok: false, message: 'Обновлениями управляет ГИП.' }),
     updAuto: (me, opts) => (A.isGip(store.data.users[me.userId]) ? updates.setAuto(opts || {}) : { ok: false, message: 'Обновлениями управляет ГИП.' }),
     updRelease: me => {
       if (!A.isGip(store.data.users[me.userId])) return { ok: false, message: 'Выпускает ГИП.' };
@@ -485,6 +494,15 @@ function createServer(cfgIn = {}) {
       journal.append([{ col: 'users', id: me.userId, kind: 'update', title: 'база', changes: [{ f: 'restore', label: 'Восстановление из копии', to: `${parsed.count} записей` }] }], { action: 'Восстановление из копии', user: me.user.name });
       return { ok: true, count: parsed.count };
     },
+  };
+
+  // 4.44: commands that wait for the internet (a page for a link card, GitHub). They never run in the queue of
+  // rules: a slow site would hold every other person's request. The rights are checked by the command itself
+  // (the person is known and not deleted — whoIs); none of them changes the base.
+  const NET_RPC = {
+    linkPreview: (me, url) => links.preview(url, me.userId),
+    updToken: (me, token) => (A.isGip(store.data.users[me.userId]) ? updates.setToken(token) : { ok: false, message: 'Токен GitHub вводит ГИП.' }),
+    updCheck: async me => (A.isGip(store.data.users[me.userId]) ? { ok: true, ...(await updates.check()) } : { ok: false, message: 'Обновлениями управляет ГИП.' }),
   };
 
   /* ----- files: <data>/attachments/<project>/<file id> — the same layout as on a Пульт's computer ----- */
@@ -703,11 +721,12 @@ function createServer(cfgIn = {}) {
       }
       if (p === '/api/rpc' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req, 64 * 1024 * 1024)).toString('utf8')) || {};
-        const fn = RPC[b.fn];
-        if (!fn || !Object.prototype.hasOwnProperty.call(RPC, b.fn)) return json(res, 400, { ok: false, message: `Неизвестная команда: ${b.fn}` });
+        const net = Object.prototype.hasOwnProperty.call(NET_RPC, b.fn) ? NET_RPC[b.fn] : null;
+        const fn = net || (Object.prototype.hasOwnProperty.call(RPC, b.fn) ? RPC[b.fn] : null);
+        if (!fn) return json(res, 400, { ok: false, message: `Неизвестная команда: ${b.fn}` });
         const args = Array.isArray(b.args) ? b.args : [];
         let r;
-        try { r = await asUser(me.userId, () => fn(me, ...args)); }
+        try { r = net ? await net(me, ...args) : await asUser(me.userId, () => fn(me, ...args)); }
         catch (e) {
           if (e.status === 401) throw e;
           // A broken change is refused, not «server error»: a Пульт would keep it in its queue and retry forever.
@@ -799,7 +818,7 @@ function createServer(cfgIn = {}) {
   return { server, cfg, base, store, acc, core, cabinet, updates, close: () => { for (const t of timers) clearInterval(t); base.flush(); base.db.close(); cabinet?.stop(); } };
 }
 
-module.exports = { createServer, loadConfig, hashPassword, checkPassword, VERSION, PROTOCOL, MIN_CLIENT };
+module.exports = { createServer, loadConfig, hashPassword, checkPassword, backupNow, VERSION, PROTOCOL, MIN_CLIENT };
 
 if (require.main === module) {
   const app = createServer();
