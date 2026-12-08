@@ -222,3 +222,14 @@ test('the root updater checks the new server again by itself (verify-update.js)'
   fs.rmSync(pkgFile); fs.symlinkSync(secret, pkgFile);
   assert.throws(() => main([path.join(data, 'updates'), work, '1.14.2'], key.pub), /ссылка/);
 });
+
+// 4.53: the secret pasted with spaces instead of line breaks (as the first real run had it) still signs.
+test('sign-release: the private key is read however it was pasted', () => {
+  const c = require('node:crypto');
+  const { privateKeyOf } = require('../tools/sign-release.js');
+  const { privateKey } = c.generateKeyPairSync('ed25519');
+  const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const pub = k => c.createPublicKey(k).export({ type: 'spki', format: 'der' }).toString('hex');
+  for (const v of [pem, pem.replace(/\n/g, ' '), pem.replace(/\n/g, '\r\n'), `"${pem}"`, pem.split('\n').slice(1, -2).join('')]) assert.equal(pub(privateKeyOf(v)), pub(privateKey));
+  assert.throws(() => privateKeyOf('github_pat_xxx'), /не читается/);
+});

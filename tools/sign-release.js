@@ -16,9 +16,19 @@ function args(argv) {
   return o;
 }
 
+// 4.53: the secret as people paste it — line breaks turned into spaces, Windows line ends, quotes around it, the
+// body without the BEGIN/END lines — is rebuilt into a proper PEM. What it says is never printed.
+function privateKeyOf(text) {
+  const t = String(text || '').trim().replace(/^["']|["']$/g, '');
+  const body = (t.match(/-----BEGIN PRIVATE KEY-----([\s\S]*?)-----END PRIVATE KEY-----/)?.[1] ?? t).replace(/[^A-Za-z0-9+/=]/g, '');
+  if (!body) throw new Error('Секрет PULT_UPDATE_KEY пустой или не похож на ключ.');
+  const pem = `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g).join('\n')}\n-----END PRIVATE KEY-----\n`;
+  try { return crypto.createPrivateKey(pem); } catch { throw new Error('Секрет PULT_UPDATE_KEY не читается как закрытый ключ Ed25519 — вставьте содержимое файла PULT_UPDATE_KEY.txt целиком.'); }
+}
+
 function signRelease({ key, keyPub = PUBLIC_KEY, pult, pultVersion, server, serverVersion, out, created = new Date().toISOString() }) {
   if (!key) throw new Error('Нет закрытого ключа (PULT_UPDATE_KEY).');
-  const priv = crypto.createPrivateKey(key);
+  const priv = privateKeyOf(key);
   const okVer = v => /^\d{1,3}\.\d{1,3}\.\d{1,4}$/.test(String(v || ''));
   fs.mkdirSync(out, { recursive: true });
   const manifest = { format: 1, created };
@@ -48,4 +58,4 @@ if (require.main === module) {
   } catch (e) { console.error(e.message); process.exit(1); }
 }
 
-module.exports = { signRelease };
+module.exports = { privateKeyOf, signRelease };
