@@ -13,12 +13,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.9.0';
+const VERSION = '1.10.0';
 // Shared code: in the repository it lives in ../src, in the server package in ./lib.
 const LIB = fs.existsSync(path.join(__dirname, 'lib')) ? path.join(__dirname, 'lib') : path.join(__dirname, '..', 'src');
 const { renderPage, renderProjects, meetingIcs } = require(path.join(LIB, 'report', 'customer.js'));
 const WebPush = require(path.join(__dirname, 'web-push.js'));
 const Totp = require(path.join(__dirname, 'totp.js'));
+const { phaseLabel } = require(path.join(LIB, 'renderer', 'logic.js'));
 const { LEGAL_FIELDS, legalVersion, legalReady, cleanLegal, policyHtml, consentHtml } = require(path.join(LIB, 'report', 'legal.js'));
 const ASSETS = {
   logo: path.join(LIB, 'renderer', 'brand', 'tandem-logo.svg'),
@@ -588,6 +589,17 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
           } else store.save();
           return back(item.fb === 'no' ? 'aigip' : 'aiok', '#ai');
         }
+        // 4.49: the rating of a finished stage — once per stage and person; the GIP sees it with the messages.
+        if (p === '/c/rate') {
+          const ph = (m.project.phases || []).find(x => x.key === f.phase && x.key !== 'contract' && /^\d{4}-\d{2}-\d{2}$/.test(x.done || '') && x.done <= today());
+          const score = Number(f.score);
+          if (!ph || !Number.isInteger(score) || score < 1 || score > 5) return back('norate');
+          const rated = (((D().rated ||= {})[s.customerId] ||= {})[pid] ||= {});
+          if (rated[ph.key]) return back('rated');
+          rated[ph.key] = score;
+          addMessage(s, pid, 'rating', `Оценка этапа «${phaseLabel(ph.key)}»: ${score} из 5${text ? '. ' + text : ''}`, null, { phase: ph.key, score });
+          return back('rated');
+        }
         if (p === '/c/call') { addMessage(s, pid, 'call', text || 'Перезвоните, пожалуйста'); return back('call'); }
         if (p === '/c/urgent') { if (!text) return back('empty'); addMessage(s, pid, 'urgent', text); return back('urgent', '#q'); }
         // A question to someone of the project team (names come from the published model).
@@ -650,7 +662,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
       if (mm) {
         const pid = decodeURIComponent(mm[1]), m = D().projects[pid];
         if (!m || !(s.customer.projectIds || []).includes(pid)) return send(res, 404, shell(cfg.title, '<div class="card"><p>Проект не найден.</p><p><a href="/">← Мои проекты</a></p></div>'));
-        const flash = { answer: 'Ответ отправлен главному инженеру проекта.', call: 'Просьба перезвонить отправлена.', urgent: 'Вопрос отправлен — ГИП увидит его сразу.', question: 'Вопрос отправлен.', meeting: 'Просьба перенести встречу отправлена.', empty: 'Напишите текст сообщения.', reopen: 'Запрос отправлен ГИПу — он ответит.', closed: 'Проект завершён: писать по нему нельзя, можно запросить повторное открытие.', extend: 'Просьба продлить срок отправлена ГИПу.', nodate: 'Укажите новую дату — позже сегодняшней.', invite: 'Приглашение отправлено ГИПу: он откроет вход и передаст коллеге логин и пароль.', noname: 'Укажите имя коллеги.', noaccess: 'Этот раздел вам закрыт — его открывает ГИП.', chat: 'Сообщение отправлено.', control: 'Сообщение отправлено и поставлено на контроль — появится в «Вопросах».', slow: 'Слишком много сообщений подряд — подождите минуту.', aiwait: 'Вопрос задан — ИИ отвечает.', aigip: 'Вопрос передан ГИПу — он ответит в «Вопросах» или в чате.', aiok: 'Спасибо! Отмечено, что ответ помог.' }[url.searchParams.get('ok')] || '';
+        const flash = { answer: 'Ответ отправлен главному инженеру проекта.', call: 'Просьба перезвонить отправлена.', urgent: 'Вопрос отправлен — ГИП увидит его сразу.', question: 'Вопрос отправлен.', meeting: 'Просьба перенести встречу отправлена.', empty: 'Напишите текст сообщения.', reopen: 'Запрос отправлен ГИПу — он ответит.', closed: 'Проект завершён: писать по нему нельзя, можно запросить повторное открытие.', extend: 'Просьба продлить срок отправлена ГИПу.', nodate: 'Укажите новую дату — позже сегодняшней.', invite: 'Приглашение отправлено ГИПу: он откроет вход и передаст коллеге логин и пароль.', noname: 'Укажите имя коллеги.', noaccess: 'Этот раздел вам закрыт — его открывает ГИП.', chat: 'Сообщение отправлено.', control: 'Сообщение отправлено и поставлено на контроль — появится в «Вопросах».', slow: 'Слишком много сообщений подряд — подождите минуту.', aiwait: 'Вопрос задан — ИИ отвечает.', aigip: 'Вопрос передан ГИПу — он ответит в «Вопросах» или в чате.', aiok: 'Спасибо! Отмечено, что ответ помог.', rated: 'Спасибо за оценку! Её увидит главный инженер проекта.', norate: 'Выберите оценку от 1 до 5.' }[url.searchParams.get('ok')] || '';
         // What this customer sent on this project: shown in «Вопросы» (newest first).
         const messages = D().inbox.filter(x => x.customerId === s.customerId && x.projectId === pid).slice(-40).reverse().map(x => ({ kind: x.kind, text: x.text, to: x.to || '', requestTitle: x.requestTitle || '', decision: x.decision || '', ts: x.ts }));
         // 4.24: the project chat of all the customer's people (the team's replies come in the published model) and the decisions made.
@@ -665,7 +677,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         const hidden = hideOf(s.customer.hide);
         const aiItems = cfg.ai && !hidden.includes('q') ? aiOf(pid).filter(x => x.customerId === s.customerId).slice(-8).reverse() : [];
         const aiThinking = aiItems.some(x => x.status === 'wait');
-        const html = renderPage(forCustomer(m, s.customer), { today: today(), logoSvg, fontName, fontUrl: '/font.ttf', cabinet: { csrf: s.csrf, base: '', flash, sent: D().sent[s.customerId]?.[pid] || {}, customerName: s.customer.name, projects: list.length, messages, chat: hidden.includes('chat') ? null : chat, decisions, extend, people, invites, hide: hidden, ai: cfg.ai && !hidden.includes('q') ? { on: cfg.ai.available(), items: aiItems } : null, title: cfg.title === 'Кабинет заказчика' ? 'Мой Тандем' : cfg.title } })
+        const html = renderPage(forCustomer(m, s.customer), { today: today(), logoSvg, fontName, fontUrl: '/font.ttf', cabinet: { csrf: s.csrf, base: '', flash, sent: D().sent[s.customerId]?.[pid] || {}, rated: D().rated?.[s.customerId]?.[pid] || {}, customerName: s.customer.name, projects: list.length, messages, chat: hidden.includes('chat') ? null : chat, decisions, extend, people, invites, hide: hidden, ai: cfg.ai && !hidden.includes('q') ? { on: cfg.ai.available(), items: aiItems } : null, title: cfg.title === 'Кабинет заказчика' ? 'Мой Тандем' : cfg.title } })
           .replace('</head>', `<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#F26A1F"><link rel="icon" href="/icon.svg"><script src="/sw-register.js" defer></script>${aiThinking ? `<meta http-equiv="refresh" content="4;url=/p/${encodeURIComponent(pid)}#ai">` : ''}</head>`);
         return send(res, 200, pushBar(s, html));
       }

@@ -138,7 +138,7 @@ const TABS = [['home', 'Главная', 'Главная'], ['chat', 'Чат п�
  * @param {string} o.today     date the day counts are computed for (the cabinet uses the current date)
  * @param {string} o.logoSvg   brand logo (inline SVG)
  * @param {string} o.fontBase64, o.fontName, o.fontUrl  embedded font, or a URL served by the cabinet
- * @param {object} [o.cabinet] { csrf, base, flash, sent: { requestId: text }, customerName, projects, messages, title }
+ * @param {object} [o.cabinet] { csrf, base, flash, sent: { requestId: text }, customerName, projects, messages, title, rated: { phaseKey: score } }
  */
 function renderPage(m, { today, logoSvg = '', fontBase64 = '', fontName = 'Golos Text', fontUrl = '', cabinet = null }) {
   const p = m.project, contact = m.contact, team = m.team || [], fin = m.finance;
@@ -249,9 +249,18 @@ function renderPage(m, { today, logoSvg = '', fontBase64 = '', fontName = 'Golos
   const closedBox = p.closed ? `<div class="closed-bar">${ic('lock')}<div class="grow"><b>Проект завершён — только просмотр.</b> <span class="mu">Документы, план и история остаются, вопросы и ответы по нему закрыты.</span>
     ${cabinet ? (asked ? `<p class="sent">✓ Запрос на повторное открытие отправлен ${esc(L.fmtDate(String(asked.ts).slice(0, 10)))} — ГИП ответит.</p>`
       : `<details class="inl"><summary class="btn sm pri">Запросить повторное открытие</summary><form class="fm" method="post" action="${base}/c/reopen"><input type="hidden" name="csrf" value="${esc(cabinet.csrf)}"><input type="hidden" name="project" value="${esc(p.id)}"><textarea name="text" maxlength="2000" placeholder="Что нужно сделать: изменения, новые требования, замечания экспертизы"></textarea><button class="btn pri" type="submit">Отправить ГИПу</button></form></details>`) : ''}</div></div>` : '';
+  // 4.49: a stage finished in the last 90 days and not rated yet — «Как вам работа на этапе?», 1–5 and a comment.
+  const rateDays = d => Math.round((Date.parse(today) - Date.parse(d)) / 864e5);
+  const toRate = cab ? phases.filter(x => x.key !== 'contract' && x.state === 'done' && L.isDate(x.done) && rateDays(x.done) >= 0 && rateDays(x.done) <= 90 && !(cabinet.rated || {})[x.key])
+    .sort((a, b) => b.done.localeCompare(a.done))[0] : null;
+  const rateCard = toRate ? `<section class="card rate"><div class="lbl ac">Этап «${esc(toRate.label)}» завершён ${esc(L.fmtDate(toRate.done))}</div>
+    <h3>Как вам работа «Тандема» на этом этапе?</h3>
+    ${form('/c/rate', `<input type="hidden" name="phase" value="${esc(toRate.key)}"><div class="stars" role="radiogroup" aria-label="Оценка от 1 до 5">${[5, 4, 3, 2, 1].map(n => `<input type="radio" id="rt${n}" name="score" value="${n}" required><label for="rt${n}" title="${n} из 5">★<span class="sr">${n} из 5</span></label>`).join('')}</div>
+      <textarea name="text" maxlength="1000" placeholder="Что было хорошо, что улучшить (необязательно)"></textarea>`, 'Отправить оценку')}
+    <p class="mu">Оценку увидит главный инженер проекта.</p></section>` : '';
   // 4.31: «Нужно от вас» first — what the customer has to do is the first thing he sees.
   const home = `<section class="pg" id="home">
-    ${needCard ? `<div class="need-top">${needCard}</div>` : ''}
+    ${needCard ? `<div class="need-top">${needCard}</div>` : ''}${rateCard}
     <div class="hero"><div class="hero-l">${heroLeft}${meetLine}</div><div class="hero-r">${show.plan ? gantt(false) + `<a class="allplan" href="#plan">Весь план работ →</a>` : ''}</div></div>
     ${protoCard || docsCard ? `<div class="g3">${protoCard}${docsCard}</div>` : ''}
     ${adviceBar}</section>`;
@@ -512,7 +521,7 @@ textarea,input[name=text]{width:100%;border:1px solid var(--ln);background:var(-
 .ms.done i{background:var(--slate)}.ms:not(.done) i{background:var(--s);border:1.5px solid var(--slate)}.ms.up i{background:var(--ac);border-color:var(--ac);box-shadow:0 0 0 3px var(--acl)}.ms.up,.ms.up b{color:var(--act)}.ms.alt{top:46px}.ms.end{transform:translateX(calc(-100% + 6px));text-align:right}.ms.end i{margin-left:auto}
 .plist{display:none}
 /* home cards */
-.need-top{margin-bottom:16px}.need-top .card.need{border-width:2px}.aisrc{font-size:12.5px}.aisrc a{color:var(--act)}.aibox textarea{min-height:70px}.aiq{border-top:1px solid var(--ln);padding-top:10px;display:grid;gap:6px}.aiu{font-size:14px}.aia{white-space:pre-wrap;font-size:14px;background:var(--s);border:1px solid var(--ln);padding:10px}.aifb{display:flex;flex-wrap:wrap;gap:8px}.fm.inl{display:inline-flex;margin:0}.fm.inl .btn{min-height:34px;padding:4px 12px}.fm.inl.alt .btn{background:transparent;color:inherit}
+.need-top{margin-bottom:16px}.rate{margin-bottom:16px}.rate h3{font-size:18px;margin:6px 0 4px}.stars{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:4px;margin:4px 0}.stars input{position:absolute;opacity:0;width:1px;height:1px}.stars label{font-size:34px;line-height:1;color:#C9CED6;cursor:pointer;padding:2px}.stars input:checked~label,.stars label:hover,.stars label:hover~label{color:var(--ac,#F26A1F)}.stars input:focus-visible+label{outline:2px solid var(--ac,#F26A1F)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.need-top .card.need{border-width:2px}.aisrc{font-size:12.5px}.aisrc a{color:var(--act)}.aibox textarea{min-height:70px}.aiq{border-top:1px solid var(--ln);padding-top:10px;display:grid;gap:6px}.aiu{font-size:14px}.aia{white-space:pre-wrap;font-size:14px;background:var(--s);border:1px solid var(--ln);padding:10px}.aifb{display:flex;flex-wrap:wrap;gap:8px}.fm.inl{display:inline-flex;margin:0}.fm.inl .btn{min-height:34px;padding:4px 12px}.fm.inl.alt .btn{background:transparent;color:inherit}
 .files{list-style:none;margin:0;padding:0;display:grid;gap:4px}.files li{font-size:14px}.files a{color:var(--act);font-weight:600}.files .fth{display:block;margin-bottom:4px}.files .fth img{display:block;max-width:160px;max-height:120px;border:1px solid var(--line,#DFE4EA);border-radius:3px;object-fit:cover}.approve{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}.approve .fm{margin:0}.need{background:var(--acs);border-color:var(--acl)}.req{display:flex;flex-direction:column;gap:10px;align-items:flex-start}.req h3{font-size:19px}.req .btn{align-self:flex-start}.req.more{border-top:1px solid var(--acl);padding-top:12px}.req.more .row{width:100%;align-items:center}
 .proto{color:var(--act);font-weight:600;text-decoration:underline;text-underline-offset:3px}.li{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--ln2);font-size:13.5px}.li b{white-space:nowrap}.li span{display:flex;gap:10px;align-items:baseline}.li .dot{transform:translateY(-1px)}
 .doc{padding:4px 0 10px;border-bottom:1px solid var(--ln2)}.doc:last-child{border:0}.doc .mu{font-size:12px}

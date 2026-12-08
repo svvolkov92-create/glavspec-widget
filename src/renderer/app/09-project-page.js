@@ -183,6 +183,7 @@ function viewProjectPage(p) {
       ${now.current ? tile(esc(L.phaseLabel(now.current.key)), now.behind ? `текущий этап · отставание ${now.behind} дн.` : 'текущий этап', now.behind ? 'bad' : '') : ''}
       ${now.next ? tile(now.daysToNext != null ? `${now.daysToNext} дн.` : '—', `до вехи «${esc(now.next.title)}»`) : ''}
       ${reqOpen.length ? tile(reqOpen.length, 'ждём от заказчика', 'warn') : ''}
+      ${(rs => (rs.length ? tile(`★ ${(rs.reduce((a, m) => a + m.score, 0) / rs.length).toFixed(1).replace('.', ',')}`, `оценка заказчика · ${rs.length} ${plural(rs.length, 'оценка', 'оценки', 'оценок')}`, rs.some(m => m.score <= 3) ? 'warn' : '') : ''))((cab?.messages || []).filter(m => m.projectId === p.id && m.kind === 'rating' && m.score))}
       ${forecastTile(tasks, tile)}
       ${canMoney() ? tile(money(x.rest), 'остаток к оплате') : ''}
     </div>${goalHtml(tasks)}</section>`;
