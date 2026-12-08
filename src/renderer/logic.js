@@ -506,6 +506,38 @@
     return { rows, later, earlier, onTime, added, end0, end1, endShift: end0 && end1 ? dayNum(end1) - dayNum(end0) : null, reasons, top: top ? { reason: top[0], days: top[1] } : null };
   }
 
+  /* ---------- 4.47: hours, rates and the cost of a section ---------- */
+  const MARGIN_MIN = 25; // %: a section with a forecast margin below it is flagged
+  const FORECAST_FROM = 0.25; // under this readiness the forecast follows the plan of hours, not the pace
+  const logMinutes = x => { const m = Math.round((Date.parse(x && x.to) - Date.parse(x && x.from)) / 60000); return Number.isFinite(m) && m > 0 ? m : 0; };
+  // The time logged on a card («Фокус» and hours added by hand) by person, priced by each one's rate (₽ per hour).
+  function laborOf(t, rateOf = () => 0) {
+    const by = new Map();
+    for (const x of Array.isArray(t && t.timeLog) ? t.timeLog : []) { const m = logMinutes(x); if (m) by.set(x.userId || '', (by.get(x.userId || '') || 0) + m); }
+    const rows = [...by].map(([userId, min]) => { const rate = Math.max(0, Number(rateOf(userId)) || 0); return { userId, min, hours: min / 60, rate, cost: Math.round((min / 60) * rate) }; });
+    return { rows, min: rows.reduce((a, r) => a + r.min, 0), cost: rows.reduce((a, r) => a + r.cost, 0) };
+  }
+  // A section's economics: the plan of hours, what should be spent by its readiness, the fact, the forecast; the cost
+  // now (hours × rates + what is paid to an outside executor) and at the end; the share of the customer's contract and
+  // the margin. `planRate` prices the planned hours while nothing is logged (the executor's rate).
+  function economics(t, rateOf = () => 0, planRate = 0) {
+    const planH = Number(t.planHours) > 0 ? Number(t.planHours) : 0;
+    const lab = laborOf(t, rateOf), factH = lab.min / 60;
+    const ready = readiness(t) / 100;
+    const byPlan = planH > 0 && ready < FORECAST_FROM;
+    const rate = lab.min ? lab.cost / factH : Math.max(0, Number(planRate) || 0);
+    const fcH = byPlan || ready <= 0 ? Math.max(planH, factH) : factH / ready;
+    const fcLabour = byPlan || ready <= 0 ? Math.max(lab.cost, planH * rate) : lab.cost / ready;
+    const ext = t.contractorId ? budgetOf(t) : 0;
+    const share = Number(t.contractShare) > 0 ? Number(t.contractShare) : 0;
+    const now = lab.cost + ext, fc = Math.round(fcLabour) + ext;
+    const margin = share ? share - fc : null, pct = share ? Math.round(((share - fc) / share) * 100) : null;
+    return { planH, factH, dueH: planH * ready, overH: planH ? factH - planH * ready : 0, fcH, ready, byPlan, lab, ext, now, fc, share, margin, pct,
+      low: pct !== null && pct < MARGIN_MIN, loss: margin !== null && margin < 0 };
+  }
+  // Hours for people: «2 ч 30 мин» → shown as «2,5 ч».
+  const fmtHours = h => `${(Math.round(h * 10) / 10).toLocaleString('ru-RU')} ч`;
+
   /* ---------- what needs attention (UI lists, compact mode, notifications) ---------- */
   function attention(tasks, today = todayStr()) {
     const out = { overdue: [], week: [], soon: [], dueIn3: [], review: [], milestones: [], pay: [], noAct: [], blocked: [] };
@@ -675,7 +707,7 @@
   }
 
   return {
-    STATUSES, ACTIVE, PROJECT_STATUSES, PHASES, phaseLabel, defaultPhases, phaseState, projectNow, phaseDays, planPhases, criticalPath, shiftFollowers, BASELINE_MAX, baselineItems, baselineCompare, movesSince, DOC_KINDS, docRule, docUntil, docKindOf, TRANSITIONS, firstTime, projectGoal, thanksFor, MARK_GROUPS, SHIFT_REASONS, PAY_TRIGGERS, progress, readiness, readinessManual, READY_MIN, READY_MAX,
+    STATUSES, ACTIVE, PROJECT_STATUSES, PHASES, phaseLabel, defaultPhases, phaseState, projectNow, phaseDays, planPhases, criticalPath, shiftFollowers, BASELINE_MAX, baselineItems, baselineCompare, movesSince, MARGIN_MIN, laborOf, economics, fmtHours, DOC_KINDS, docRule, docUntil, docKindOf, TRANSITIONS, firstTime, projectGoal, thanksFor, MARK_GROUPS, SHIFT_REASONS, PAY_TRIGGERS, progress, readiness, readinessManual, READY_MIN, READY_MAX,
     normalizeMarks, splitMarks, sectionsOf, todayStr, isDate, dayNum, addDays, fmtDate, parseMoney, cents,
     budgetOf, paidOf, restOf, timing, totals, sortByDeadline,
     visible, historyOf, shiftsOf, depsOf, dependencyIssues, wouldCycle, Cal, reviewStats, lateness, reliability, paymentPlan, milestonesOf, matchCount, attention, digestText, innError, orgKey,

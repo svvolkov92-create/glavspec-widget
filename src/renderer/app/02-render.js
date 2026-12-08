@@ -57,7 +57,7 @@ function renderNow() {
     renderPhone();
     if (state.loaded && state.me) { needsMeNotify(); chatToastNotify(); }
     renderMsg(); msgNotify(); renderFocus();
-    if (state.drawer?.kind === 'task' && state.drawer.id) { renderPayments(); renderPlanPreview(); renderTalk(); if (state.drawer.tab === 'log') loadTaskLog(state.drawer.id); }
+    if (state.drawer?.kind === 'task' && state.drawer.id) { renderPayments(); renderEcon(); renderPlanPreview(); renderTalk(); if (state.drawer.tab === 'log') loadTaskLog(state.drawer.id); }
     return;
   }
   $('#phone')?.remove();
@@ -88,7 +88,7 @@ function renderNow() {
   if (active === 'f-q') { const el = $('#f-q'); el.focus(); try { el.setSelectionRange(caret, caret); } catch { /* not a text input any more */ } }
   if (state.tab === 'gantt') drawGanttLinks();
   if (state.tab === 'kanban') fitKanban();
-  if (state.drawer?.kind === 'task' && state.drawer.id) { renderPayments(); renderPlanPreview(); renderTalk(); if (state.drawer.tab === 'log') loadTaskLog(state.drawer.id); }
+  if (state.drawer?.kind === 'task' && state.drawer.id) { renderPayments(); renderEcon(); renderPlanPreview(); renderTalk(); if (state.drawer.tab === 'log') loadTaskLog(state.drawer.id); }
 }
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */

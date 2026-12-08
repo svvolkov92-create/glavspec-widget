@@ -53,7 +53,7 @@
   }
 
   // Fields that reveal money. Hidden from users without budget access and never writable by them.
-  const MONEY_FIELDS = ['budget', 'payments', 'plan', 'invoiceReceived', 'invoiceDate', 'actSigned', 'actDate', 'contractNo', 'contractDate'];
+  const MONEY_FIELDS = ['budget', 'payments', 'plan', 'invoiceReceived', 'invoiceDate', 'actSigned', 'actDate', 'contractNo', 'contractDate', 'contractShare'];
   // What a specialist may change on own cards.
   const SPECIALIST_FIELDS = ['status', 'history', 'milestones', 'note', 'timeLog', 'files'];
 
@@ -303,7 +303,9 @@
     const remarks = (snapshot.remarks || []).filter(r => seen.has(r.projectId));
     const letters = (snapshot.letters || []).filter(l => seen.has(l.projectId));
     const roles = (snapshot.roles || []).filter(r => !r.deletedAt);
-    return { projects, contractors, tasks, users, chats, depts, orgs, remarks, letters, roles };
+    // 4.47: a person's rate (₽ per hour) is money: only for those who see the budget.
+    const people = money ? users : users.map(u => { if (u.rate === undefined) return u; const { rate, ...rest } = u; return rest; });
+    return { projects, contractors, tasks, users: people, chats, depts, orgs, remarks, letters, roles };
   }
   // A non-GIP saves the plan without the hidden «Договор» row: keep the stored one.
   function keepHiddenPhases(user, before, data) {
@@ -423,6 +425,8 @@
     if (u.programs !== undefined && (!Array.isArray(u.programs) || u.programs.length > 40 || u.programs.some(x => typeof x !== 'string' || !x || x.length > 80))) return 'Проверьте список программ.';
     for (const k of ['phone', 'email', 'messenger']) if (u[k] !== undefined && u[k] !== null && (typeof u[k] !== 'string' || u[k].length > 120)) return 'Проверьте контакты.';
     if (!isDay(u.birthday) || !isDay(u.hireDate)) return 'Проверьте даты в анкете.';
+    // 4.47: the rate, ₽ per hour — prices the hours logged on cards.
+    if (u.rate !== undefined && u.rate !== null && u.rate !== '' && !(Number.isFinite(Number(u.rate)) && Number(u.rate) >= 0 && Number(u.rate) <= 100000)) return 'Ставка — число от 0 до 100 000 ₽ в час.';
     return null;
   }
   const photoOf = u => (typeof u?.photo === 'string' && u.photo.length <= PHOTO_MAX && PHOTO_RE.test(u.photo) ? u.photo : '');
@@ -493,6 +497,16 @@
           if (gaps.length) return profileMessage(owner, gaps);
         }
       }
+    }
+    // 4.47: the plan of hours and the share of the customer's contract are numbers; hours are added for someone else
+    // only by those who edit the cards (a specialist logs his own time).
+    if (after && changedKeys(before, after).includes('planHours') && after.planHours !== '' && after.planHours !== null && !(Number(after.planHours) >= 0 && Number(after.planHours) <= 100000)) return 'План часов — число от 0 до 100 000.';
+    if (after && changedKeys(before, after).includes('contractShare') && after.contractShare !== '' && after.contractShare !== null && !(Number(after.contractShare) >= 0)) return 'Доля в договоре — неотрицательная сумма.';
+    if (after && changedKeys(before, after).includes('timeLog')) {
+      const log = after.timeLog;
+      if (log !== undefined && (!Array.isArray(log) || log.length > 500 || log.some(x => !x || typeof x !== 'object' || typeof x.from !== 'string' || typeof x.to !== 'string' || String(x.userId ?? '').length > 64 || String(x.note ?? '').length > 200))) return 'Учёт времени карточки повреждён.';
+      const had = new Set((Array.isArray(before?.timeLog) ? before.timeLog : []).map(x => JSON.stringify(x)));
+      if (!canEditTaskFields(user) && (log || []).some(x => !had.has(JSON.stringify(x)) && x.userId !== user.id)) return 'Часы можно добавить только себе.';
     }
     // Hand-set readiness is 1…90 %: 90 comes with review, 100 with acceptance (checked for everyone).
     if (after && after.readiness !== undefined && after.readiness !== null && changedKeys(before, after).includes('readiness')) {

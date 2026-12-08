@@ -391,6 +391,7 @@
     openLastReport: async () => (await ready()).files.openLast(),
     customerPage: async (projectId, opts) => (await ready()).files.customerPage(projectId, opts),
     exportMsProject: async projectId => (await ready()).files.msProject(projectId),
+    exportCost: async projectId => (await ready()).files.costXlsx(projectId),
     exportComposition: async (projectId, format, opts) => (await ready()).files.composition(projectId, format, opts),
     exportExpertise: async (projectId, cycleId) => (await ready()).files.expertiseAnswers(projectId, cycleId),
     docDefaults: async () => (await ready()).files.docDefaults(),

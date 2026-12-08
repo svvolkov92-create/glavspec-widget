@@ -154,6 +154,7 @@ function openUser(id, role = 'specialist', chiefId = '') {
       <div class="f"><label for="u-email">Почта</label><input id="u-email" name="email" type="email" value="${esc(u.email || '')}" maxlength="120"></div>
       <div class="f"><label for="u-msg">Мессенджер</label><input id="u-msg" name="messenger" value="${esc(u.messenger || '')}" maxlength="120"></div>
       <div class="f"><label for="u-pos">Должность</label><input id="u-pos" name="position" value="${esc(u.position || '')}" maxlength="120" placeholder="Ведущий инженер"></div>
+      ${canMoney() ? `<div class="f"><label for="u-rate">Ставка, ₽ в час</label><input id="u-rate" name="rate" inputmode="decimal" value="${u.rate ? esc(String(u.rate)) : ''}" placeholder="1 200"><span class="hint">Для себестоимости разделов: часы × ставка. Видят те, кому открыт бюджет.</span></div>` : ''}
       <div class="f"><label for="u-hire">Дата приёма</label><input id="u-hire" name="hireDate" type="date" value="${esc(u.hireDate || '')}"></div>
       <div class="f"><label for="u-bday">День рождения</label><input id="u-bday" name="birthday" type="date" value="${esc(u.birthday || '')}"><span class="hint">Сотрудник указывает его сам один раз; исправить можно здесь. Год не показывается.</span></div>
     </div>
@@ -187,6 +188,11 @@ async function submitUser() {
   if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return formError('Проверьте адрес почты.', '', 'email');
   if (!A.ROLES[role]) return formError('Выберите роль.', '', 'role');
   data.chiefId = role === 'specialist' ? val('chiefId') : '';
+  if ($('#u-rate')) {
+    const r = val('rate') ? parseMoney(val('rate')) : 0;
+    if (Number.isNaN(r) || r > 100000) return formError('Ставка — число от 0 до 100 000 ₽ в час.', '', 'rate');
+    data.rate = r;
+  }
   data.canSeeBudget = role === 'chief' && checked('canSeeBudget');
   data.canSeeContacts = role === 'chief' && checked('canSeeContacts');
   if (role === 'gip' || role === 'director') data.directions = [];

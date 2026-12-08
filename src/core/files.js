@@ -102,6 +102,30 @@
     catch (e) { return writeError(e, 'файл'); }
   }
 
+  // 4.47: «Себестоимость» of a project to Excel — by the person's view (rates and money only with the budget).
+  async function costXlsx(projectId) {
+    const me = currentUser();
+    if (!me || !A.canSeeMoney(me)) return { ok: false, message: 'Себестоимость открыта тем, кому открыт бюджет.' };
+    const view = userView(), p = view.projects.find(x => x.id === projectId);
+    if (!p) return { ok: false, message: 'Проект не найден.' };
+    const users = new Map(view.users.map(u => [u.id, u])), contractors = new Map((view.contractors || []).map(c => [c.id, c]));
+    const rateOf = id => Number(users.get(id)?.rate) || 0;
+    const rows = view.tasks.filter(t => t.projectId === projectId && t.kind !== 'assign' && !t.deletedAt).map(t => {
+      const e = L.economics(t, rateOf, rateOf(t.execUserId) || rateOf(t.ownerId));
+      const section = [...(Array.isArray(t.sections) ? t.sections : [t.section].filter(Boolean)), t.title].filter(Boolean).join(' · ') || 'без раздела';
+      const executor = contractors.get(t.contractorId)?.name || users.get(t.execUserId)?.name || users.get(t.ownerId)?.name || '';
+      return { section, executor, ready: Math.round(e.ready * 100), planH: e.planH, factH: e.factH, ext: e.ext, now: e.now, fc: e.fc, share: e.share, margin: e.margin, pct: e.pct, flag: e.loss ? 'убыток' : e.low ? `ниже ${L.MARGIN_MIN}%` : '' };
+    }).sort((a, b) => a.section.localeCompare(b.section, 'ru'));
+    const sum = k => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+    const shared = rows.filter(r => r.share), fcShared = shared.reduce((a, r) => a + r.fc, 0), share = sum('share');
+    const total = { planH: sum('planH'), factH: sum('factH'), ext: sum('ext'), now: sum('now'), fc: sum('fc'), share, margin: share ? share - fcShared : null, pct: share ? Math.round(((share - fcShared) / share) * 100) : null };
+    const stamp = L.todayStr();
+    const target = await saveAs({ title: 'Сохранить себестоимость', name: `Себестоимость — ${safeName([p.code, p.name].filter(Boolean).join(' '))} ${stamp}.xlsx`, ext: 'xlsx', filter: REPORT_FORMATS.xlsx });
+    if (!target) return { ok: false, canceled: true };
+    try { await io.writeFile(target, R.buildCostXlsx(rows, { project: p.name, code: p.code, total, minPct: L.MARGIN_MIN })); return saved(target); }
+    catch (e) { return writeError(e, 'файл'); }
+  }
+
   // 4.15: the answers to the expertise's remarks of one cycle — a Word table to send with the corrected documentation.
   async function expertiseAnswers(projectId, cycleId) {
     const me = currentUser();
@@ -459,6 +483,6 @@
     }
   }
 
-  return { exportReport, msProject, expertiseAnswers, customerPage, composition, docDefaults, openTemplates, openLast, openProjectFolder, openTaskFolder, pickFolder, contactOpen, mailOpen,
+  return { exportReport, costXlsx, msProject, expertiseAnswers, customerPage, composition, docDefaults, openTemplates, openLast, openProjectFolder, openTaskFolder, pickFolder, contactOpen, mailOpen,
     backupSave, backupRestore, autoBackup, autoBackupGet, autoBackupSet, importPick, safeName, customerTeam, customerContact, attachAdd, attachBytes, attachOpen, attachRead, attachmentBytes, openAttached, isRisky };
 });

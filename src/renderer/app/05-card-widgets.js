@@ -322,7 +322,7 @@ onAct({
       return;
     }
     if (state.win.compact) { api.setCompact(false); state.win.compact = false; }
-    openTask(id);
+    openTask(id, {}, el.dataset.tab || 'main');
   },
   // 4.30 (53): «⋯» on every card (Kanban, tables) — the same menu as the right click, for those who do not know it.
   'card-more': ({ e, el, id }) => { e.stopPropagation(); if (String(id).startsWith('ag:')) return asgGroupMenu(id, el); const t = state.tasks.get(id); if (!t) return; const r = el.getBoundingClientRect(); openCardMenu(t, r.left, r.bottom + 2); },

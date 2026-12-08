@@ -234,7 +234,9 @@ function openTask(id, preset = {}, tab = 'main') {
   const navAt = id ? (state.navIds || []).indexOf(id) : -1;
   const navHtml = navAt >= 0 && state.navIds.length > 1 ? `<span class="d-nav"><button class="icon" type="button" data-act="task-step" data-dir="-1"${navAt ? '' : ' disabled'} title="Предыдущая карточка списка (Alt+↑)">‹</button><span class="hint num">${navAt + 1}/${state.navIds.length}</span><button class="icon" type="button" data-act="task-step" data-dir="1"${navAt < state.navIds.length - 1 ? '' : ' disabled'} title="Следующая карточка (Alt+↓)">›</button></span>` : '';
   state.draft = { milestones: clone(t.milestones || []), plan: clone(t.plan || []), dependsOn: [...L.depsOf(t)], revisions: clone(t.revisions || []) };
-  const tabsDef = [['main', 'Основное'], ['time', 'Сроки и проверка'], ...(canMoney() ? [['money', 'Оплата и документы']] : []), ...(isNew ? [] : [['talk', 'Обсуждение'], ['log', 'Журнал']])];
+  // 4.47: «Часы» — the plan of hours, the time logged and (with the budget) the payback of the section.
+  const hoursTab = !isNew && t.kind !== 'assign';
+  const tabsDef = [['main', 'Основное'], ['time', 'Сроки и проверка'], ...(hoursTab ? [['hours', canMoney() ? 'Часы и окупаемость' : 'Часы']] : []), ...(canMoney() ? [['money', 'Оплата и документы']] : []), ...(isNew ? [] : [['talk', 'Обсуждение'], ['log', 'Журнал']])];
   const sh = isNew ? null : L.shiftsOf(t);
   const badge = k => {
     if (isNew) return '';
@@ -251,6 +253,7 @@ function openTask(id, preset = {}, tab = 'main') {
     body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" data-act="dtab" data-id="${k}" aria-selected="${k === tab}">${l}${badge(k)}</button>`).join('')}<button class="fold-subs" type="button" data-act="card-fold-all" title="Свернуть блоки карточки" aria-label="Свернуть блоки карточки"></button></div>
       <div class="dpanel" data-panel="main" ${tab === 'main' ? '' : 'hidden'}>${taskMainPanel(t, isNew)}</div>
       <div class="dpanel" data-panel="time" ${tab === 'time' ? '' : 'hidden'}>${taskTimePanel(t, isNew)}</div>
+      ${hoursTab ? `<div class="dpanel" data-panel="hours" ${tab === 'hours' ? '' : 'hidden'}>${taskHoursPanel(t)}</div>` : ''}
       ${canMoney() ? `<div class="dpanel" data-panel="money" ${tab === 'money' ? '' : 'hidden'}>${taskMoneyPanel(t, isNew)}</div>` : ''}
       ${isNew ? '' : `<div class="dpanel" data-panel="talk" data-transient ${tab === 'talk' ? '' : 'hidden'}><div id="talk-box"></div>
         <details class="msg-details"${tab === 'msg' ? ' open' : ''}><summary>Написать подрядчику — готовые тексты для почты и мессенджеров</summary><div id="msg-box"></div></details></div>
@@ -266,7 +269,7 @@ function openTask(id, preset = {}, tab = 'main') {
   renderMilestones(); renderDeps(); renderPlanRows(); renderPlanPreview(); renderRevisions();
   if (!isNew) { renderMessage(); renderTalk(); if (unread(t)) api.taskSeen(id); }
   if (isSpec()) lockForSpecialist();
-  if (!isNew) renderPayments();
+  if (!isNew) { renderPayments(); renderEcon(); }
   onMarksChanged();
   updateShiftBox();
   syncReady();
@@ -405,6 +408,18 @@ async function submitTask(quick = null, { stay = false } = {}) {
   if (!sections.length && !data.title) return formError('Выберите раздел или, для задачи без раздела, напишите уточнение в «Дополнительно».', 'main');
   if (old?.kind === 'assign' || $('#dform input[name="official"]')) Object.assign(data, { official: checked('official'), officialNo: val('officialNo'), officialBy: val('officialBy') });
   if (Number.isNaN(data.budget)) return formError('Бюджет — неотрицательное число, например 150000 или 150 000,50.', 'main');
+  // 4.47: saved only when the field is on the card (no budget — no share; a disabled field is not the person's to change).
+  const fieldOn = name => { const el = $(`#dform [name="${name}"]`); return !!el && !el.disabled; };
+  if (fieldOn('planHours')) {
+    const raw = val('planHours').replace(/\s/g, '').replace(',', '.'), h = raw ? Number(raw) : 0;
+    if (!(h >= 0 && h <= 100000)) return formError('План часов — число, например 240 или 12,5.', 'hours', 'planHours');
+    data.planHours = h;
+  }
+  if (fieldOn('contractShare')) {
+    const v = val('contractShare') ? parseMoney(val('contractShare')) : 0;
+    if (Number.isNaN(v)) return formError('Доля в договоре — сумма, например 420000 или 420 000.', 'hours', 'contractShare');
+    data.contractShare = v;
+  }
   if (data.start && data.finish && data.finish < data.start) return formError('Финиш не может быть раньше старта.', 'main', 'finish');
   const ms = cleanMilestones(); if (ms.error) return formError(ms.error, 'time');
   const plan = cleanPlan(); if (plan.error) return formError(plan.error, 'money');

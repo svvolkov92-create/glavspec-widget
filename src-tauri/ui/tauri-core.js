@@ -452,7 +452,7 @@
     };
     return ctx;
   }
-  const APP_VERSION = '4.46.0';
+  const APP_VERSION = '4.47.0';
   // Sign in / join / move the base (no ctx yet, or switching from the local file).
   const server = {
     async signIn({ url, login, password, code }) {
@@ -499,9 +499,9 @@
   // The report, template and import code written for Node, loaded in the window (see prepare-ui.js).
   function reportCode() {
     const m = id => window.NodeModules.load(id);
-    const { buildXlsx, buildCompositionXlsx } = m('report/xlsx.js'), { buildDocx, buildRemarksDocx } = m('report/docx.js');
+    const { buildXlsx, buildCompositionXlsx, buildCostXlsx } = m('report/xlsx.js'), { buildDocx, buildRemarksDocx } = m('report/docx.js');
     const { fillTemplate, TEMPLATES, TemplateError } = m('report/doc-template.js'), { readTableBytes, ImportError } = m('import/read.js');
-    return { buildReport: m('report/model.js').buildReport, buildXlsx, buildDocx, buildRemarksDocx, buildCompositionXlsx, customerHtml: m('report/customer.js').customerHtml, buildMsProject: m('report/msproject.js').buildMsProject,
+    return { buildReport: m('report/model.js').buildReport, buildXlsx, buildDocx, buildRemarksDocx, buildCompositionXlsx, buildCostXlsx, customerHtml: m('report/customer.js').customerHtml, buildMsProject: m('report/msproject.js').buildMsProject,
       fillTemplate, TEMPLATES, TemplateError, readTableBytes, ImportError, contactUrl: m('contact.js').contactUrl };
   }
   // `io` of src/core/files.js on top of the Rust commands; bytes travel as base64.

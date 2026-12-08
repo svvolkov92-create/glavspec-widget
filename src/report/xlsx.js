@@ -312,6 +312,27 @@ function buildCompositionXlsx(rows, meta, now = new Date()) {
   return packWorkbook(sheets, meta.title, now);
 }
 
+// 4.47: «Себестоимость» of a project — one row per section: hours, cost now and forecast, the share, the margin.
+// rows: [{ section, executor, ready, planH, factH, ext, now, fc, byPlan, share, margin, pct, flag }]; meta: { project, code, total, minPct }.
+function buildCostXlsx(rows, meta, now = new Date()) {
+  const sh = new Sheet('Себестоимость', [28, 26, 12, 12, 12, 16, 16, 16, 16, 16, 10, 16]);
+  sh.add([txt(`Себестоимость разделов · ${meta.project}${meta.code ? ' · шифр ' + meta.code : ''}`, S.header)], 24);
+  sh.merges.push('A1:L1');
+  sh.add([txt(`Прогноз: часы ÷ готовность; до 25% готовности — по плану часов. Порог маржи — ${meta.minPct}%.`, S.subtitle)]);
+  sh.merges.push('A2:L2');
+  sh.add(['Раздел', 'Исполнитель', 'Готовность, %', 'План, ч', 'Факт, ч', 'Внештат', 'Себестоимость сейчас', 'Прогноз', 'Доля в договоре', 'Маржа (прогноз)', 'Маржа, %', 'Отметка'].map(h => txt(h, S.header)), 30);
+  sh.freezeRow = 3;
+  for (const r of rows) {
+    const bad = r.flag === 'убыток', warn = r.flag && !bad;
+    sh.add([txt(r.section), txt(r.executor), int(r.ready), int(Math.round(r.planH)), int(Math.round(r.factH)), num(r.ext), num(r.now), num(r.fc), num(r.share),
+      r.margin === null ? txt('—') : num(r.margin, bad || warn ? S.moneyWarn : S.money), r.pct === null ? txt('—') : int(r.pct, bad || warn ? S.intBad : S.int), txt(r.flag || '', bad ? S.bad : warn ? S.warn : S.text)]);
+  }
+  const t = meta.total;
+  sh.add([txt('Итого', S.totalLabel), txt(''), txt(''), int(Math.round(t.planH), S.totalInt), int(Math.round(t.factH), S.totalInt), num(t.ext, S.totalMoney), num(t.now, S.totalMoney), num(t.fc, S.totalMoney), num(t.share, S.totalMoney),
+    t.margin === null ? txt('—') : num(t.margin, S.totalMoney), t.pct === null ? txt('—') : int(t.pct, S.totalInt), txt('')]);
+  return packWorkbook([sh], `Себестоимость — ${meta.project}`, now);
+}
+
 function packWorkbook(sheets, title, now) {
   const files = [];
   files.push({ name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -337,4 +358,4 @@ function coreProps(title, now) {
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xmlEsc(title)}</dc:title><dc:creator>Пульт</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${iso}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${iso}</dcterms:modified></cp:coreProperties>`;
 }
 
-module.exports = { buildXlsx, buildCompositionXlsx, coreProps, colName };
+module.exports = { buildXlsx, buildCompositionXlsx, buildCostXlsx, coreProps, colName };
