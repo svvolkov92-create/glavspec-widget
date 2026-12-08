@@ -13,11 +13,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.8.1';
+const VERSION = '1.9.0';
 // Shared code: in the repository it lives in ../src, in the server package in ./lib.
 const LIB = fs.existsSync(path.join(__dirname, 'lib')) ? path.join(__dirname, 'lib') : path.join(__dirname, '..', 'src');
 const { renderPage, renderProjects, meetingIcs } = require(path.join(LIB, 'report', 'customer.js'));
 const WebPush = require(path.join(__dirname, 'web-push.js'));
+const Totp = require(path.join(__dirname, 'totp.js'));
 const { LEGAL_FIELDS, legalVersion, legalReady, cleanLegal, policyHtml, consentHtml } = require(path.join(LIB, 'report', 'legal.js'));
 const ASSETS = {
   logo: path.join(LIB, 'renderer', 'brand', 'tandem-logo.svg'),
@@ -196,7 +197,7 @@ function createServer(cfgIn = {}) {
 .card{background:#fff;border:1px solid #DFE4EA;border-radius:4px;padding:22px}h1{font-size:21px;margin:0 0 14px}
 label{display:block;font-size:12px;color:#5E6673;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
 input{width:100%;border:1px solid #DFE4EA;border-radius:3px;padding:10px;font:inherit}button{margin-top:16px;width:100%;background:#F26A1F;color:#fff;border:0;border-radius:3px;padding:11px;font:inherit;font-weight:700;cursor:pointer}
-.err{color:#B3261E;margin:10px 0 0}.mu{color:#5E6673;font-size:13px}a.pr{display:block;background:#fff;border:1px solid #DFE4EA;border-radius:4px;padding:14px 16px;margin-bottom:10px;text-decoration:none;color:inherit}
+.err{color:#B3261E;margin:10px 0 0}.ok{color:#1E7A45;font-weight:600}.qr{display:flex;justify-content:center;margin:10px 0}.qr svg{max-width:100%;height:auto}.key{font-family:Consolas,monospace;letter-spacing:.04em;word-break:break-all}button.sec{background:#fff;color:#B3261E;border:1px solid #B3261E}.mu{color:#5E6673;font-size:13px}a.pr{display:block;background:#fff;border:1px solid #DFE4EA;border-radius:4px;padding:14px 16px;margin-bottom:10px;text-decoration:none;color:inherit}
 a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font-size:16px;margin:18px 0 6px}.doc p{margin:0 0 8px}
 .cons .txt{max-height:46vh;overflow:auto;border:1px solid #DFE4EA;border-radius:3px;padding:12px 14px;margin:6px 0 14px;font-size:14px}.cons .txt h1{font-size:17px}
 .ck{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px;text-transform:none;letter-spacing:0;font-weight:400;color:#1D1E21}.ck input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:#F26A1F}
@@ -209,6 +210,33 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
     <label for="p">Пароль</label><input id="p" name="password" type="password" autocomplete="current-password" required maxlength="200">
     <button type="submit">Войти</button>${err ? `<p class="err">${esc(err)}</p>` : ''}<p class="mu">Логин и пароль выдаёт главный инженер проекта.</p></form>
     ${legalReady(D().legal) ? '<p class="foot"><a href="/policy">Политика обработки персональных данных</a></p>' : ''}`);
+  // 4.48: the second step of the login — the code of the authenticator app (when the person turned it on).
+  const codePage = (t, err = '') => shell(cfg.title, `<form class="card" method="post" action="/login/code"><h1>Код из приложения</h1>
+    <input type="hidden" name="t" value="${esc(t)}"><p class="mu">Откройте приложение-аутентификатор (Яндекс Ключ, Google Authenticator и т. п.) и введите 6 цифр для «${esc(cfg.title)}».</p>
+    <label for="c">Код</label><input id="c" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
+    <button type="submit">Войти</button>${err ? `<p class="err">${esc(err)}</p>` : ''}<p class="mu">Потеряли телефон? Попросите ГИПа сбросить вход по коду.</p></form>`);
+  // Passed the password, waits for the code: token → { customerId, exp, tries } (in memory: a restart asks the password again).
+  const pendingLogins = new Map();
+  const PENDING_MS = 5 * 60 * 1000;
+  // «Вход по коду»: on — the date and «Выключить» (with a code); off — set up: the QR code and the key, then a code.
+  const securityPage = (s, err = '', flash = '') => {
+    const c = s.customer, csrf = `<input type="hidden" name="csrf" value="${esc(s.csrf)}">`;
+    const back = '<p class="foot"><a href="/">← В кабинет</a></p>';
+    if (c.totp?.on) return shell(cfg.title, `<div class="card"><h1>Вход по коду</h1>${flash ? `<p class="ok">${esc(flash)}</p>` : ''}
+      <p>Включён${c.totp.at ? ' с ' + esc(new Date(c.totp.at).toLocaleDateString('ru-RU')) : ''}: после пароля кабинет спрашивает 6 цифр из приложения.</p>
+      <form method="post" action="/c/totp-off">${csrf}<label for="c">Чтобы выключить — код из приложения</label><input id="c" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+      <button type="submit" class="sec">Выключить вход по коду</button></form>${err ? `<p class="err">${esc(err)}</p>` : ''}</div>${back}`);
+    const fresh = c.totpNew && c.totpNew.exp > Date.now() ? c.totpNew : null;
+    if (!fresh) return shell(cfg.title, `<div class="card"><h1>Вход по коду</h1>${flash ? `<p class="ok">${esc(flash)}</p>` : ''}
+      <p>Защитите кабинет вторым шагом: после пароля — 6 цифр из приложения на вашем телефоне. Подойдёт Яндекс Ключ, Google Authenticator, Microsoft Authenticator и другие.</p>
+      <form method="post" action="/c/totp-start">${csrf}<button type="submit">Настроить</button></form>${err ? `<p class="err">${esc(err)}</p>` : ''}</div>${back}`);
+    const uri = Totp.otpauthUri(cfg.title, c.login, fresh.secret);
+    return shell(cfg.title, `<div class="card"><h1>Настройка входа по коду</h1>
+      <p>1. В приложении-аутентификаторе добавьте аккаунт — отсканируйте код:</p><div class="qr">${Totp.qrSvg(uri, { px: 5, label: 'QR-код для приложения-аутентификатора' })}</div>
+      <p class="mu">Или введите ключ вручную: <b class="key">${esc(Totp.keyGroups(fresh.secret))}</b> (по времени, 6 цифр).</p>
+      <form method="post" action="/c/totp-on">${csrf}<label for="c">2. Введите код, который показало приложение</label><input id="c" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus>
+      <button type="submit">Включить</button></form>${err ? `<p class="err">${esc(err)}</p>` : ''}<p class="mu">Ключ действует 15 минут — потом начните заново.</p></div>${back}`);
+  };
   // 4.27: the consent with two ticks — asked after the login while it was not given to the current wording.
   const needsConsent = c => legalReady(D().legal) && c.consent?.version !== legalVersion(D().legal);
   const consentPage = (s, err = '') => shell(cfg.title, `<form class="card cons" method="post" action="/c/consent"><input type="hidden" name="csrf" value="${esc(s.csrf)}">
@@ -228,7 +256,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
   // 4.25: a customer's person may see less: «hide» — sections closed to him (the GIP sets it when opening the login).
   const HIDE_KEYS = ['docs', 'q', 'chat', 'finance'];
   const hideOf = v => (Array.isArray(v) ? HIDE_KEYS.filter(k => v.includes(k)) : []);
-  const publicCustomer = c => ({ id: c.id, name: c.name, login: c.login, role: c.role || '', hide: hideOf(c.hide), projectIds: c.projectIds || [], disabled: !!c.disabled, createdAt: c.createdAt, lastLoginAt: c.lastLoginAt || null,
+  const publicCustomer = c => ({ id: c.id, name: c.name, login: c.login, role: c.role || '', hide: hideOf(c.hide), projectIds: c.projectIds || [], disabled: !!c.disabled, createdAt: c.createdAt, lastLoginAt: c.lastLoginAt || null, totp: !!c.totp?.on,
     consent: c.consent ? { at: c.consent.at, current: c.consent.version === legalVersion(D().legal) } : null, push: (D().push?.[c.id] || []).length });
   function validModel(id, m) {
     if (!m || typeof m !== 'object' || !m.project || m.project.id !== id) return 'Данные проекта повреждены.';
@@ -305,6 +333,8 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         if (body.hide !== undefined) c.hide = hideOf(body.hide);
         let password;
         if (body.resetPassword) { password = newPassword(); Object.assign(c, hashPassword(password), { pwAt: Date.now() }); } // ends all sessions
+        // 4.48: the phone with the authenticator app is lost — the GIP turns the code off; the person sets it up again.
+        if (body.resetTotp) { delete c.totp; delete c.totpNew; }
         store.save();
         return json(res, 200, { ok: true, customer: publicCustomer(c), ...(password ? { password } : {}) });
       }
@@ -396,6 +426,30 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         if (throttled('ip:' + ip) >= 20 || throttled('login:' + login) >= 8) return send(res, 429, loginPage('Слишком много попыток. Подождите 15 минут.', login));
         const c = Object.values(D().customers).find(x => x.login === login && !x.disabled);
         if (!checkPassword(f.password || '', c)) { fail('ip:' + ip); fail('login:' + login); return send(res, 401, loginPage('Неверный логин или пароль.', login)); }
+        if (c.totp?.on) {
+          for (const [k, v] of pendingLogins) if (v.exp < Date.now()) pendingLogins.delete(k);
+          const t = token(24);
+          pendingLogins.set(t, { customerId: c.id, exp: Date.now() + PENDING_MS, tries: 0 });
+          return send(res, 200, codePage(t));
+        }
+        c.lastLoginAt = new Date().toISOString();
+        return redirect(res, '/', { 'Set-Cookie': startSession(res, req, c.id) });
+      }
+      if (p === '/login/code' && req.method === 'POST') {
+        if (!sameOrigin(req)) return send(res, 403, loginPage('Форма отправлена не с этого сайта.'));
+        const f = parseForm(await readBody(req, 4_000)), ip = clientIp(req);
+        const pend = pendingLogins.get(String(f.t || ''));
+        const c = pend && pend.exp > Date.now() ? D().customers[pend.customerId] : null;
+        if (!c || c.disabled || !c.totp?.on) { pendingLogins.delete(String(f.t || '')); return send(res, 401, loginPage('Время ввода кода вышло — войдите снова.')); }
+        if (throttled('ip:' + ip) >= 20 || throttled('login:' + c.login) >= 8) { pendingLogins.delete(f.t); return send(res, 429, loginPage('Слишком много попыток. Подождите 15 минут.', c.login)); }
+        const st = Totp.verify(c.totp.secret, f.code, { after: c.totp.last ?? -1 });
+        if (st < 0) {
+          fail('ip:' + ip); fail('login:' + c.login);
+          if (++pend.tries >= 5) { pendingLogins.delete(f.t); return send(res, 401, loginPage('Неверный код. Войдите снова.', c.login)); }
+          return send(res, 401, codePage(f.t, 'Неверный код. Проверьте время на телефоне и введите новый.'));
+        }
+        pendingLogins.delete(f.t);
+        c.totp.last = st;
         c.lastLoginAt = new Date().toISOString();
         return redirect(res, '/', { 'Set-Cookie': startSession(res, req, c.id) });
       }
@@ -417,6 +471,33 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
           return redirect(res, '/');
         }
         if (needsConsent(s.customer)) return redirect(res, '/');
+        // 4.48: «Вход по коду» — set up (a new key for 15 minutes), turn on with a code, turn off with a code.
+        if (p === '/c/totp-start') {
+          if (s.customer.totp?.on) return redirect(res, '/security');
+          s.customer.totpNew = { secret: Totp.newSecret(), exp: Date.now() + 15 * 60 * 1000 };
+          store.save();
+          return redirect(res, '/security');
+        }
+        if (p === '/c/totp-on' || p === '/c/totp-off') {
+          const c = s.customer, ip = clientIp(req);
+          if (throttled('ip:' + ip) >= 20 || throttled('login:' + c.login) >= 8) return send(res, 429, securityPage(s, 'Слишком много попыток. Подождите 15 минут.'));
+          if (p === '/c/totp-on') {
+            const fresh = c.totpNew && c.totpNew.exp > Date.now() ? c.totpNew : null;
+            if (c.totp?.on || !fresh) return redirect(res, '/security');
+            const st = Totp.verify(fresh.secret, f.code);
+            if (st < 0) { fail('login:' + c.login); return send(res, 400, securityPage(s, 'Код не подошёл. Проверьте, что на телефоне верное время, и введите новый код.')); }
+            c.totp = { secret: fresh.secret, on: true, at: new Date().toISOString(), last: st };
+            delete c.totpNew;
+            store.save();
+            return send(res, 200, securityPage(s, '', 'Вход по коду включён. В следующий раз после пароля кабинет спросит код.'));
+          }
+          if (!c.totp?.on) return redirect(res, '/security');
+          const st = Totp.verify(c.totp.secret, f.code, { after: c.totp.last ?? -1 });
+          if (st < 0) { fail('login:' + c.login); return send(res, 400, securityPage(s, 'Код не подошёл — вход по коду остался включён.')); }
+          delete c.totp;
+          store.save();
+          return send(res, 200, securityPage(s, '', 'Вход по коду выключен.'));
+        }
         // 4.32: the browser's push subscription (from /push.js); up to 5 devices per person.
         if (p === '/c/push') {
           const endpoint = str(f.endpoint, 1000), p256dh = str(f.p256dh, 200), auth = str(f.auth, 100);
@@ -526,6 +607,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         return send(res, 404, 'Нет такого адреса.', 'text/plain; charset=utf-8');
       }
       if (needsConsent(s.customer)) return send(res, 200, consentPage(s));
+      if (p === '/security') return send(res, 200, securityPage(s));
       const list = visibleProjects(s.customer);
       if (p === '/') {
         if (list.length === 1) return redirect(res, `/p/${encodeURIComponent(list[0].project.id)}`);

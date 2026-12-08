@@ -156,6 +156,7 @@
     if (patch.name !== undefined) allowed.name = String(patch.name).slice(0, 120);
     if (patch.disabled !== undefined) allowed.disabled = !!patch.disabled;
     if (patch.resetPassword) allowed.resetPassword = true;
+    if (patch.resetTotp) allowed.resetTotp = true;
     if (patch.role !== undefined) allowed.role = String(patch.role).slice(0, 60);
     if (Array.isArray(patch.hide)) allowed.hide = patch.hide.map(String);
     return cabinet.updateCustomer(String(id), allowed);
