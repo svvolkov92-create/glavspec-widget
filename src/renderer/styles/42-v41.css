@@ -295,3 +295,9 @@ body.solo-tray main { padding: 0 }
 .an-v { text-align: right; color: var(--muted) }
 .ird-n .linkbtn { text-align: left; justify-self: start }
 
+/* 4.52: in the Gantt's name column the summary of the critical path is a line of its own under the project name
+   (it fell into the 18 px column of the fold button and ran over the lines below). */
+.tl-row:not(.tl-head) .tl-name > .cp-sum { grid-column: 2; justify-self: start; max-width: 100%; margin-left: 0; white-space: normal; line-height: 1.35 }
+/* 4.52: a pressed button of a segment («Работы», «2 мес», «По исполнителям») is light — its text is the accent,
+   not the white of a filled button (the Gantt's bar painted it white on light, unreadable). */
+.seg > .btn.on { color: var(--accent-text, var(--accent)); text-shadow: none }

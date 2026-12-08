@@ -8,6 +8,7 @@ applyAnim();
 state.kanban.lanes = loadLocal('kbLanes', '') || '';
 state.gantt.crit = !!loadLocal('ganttCrit', false);
 state.gantt.base = !!loadLocal('ganttBase', true);
+state.gantt.vacOnly = !!loadLocal('vacOnly', false); // 4.52
 state.baseSel = loadLocal('ganttBaseSel', {}) || {};
 state.showAssign = { ...state.showAssign, ...loadLocal('showAssign', {}) };
 state.kbShow = { ...state.kbShow, ...loadLocal('kbShow', {}) };

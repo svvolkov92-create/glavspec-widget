@@ -267,6 +267,7 @@ function viewGantt() {
     <div class="panel-h"><h3>Диаграмма Ганта</h3>${ganttModeSeg()}<span class="meta">${fmtDate(from)} — ${fmtDate(to)} · ${span} дн. · незавершённые карточки</span></div>
     <div class="gantt-bar one-row">
       <select id="gq-project" aria-label="Проект" class="sm-sel"><option value="">Все проекты</option>${liveProjects().map(p => `<option value="${esc(p.id)}"${gq.project === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+      ${gq.project && state.projects.has(gq.project) ? `<button class="btn ghostbtn sm" type="button" data-act="goto-project" data-id="${esc(gq.project)}" title="Открыть страницу проекта">← к проекту</button>` : ''}
       <select id="gq-mark" aria-label="Раздел" class="sm-sel"><option value="">Все разделы</option>${normalizeMarks(tasksArr().filter(t => t.status !== 'done').flatMap(sectionsOf)).map(m => `<option value="${esc(m)}"${gq.mark === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
       ${assignChk('gantt')}
       <button class="btn sm ${crit ? 'on' : ''}" type="button" data-act="g-crit" title="Подсветить работы, от которых зависит дата сдачи; у остальных — запас дней">Критический путь</button>${crit && gq.project && state.projects.get(gq.project) ? cpSummary(state.projects.get(gq.project)) : ''}
@@ -292,7 +293,10 @@ function viewVacations() {
   const g = state.gantt, from = g.from, span = g.days, to = addDays(from, span);
   const pos = d => ((dayNum(d) - dayNum(from)) / span) * 100, dayW = 100 / span;
   const clamp = v => Math.min(100, Math.max(0, v));
-  const staff = staffArr();
+  const all = staffArr();
+  // 4.52: «Только отсутствующие» — the people who are away at some point of the shown period (remembered here).
+  const only = !!state.gantt.vacOnly;
+  const staff = only ? all.filter(u => A.absencesOf(u).some(a => a.to >= from && a.from <= to)) : all;
   const ticks = ganttTicks(from, span);
   const grid = ticks.map(tk => `<span class="tq-grid ${tk.major ? 'major' : ''}" style="left:${pos(tk.iso)}%"></span>`).join('');
   const nowIn = state.today >= from && state.today <= to;
@@ -317,18 +321,19 @@ function viewVacations() {
     const hits = ownedBy(u.id).filter(t => absHits(t).some(h => h.user.id === u.id && h.onFinish) && t.finish >= from && t.finish <= to)
       .map(t => `<span class="vac-hit" style="left:${pos(t.finish) + dayW / 2}%" title="Финиш ${marksText(t)} (${esc(projectOf(t)?.name || '')}) ${fmtDate(t.finish)} — во время отсутствия"></span>`).join('');
     return `<div class="tl-row"><div class="tl-name"><span class="kicons">${userIcons(u)}</span><b title="${esc(u.name)}">${esc(u.name)}</b>${A.canEditAbsences(state.me, u) ? `<button class="btn ghostbtn sm" type="button" data-act="absences" data-id="${esc(u.id)}" title="Отпуска и больничные">＋</button>` : ''}</div>
-      <div class="tl-track" style="height:28px">${shade}${grid}${today}${bars}${hits}</div></div>`;
+      <div class="tl-track" style="height:22px">${shade}${grid}${today}${bars}${hits}</div></div>`;
   }).join('');
   const preset = GANTT_PRESETS.map(([d, l]) => `<button class="btn sm ${g.days === d ? 'on' : ''}" type="button" data-act="g-scale" data-days="${d}">${l}</button>`).join('');
   return `<section class="panel">
-    <div class="panel-h"><h3>Диаграмма Ганта</h3>${ganttModeSeg()}<span class="meta">${fmtDate(from)} — ${fmtDate(to)} · штатные: ${staff.length}</span></div>
+    <div class="panel-h"><h3>Диаграмма Ганта</h3>${ganttModeSeg()}<span class="meta">${fmtDate(from)} — ${fmtDate(to)} · ${only ? `отсутствуют ${staff.length} из ${all.length}` : `штатные: ${all.length}`}</span></div>
     <div class="gantt-bar one-row"><div class="seg" role="group" aria-label="Масштаб">${preset}</div>
       <div class="seg"><button class="btn sm" type="button" data-act="g-shift" data-dir="-1" title="Назад">←</button><button class="btn sm" type="button" data-act="g-today">Сегодня</button><button class="btn sm" type="button" data-act="g-shift" data-dir="1" title="Вперёд">→</button></div>
+      <label class="chk"><input type="checkbox" data-act="vac-only"${only ? ' checked' : ''}> Только отсутствующие</label>
       <span class="help-dot" tabindex="0" title="Отпуска и больничные штатных. Красная риска — финиш карточки во время отсутствия. Строка «Отсутствуют» — сколько человек нет одновременно. «＋» у имени — добавить отпуск.">?</span></div>
     <div class="tablewrap"><div class="tl vac" style="--tl-name:${g.nameW}px">
       <div class="tl-row tl-head"><div class="tl-name">Сотрудник</div><div class="tl-track">${ticks.map(tk => `<span class="tl-tick ${tk.major ? 'major' : ''}" style="left:${pos(tk.iso)}%">${esc(tk.label)}</span>`).join('')}${nowIn ? `<span class="tl-today" style="left:${pos(state.today) + dayW / 2}%"><b>сегодня</b></span>` : ''}</div></div>
-      <div class="tl-row vac-sum"><div class="tl-name" title="Сколько штатных отсутствует одновременно"><b>Отсутствуют</b></div><div class="tl-track" style="height:24px">${grid}${cells.join('')}</div></div>
-      ${rows || '<div class="none">Штатных сотрудников пока нет.</div>'}</div></div>
+      <div class="tl-row vac-sum"><div class="tl-name" title="Сколько штатных отсутствует одновременно"><b>Отсутствуют</b></div><div class="tl-track" style="height:20px">${grid}${cells.join('')}</div></div>
+      ${rows || `<div class="none">${only && all.length ? 'В этот период никто не отсутствует.' : 'Штатных сотрудников пока нет.'}</div>`}</div></div>
     <div class="tl-legend hint"><span class="vac-key k-vacation"></span>отпуск <span class="vac-key k-sick"></span>больничный <span class="vac-key k-other"></span>другое <span class="vac-hit legend"></span>финиш карточки на отсутствие</div>
   </section>`;
 }
@@ -540,6 +545,7 @@ document.addEventListener('wheel', e => {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'g-mode': ({ el }) => { setGantt({ mode: el.dataset.v }); },
+  'vac-only': ({ el }) => { state.gantt.vacOnly = el.checked; saveLocal('vacOnly', el.checked); renderNow(); },
   'g-scale': ({ el }) => { zoomGantt(Number(el.dataset.days) / state.gantt.days, dayNum(state.today) >= dayNum(state.gantt.from) && dayNum(state.today) <= dayNum(state.gantt.from) + state.gantt.days ? (dayNum(state.today) - dayNum(state.gantt.from)) / state.gantt.days : 0.5); },
   'g-zoom': ({ el }) => { zoomGantt(el.dataset.dir === 'in' ? 0.7 : 1 / 0.7); },
   'g-shift': ({ el }) => { setGantt({ from: addDays(state.gantt.from, Math.round(state.gantt.days / 3) * Number(el.dataset.dir)) }); },

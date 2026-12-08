@@ -153,3 +153,16 @@ tr.picked td { background: color-mix(in srgb, var(--accent-soft) 70%, transparen
 
 
 .cab-pw-text { white-space: pre-wrap; user-select: text; background: var(--panel2, rgba(0,0,0,.04)); padding: 10px 12px; font-size: 13px; margin: 8px 0 }
+/* 4.52: the chat header never wraps — the title and «чат проекта · N участников» are cut with «…», the buttons keep
+   their size, and in a narrow window (the side panel, ≤560 px) the text buttons show only their icons. */
+.mc-chat { container-type: inline-size }
+.mc-head { min-width: 0 }
+.mc-head > .btn, .mc-head > button { flex: none }
+.mc-ht .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mc-tb { display: inline-flex; align-items: center; gap: 5px }
+.mc-tb .ico { width: 15px; height: 15px }
+@container (max-width: 560px) {
+  .mc-head { gap: 4px; padding-left: 8px; padding-right: 8px }
+  .mc-tb .mc-lbl { display: none }
+  .mc-tb { padding-left: 6px; padding-right: 6px }
+}

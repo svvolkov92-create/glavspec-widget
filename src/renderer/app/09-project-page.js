@@ -209,6 +209,7 @@ function viewProjectPage(p) {
     <span class="spacer"></span>${winBtn('project', p.id)}
     ${p.folder ? `<button class="btn ghostbtn sm" data-act="open-folder" data-id="${esc(p.id)}" type="button" title="${esc(p.folder)}">Папка проекта</button>` : ''}
     <button class="btn ghostbtn sm" type="button" data-act="techcard" title="Этапы, волны, задания смежникам">Техкарта</button>
+    ${SOLO ? '' : `<button class="btn ghostbtn sm" type="button" data-act="project-gantt" data-id="${esc(p.id)}" title="Диаграмма Ганта только этого проекта: сроки разделов, критический путь, базовый план">${icon('gantt')} Гант проекта</button>`}
     ${canEdit ? `<button class="btn sm" type="button" data-act="project-timeline" data-id="${esc(p.id)}">Сроки</button><button class="btn sm" type="button" data-act="assign-board" data-id="${esc(p.id)}">Назначить исполнителей</button><button class="btn sm" type="button" data-act="ask-customer" data-id="${esc(p.id)}" title="ТУ, письма, согласования, решения — заказчик увидит в «Нужно от вас»">Запросить у заказчика</button>${A.canChat(state.me, p) ? (() => { const c = chatById(projectChatId(p.id)), n = c ? msgUnread(c).length : 0; return `<button class="btn sm" type="button" data-act="msg-project" data-id="${esc(p.id)}">Чат проекта${n ? ` <span class="cnt bad">${n}</span>` : ''}</button>`; })() : ''}<button class="btn sm" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="comp">Состав проекта</button><button class="btn sm" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="cust">Для заказчика</button><button class="btn sm" type="button" data-act="open-project" data-id="${esc(p.id)}">Изменить</button>` : ''}</div>`;
   const noComp = !comp ? `<section class="panel"><div class="empty-in"><p>Состав проекта ещё не сформирован. Генератор предложит разделы по ПП РФ № 87 и рабочую документацию к ним; каждый раздел станет задачей.</p>${canEdit ? `<button class="btn primary" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="comp">Открыть генератор состава</button>` : ''}</div></section>` : '';
   // 4.47: «Себестоимость» — for those who see the budget.
@@ -248,6 +249,14 @@ function memberPick(btn) {
 onAct({
   'project-page': ({ id }) => { openProjectPage(id); },
   'project-back': () => { state.openProjectId = null; render(); },
+  // 4.52: the Gantt of this project only (the filter «Проект» over the chart, the works grouped by project).
+  'project-gantt': ({ id }) => {
+    if (!state.projects.has(id)) return;
+    state.ganttFilter = { project: id, mark: '' };
+    Object.assign(state.gantt, { mode: 'work', group: 'project' });
+    saveLocal('gantt', { days: state.gantt.days, nameW: state.gantt.nameW, group: state.gantt.group, mode: 'work' });
+    ACTIONS.get('tab')({ e: {}, id: 'gantt' });
+  },
   'member-add': ({ id }) => { const p = state.projects.get(state.openProjectId), uid = id || $('#pt-member')?.value; memberPickClose(); if (p && uid) setMembers(p, [...memberIds(p), uid], `${state.users.get(uid)?.name} — в участниках`); },
   'member-pick': ({ el }) => memberPick(el),
   'member-del': ({ id }) => { const p = state.projects.get(state.openProjectId); if (p) setMembers(p, memberIds(p).filter(x => x !== id), 'Убран из участников'); },

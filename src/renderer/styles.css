@@ -1093,6 +1093,13 @@ details.more[open] { padding-bottom: 10px }
 :root[data-theme="graphite"] .stamp { background: color-mix(in srgb, var(--surface) 90%, var(--accent)) }
 :root[data-theme="graphite"] .st-grid { border-color: #c9d1cc }
 
+/* 4.52: a denser vacation chart — 22 px rows, thin bars, the names in one short line */
+.vac .tl-row:not(.tl-head) .tl-name { padding-top: 2px; padding-bottom: 2px; font-size: 12.5px }
+.vac .tl-name .btn { height: 18px; line-height: 16px }
+.vac .tl-name .kicons .ico, .vac .tl-name .kicons svg { width: 12px; height: 12px }
+.vac-bar { top: 3px; height: 16px; line-height: 14px; font-size: 10px }
+.vac-cell { top: 2px; height: 16px }
+.vac-hit { top: 1px; bottom: 1px }
 /* =================== 3.1: «Тандем», project tabs, composition, customer data =================== */
 .brand-logo { display: none; height: 20px; margin-right: 8px; vertical-align: -4px }
 :root[data-theme="tandem"] {
@@ -1431,6 +1438,19 @@ tr.picked td { background: color-mix(in srgb, var(--accent-soft) 70%, transparen
 
 
 .cab-pw-text { white-space: pre-wrap; user-select: text; background: var(--panel2, rgba(0,0,0,.04)); padding: 10px 12px; font-size: 13px; margin: 8px 0 }
+/* 4.52: the chat header never wraps — the title and «чат проекта · N участников» are cut with «…», the buttons keep
+   their size, and in a narrow window (the side panel, ≤560 px) the text buttons show only their icons. */
+.mc-chat { container-type: inline-size }
+.mc-head { min-width: 0 }
+.mc-head > .btn, .mc-head > button { flex: none }
+.mc-ht .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mc-tb { display: inline-flex; align-items: center; gap: 5px }
+.mc-tb .ico { width: 15px; height: 15px }
+@container (max-width: 560px) {
+  .mc-head { gap: 4px; padding-left: 8px; padding-right: 8px }
+  .mc-tb .mc-lbl { display: none }
+  .mc-tb { padding-left: 6px; padding-right: 6px }
+}
 /* ===== Animations (root class «anim»; switched in «Окно → Анимации», off by default when Windows asks for less motion) ===== */
 @keyframes a-slide-in { from { transform: translateX(28px); opacity: 0 } to { transform: none; opacity: 1 } }
 @keyframes a-slide-out { from { transform: none; opacity: 1 } to { transform: translateX(48px); opacity: 0 } }
@@ -1785,6 +1805,12 @@ body.solo-tray main { padding: 0 }
 .an-v { text-align: right; color: var(--muted) }
 .ird-n .linkbtn { text-align: left; justify-self: start }
 
+/* 4.52: in the Gantt's name column the summary of the critical path is a line of its own under the project name
+   (it fell into the 18 px column of the fold button and ran over the lines below). */
+.tl-row:not(.tl-head) .tl-name > .cp-sum { grid-column: 2; justify-self: start; max-width: 100%; margin-left: 0; white-space: normal; line-height: 1.35 }
+/* 4.52: a pressed button of a segment («Работы», «2 мес», «По исполнителям») is light — its text is the accent,
+   not the white of a filled button (the Gantt's bar painted it white on light, unreadable). */
+.seg > .btn.on { color: var(--accent-text, var(--accent)); text-shadow: none }
 /* 50: a new card suggests dates from the project stage and an executor */
 .smart-hint:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 12.5px; color: var(--muted); padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft) }
 .smart-hint b { color: var(--ink) }
