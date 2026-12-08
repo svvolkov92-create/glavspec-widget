@@ -68,6 +68,9 @@ class Cabinet {
     }
     let data = null;
     try { data = await r.json(); } catch { /* not our server */ }
+    // 4.52: the address of a Сервер Пульта typed here (it answers the team API without the Пульт's protocol header
+    // with «Пульт устарел») — say where it belongs instead.
+    if (r.status === 426 || data?.outdated) throw new CabinetError(`По адресу ${base} — Сервер Пульта, а не отдельный сервер кабинета. Подключайтесь к нему через «Отчёты и данные» → «Сервер Пульта…»: кабинет заказчика там работает сам, это окно для него не нужно.`);
     if (!data || typeof data.ok !== 'boolean') throw new CabinetError(`По адресу ${base} отвечает не сервер кабинета (код ${r.status}).`);
     if (!data.ok) throw new CabinetError(data.message || `Ошибка сервера (${r.status}).`);
     return data;

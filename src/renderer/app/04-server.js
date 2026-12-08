@@ -153,7 +153,7 @@ async function serverDialog(tab = '') {
       if (old && /код/.test(old.textContent)) old.outerHTML = codeHtml; else cell.insertAdjacentHTML('afterbegin', codeHtml);
       if (a === 'invite') b.textContent = 'Новый код';
       const box = q('#sv-inv');
-      const text = `${u?.name || ''}, вход в Пульт «Тандема»:\nадрес: ${info.url}\nкод приглашения: ${r.code} (действует до ${fmtDate(r.until.slice(0, 10))})\n${r.link ? `или откройте на телефоне: ${r.link}\n` : ''}В Пульте: меню → «Сервер Пульта» → «Подключиться», введите код и придумайте логин и пароль.`;
+      const text = `${u?.name || ''}, вход в Пульт «Тандема»:\nадрес: ${info.url}\nкод приглашения: ${r.code} (действует до ${fmtDate(r.until.slice(0, 10))})\n${r.link ? `или откройте на телефоне: ${r.link}\n` : ''}В Пульте: «Отчёты и данные» (вверху справа) → «Сервер Пульта…» → «Подключиться», введите код и придумайте логин и пароль.`;
       box.hidden = false;
       box.innerHTML = `<p><b>Код для ${esc(u?.name || '')}: <span class="mono big">${esc(r.code)}</span></b></p><textarea readonly rows="5">${esc(text)}</textarea><button class="btn sm" type="button" data-sv="copy">Скопировать текст приглашения</button>`;
       return;

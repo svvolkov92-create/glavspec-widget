@@ -83,3 +83,10 @@ test('client: clear errors for a wrong key, a dead address and a foreign server'
   await assert.rejects(foreign.ping(), /отвечает не сервер кабинета/);
   await assert.rejects(new Cabinet(tmp()).ping(), /не настроен/);
 });
+
+// 4.52: the address of a Сервер Пульта typed into «Кабинет заказчика» — say where it belongs, not «Пульт устарел».
+test('client: a Pult server address is recognised and explained', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({ ok: false, outdated: true, message: 'Пульт устарел для сервера 1.24.1 — обновите Пульт.' }), { status: 426, headers: { 'Content-Type': 'application/json' } });
+  const c = new Cabinet(tmp(), { url: () => 'pult.1-2-3-4.sslip.io', key: () => 'k', fetchImpl });
+  await assert.rejects(() => c.request('GET', '/status'), e => /Сервер Пульта, а не отдельный сервер кабинета/.test(e.message) && /«Сервер Пульта…»/.test(e.message));
+});
