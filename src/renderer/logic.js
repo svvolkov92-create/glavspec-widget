@@ -468,6 +468,44 @@
     return out;
   }
 
+  /* ---------- 4.46: the project's baseline — a saved snapshot of its schedule ---------- */
+  const BASELINE_MAX = 20;
+  // The dates of the project's cards, keyed by card id: what «Зафиксировать как базовый» saves.
+  function baselineItems(tasks) {
+    const items = {};
+    for (const t of tasks) if (!t.deletedAt && isDate(t.start) && isDate(t.finish)) items[t.id] = { s: t.start, f: t.finish };
+    return items;
+  }
+  // When a finish was moved: the history entry's time, or the end of its day for old entries without one.
+  const movedAt = h => (typeof h.ts === 'string' && h.ts) || (isDate(h.date) ? h.date + 'T23:59:59' : '');
+  // The finish moves of a card after the baseline was saved (the reasons asked when a deadline moves).
+  const movesSince = (t, at) => (t.history || []).filter(h => h.type === 'finish' && isDate(h.from) && isDate(h.to) && movedAt(h) > String(at || ''));
+  // The project's cards against a baseline: per card its base dates and how many days its finish moved; how many
+  // finish later, earlier, on time; the end of the project then and now; the reasons of the later finishes, in days.
+  function baselineCompare(b, tasks) {
+    const items = (b && b.items) || {};
+    const live = tasks.filter(t => !t.deletedAt);
+    const rows = new Map();
+    let later = 0, earlier = 0, onTime = 0, end0 = '', end1 = '';
+    for (const x of Object.values(items)) if (isDate(x.f) && x.f > end0) end0 = x.f;
+    for (const t of live) {
+      if (isDate(t.finish) && t.finish > end1) end1 = t.finish;
+      const x = items[t.id];
+      if (!x || !isDate(x.f) || !isDate(t.finish)) continue;
+      const shift = dayNum(t.finish) - dayNum(x.f);
+      rows.set(t.id, { s: x.s, f: x.f, shift });
+      if (shift > 0) later++; else if (shift < 0) earlier++; else onTime++;
+    }
+    const reasons = {};
+    for (const t of live) for (const h of movesSince(t, b && b.at)) {
+      const d = dayNum(h.to) - dayNum(h.from);
+      if (d > 0) reasons[h.reason || ''] = (reasons[h.reason || ''] || 0) + d;
+    }
+    const top = Object.entries(reasons).sort((x, y) => y[1] - x[1])[0] || null;
+    const added = live.filter(t => !items[t.id] && isDate(t.finish)).length;
+    return { rows, later, earlier, onTime, added, end0, end1, endShift: end0 && end1 ? dayNum(end1) - dayNum(end0) : null, reasons, top: top ? { reason: top[0], days: top[1] } : null };
+  }
+
   /* ---------- what needs attention (UI lists, compact mode, notifications) ---------- */
   function attention(tasks, today = todayStr()) {
     const out = { overdue: [], week: [], soon: [], dueIn3: [], review: [], milestones: [], pay: [], noAct: [], blocked: [] };
@@ -637,7 +675,7 @@
   }
 
   return {
-    STATUSES, ACTIVE, PROJECT_STATUSES, PHASES, phaseLabel, defaultPhases, phaseState, projectNow, phaseDays, planPhases, criticalPath, shiftFollowers, DOC_KINDS, docRule, docUntil, docKindOf, TRANSITIONS, firstTime, projectGoal, thanksFor, MARK_GROUPS, SHIFT_REASONS, PAY_TRIGGERS, progress, readiness, readinessManual, READY_MIN, READY_MAX,
+    STATUSES, ACTIVE, PROJECT_STATUSES, PHASES, phaseLabel, defaultPhases, phaseState, projectNow, phaseDays, planPhases, criticalPath, shiftFollowers, BASELINE_MAX, baselineItems, baselineCompare, movesSince, DOC_KINDS, docRule, docUntil, docKindOf, TRANSITIONS, firstTime, projectGoal, thanksFor, MARK_GROUPS, SHIFT_REASONS, PAY_TRIGGERS, progress, readiness, readinessManual, READY_MIN, READY_MAX,
     normalizeMarks, splitMarks, sectionsOf, todayStr, isDate, dayNum, addDays, fmtDate, parseMoney, cents,
     budgetOf, paidOf, restOf, timing, totals, sortByDeadline,
     visible, historyOf, shiftsOf, depsOf, dependencyIssues, wouldCycle, Cal, reviewStats, lateness, reliability, paymentPlan, milestonesOf, matchCount, attention, digestText, innError, orgKey,

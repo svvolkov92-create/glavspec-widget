@@ -308,6 +308,7 @@ document.addEventListener('input', e => {
   if (t.id === 't-ready-r') { $('#t-ready').value = t.value; return; }
   if (t.id === 't-ready') { $('#t-ready-r').value = t.value; return; }
   if (t.id === 'gq-project' || t.id === 'gq-mark') { state.ganttFilter[t.id === 'gq-project' ? 'project' : 'mark'] = t.value; renderNow(); return; }
+  if (t.id === 'bl-pick') { state.baseSel = { ...state.baseSel, [t.dataset.pid]: t.value }; saveLocal('ganttBaseSel', state.baseSel); renderNow(); return; }
   if (t.name === 'coOwner') { updateOwnerWarn(); return; }
   if (t.id === 't-finish') { updateShiftBox(); updateAbsenceWarn(); return; }
   if (t.id === 't-start') { updateAbsenceWarn(); return; }

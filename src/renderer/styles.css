@@ -2341,6 +2341,28 @@ mark.mc-hit.cur { background: #ffb300; color: #1a1200; box-shadow: 0 0 0 2px col
 .mf-grid .mf-img { aspect-ratio: 1 }
 .mf-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; cursor: pointer; text-align: left }
 .mf-none { padding: 10px }
+/* =================== 4.46: the baseline in the Gantt =================== */
+.bl-ctl { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; white-space: nowrap }
+.bl-ctl .bl-one { font-size: 12px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.tl-base { position: absolute; height: 5px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 55%, transparent); pointer-events: auto }
+.tl-key-base { height: 5px; border: 0; background: color-mix(in srgb, var(--muted) 55%, transparent); vertical-align: middle }
+.tl-bshift { position: absolute; z-index: 2; height: 20px; padding: 0 5px; border: 0; border-radius: 4px; background: var(--surface); font: 600 11px/20px var(--f-ui); white-space: nowrap; cursor: pointer; text-shadow: none }
+.tl-bshift.later { color: var(--bad) }
+.tl-bshift.earlier { color: var(--ok) }
+.tl-bshift:hover, .tl-bshift:focus-visible { background: var(--sunk) }
+.bl-sum { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px 0 }
+.bl-plate { flex: 1 1 240px; display: grid; gap: 2px; padding: 8px 12px; border: 1px solid var(--line); background: var(--glass); border-radius: 6px }
+.bl-plate.main { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)) }
+.bl-plate .k { font-size: 12px; color: var(--muted) }
+.bl-plate b { font-size: 14px; font-weight: 600 }
+.bl-plate .neg { color: var(--bad) } .bl-plate .pos { color: var(--ok) }
+.bl-pop { position: fixed; z-index: 70; width: 340px; max-width: calc(100vw - 16px); display: grid; gap: 6px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); text-shadow: none; font-size: 12.5px }
+.bl-pop-h { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.bl-pop-h b { font-size: 13.5px }
+.bl-pop-g { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 2px 10px }
+.bl-pop .k { color: var(--muted) }
+.bl-pop .bl-mv b.neg { color: var(--bad) } .bl-pop .bl-mv b.pos { color: var(--ok) }
+.bl-pop-f { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px }
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }

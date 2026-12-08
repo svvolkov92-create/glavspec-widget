@@ -7,6 +7,8 @@ applyDense();
 applyAnim();
 state.kanban.lanes = loadLocal('kbLanes', '') || '';
 state.gantt.crit = !!loadLocal('ganttCrit', false);
+state.gantt.base = !!loadLocal('ganttBase', true);
+state.baseSel = loadLocal('ganttBaseSel', {}) || {};
 state.showAssign = { ...state.showAssign, ...loadLocal('showAssign', {}) };
 state.kbShow = { ...state.kbShow, ...loadLocal('kbShow', {}) };
 $('#app').addEventListener('scroll', rememberScroll, { passive: true });

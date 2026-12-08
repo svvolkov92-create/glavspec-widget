@@ -331,6 +331,16 @@
     if (p.custChat !== undefined && (!list(p.custChat, 300) || p.custChat.some(x => !x || typeof x.text !== 'string' || !x.text || x.text.length > 2000 || String(x.user ?? '').length > 120 || String(x.role ?? '').length > 60 || typeof x.ts !== 'string'))) return 'Переписка с заказчиком повреждена.';
     // 4.40: the expertise is a link to an outside table of remarks.
     if (p.expertise !== undefined && p.expertise !== null && p.expertise.url !== undefined && (typeof p.expertise.url !== 'string' || p.expertise.url.length > 2000 || !/^https?:\/\/\S+$/i.test(p.expertise.url))) return 'Ссылка на таблицу замечаний экспертизы должна начинаться с https://';
+    // 4.46: the baselines — saved snapshots of the schedule: { id, name, at, by, items: { cardId: { s, f } } }.
+    if (p.baselines !== undefined && p.baselines !== null) {
+      if (!list(p.baselines, 20)) return 'Базовых планов у проекта может быть не больше 20 — удалите старые.';
+      for (const b of p.baselines) {
+        if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(b.id) || typeof b.name !== 'string' || !b.name.trim() || b.name.length > 120
+          || typeof b.at !== 'string' || b.at.length > 40 || String(b.by ?? '').length > 64 || !b.items || typeof b.items !== 'object' || Array.isArray(b.items)) return 'Базовый план проекта повреждён.';
+        const items = Object.entries(b.items);
+        if (items.length > 3000 || items.some(([k, x]) => k.length > 64 || !x || typeof x !== 'object' || !isDateStr(x.s) || !isDateStr(x.f) || !x.s || !x.f)) return 'Даты базового плана повреждены.';
+      }
+    }
     // 4.17: the object's passport.
     if (p.passport !== undefined && p.passport !== null) {
       const pp = p.passport;
@@ -468,7 +478,9 @@
         if (['contract', 'payments', 'bills', 'gipId'].some(k => k in after && !same(before[k], after[k]))) return 'Договор, деньги и ГИПа проекта меняет его ГИП.';
       }
     }
-    if (col === 'projects' || col === 'contractors') return !canManageCatalog(user) ? 'Проекты и внештатных исполнителей ведут ГИП и главспецы.' : col === 'projects' ? projectDataError(after) : null;
+    // 4.46: the baselines (the plan the project is measured against) are fixed and removed by the project's GIP.
+    if (col === 'projects' && before && after && !same(before.baselines, after.baselines) && projectRole(user, before) !== 'own') return 'Базовый план фиксирует ГИП проекта.';
+    if (col === 'projects' || col === 'contractors') return !canManageCatalog(user) ?'Проекты и внештатных исполнителей ведут ГИП и главспецы.' : col === 'projects' ? projectDataError(after) : null;
     if (col !== 'tasks') return 'Неизвестный раздел данных.';
     // A card cannot be handed to someone without its direction unless the assigner confirmed it
     // («всё равно назначить» → profileOk). Checked for everyone, the GIP included.

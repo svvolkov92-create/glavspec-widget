@@ -52,6 +52,9 @@ function finishExtras(t) {
   const out = [];
   const sh = L.shiftsOf(t);
   if (sh.count) out.push(`<span class="tag" title="Срок переносился ${sh.count} раз(а), всего ${sh.days >= 0 ? '+' : ''}${sh.days} дн.">↻ ${sh.count} · ${sh.days >= 0 ? '+' : ''}${sh.days} дн.</span>`);
+  // 4.46: against the project's baseline.
+  const bl = t.group ? null : blCmp(t.projectId)?.rows.get(t.id);
+  if (bl?.shift) out.push(`<span class="tag ${bl.shift > 0 ? 'bad' : ''}" title="Базовый план «${esc(blCmp(t.projectId).b.name)}»: ${fmtDate(bl.s)} → ${fmtDate(bl.f)}">базовый ${fmtDate(bl.f)} · ${shiftText(bl.shift)}</span>`);
   const ms = L.milestonesOf(t, state.today);
   if (ms.overdue.length) out.push(`<span class="tag bad" title="Сорвана контрольная точка">КТ «${esc(ms.overdue[0].title || 'без названия')}» ${fmtDate(ms.overdue[0].date)}</span>`);
   else if (ms.next) out.push(`<span class="tag" title="Ближайшая контрольная точка">КТ «${esc(ms.next.title || 'без названия')}» ${fmtDate(ms.next.date)}</span>`);
