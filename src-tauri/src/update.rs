@@ -15,7 +15,7 @@ use tauri::{AppHandle, State};
 use crate::files::Files;
 
 // The public half of the release key — the same 32 bytes as PUBLIC_KEY in server/update-key.js.
-const UPDATE_PUBLIC_KEY: &str = "uw//W4i8FGVG1HNs22nFZG9ztIvoBP22svJCCkmWpj0=";
+const UPDATE_PUBLIC_KEY: &str = "rVp0nYuRZC0RaRmXafr09f3H5LABXn0JMejRe4Wg2kg=";
 // After two starts of the same installer that did not replace the program, it is not started by itself again.
 const MAX_TRIES: u32 = 2;
 

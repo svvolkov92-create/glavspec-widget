@@ -2,11 +2,12 @@
 // 4.42: the key that signs the releases of Пульт and its server (Ed25519).
 // The private half lives only in the GitHub secret PULT_UPDATE_KEY (tools/sign-release.js signs with it in the
 // «release» job); this public half checks a release here (server/update-hub.js), in the root updater
-// (server/verify-update.js) and in the Пульт for Windows (src-tauri/src/system.rs — the same 32 bytes).
-// Changing the key: a new pair, the secret, this line and UPDATE_PUBLIC_KEY in system.rs — in one version.
+// (server/verify-update.js) and in the Пульт for Windows (src-tauri/src/update.rs — the same 32 bytes).
+// Changing the key: a new pair, the secret, this line and UPDATE_PUBLIC_KEY in update.rs — in one version.
 const crypto = require('node:crypto');
 
-const PUBLIC_KEY = 'uw//W4i8FGVG1HNs22nFZG9ztIvoBP22svJCCkmWpj0=';
+// 4.53: a new pair — the private half of the 4.42 pair was never put into the secret and is lost (no release was signed with it).
+const PUBLIC_KEY = 'rVp0nYuRZC0RaRmXafr09f3H5LABXn0JMejRe4Wg2kg=';
 const SPKI_ED25519 = Buffer.from('302a300506032b6570032100', 'hex');
 
 function publicKeyOf(b64 = PUBLIC_KEY) {
