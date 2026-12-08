@@ -2389,6 +2389,15 @@ mark.mc-hit.cur { background: #ffb300; color: #1a1200; box-shadow: 0 0 0 2px col
 .econ-t .linklike:hover { text-decoration: underline }
 @media (max-width: 700px) { .econ-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 .pt-cost-in { padding: 10px 12px }
+/* 4.50: issues of a section in the card */
+.iss-box { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line) }
+.iss-list { display: grid; gap: 4px }
+.iss-row { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: var(--glass) }
+.iss-row summary { cursor: pointer }
+.iss-files { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 }
+.iss-pick { display: grid; gap: 4px; max-height: 240px; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px }
+.iss-box .btn { justify-self: start }
+
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }

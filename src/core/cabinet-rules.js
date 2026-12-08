@@ -48,6 +48,8 @@
   async function uploadFiles(projectId) {
     const p = store.data.projects[projectId];
     const want = new Map((p?.requests || []).flatMap(r => (Array.isArray(r.files) ? r.files : [])).map(f => [f.id, f]));
+    // 4.50: the files of the last issue of each section shown to the customer.
+    for (const s of model(projectId)?.sections || []) for (const f of s.issue?.files || []) want.set(f.id, f);
     const have = new Set(cabinet.state.files?.[projectId] || []);
     for (const [fid, f] of want) {
       if (have.has(fid)) continue;

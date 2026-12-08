@@ -4,8 +4,8 @@ function taskFilesHtml(t) {
   if (!canFiles()) return '';
   const files = Array.isArray(t.files) ? t.files : [];
   return `<div class="f wide tf" id="tf-box"><span class="lbl">Файлы${files.length ? ` <span class="hint">${files.length}</span>` : ''}</span>
-    <div class="tf-list">${files.map(f => `<span class="aq-file tf-file">${fileThumb(t.projectId, f, icon('file'), 'tf-open')}<button class="linkbtn" type="button" data-act="tf-open" data-fid="${esc(f.id)}" title="Открыть">${esc(f.name)}</button> <span class="hint">${fileSize(f.size)}</span><button class="btn ghostbtn sm" type="button" data-act="tf-del" data-fid="${esc(f.id)}" title="Убрать из карточки" aria-label="Убрать">×</button></span>`).join('')}</div>
-    <div class="tf-drop">${t.id ? 'Перетащите сюда файлы из Проводника или нажмите <b>Ctrl+V</b>, чтобы вставить скриншот' : 'Сохраните карточку — потом сюда можно будет перетаскивать файлы'}</div></div>`;
+    <div class="tf-list">${files.map(f => `<span class="aq-file tf-file">${fileThumb(t.projectId, f, icon('file'), 'tf-open')}<button class="linkbtn" type="button" data-act="tf-open" data-fid="${esc(f.id)}" title="Открыть">${esc(f.name)}</button> <span class="hint">${fileSize(f.size)}</span>${issueTag(t, f)}<button class="btn ghostbtn sm" type="button" data-act="tf-del" data-fid="${esc(f.id)}" title="Убрать из карточки" aria-label="Убрать">×</button></span>`).join('')}</div>
+    <div class="tf-drop">${t.id ? 'Перетащите сюда файлы из Проводника или нажмите <b>Ctrl+V</b>, чтобы вставить скриншот' : 'Сохраните карточку — потом сюда можно будет перетаскивать файлы'}</div>${t.kind === 'assign' ? '' : issuesHtml(t)}</div>`;
 }
 async function attachToTask(taskId, fileList) {
   const t = state.tasks.get(taskId);

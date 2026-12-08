@@ -502,6 +502,13 @@
     // only by those who edit the cards (a specialist logs his own time).
     if (after && changedKeys(before, after).includes('planHours') && after.planHours !== '' && after.planHours !== null && !(Number(after.planHours) >= 0 && Number(after.planHours) <= 100000)) return 'План часов — число от 0 до 100 000.';
     if (after && changedKeys(before, after).includes('contractShare') && after.contractShare !== '' && after.contractShare !== null && !(Number(after.contractShare) >= 0)) return 'Доля в договоре — неотрицательная сумма.';
+    // 4.50: the issues of a section («Выпуск №N»: date, what changed, the files frozen in it, shown to the customer or not).
+    if (after && changedKeys(before, after).includes('issues')) {
+      const list = after.issues;
+      if (list !== undefined && (!Array.isArray(list) || list.length > 50 || list.some(x => !x || typeof x !== 'object' || typeof x.id !== 'string' || x.id.length > 40 || !Number.isInteger(Number(x.n)) || Number(x.n) < 1
+        || !isDateStr(x.date) || String(x.note ?? '').length > 500 || !Array.isArray(x.files) || x.files.length > 100
+        || x.files.some(f => !f || typeof f.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(f.id) || typeof f.name !== 'string' || f.name.length > 200)))) return 'Выпуски раздела повреждены.';
+    }
     if (after && changedKeys(before, after).includes('timeLog')) {
       const log = after.timeLog;
       if (log !== undefined && (!Array.isArray(log) || log.length > 500 || log.some(x => !x || typeof x !== 'object' || typeof x.from !== 'string' || typeof x.to !== 'string' || String(x.userId ?? '').length > 64 || String(x.note ?? '').length > 200))) return 'Учёт времени карточки повреждён.';

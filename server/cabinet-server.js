@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 // Shared code: in the repository it lives in ../src, in the server package in ./lib.
 const LIB = fs.existsSync(path.join(__dirname, 'lib')) ? path.join(__dirname, 'lib') : path.join(__dirname, '..', 'src');
 const { renderPage, renderProjects, meetingIcs } = require(path.join(LIB, 'report', 'customer.js'));
@@ -633,7 +633,10 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
       if (fm) {
         const pid = safeId(decodeURIComponent(fm[1])), fid = safeId(decodeURIComponent(fm[2]));
         const m = pid && D().projects[pid];
-        const listed = m && (s.customer.projectIds || []).includes(pid) && (m.project.requests || []).some(r => (r.files || []).some(x => x.id === fid));
+        // 4.50: a file of a request, or of the last issue of a section the person sees (the «docs» closed — no sections).
+        const shown = m && forCustomer(m, s.customer);
+        const listed = m && (s.customer.projectIds || []).includes(pid) && ((m.project.requests || []).some(r => (r.files || []).some(x => x.id === fid))
+          || (shown.sections || []).some(sec => (sec.issue?.files || []).some(x => x.id === fid)));
         const meta = listed && D().files?.[pid]?.[fid];
         const file = meta && path.join(filesDir(pid), fid);
         if (!file || !fs.existsSync(file)) return send(res, 404, 'Файл не найден — возможно, ГИП ещё не отправил его.', 'text/plain; charset=utf-8');
