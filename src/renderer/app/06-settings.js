@@ -72,6 +72,7 @@ function renderSettings() {
       ${cab.configured ? '<div class="cab-row"><button class="btn ghostbtn sm" type="button" data-act="cab-legal">Согласие и политика…</button><span class="hint">галки «согласие на обработку данных» и «политика» при входе заказчика</span></div>' : ''}</section>` : ''}
     ${rolesSectionHtml()}
     ${aiSectionHtml()}
+    ${mcpSectionHtml()}
     ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}
     ${tipsClosed.size ? `<section class="set-sec" data-sec-id="tips" data-sec-label="Подсказки"><h3>Подсказки</h3><p class="hint">Скрыто подсказок: ${tipsClosed.size}.</p><button class="btn ghostbtn sm" type="button" data-act="tips-reset">Показать снова</button></section>` : ''}`;
   body.insertAdjacentHTML('beforeend', `<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}</section>`);
@@ -87,6 +88,7 @@ function renderSettings() {
     || '<p class="hint set-none">Ничего не нашлось</p>';
   body.scrollTop = top;
   fillAiBox(); // 4.29: its state comes from the server
+  fillMcpBox(); // 4.51
 }
 // «⚙ Столбцы» opens right next to the table; headers can also be dragged to a new place.
 let colsOpen = false;

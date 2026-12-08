@@ -12,6 +12,7 @@
   const { invoke } = T.core;
   // Same values as src/main.js.
   const APP_TITLE = 'Пульт';
+  const MCP_FNS = new Set(['mcpTokens', 'mcpTokenNew', 'mcpTokenDel', 'mcpSwitch', 'aiProposalDecide']); // 4.51
   const FULL_DEFAULT = { width: 1080, height: 700 }, COMPACT_DEFAULT = { width: 360, height: 440 };
   const MIN = { full: { width: 560, height: 360 }, compact: { width: 280, height: 200 } };
   const LEVELS = { top: 'Поверх всех окон', normal: 'Обычное окно', desktop: 'На рабочем столе' };
@@ -446,6 +447,8 @@
     aiNodeDisable: async () => { const c = await ready(); return c.ai ? c.ai.disable() : { ok: false }; },
     aiNodeLeave: async () => { const c = await ready(); return c.ai ? c.ai.leave() : { ok: false }; },
     aiCustomer: async on => { const c = await ready(); return c.remote ? c.remote.call('aiCustomer', !!on) : { ok: false }; },
+    // 4.51: MCP keys and the proposals of the neural network (server/mcp.js).
+    mcpCall: async (fn, ...args) => { const c = await ready(); if (!MCP_FNS.has(fn)) return { ok: false, message: 'Неизвестная команда.' }; return c.remote ? c.remote.call(fn, ...args) : { ok: false, message: 'MCP работает через Сервер Пульта.' }; },
     aiTest: async text => { const c = await ready(); return c.remote ? c.remote.aiTest(text) : { ok: false, message: 'Нужен Сервер Пульта.' }; },
     aiDraft: async (pid, text, customer) => { const c = await ready(); return c.remote ? c.remote.aiDraft(pid, text, customer) : { ok: false, message: 'ИИ работает через Сервер Пульта.' }; },
     aiBrief: async facts => { const c = await ready(); return c.remote ? c.remote.aiBrief(facts) : { ok: false, noServer: true }; },

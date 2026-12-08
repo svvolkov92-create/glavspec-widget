@@ -14,7 +14,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
-const VERSION = '1.23.0';
+const VERSION = '1.24.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -515,6 +515,19 @@ function createServer(cfgIn = {}) {
   const cabinet = cfg.cabinetPort ? require('./cabinet-on-base.js')({ cfg, store, core, asUser, inTurnAs, A, L, LIB, attachDir, acc, ai }) : null;
   RPC.cabinet = cabinet ? (me, fn, ...args) => cabinet.call(me, fn, args) : () => ({ ok: false, allowed: false, message: 'Кабинет заказчика на этом сервере не включён.' });
 
+  /* ----- 4.51: MCP — the team's neural network reads with a person's rights and proposes; the project's GIP decides ----- */
+  const mcp = require('./mcp.js').createMcp({ dataDir: cfg.dataDir, acc, saveAcc, store, A, L, asUser, view: viewOf, write: (ops, meta) => core.write(ops, meta), comment: (id, text) => core.taskComment(id, text), version: VERSION, writeAtomic });
+  RPC.mcpTokens = me => ({ ok: true, on: mcp.on(), url: cfg.publicUrl ? `${cfg.publicUrl.replace(/\/$/, '')}/mcp` : '', tokens: mcp.tokensOf(me.userId), ...(A.isGip(me.user) ? { all: mcp.tokensOf().map(t => ({ ...t, who: store.data.users[t.userId]?.name || '' })) } : {}) });
+  RPC.mcpTokenNew = (me, name) => (mcp.on() ? mcp.tokenNew(me.userId, name) : { ok: false, message: 'MCP на этом сервере не включён — его включает ГИП.' });
+  RPC.mcpTokenDel = (me, id) => mcp.tokenDel(me, id);
+  RPC.mcpSwitch = (me, on) => {
+    if (!A.isGip(me.user)) return { ok: false, message: 'MCP включает и выключает ГИП.' };
+    mcp.setOn(on !== false);
+    store.save(); // every Пульт sees the news in /api/view
+    return { ok: true, on: mcp.on() };
+  };
+  RPC.aiProposalDecide = (me, id, accept) => mcp.decide(me, String(id || ''), !!accept);
+
   /* ----- web client ----- */
   const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
   function staticFile(res, root, rel) {
@@ -546,6 +559,7 @@ function createServer(cfgIn = {}) {
     try {
       if (p === '/healthz') return json(res, 200, { ok: true, version: VERSION });
       if (await ai.route(req, res, p, { json, readBody })) return; // 4.29: the AI node (its own key, not a person's session)
+      if (p === '/mcp') return await mcp.route(req, res, { json, readBody }); // 4.51: its own personal keys, not a session
       // An old Пульт (no header — the first version of the exchange) is told to update instead of writing.
       if (p.startsWith('/api/') && p !== '/api/hello' && Number(req.headers['x-pult-protocol'] ?? 1) < MIN_CLIENT) {
         return json(res, 426, { ok: false, outdated: true, message: `Пульт устарел для сервера ${VERSION} — обновите Пульт.` });
@@ -630,7 +644,7 @@ function createServer(cfgIn = {}) {
       if (p === '/api/view') {
         const data = await asUser(me.userId, () => core.userView());
         const isGipNow = A.isGip(store.data.users[me.userId]);
-        return json(res, 200, { ok: true, rev: store.rev, data, server: { name: cfg.name, version: VERSION, protocol: PROTOCOL, cabinetUrl: cfg.cabinetUrl || '', pult: pultUpdate(), ...(isGipNow ? { pultNext: updates.next() } : {}), party: !!partyKey, ai: { online: ai.online(), customer: ai.customerOn() } } });
+        return json(res, 200, { ok: true, rev: store.rev, data, server: { name: cfg.name, version: VERSION, protocol: PROTOCOL, cabinetUrl: cfg.cabinetUrl || '', pult: pultUpdate(), ...(isGipNow ? { pultNext: updates.next() } : {}), party: !!partyKey, ai: { online: ai.online(), customer: ai.customerOn() }, mcp: { on: mcp.on(), proposals: mcp.proposalsFor(me) } } });
       }
 
       /* --- 4.9.2: requisites by INN (up to 50 at a time) for those who work with counterparties --- */

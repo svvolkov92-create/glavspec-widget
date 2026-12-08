@@ -5,6 +5,7 @@
   'use strict';
   const LS = { get: k => { try { return JSON.parse(localStorage.getItem('pult.' + k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('pult.' + k, JSON.stringify(v)); return true; } catch { return false; /* private mode, or full */ } } };
   const URL0 = location.origin;
+  const MCP_FNS = new Set(['mcpTokens', 'mcpTokenNew', 'mcpTokenDel', 'mcpSwitch', 'aiProposalDecide']); // 4.51
   document.documentElement.classList.add('web');
   const phone = () => window.matchMedia('(max-width: 700px)').matches;
 
@@ -130,6 +131,7 @@
     // 4.29: the neural network — status, the cabinet's assistant, a check; the node itself runs only in the Windows Пульт.
     aiInfo: async () => { await readyP; const s = await remote.call('aiStatus'); return { ...s, canNode: false }; },
     aiCustomer: async on => { await readyP; return remote.call('aiCustomer', !!on); },
+    mcpCall: async (fn, ...args) => { await readyP; return MCP_FNS.has(fn) ? remote.call(fn, ...args) : { ok: false, message: 'Неизвестная команда.' }; }, // 4.51
     aiTest: async text => { await readyP; return remote.aiTest(text); },
     aiDraft: async (pid, text, customer) => { await readyP; return remote.aiDraft(pid, text, customer); },
     aiBrief: async facts => { await readyP; return remote.aiBrief(facts); },

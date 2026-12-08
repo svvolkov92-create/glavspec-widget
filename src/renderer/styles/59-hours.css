@@ -33,3 +33,7 @@
 .iss-pick { display: grid; gap: 4px; max-height: 240px; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px }
 .iss-box .btn { justify-self: start }
 
+/* 4.51: a new MCP key with its config, shown once; the proposals of the neural network in «Мой день» */
+.mcp-fresh{border:1px solid var(--accent, #F26A1F);border-radius:8px;padding:8px 10px;margin:8px 0}
+.mcp-fresh textarea{width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical}
+.day-row.ai-prop .day-t{white-space:normal}

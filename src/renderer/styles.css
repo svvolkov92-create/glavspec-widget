@@ -2398,6 +2398,10 @@ mark.mc-hit.cur { background: #ffb300; color: #1a1200; box-shadow: 0 0 0 2px col
 .iss-pick { display: grid; gap: 4px; max-height: 240px; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px }
 .iss-box .btn { justify-self: start }
 
+/* 4.51: a new MCP key with its config, shown once; the proposals of the neural network in «Мой день» */
+.mcp-fresh{border:1px solid var(--accent, #F26A1F);border-radius:8px;padding:8px 10px;margin:8px 0}
+.mcp-fresh textarea{width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical}
+.day-row.ai-prop .day-t{white-space:normal}
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }
