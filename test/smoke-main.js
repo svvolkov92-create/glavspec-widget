@@ -789,7 +789,11 @@ app.on('browser-window-created', (_e, win) => {
         check('gantt mark filter', (await js(`document.querySelectorAll('#gantt .tl-row:not(.tl-head)').length`)) === 1);
         await shot('50-gantt-filter');
         await js(`(() => { const s = document.querySelector('#gq-mark'); s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`); await wait(150);
-        await click('[data-act="fold-all"][data-on="0"]'); await wait(150);
+        // 4.53: one labelled toggle — «Свернуть строки» folds every row, then it becomes «Развернуть строки»
+        await click('[data-act="fold-all"][data-on="1"]'); await wait(200);
+        check('gantt: all rows folded, the button now unfolds', await js(`document.querySelectorAll('#gantt .tl-row:not(.tl-head):not(.tl-folded)').length === 0 && /Развернуть строки/.test(document.querySelector('[data-act="fold-all"]').textContent)`));
+        await click('[data-act="fold-all"][data-on="0"]'); await wait(200);
+        check('gantt: rows open again', await js(`!document.querySelector('#gantt .tl-folded') && /Свернуть строки/.test(document.querySelector('[data-act="fold-all"]').textContent)`));
         // kanban lanes
         await click('[data-act="tab"][data-id="kanban"]'); await wait(300);
         await click('[data-act="kb-lanes"][data-v="owner"]'); await wait(300);

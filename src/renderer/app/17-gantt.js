@@ -272,7 +272,10 @@ function viewGantt() {
       ${assignChk('gantt')}
       <button class="btn sm ${crit ? 'on' : ''}" type="button" data-act="g-crit" title="Подсветить работы, от которых зависит дата сдачи; у остальных — запас дней">Критический путь</button>${crit && gq.project && state.projects.get(gq.project) ? cpSummary(state.projects.get(gq.project)) : ''}
       ${baselineCtl(gq.project ? state.projects.get(gq.project) : null)}
-      <button class="btn ghostbtn sm" type="button" data-act="fold-all" data-on="1" data-keys="${esc(groups.map(g => 'g:' + g.key).join(' '))}" title="Свернуть все строки">▸ все</button><button class="btn ghostbtn sm" type="button" data-act="fold-all" data-on="0" data-keys="${esc(groups.map(g => 'g:' + g.key).join(' '))}" title="Развернуть все строки">▾ все</button>
+      ${(() => { // 4.53: one clear button instead of «▸ все» / «▾ все»: fold every row or open them all again
+        const keys = groups.map(g => 'g:' + g.key), shut = keys.length && keys.every(isFolded);
+        return keys.length > 1 ? `<button class="btn ghostbtn sm" type="button" data-act="fold-all" data-on="${shut ? 0 : 1}" data-keys="${esc(keys.join(' '))}" title="${shut ? 'Показать полосы всех строк' : 'Оставить от каждой строки только заголовок — так видно больше строк'}">${shut ? '▾ Развернуть строки' : '▸ Свернуть строки'}</button>` : '';
+      })()}
       <div class="seg" role="group" aria-label="Группировка"><button class="btn sm ${byProject || byOwner ? '' : 'on'}" type="button" data-act="g-group" data-group="contractor">По исполнителям</button>${isSpec() ? '' : `<button class="btn sm ${byOwner ? 'on' : ''}" type="button" data-act="g-group" data-group="owner">По ответственным</button>`}<button class="btn sm ${byProject ? 'on' : ''}" type="button" data-act="g-group" data-group="project">По проектам</button></div>
       <div class="seg" role="group" aria-label="Масштаб">${preset}</div>
       <div class="seg"><button class="btn sm" type="button" data-act="g-zoom" data-dir="in" title="Крупнее (Ctrl + колесо вверх)">+</button><button class="btn sm" type="button" data-act="g-zoom" data-dir="out" title="Мельче (Ctrl + колесо вниз)">−</button></div>
