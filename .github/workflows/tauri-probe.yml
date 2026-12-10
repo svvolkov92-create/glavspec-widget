@@ -48,11 +48,11 @@ jobs:
           (Get-Content -Raw -Encoding utf8 README-win.txt) -replace "`r?`n", "`r`n" | Set-Content -NoNewline -Encoding utf8 "release/ПРОЧТИ.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: Pult.TANDEM-4.58.1-setup
+          name: Pult.TANDEM-4.59.0-setup
           path: release/*
       - uses: actions/upload-artifact@v4
         with:
-          name: Pult.TANDEM-4.58.1-portable
+          name: Pult.TANDEM-4.59.0-portable
           path: src-tauri/target/release/pult-glavspeca.exe
 
   # 4.42: a signed GitHub release — the Сервер Пульта takes it from here by itself (server/update-hub.js) and hands
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/download-artifact@v4
         if: steps.v.outputs.skip != '1' && steps.v.outputs.nokey != '1'
         with:
-          name: Pult.TANDEM-4.58.1-setup
+          name: Pult.TANDEM-4.59.0-setup
           path: setup
       # 4.44: nothing with a known vulnerability in its Rust libraries is signed (RustSec; the versions of Cargo.lock).
       - name: Rust libraries — no known vulnerabilities

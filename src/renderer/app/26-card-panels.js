@@ -112,6 +112,7 @@ function renderDeps() {
       const x = state.tasks.get(id), tm = timing(x);
       return `<div class="dep-row">${marksHtml(x)}<span class="dep-who">${esc(executorOf(x)?.name || 'нет исполнителя')}</span>
         <span class="due ${tm.cls}">${x.status === 'done' ? 'принят' : esc(tm.text)}</span>
+        ${state.drawer.id ? `<button class="chip lchip" type="button" data-act="dep-opt" data-id="${esc(id)}" title="Тип связи, сдвиг в днях, двигать или только предупреждать">${esc(L.linkLabel(L.linkOpts({ depOpts: state.draft.depOpts }, id)))}${L.linkOpts({ depOpts: state.draft.depOpts }, id).soft ? ' · мягкая' : ''}</button>` : ''}
         <button class="btn ghostbtn sm" data-act="dep-del" data-id="${esc(id)}" type="button" aria-label="Убрать зависимость">✕</button></div>`;
     }).join('')}</div>` : '<div class="hint">Зависимостей нет.</div>'}
     ${options.length ? `<select id="dep-add" data-transient aria-label="Добавить зависимость"><option value="">+ Добавить: эта карточка ждёт…</option>${options.map(x => `<option value="${esc(x.id)}">${esc(label(x))}</option>`).join('')}</select>`

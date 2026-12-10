@@ -46,3 +46,14 @@ test('MSPDI: tree, links, resources, escaping', () => {
   // Durations: 1–11 December 2026 = 9 working days = 72 hours.
   assert.match(x, /<Name>КР — расчёт<\/Name>.*?<Duration>PT72H0M0S<\/Duration>/s);
 });
+
+test('4.59: link types and shifts go to MS Project', () => {
+  const list = [
+    { id: 'a', projectId: 'p1', mark: 'АР', title: 'АР', start: '2026-12-01', finish: '2026-12-11', status: 'in_progress' },
+    { id: 'b', projectId: 'p1', mark: 'ОВ', title: 'ОВ', start: '2026-12-08', finish: '2026-12-18', status: 'not_started', dependsOn: ['a'], depOpts: { a: { type: 'SS', lag: 5, unit: 'w' } } },
+    { id: 'c', projectId: 'p1', mark: 'ПЗ', title: 'ПЗ', start: '2026-12-21', finish: '2026-12-23', status: 'not_started', dependsOn: ['b'], depOpts: { b: { type: 'FF', lag: 3, unit: 'c' } } },
+  ];
+  const x = buildMsProject({ project, tasks: list, users, contractors, phaseLabel: () => '', author: 'В', now: new Date('2026-11-25T01:00:00Z') });
+  assert.match(x, /<Name>ОВ<\/Name>.*?<PredecessorLink><PredecessorUID>\d+<\/PredecessorUID><Type>3<\/Type><CrossProject>0<\/CrossProject><LinkLag>24000<\/LinkLag><LagFormat>7<\/LagFormat>/s);
+  assert.match(x, /<Name>ПЗ<\/Name>.*?<Type>0<\/Type><CrossProject>0<\/CrossProject><LinkLag>43200<\/LinkLag><LagFormat>8<\/LagFormat>/s);
+});

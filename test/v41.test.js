@@ -99,12 +99,13 @@ test('critical path: the chain that holds the end, float of the others', () => {
   assert.equal(L.criticalPath([]).end, '');
 });
 
-test('moving a card pushes the cards waiting for it, keeping their length', () => {
+test('moving a card pushes the cards waiting for it, keeping their length in working days (4.59)', () => {
   const T = (id, start, finish, dependsOn = []) => ({ id, start, finish, dependsOn, status: 'in_progress' });
   const list = [T('kr', '2026-12-11', '2026-12-25'), T('eom', '2026-12-26', '2027-01-10', ['kr']), T('pos', '2027-01-11', '2027-01-20', ['eom']), T('ss', '2027-01-05', '2027-01-08', ['kr'])];
   const m = L.shiftFollowers(list, 'kr', { start: '2026-12-19', finish: '2027-01-02' }); // +8
-  assert.deepEqual(m.get('eom'), { start: '2027-01-03', finish: '2027-01-18' });
-  assert.deepEqual(m.get('pos'), { start: '2027-01-19', finish: '2027-01-28' });
+  // ЭОМ had 3 working days (the rest of it was the New Year holidays) — it keeps 3 working days
+  assert.deepEqual(m.get('eom'), { start: '2027-01-03', finish: '2027-01-13' });
+  assert.deepEqual(m.get('pos'), { start: '2027-01-14', finish: '2027-01-25' }); // 8 working days, as before
   assert.equal(m.has('ss'), false); // starts after the new finish anyway
   assert.equal(L.shiftFollowers(list, 'kr', { start: '2026-12-01', finish: '2026-12-20' }).size, 1); // earlier — nobody moves
 });

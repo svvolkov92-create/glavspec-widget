@@ -318,6 +318,11 @@ function viewGantt() {
     <div class="gantt-bar one-row">
       <select id="gq-project" aria-label="Проект" class="sm-sel"><option value="">Все проекты</option>${liveProjects().map(p => `<option value="${esc(p.id)}"${gq.project === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
       ${gq.project && state.projects.has(gq.project) ? `<button class="btn ghostbtn sm" type="button" data-act="goto-project" data-id="${esc(gq.project)}" title="Открыть страницу проекта">← к проекту</button>` : ''}
+      ${(() => { // 4.59: every link of the project in one window, the schedule previewed
+        const pid = gq.project && state.projects.has(gq.project) ? gq.project : '';
+        const nb = pid ? L.schedule(tasksArr().filter(t => t.projectId === pid), { mode: 'off' }).broken.length : 0;
+        return `<button class="btn sm${nb ? ' on' : ''}" type="button" data-act="g-links" title="Все связи проекта: типы, сдвиги, как график следует за ними — с предпросмотром">Связи…${nb ? ` <span class="chip bad">${nb}</span>` : ''}</button>`;
+      })()}
       <select id="gq-mark" aria-label="Раздел" class="sm-sel"><option value="">Все разделы</option>${normalizeMarks(tasksArr().filter(t => t.status !== 'done').flatMap(sectionsOf)).map(m => `<option value="${esc(m)}"${gq.mark === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
       <span class="g-sep"></span>
       <div class="seg" role="group" aria-label="Масштаб">${preset}</div>
@@ -393,13 +398,15 @@ function viewVacations() {
   </section>`;
 }
 
-// Dependency arrows: drawn after layout, from the end of a predecessor bar to the start of the dependent one.
+// Dependency arrows: drawn after layout. 4.59: from the edge the link's type names (end or start of each bar),
+// with a label when the link is not the plain «конец → начало» or is broken; a click opens the link's window.
 function drawGanttLinks() {
   const root = document.getElementById('gantt');
   if (!root) return;
   root.querySelector('.tl-links')?.remove();
+  root.querySelector('.tl-lchips')?.remove();
   const box = root.getBoundingClientRect();
-  const paths = [];
+  const paths = [], chips = [];
   // 4.21: the bars looked up once (a selector per link was slow on thousands of bars).
   const bars = new Map([...root.querySelectorAll('.tl-bar[data-bar]')].map(b => [b.dataset.bar, b]));
   for (const t of tasksArr()) {
@@ -408,17 +415,22 @@ function drawGanttLinks() {
     const b = bars.get(t.id);
     if (!b) continue;
     const rb = b.getBoundingClientRect();
-    const issues = new Set(L.dependencyIssues(t, state.tasks, state.today).map(i => i.pred.id));
+    const issues = new Map(L.dependencyIssues(t, state.tasks, state.today).map(i => [i.pred.id, i]));
     for (const pid of deps) {
       const a = bars.get(pid);
       if (!a) continue;
-      const ra = a.getBoundingClientRect();
-      const x1 = ra.right - box.left, y1 = ra.top + ra.height / 2 - box.top;
-      const x2 = rb.left - box.left, y2 = rb.top + rb.height / 2 - box.top;
-      const d = x2 - x1 >= 14
-        ? `M${x1} ${y1} H${x1 + 7} V${y2} H${x2 - 2}`
-        : `M${x1} ${y1} h7 V${(y1 + y2) / 2} H${x2 - 9} V${y2} H${x2 - 2}`; // the dependent starts before: route around
-      paths.push(`<path d="${d}" class="${issues.has(pid) ? 'bad' : ''}" marker-end="url(#${issues.has(pid) ? 'arr-bad' : 'arr'})"/><path d="${d}" class="hit" data-from="${esc(pid)}" data-to="${esc(t.id)}"><title>${esc(marksText(t))} ждёт ${esc(marksText(state.tasks.get(pid) || {}))} · правый щелчок — убрать связь</title></path>`);
+      const ra = a.getBoundingClientRect(), o = L.linkOpts(t, pid), bad = issues.get(pid);
+      const y1 = ra.top + ra.height / 2 - box.top, y2 = rb.top + rb.height / 2 - box.top;
+      const d = linkPath(o.type, ra.left - box.left, ra.right - box.left, y1, rb.left - box.left, rb.right - box.left, y2);
+      const lbl = L.linkLabel(o), pa = state.tasks.get(pid) || {};
+      const tip = `${marksText(t)} ← ${marksText(pa)} · ${L.LINK_TYPES[o.type].label}${o.lag ? ' ' + L.lagText(o) : ''}${o.soft ? ' · мягкая' : ''}${bad ? ' · ' + bad.text : ''} · щелчок — настроить, правый щелчок — убрать`;
+      paths.push(`<path d="${d}" class="${bad ? 'bad' : ''}${o.soft ? ' soft' : ''}" marker-end="url(#${bad ? 'arr-bad' : 'arr'})"/><path d="${d}" class="hit" data-from="${esc(pid)}" data-to="${esc(t.id)}"><title>${esc(tip)}</title></path>`);
+      if (o.type !== 'FS' || o.lag || o.soft || (bad && bad.kind === 'overlap')) {
+        // the label sits by the vertical part of the line
+        const ex = o.type === 'SS' ? Math.min(ra.left, rb.left) - box.left - 8 : o.type === 'FF' ? Math.max(ra.right, rb.right) - box.left + 8 : o.type === 'SF' ? ra.left - box.left - 8 : ra.right - box.left + 7;
+        const txt = bad && bad.kind === 'overlap' ? `${lbl} · нарушена на ${bad.days}` : `${lbl}${o.soft ? ' · мягкая' : ''}`;
+        chips.push(`<button class="tl-lchip${bad ? ' bad' : ''}${o.soft ? ' soft' : ''}" type="button" data-act="link-edit" data-from="${esc(pid)}" data-to="${esc(t.id)}" style="left:${Math.round(ex + 4)}px;top:${Math.round((y1 + y2) / 2 - 9)}px" title="${esc(tip)}">${esc(txt)}</button>`);
+      }
     }
   }
   if (!paths.length) return;
@@ -426,7 +438,7 @@ function drawGanttLinks() {
     <defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="arr-head"/></marker>
     <marker id="arr-bad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="arr-head bad"/></marker></defs>
     ${paths.join('')}</svg>`;
-  root.insertAdjacentHTML('beforeend', svg);
+  root.insertAdjacentHTML('beforeend', svg + (chips.length ? `<div class="tl-lchips">${chips.join('')}</div>` : ''));
 }
 
 function setGantt(patch) {
@@ -558,7 +570,9 @@ function previewFollowers(d) {
   $$('#gantt .tl-ghost').forEach(x => x.remove());
   d.follow = null;
   if (!t || !d.delta || d.edit === 'start') return;
-  const next = draggedDates(t, d), moved = L.shiftFollowers(tasksArr(), t.id, next);
+  const plan = linkPlanOf(projectOf(t));
+  if (plan.mode === 'off') return; // 4.59: «Не трогать» — nothing follows, broken links only turn red
+  const next = draggedDates(t, d), moved = L.shiftFollowers(tasksArr(), t.id, next, { ...plan, today: state.today });
   moved.delete(t.id);
   if (!moved.size) return;
   const g = state.gantt, pct = x => ((dayNum(x) - dayNum(g.from)) / g.days) * 100, dayW = 100 / g.days;
@@ -646,8 +660,7 @@ async function linkTasks(fromId, toId) {
   if (!a || !b) return;
   if (L.depsOf(b).includes(fromId)) return toast(`«${marksText(b)}» уже ждёт «${marksText(a)}».`);
   if (L.wouldCycle(toId, fromId, state.tasks)) return toast('Так получится круг: эти работы уже ждут друг друга через другие.', true);
-  if (!(await confirmBox(`«${marksText(b)}» будет ждать данные от «${marksText(a)}»: начать раньше её окончания нельзя, сдвиг «${marksText(a)}» потянет и её. Связать?`, 'Связать'))) return;
-  await write(op.update('tasks', toId, { dependsOn: [...L.depsOf(b), fromId] }), `${marksText(b)} ждёт ${marksText(a)}`);
+  openLinkDialog(fromId, toId, { isNew: true }); // 4.59: the type and the shift are chosen right away
 }
 // Right click on an arrow — take the link away.
 document.addEventListener('contextmenu', async e => {
@@ -657,7 +670,8 @@ document.addEventListener('contextmenu', async e => {
   const a = state.tasks.get(p.dataset.from), b = state.tasks.get(p.dataset.to);
   if (!a || !b || !canEditFields()) return;
   if (!(await confirmBox(`Убрать связь: «${marksText(b)}» больше не ждёт «${marksText(a)}»?`, 'Убрать'))) return;
-  await write(op.update('tasks', b.id, { dependsOn: L.depsOf(b).filter(x => x !== a.id) }), `${marksText(b)}: связь с ${marksText(a)} убрана`);
+  const depOpts = { ...(b.depOpts || {}) }; delete depOpts[a.id];
+  await write(op.update('tasks', b.id, { dependsOn: L.depsOf(b).filter(x => x !== a.id), depOpts }), `${marksText(b)}: связь с ${marksText(a)} убрана`);
 }, true);
 document.addEventListener('wheel', e => {
   if (!e.target.closest('#gantt')) return;

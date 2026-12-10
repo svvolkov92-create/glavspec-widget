@@ -107,8 +107,12 @@ function buildMsProject({ project: p, tasks, users = {}, contractors = {}, phase
 
   const taskXml = r => {
     const start = workStart(r.start), days = r.milestone ? 0 : workdays(start, r.finish < start ? start : r.finish);
-    const links = r.card ? (Array.isArray(r.card.dependsOn) ? r.card.dependsOn : []).map(id => uidOf.get(id)).filter(Boolean)
-      .map(u => `<PredecessorLink><PredecessorUID>${u}</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('') : '';
+    // 4.59: the link's type and shift. MS Project types: 0 FF, 1 FS, 2 SF, 3 SS; the lag in tenths of a minute —
+    // a working day is 8 h (format 7 «дн»), a calendar day 24 h (format 8 «едн»).
+    const LT = { FF: 0, FS: 1, SF: 2, SS: 3 };
+    const linkOf = (card, id) => { const o = card.depOpts && card.depOpts[id] || {}; const lag = Math.round(Number(o.lag) || 0), cal = o.unit !== 'w'; return { type: LT[o.type] ?? 1, lag: lag * (cal ? 14400 : 4800), fmt: cal && lag ? 8 : 7 }; };
+    const links = r.card ? (Array.isArray(r.card.dependsOn) ? r.card.dependsOn : []).map(id => [uidOf.get(id), linkOf(r.card, id)]).filter(([u]) => u)
+      .map(([u, l]) => `<PredecessorLink><PredecessorUID>${u}</PredecessorUID><Type>${l.type}</Type><CrossProject>0</CrossProject><LinkLag>${l.lag}</LinkLag><LagFormat>${l.fmt}</LagFormat></PredecessorLink>`).join('') : '';
     return `<Task><UID>${r.uid}</UID><ID>${r.uid}</ID><Name>${esc(r.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${r.outline}</WBS><OutlineNumber>${r.outline}</OutlineNumber><OutlineLevel>${r.level}</OutlineLevel>`
       + `<Start>${start}T08:00:00</Start><Finish>${r.milestone ? start + 'T08:00:00' : (r.finish < start ? start : r.finish) + 'T17:00:00'}</Finish><Duration>${dur(days * 8)}</Duration><DurationFormat>7</DurationFormat>`
       + `<Milestone>${r.milestone ? 1 : 0}</Milestone><Summary>${r.summary ? 1 : 0}</Summary><Critical>0</Critical><PercentComplete>${r.percent || 0}</PercentComplete>`

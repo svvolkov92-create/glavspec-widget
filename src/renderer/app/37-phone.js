@@ -216,7 +216,7 @@ function phShift(pid) {
     const t = state.tasks.get(q('#phs-task').value), d = q('#phs-date').value;
     if (!t || !isDate(d)) { q('#phs-eff').textContent = ''; return null; }
     const next = { start: isDate(t.start) && d < t.start ? d : t.start, finish: d };
-    const all = tasksArr().filter(x => x.projectId === pid), moved = L.shiftFollowers(all, t.id, next);
+    const all = tasksArr().filter(x => x.projectId === pid), moved = linkPlanOf(state.projects.get(pid)).mode === 'off' ? new Map([[t.id, next]]) : L.shiftFollowers(all, t.id, next, { ...linkPlanOf(state.projects.get(pid)), today: state.today });
     moved.delete(t.id);
     const end1 = L.criticalPath(all.map(x => (x.id === t.id ? { ...x, ...next } : moved.has(x.id) ? { ...x, ...moved.get(x.id) } : x))).end;
     q('#phs-eff').innerHTML = `<b>Последствия:</b> ${moved.size ? `сдвинутся ещё ${moved.size} ${plural(moved.size, 'карточка', 'карточки', 'карточек')}` : 'другие карточки не сдвигаются'}${cp.end && end1 && end1 !== cp.end ? `; конец работ ${fmtDate(cp.end)} → <b>${fmtDate(end1)}</b>` : ''}.`;

@@ -247,7 +247,7 @@ function openTask(id, preset = {}, tab = 'main') {
   if (!stepping) state.navIds = [...new Set($$('#app [data-act="open-task"][data-id]').map(el => el.dataset.id))];
   const navAt = id ? (state.navIds || []).indexOf(id) : -1;
   const navHtml = navAt >= 0 && state.navIds.length > 1 ? `<span class="d-nav"><button class="icon" type="button" data-act="task-step" data-dir="-1"${navAt ? '' : ' disabled'} title="Предыдущая карточка списка (Alt+↑)">‹</button><span class="hint num">${navAt + 1}/${state.navIds.length}</span><button class="icon" type="button" data-act="task-step" data-dir="1"${navAt < state.navIds.length - 1 ? '' : ' disabled'} title="Следующая карточка (Alt+↓)">›</button></span>` : '';
-  state.draft = { milestones: clone(t.milestones || []), plan: clone(t.plan || []), dependsOn: [...L.depsOf(t)], revisions: clone(t.revisions || []) };
+  state.draft = { milestones: clone(t.milestones || []), plan: clone(t.plan || []), dependsOn: [...L.depsOf(t)], depOpts: clone(t.depOpts || {}), revisions: clone(t.revisions || []) };
   // 4.47: «Часы» — the plan of hours, the time logged and (with the budget) the payback of the section.
   const hoursTab = !isNew && t.kind !== 'assign';
   const moneyOn = taskMoneyOn(t), cost = costOn(projectOf(t));
@@ -448,6 +448,9 @@ async function submitTask(quick = null, { stay = false } = {}) {
   data.revisions = revs.list;
   data.milestones = ms.list;
   data.dependsOn = state.draft.dependsOn.filter(x => state.tasks.has(x) && x !== id);
+  // 4.59: the kind of each link (type, shift, «only warn»); a link without one stays the old «конец → начало»
+  const dOpts = state.draft.depOpts || {};
+  if (Object.keys(dOpts).length || state.tasks.get(id)?.depOpts) data.depOpts = Object.fromEntries(data.dependsOn.filter(x => dOpts[x]).map(x => [x, dOpts[x]]));
   data.plan = plan.list;
   data.invoiceDate = data.invoiceReceived ? (old?.invoiceReceived && old.invoiceDate) || todayStr() : '';
   data.actDate = data.actSigned ? (old?.actSigned && old.actDate) || todayStr() : '';

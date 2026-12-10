@@ -393,15 +393,62 @@
   // t.dependsOn: ids of cards that must be finished before this one (e.g. СС waits for the ЭОМ assignment).
   const depsOf = t => (Array.isArray(t.dependsOn) ? t.dependsOn : []);
 
+  /* ---------- 4.59: typed links — «конец → начало» and the three others, with a shift in days ----------
+     t.dependsOn stays the list of predecessors (what older versions read); t.depOpts[predId] holds the link's
+     kind: { type: 'FS'|'SS'|'FF'|'SF', lag: days (minus = overlap), unit: 'w' working | 'c' calendar, soft: only warn }.
+     A link without depOpts is the old one: «конец → начало», no shift, calendar days. */
+  const LINK_TYPES = {
+    FS: { short: 'ОН', label: 'Конец → начало' },
+    SS: { short: 'НН', label: 'Начало → начало' },
+    FF: { short: 'ОО', label: 'Конец → конец' },
+    SF: { short: 'НО', label: 'Начало → конец' },
+  };
+  function linkOpts(t, predId) {
+    const o = t && t.depOpts && typeof t.depOpts === 'object' ? t.depOpts[predId] : null;
+    const lag = Number(o?.lag);
+    return { type: LINK_TYPES[o?.type] ? o.type : 'FS', lag: Number.isFinite(lag) ? Math.max(-365, Math.min(365, Math.round(lag))) : 0, unit: o?.unit === 'w' ? 'w' : 'c', soft: !!o?.soft };
+  }
+  const lagText = o => (o.lag ? `${o.lag > 0 ? '+' : '−'}${Math.abs(o.lag)} ${o.unit === 'w' ? 'р.д.' : 'дн.'}` : '');
+  const linkLabel = o => [LINK_TYPES[o.type].short, lagText(o)].filter(Boolean).join(' ');
+  // The n-th working day after `d` (n > 0) or before it (n < 0); `d` itself for 0.
+  function shiftWork(d, n) {
+    let x = d, left = Math.abs(n);
+    const step = n > 0 ? 1 : -1;
+    for (let guard = 0; left > 0 && guard < 5000; guard++) { x = addDays(x, step); if (Cal.isWorkday(x)) left--; }
+    return x;
+  }
+  const shiftBy = (d, n, unit) => (unit === 'w' ? shiftWork(d, n) : addDays(d, n));
+  // What the link asks of the successor, given the predecessor's dates: { start } or { finish } — «not earlier than».
+  function linkNeed(pred, o) {
+    if (o.type === 'SS') return isDate(pred.start) ? { start: shiftBy(pred.start, o.lag, o.unit) } : null;
+    if (o.type === 'FF') return isDate(pred.finish) ? { finish: shiftBy(pred.finish, o.lag, o.unit) } : null;
+    if (o.type === 'SF') return isDate(pred.start) ? { finish: shiftBy(pred.start, o.lag - 1, o.unit) } : null;
+    return isDate(pred.finish) ? { start: shiftBy(pred.finish, 1 + o.lag, o.unit) } : null;
+  }
+  // By how many days (in the link's unit) the successor breaks the link; 0 when it is fine.
+  function linkViolation(pred, succ, o) {
+    const need = linkNeed(pred, o);
+    if (!need) return 0;
+    const have = need.start ? succ.start : succ.finish, want = need.start || need.finish;
+    if (!isDate(have) || have >= want) return 0;
+    return o.unit === 'w' ? Math.max(1, Cal.workdaysBetween(have, want)) : dayNum(want) - dayNum(have);
+  }
+
   function dependencyIssues(t, byId, today = todayStr()) {
     if (t.status === 'done') return [];
     const out = [];
     for (const id of depsOf(t)) {
       const p = byId.get(id);
       if (!p || p.deletedAt || p.status === 'done') continue;
-      const tm = timing(p, today);
-      if (tm.overdue) out.push({ pred: p, kind: 'overdue', text: `смежник сорвал срок (${sectionsOf(p).join(', ')})` });
-      else if (isDate(p.finish) && isDate(t.start) && p.finish > t.start) out.push({ pred: p, kind: 'overlap', text: `смежник (${sectionsOf(p).join(', ')}) заканчивает позже вашего старта` });
+      const tm = timing(p, today), o = linkOpts(t, id), secs = sectionsOf(p).join(', ');
+      if (tm.overdue) { out.push({ pred: p, kind: 'overdue', text: `смежник сорвал срок (${secs})` }); continue; }
+      const days = linkViolation(p, t, o);
+      if (!days) continue;
+      const lag = o.lag ? ` с учётом сдвига ${lagText(o)}` : '';
+      const text = o.type === 'FS' ? `смежник (${secs}) заканчивает позже вашего старта${lag}`
+        : o.type === 'SS' ? `старт раньше, чем позволяет связь «начало → начало» с ${secs}${lag}`
+        : `сдача раньше, чем позволяет связь «${LINK_TYPES[o.type].label.toLowerCase()}» с ${secs}${lag}`;
+      out.push({ pred: p, kind: 'overlap', text, days, soft: o.soft, opts: o });
     }
     return out;
   }
@@ -421,51 +468,123 @@
     return false;
   }
 
-  /* ---------- 4.1.1: critical path (item 58) and what a move drags along (item 57) ----------
-     Cards are finish-to-start: a card starts after all its predecessors finish. Dates are calendar days. */
+  /* ---------- 4.1.1: critical path (item 58) and what a move drags along (item 57); 4.59: by link type ---------- */
   // Of the given active cards with dates: the end (latest finish), each card's float (days it can slip without
   // moving the end) and the critical ones (float ≤ 0).
   function criticalPath(tasks) {
     const list = tasks.filter(t => t.status !== 'done' && isDate(t.start) && isDate(t.finish));
     const byId = new Map(list.map(t => [t.id, t]));
     const succ = new Map(list.map(t => [t.id, []]));
-    for (const t of list) for (const id of depsOf(t)) if (byId.has(id)) succ.get(id).push(t.id);
+    for (const t of list) for (const id of depsOf(t)) if (byId.has(id)) succ.get(id).push({ id: t.id, o: linkOpts(t, id) });
     if (!list.length) return { end: '', float: new Map(), critical: new Set() };
-    const end = list.reduce((m, t) => (t.finish > m ? t.finish : m), list[0].finish), endN = dayNum(end);
-    const lf = new Map(); // latest finish (day number), memoised
+    const end = list.reduce((m, t) => (t.finish > m ? t.finish : m), list[0].finish);
+    const len = t => dayNum(t.finish) - dayNum(t.start);
+    const lf = new Map(); // latest finish (a date), memoised
     const latest = (id, seen = new Set()) => {
       if (lf.has(id)) return lf.get(id);
-      if (seen.has(id)) return endN; // a loop (should not exist) — treat as free
+      if (seen.has(id)) return end; // a loop (should not exist) — treat as free
       seen.add(id);
-      let v = endN;
-      for (const sId of succ.get(id)) { const st = byId.get(sId); const dur = dayNum(st.finish) - dayNum(st.start); v = Math.min(v, latest(sId, seen) - dur - 1); }
+      const a = byId.get(id);
+      let v = end;
+      for (const { id: sId, o } of succ.get(id)) {
+        const b = byId.get(sId), bf = latest(sId, seen), bs = addDays(bf, -len(b));
+        // the latest finish of A that keeps B at its latest dates
+        const f = o.type === 'SS' ? addDays(shiftBy(bs, -o.lag, o.unit), len(a))
+          : o.type === 'FF' ? shiftBy(bf, -o.lag, o.unit)
+          : o.type === 'SF' ? addDays(shiftBy(bf, 1 - o.lag, o.unit), len(a))
+          : shiftBy(bs, -(1 + o.lag), o.unit);
+        if (f < v) v = f;
+      }
       lf.set(id, v);
       return v;
     };
     const float = new Map(), critical = new Set();
-    for (const t of list) { const f = latest(t.id) - dayNum(t.finish); float.set(t.id, f); if (f <= 0) critical.add(t.id); }
+    for (const t of list) { const f = dayNum(latest(t.id)) - dayNum(t.finish); float.set(t.id, f); if (f <= 0) critical.add(t.id); }
     return { end, float, critical };
   }
-  // Moving card `id` to `next` {start, finish}: successors that would start before a predecessor ends are pushed
-  // forward keeping their length, and so on down the chain. Returns Map id → {start, finish} (the moved card included).
-  function shiftFollowers(tasks, id, next) {
-    const byId = new Map(tasks.filter(t => t.status !== 'done').map(t => [t.id, t]));
-    const out = new Map([[id, { start: next.start, finish: next.finish }]]);
-    const dates = x => out.get(x.id) || { start: x.start, finish: x.finish };
-    const queue = [id];
-    for (let guard = 0; queue.length && guard < 2000; guard++) {
-      const cur = queue.shift(), cf = dates(byId.get(cur) || { id: cur, ...out.get(cur) }).finish;
-      if (!isDate(cf)) continue;
-      for (const t of byId.values()) {
-        if (!depsOf(t).includes(cur) || !isDate(t.start)) continue;
-        const d = dates(t), need = addDays(cf, 1);
-        if (d.start >= need) continue;
-        const len = isDate(d.finish) ? dayNum(d.finish) - dayNum(d.start) : 0;
-        out.set(t.id, { start: need, finish: isDate(d.finish) ? addDays(need, len) : d.finish });
-        queue.push(t.id);
+
+  // Working days of a card, both ends included (0 when it lies on days off only).
+  const workLen = (s, f) => (isDate(s) && isDate(f) && f >= s ? Cal.workdaysBetween(s, f) + (Cal.isWorkday(s) ? 1 : 0) : 0);
+  // New dates of a card that has to start on `start`, keeping its length in working days (calendar days if it has none).
+  function placeAt(t, start) {
+    if (!isDate(t.finish)) return { start, finish: t.finish || '' };
+    const wd = workLen(t.start, t.finish);
+    if (!wd) return { start, finish: addDays(start, dayNum(t.finish) - dayNum(t.start)) };
+    return { start, finish: shiftWork(start, Cal.isWorkday(start) ? wd - 1 : wd) };
+  }
+  // The start that makes the card finish on `finish` (or the first working day after it), same length rule.
+  function startForFinish(t, finish) {
+    if (!isDate(t.finish)) return finish;
+    const wd = workLen(t.start, t.finish);
+    if (!wd) return addDays(finish, -(dayNum(t.finish) - dayNum(t.start)));
+    const f = Cal.isWorkday(finish) ? finish : shiftWork(finish, 1);
+    return shiftWork(f, -(wd - 1));
+  }
+  // Cards that follow `id` through «move together» links (the moved card itself not included).
+  function followersOf(tasks, id) {
+    const succ = new Map();
+    for (const t of tasks) for (const p of depsOf(t)) if (!linkOpts(t, p).soft) { if (!succ.has(p)) succ.set(p, []); succ.get(p).push(t.id); }
+    const out = new Set(), stack = [id];
+    while (stack.length) for (const s of succ.get(stack.pop()) || []) if (!out.has(s) && s !== id) { out.add(s); stack.push(s); }
+    return out;
+  }
+  /* 4.59: lays the cards out by their links.
+     mode: 'push' — a card that breaks a link moves later (never earlier); 'pull' — every linked card stands on
+     the earliest date its links allow (not before `today`); 'off' — nothing moves, only the broken links are found.
+     keepStarted — only «не начат» cards move. fixed — Map id → {start, finish} the user has set (taken as is).
+     only — the cards allowed to move (all when absent). Accepted cards never move; «only warn» (soft) links never
+     move anything. Returns { dates: Map id → {start, finish} of what changed (fixed included), broken: [...] }. */
+  function schedule(tasks, { mode = 'push', keepStarted = true, fixed = new Map(), only = null, today = todayStr() } = {}) {
+    const list = tasks.filter(t => t && !t.deletedAt);
+    const byId = new Map(list.map(t => [t.id, t]));
+    const out = new Map();
+    const cur = t => ({ ...t, ...(out.get(t.id) || {}) });
+    // topological order; cards caught in a loop go last and stay put
+    const indeg = new Map(list.map(t => [t.id, 0])), succ = new Map(list.map(t => [t.id, []]));
+    for (const t of list) for (const p of depsOf(t)) if (byId.has(p) && p !== t.id) { indeg.set(t.id, indeg.get(t.id) + 1); succ.get(p).push(t.id); }
+    const order = [], queue = list.filter(t => !indeg.get(t.id)).map(t => t.id), stuck = new Set();
+    while (queue.length) { const id = queue.shift(); order.push(id); for (const s of succ.get(id)) { indeg.set(s, indeg.get(s) - 1); if (!indeg.get(s)) queue.push(s); } }
+    const placed = new Set(order);
+    for (const t of list) if (!placed.has(t.id)) { order.push(t.id); stuck.add(t.id); }
+    for (const id of order) {
+      const t = byId.get(id);
+      if (fixed.has(id)) { out.set(id, { ...fixed.get(id) }); continue; }
+      if (mode === 'off' || stuck.has(id) || t.status === 'done' || !isDate(t.start)) continue;
+      if (keepStarted && t.status && t.status !== 'not_started') continue;
+      if (only && !only.has(id)) continue;
+      let need = '';
+      for (const p of depsOf(t)) {
+        const pred = byId.get(p), o = linkOpts(t, p);
+        if (!pred || o.soft) continue;
+        const n = linkNeed(cur(pred), o);
+        if (!n) continue;
+        const s = n.start || startForFinish(t, n.finish);
+        if (s > need) need = s;
+      }
+      if (!need) continue;
+      let start = t.start;
+      if (need > t.start) start = need;
+      else if (mode === 'pull' && need < t.start) start = need > today ? need : (today < t.start ? today : t.start);
+      if (start !== t.start) out.set(id, placeAt(t, start));
+    }
+    const broken = [];
+    for (const t of list) {
+      if (t.status === 'done') continue;
+      for (const p of depsOf(t)) {
+        const pred = byId.get(p);
+        if (!pred || pred.status === 'done') continue; // an accepted card's dates are facts: nothing to fix
+        const o = linkOpts(t, p), days = linkViolation(cur(pred), cur(t), o);
+        if (days) broken.push({ from: p, to: t.id, days, ...o });
       }
     }
-    return out;
+    return { dates: out, broken };
+  }
+  // Moving card `id` to `next` {start, finish}: what moves with it along the links. Returns Map id → {start, finish}
+  // (the moved card included). opts: { mode, keepStarted } of the project (by default the old behaviour: push, all).
+  function shiftFollowers(tasks, id, next, opts = {}) {
+    const live = tasks.filter(t => t.status !== 'done' || t.id === id);
+    const r = schedule(live, { mode: opts.mode || 'push', keepStarted: !!opts.keepStarted, fixed: new Map([[id, { start: next.start, finish: next.finish }]]), only: followersOf(live, id), today: opts.today });
+    return r.dates;
   }
 
   /* ---------- 4.46: the project's baseline — a saved snapshot of its schedule ---------- */
@@ -728,7 +847,7 @@
     STATUSES, ACTIVE, PROJECT_STATUSES, PHASES, phaseLabel, defaultPhases, phaseState, projectNow, phaseDays, planPhases, criticalPath, shiftFollowers, BASELINE_MAX, baselineItems, baselineCompare, movesSince, MARGIN_MIN, rateAt, laborOf, economics, fmtHours, DOC_KINDS, docRule, docUntil, docKindOf, TRANSITIONS, firstTime, projectGoal, thanksFor, MARK_GROUPS, SHIFT_REASONS, PAY_TRIGGERS, progress, readiness, readinessManual, READY_MIN, READY_MAX,
     normalizeMarks, splitMarks, sectionsOf, todayStr, isDate, dayNum, addDays, fmtDate, parseMoney, cents,
     budgetOf, paidOf, restOf, timing, totals, sortByDeadline,
-    visible, historyOf, shiftsOf, depsOf, dependencyIssues, wouldCycle, Cal, reviewStats, lateness, reliability, paymentPlan, milestonesOf, matchCount, attention, digestText, innError, orgKey,
+    visible, historyOf, shiftsOf, depsOf, dependencyIssues, wouldCycle, LINK_TYPES, linkOpts, linkLabel, lagText, linkNeed, linkViolation, shiftWork, schedule, followersOf, Cal, reviewStats, lateness, reliability, paymentPlan, milestonesOf, matchCount, attention, digestText, innError, orgKey,
     markSet, irdSuggestFor, irdForList, irdWaiting, IRD_RECEIVED,
   };
 });

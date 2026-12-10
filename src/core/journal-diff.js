@@ -51,11 +51,13 @@ const FIELDS = {
     note: ['Примечание', () => 'изменено'],
     plan: ['График платежей', v => (Array.isArray(v) && v.length ? `${v.length} платеж(а/ей)` : 'нет')],
     dependsOn: ['Зависимости', v => (Array.isArray(v) && v.length ? `${v.length}` : 'нет')],
+    depOpts: ['Тип связей', () => 'изменено'], // 4.59
   },
   projects: {
     name: ['Название', v => v || '—'], code: ['Шифр', v => v || '—'], client: ['Заказчик', v => v || '—'], customerId: ['Заказчик из каталога', (v, ctx) => (v ? ctx.orgs?.[v]?.name || 'выбран' : 'не выбран')],
     gipId: ['ГИП', (v, ctx) => ctx.users?.[v]?.name || '—'],
     folder: ['Папка', v => v || '—'], archived: ['В архиве', yesNo], note: ['Примечание', () => 'изменено'],
+    linkPlan: ['График по связям', v => ({ off: 'не трогать', push: 'только отодвигать', pull: 'отодвигать и подтягивать' }[v?.mode] || 'только отодвигать')], // 4.59
   },
   depts: {
     name: ['Отдел', v => v || '—'], headId: ['Руководитель', (v, ctx) => ctx.users?.[v]?.name || '—'], parentId: ['Входит в', () => 'изменено'],

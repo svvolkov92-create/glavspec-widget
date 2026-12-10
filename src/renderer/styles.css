@@ -2950,3 +2950,84 @@ th .col-rs:hover, body.col-resizing th .col-rs { background: color-mix(in srgb, 
 .vm-all .linkbtn { font-size: 12px; text-align: left }
 #view-menu-body { display: grid; gap: 12px }
 .view-menu .vm-zoom .btn { border: 1px solid var(--line); min-width: 32px; justify-content: center }
+/* ---------- 4.59: links between cards — lines by type, labels, the link's window, «Связи проекта» ---------- */
+.tl-links path.soft { stroke-dasharray: 2 3 }
+.tl-links path.hit { cursor: pointer }
+.tl-lchips { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 4; pointer-events: none }
+.tl-lchip { position: absolute; pointer-events: auto; font-family: inherit; font-size: 11px; font-weight: 600; line-height: 16px; padding: 0 6px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); background: var(--accent-soft); color: var(--accent); white-space: nowrap; cursor: pointer }
+.tl-lchip:hover { border-color: var(--accent) }
+.tl-lchip.soft { background: var(--surface); color: var(--muted); border-style: dashed }
+.tl-lchip.bad { background: var(--bad-soft); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent) }
+body.print-gantt .tl-lchip { border-color: transparent }
+
+.gantt-bar .chip.bad, .links-modal .chip.bad, .link-modal .chip.bad { background: var(--bad-soft); color: var(--bad) }
+.links-modal .chip.ok { background: var(--ok-soft); color: var(--ok) }
+.link-modal .chip.soft, .links-modal .chip.soft { background: var(--warn-soft); color: var(--warn) }
+.gantt-bar .chip { padding: 0 6px; margin-left: 4px }
+.gantt-bar .chip::before, .lchip::before, .links-modal .chip::before, .link-modal .chip::before { display: none }
+.lchip { border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); background: var(--accent-soft); color: var(--accent); cursor: pointer; font-weight: 600 }
+
+/* the window of one link */
+.modal.link-modal { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto }
+.link-modal .vm-h { display: block; margin-top: 4px }
+.lt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.lt { display: flex; gap: 12px; align-items: center; text-align: left; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer }
+.lt b { display: block; font-size: 13px }
+.lt small { display: block; color: var(--muted); font-size: 12px; line-height: 1.3 }
+.lt.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft) }
+.lt.rare:not(.on) { opacity: .7 }
+.lt:disabled { cursor: default }
+.lt-ic { flex: none }
+.lt-ic rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1 }
+.lt-ic path { fill: none; stroke: var(--accent); stroke-width: 1.6 }
+.lk-lag { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+#lk-lag { width: 64px; text-align: center; font-weight: 700 }
+.lk-say { background: var(--accent-soft); border-radius: 10px; padding: 12px; font-size: 13px }
+.lk-mode { display: grid; gap: 8px; font-size: 13px }
+.lk-mode label { display: flex; gap: 8px; align-items: flex-start }
+.lk-prev { border: 1px dashed var(--line); border-radius: 10px; padding: 12px; font-size: 13px }
+.lk-prev ul { margin: 4px 0 0; padding-left: 18px }
+.lk-prev p { margin: 8px 0 0 }
+.lk-bad { color: var(--bad) }
+.link-modal .modal-f .spacer { flex: 1 }
+.btn.danger { color: var(--bad) }
+
+/* «Связи проекта» */
+.modal.links-modal { width: min(1120px, calc(100vw - 32px)); max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 12px }
+.pl-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
+.pl-head h2 { margin: 0 }
+.pl-head select { max-width: 420px }
+.pl-sum { font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center }
+.pl-prev { border: 1px solid var(--line); border-radius: 10px; overflow: auto; max-height: 40vh; flex: none; background: var(--surface) }
+.pv { display: block; width: 100%; min-width: 720px; height: auto }
+.pv-n { font-size: 11px; fill: var(--text); font-weight: 600 }
+.pv-d { font-size: 10px; fill: var(--muted) }
+.pv-w { stroke: var(--line) }
+.pv-off { fill: color-mix(in srgb, var(--muted) 8%, transparent) }
+.pv-today { stroke: var(--accent); stroke-width: 1.5 }
+.pv-bar { fill: var(--accent-soft); stroke: color-mix(in srgb, var(--accent) 50%, var(--surface)) }
+.pv-bar.moved { fill: color-mix(in srgb, var(--accent) 45%, var(--surface)); stroke: var(--accent) }
+.pv-bar.done { opacity: .5 }
+.pv-old { fill: none; stroke: var(--muted); stroke-dasharray: 3 2 }
+.pv-l { fill: none; stroke: var(--muted); stroke-width: 1.2 }
+.pv-l.soft { stroke-dasharray: 2 3 }
+.pv-l.bad { stroke: var(--bad); stroke-dasharray: 4 3; stroke-width: 1.5 }
+.pv-head { fill: var(--muted) }
+.pv-head.bad { fill: var(--bad) }
+.pv-key { display: flex; gap: 8px; align-items: center; padding: 4px 8px; position: sticky; left: 0 }
+.pv-k { display: inline-block; width: 18px; height: 8px; border-radius: 2px }
+.pv-k.old { border: 1px dashed var(--muted) }
+.pv-k.moved { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); border: 1px solid var(--accent) }
+.pv-k.bad { height: 0; border-top: 2px dashed var(--bad); border-radius: 0 }
+.pl-table { overflow: auto; flex: 1 1 auto; min-height: 120px; border: 1px solid var(--line); border-radius: 10px }
+.pl-tbl { width: 100%; border-collapse: collapse; font-size: 13px }
+.pl-tbl th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); z-index: 1 }
+.pl-tbl td { padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle }
+.pl-tbl tr.bad td { background: color-mix(in srgb, var(--bad) 7%, var(--surface)) }
+.pl-tbl tr.add td { background: color-mix(in srgb, var(--accent) 5%, var(--surface)) }
+.pl-tbl select { max-width: 200px }
+.pl-lag > div { display: flex; gap: 4px; align-items: center }
+.pl-lag input { width: 56px; text-align: center }
+.links-modal .pl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.links-modal .pl-foot .spacer { flex: 1 }
+@media (max-width: 640px) { .lt-grid { grid-template-columns: 1fr } }
