@@ -31,10 +31,10 @@ function renderEcon() {
   const over = e.planH && e.overH > 0.05 ? ` <span class="neg">+${hrs(e.overH)}</span>` : e.planH && e.overH < -0.05 ? ` <span class="pos">−${hrs(-e.overH)}</span>` : '';
   const pay = m && (e.share || e.now) ? `<div class="econ-pay ${e.loss ? 'loss' : e.low ? 'low' : ''}"><h3>Окупаемость раздела</h3>
       <div class="econ-kpis">
-        <div><span class="k">Доля в договоре</span><b>${e.share ? rub(e.share) : '—'}</b></div>
-        <div><span class="k">Себестоимость сейчас</span><b>${rub(e.now)}</b><span class="hint">часы ${rub(e.lab.cost)}${e.ext ? ` + внештат ${rub(e.ext)}` : ''}</span></div>
-        <div><span class="k">Прогноз себестоимости</span><b>${rub(e.fc)}</b><span class="hint">${e.byPlan ? 'по плану часов' : 'при текущем темпе'}</span></div>
-        <div><span class="k">Маржа (прогноз)</span><b class="${e.loss ? 'neg' : e.low ? 'warn' : 'pos'}">${e.margin === null ? '—' : `${rub(e.margin)} · ${pctTxt(e.pct)}`}</b>${e.loss ? '<span class="neg">убыток</span>' : e.low ? `<span class="warn">ниже ${L.MARGIN_MIN}%</span>` : ''}</div>
+        <div><span class="k">${term('share', 'Доля в договоре')}</span><b>${e.share ? rub(e.share) : '—'}</b></div>
+        <div><span class="k">${term('costNow', 'Себестоимость сейчас')}</span><b>${rub(e.now)}</b><span class="hint">часы ${rub(e.lab.cost)}${e.ext ? ` + внештат ${rub(e.ext)}` : ''}</span></div>
+        <div><span class="k">${term('costFc', 'Прогноз себестоимости')}</span><b>${rub(e.fc)}</b><span class="hint">${e.byPlan ? 'по плану часов' : 'при текущем темпе'}</span></div>
+        <div><span class="k">${term('margin', 'Маржа (прогноз)')}</span><b class="${e.loss ? 'neg' : e.low ? 'warn' : 'pos'}">${e.margin === null ? '—' : `${rub(e.margin)} · ${pctTxt(e.pct)}`}</b>${e.loss ? '<span class="neg">убыток</span>' : e.low ? `<span class="warn">ниже ${L.MARGIN_MIN}%</span>` : ''}</div>
       </div>
       ${e.share ? '' : '<p class="hint">Укажите долю раздела в договоре с заказчиком — появится маржа.</p>'}
       ${e.lab.rows.some(r => !r.rate) && e.lab.min ? '<p class="hint">У части людей не указана ставка — их часы пока не стоят ничего («Люди» → «Изменить» → «Ставки…»; часы до первой ставки тоже не стоят ничего).</p>' : ''}</div>` : '';
@@ -104,15 +104,15 @@ function costBlock(p) {
   const flag = e => (e.loss ? '<span class="chip tone-bad">убыток</span>' : e.low ? `<span class="chip tone-warn">ниже ${L.MARGIN_MIN}%</span>` : '');
   const share = x.contract && Math.abs(x.contract - x.share) > 1 ? `<span class="hint">распределено ${rub(x.share)} из ${rub(x.contract)}</span>` : '';
   return wrap(`<div class="econ-kpis wide">
-      ${x.contract ? `<div><span class="k">Договор с заказчиком</span><b>${rub(x.contract)}</b>${share}</div>` : `<div><span class="k">Доли разделов</span><b>${rub(x.share)}</b></div>`}
-      <div><span class="k">Себестоимость сейчас</span><b>${rub(x.now)}</b></div>
-      <div><span class="k">Прогноз себестоимости</span><b>${rub(x.fc)}</b></div>
-      <div class="main"><span class="k">Маржа (прогноз)</span><b class="${x.margin !== null && x.margin < 0 ? 'neg' : x.pct !== null && x.pct < L.MARGIN_MIN ? 'warn' : ''}">${x.margin === null ? '—' : `${rub(x.margin)} · ${pctTxt(x.pct)}`}</b>${x.share ? '' : '<span class="hint">укажите доли разделов в карточках</span>'}</div>
+      ${x.contract ? `<div><span class="k">Договор с заказчиком</span><b>${rub(x.contract)}</b>${share}</div>` : `<div><span class="k">${term('share', 'Доли разделов')}</span><b>${rub(x.share)}</b></div>`}
+      <div><span class="k">${term('costNow', 'Себестоимость сейчас')}</span><b>${rub(x.now)}</b></div>
+      <div><span class="k">${term('costFc', 'Прогноз себестоимости')}</span><b>${rub(x.fc)}</b></div>
+      <div class="main"><span class="k">${term('margin', 'Маржа (прогноз)')}</span><b class="${x.margin !== null && x.margin < 0 ? 'neg' : x.pct !== null && x.pct < L.MARGIN_MIN ? 'warn' : ''}">${x.margin === null ? '—' : `${rub(x.margin)} · ${pctTxt(x.pct)}`}</b>${x.share ? '' : '<span class="hint">укажите доли разделов в карточках</span>'}</div>
     </div>
     <div class="row-in"><span class="seg"><button class="btn sm ${costLowOnly ? '' : 'on'}" type="button" data-act="cost-low" data-v="0">Все</button><button class="btn sm ${costLowOnly ? 'on' : ''}" type="button" data-act="cost-low" data-v="1">Маржа ниже ${L.MARGIN_MIN}%</button></span>
       <span class="hint">Прогноз: часы ÷ готовность; до 25% готовности — по плану часов.</span><span class="spacer"></span>
       ${api.exportCost ? `<button class="btn ghostbtn sm" type="button" data-act="cost-xlsx" data-id="${esc(p.id)}">Excel</button>` : ''}</div>
-    <div class="tablewrap"><table class="econ-t proj"><thead><tr><th>Раздел</th><th>Исполнитель</th><th class="num">Готовность</th><th class="num">Часы план / факт</th><th class="num">Внештат</th><th class="num">Себест. сейчас</th><th class="num">Прогноз</th><th class="num">Доля договора</th><th class="num">Маржа (прогноз)</th></tr></thead><tbody>
+    <div class="tablewrap tall sticky1"><table class="econ-t proj"><thead><tr><th>Раздел</th><th>Исполнитель</th><th class="num">Готовность</th><th class="num">Часы план / факт</th><th class="num">Внештат</th><th class="num">Себест. сейчас</th><th class="num">Прогноз</th><th class="num">Доля договора</th><th class="num">Маржа (прогноз)</th></tr></thead><tbody>
       ${list.map(({ t, e }) => `<tr class="${e.low || e.loss ? 'low' : ''}"><td><button class="linklike" type="button" data-act="open-task" data-id="${esc(t.id)}" data-tab="hours">${esc(marksText(t))}</button></td><td class="hint">${esc(executorOf(t)?.name || '—')}</td>
         <td class="num">${Math.round(e.ready * 100)}%</td><td class="num">${e.planH || e.factH ? `${e.planH ? Math.round(e.planH) : '—'} / ${Math.round(e.factH)} ч` : '—'}</td><td class="num">${e.ext ? rub(e.ext) : '—'}</td>
         <td class="num">${rub(e.now)}</td><td class="num">${rub(e.fc)}${e.byPlan ? ' <span class="hint">по плану</span>' : ''}</td><td class="num">${e.share ? rub(e.share) : '—'}</td>

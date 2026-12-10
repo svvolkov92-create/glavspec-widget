@@ -18,7 +18,7 @@ function renderRemote() {
   const r = state.remote;
   if (!r) { if (chip) chip.hidden = true; return; }
   if (!chip) {
-    $('.user-wrap')?.insertAdjacentHTML('afterend', '<button class="srv-chip" id="srv-chip" type="button" data-act="server"></button>');
+    $('.user-wrap')?.insertAdjacentHTML('afterend', '<button class="srv-chip" id="srv-chip" type="button" data-act="srv-chip"></button>');
     chip = $('#srv-chip');
   }
   const off = !r.online, wait = r.pending || 0;
@@ -34,12 +34,35 @@ function renderRemote() {
   if (upd) updAuto();
   chip.hidden = false;
   chip.className = `srv-chip${r.authLost || old ? ' bad' : off ? ' off' : wait ? ' wait' : ''}`;
-  chip.innerHTML = `<i></i>${old ? `${old}${wait ? ` · ждут отправки ${wait}` : ''}` : r.authLost ? 'Войдите заново' : off ? `Нет связи${wait ? ` · ждут отправки ${wait}` : ''}` : wait ? `Отправляю ${wait}…` : upd ? 'Сервер · обновление' : 'Сервер'}`;
-  chip.title = old ? `${r.outdated.message} Изменения не потеряются: они ждут и уйдут после обновления.` : r.authLost ? r.authLost : off ? `Нет связи с сервером (${r.lastError || 'нет ответа'}). Работайте дальше: изменения отправятся сами, когда связь вернётся.` : `Общая база: ${r.url} · вы ${r.login}`;
+  // 4.55: on the server: «Сохранено · 12 с назад»; without a connection: «Нет связи · ждут отправки N» — a click shows what.
+  const saved = !old && !r.authLost && !off && !wait && !upd && r.savedAt ? `Сохранено · ${savedAgo(r.savedAt)}` : '';
+  if (saved) chip.className += ' saved';
+  chip.innerHTML = `<i></i>${old ? `${old}${wait ? ` · ждут отправки ${wait}` : ''}` : r.authLost ? 'Войдите заново' : off ? `Нет связи${wait ? ` · ждут отправки ${wait}` : ''}` : wait ? `Отправляю ${wait}…` : upd ? 'Сервер · обновление' : saved || 'Сервер'}`;
+  const list = (r.waiting || []).length ? `\nЖдут: ${r.waiting.join('; ')}${wait > r.waiting.length ? ` и ещё ${wait - r.waiting.length}` : ''}` : '';
+  chip.title = (old ? `${r.outdated.message} Изменения не потеряются: они ждут и уйдут после обновления.` : r.authLost ? r.authLost : off ? `Нет связи с сервером (${r.lastError || 'нет ответа'}). Работайте дальше: изменения отправятся сами, когда связь вернётся.` : `Общая база: ${r.url} · вы ${r.login}${r.savedAt ? `\nПоследнее изменение сохранено на сервере в ${new Date(r.savedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}`) + list;
   for (const f of r.failed || []) toast(`Не отправлено: ${f.message}`, true);
   const nConf = Array.isArray(r.conflicts) ? r.conflicts.length : r.conflicts;
   if (nConf && !document.querySelector('.conflict-modal')) conflictsDialog();
 }
+// «только что», «12 с назад», «3 мин назад», «в 14:05».
+function savedAgo(ts) {
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 10) return 'только что';
+  if (s < 60) return `${s} с назад`;
+  if (s < 3600) return `${Math.floor(s / 60)} мин назад`;
+  return `в ${new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+}
+setInterval(() => { if (state.remote && document.visibilityState === 'visible') renderRemote(); }, 15000); // the «N с назад» moves on
+// What waits for the connection — one click on the chip; with nothing waiting it opens «Сервер Пульта…».
+function waitingDialog() {
+  const r = state.remote || {}, list = r.waiting || [];
+  const { close } = openModal(`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="wq-t"><h2 id="wq-t">Ждут отправки: ${r.pending || list.length}</h2>
+    <p class="hint">${r.online ? 'Отправляю на сервер…' : 'Нет связи с сервером. Работайте дальше — изменения уйдут сами, когда связь вернётся. Закрыть Пульт можно: очередь сохранена на этом компьютере.'}</p>
+    <ol class="wq-list">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ol>${(r.pending || 0) > list.length ? `<p class="hint">и ещё ${r.pending - list.length}</p>` : ''}
+    <div class="modal-f"><button class="btn" type="button" data-wq-srv>Сервер Пульта…</button><button class="btn primary" type="button" data-m="close">Закрыть</button></div></div>`);
+  document.querySelector('[data-wq-srv]')?.addEventListener('click', () => { close(); ACTIONS.get('server')({ e: {}, id: '' }); });
+}
+onAct({ 'srv-chip': () => { if ((state.remote?.pending || 0) > 0) waitingDialog(); else ACTIONS.get('server')({ e: {}, id: '' }); } });
 const FIELD_L = { finish: 'Плановый финиш', start: 'Старт', status: 'Статус', title: 'Название', ownerId: 'Ответственный', execRef: 'Исполнитель', readiness: 'Готовность', name: 'Название', note: 'Заметка', budget: 'Бюджет', marks: 'Разделы', projectId: 'Проект' };
 const fieldVal = (f, v) => (v == null || v === '' ? '—' : /finish|start|date/i.test(f) && isDate(v) ? fmtDate(v) : f === 'status' ? (STATUSES[v]?.label || v) : f === 'ownerId' ? (state.users.get(v)?.name || v) : typeof v === 'object' ? JSON.stringify(v).slice(0, 60) : String(v).slice(0, 80));
 async function conflictsDialog() {

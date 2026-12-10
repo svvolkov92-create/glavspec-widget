@@ -315,3 +315,6 @@ tbody tr.row:hover td.more-c .card-more, tbody tr.row td.more-c .card-more:focus
    window there is no free space, and a row whose item is a scroll container (the strip scrolls sideways) keeps only its
    minimum — a few pixels: the tabs vanished on long panels («Основное»). */
 .drawer-b { grid-auto-rows: max-content }
+/* 4.55: «Сохранено · N с назад» */
+.srv-chip.saved { color: #1E6B3E }
+.wq-list { margin: 8px 0 4px 20px; max-height: 40vh; overflow: auto } .wq-list li { margin: 3px 0 }

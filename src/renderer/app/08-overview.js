@@ -78,8 +78,8 @@ function progressDashboard(list) {
       <span class="meta">${canMoney() ? (wgt === 'budget' ? 'по бюджету' : 'по количеству карточек') : 'по количеству карточек'}</span><span class="spacer"></span>
       ${canMoney() ? `<span class="seg"><button class="btn sm ${wgt === 'count' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="count">По карточкам</button><button class="btn sm ${wgt === 'budget' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="budget">По бюджету</button></span>` : ''}</div>
     ${f ? '' : `<div class="pg-top">
-      <div class="pg-big"><span class="k">Готовность</span><b>${String(all.readyPct).replace('.', ',')}%</b><span class="hint">принято ${String(all.fact).replace('.', ',')}% · ${wgt === 'budget' ? `${money(all.done)} из ${money(all.total)}` : `${all.done} из ${all.total} карточек`}</span></div>
-      <div class="pg-big"><span class="k">По плану к сегодня</span><b>${String(all.plan).replace('.', ',')}%</b><span class="hint">срок финиша уже наступил</span></div>
+      <div class="pg-big"><span class="k">${term('ready', 'Готовность')}</span><b>${String(all.readyPct).replace('.', ',')}%</b><span class="hint">принято ${String(all.fact).replace('.', ',')}% · ${wgt === 'budget' ? `${money(all.done)} из ${money(all.total)}` : `${all.done} из ${all.total} карточек`}</span></div>
+      <div class="pg-big"><span class="k">${term('planToday', 'По плану к сегодня')}</span><b>${String(all.plan).replace('.', ',')}%</b><span class="hint">срок финиша уже наступил</span></div>
       <div class="pg-big"><span class="k">Разница</span><b class="${lagCls(all)}">${all.lag > 0 ? '−' : all.lag < 0 ? '+' : ''}${String(Math.abs(all.lag)).replace('.', ',')} п.п.</b><span class="hint">${lagText(all)}</span></div>
       <div class="pg-big"><span class="k">Проектов отстают</span><b class="${behind ? 'neg' : 'okv'}">${behind}</b><span class="hint">отставание ≥ 15 п.п.</span></div>
       <div class="pg-wide">${progBar(all)}</div></div>

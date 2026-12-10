@@ -47,7 +47,7 @@ const projDeadline = p => { const ph = k => (p?.phases || []).find(x => x.key ==
 function cpSummary(p, end = cpOf(p.id).end) {
   if (!end) return '';
   const dl = projDeadline(p), diff = dl ? dayNum(dl) - dayNum(end) : null;
-  return `<span class="cp-sum ${diff !== null && diff < 0 ? 'bad' : ''}" title="Расчётная сдача — окончание последней работы с учётом зависимостей">сдача ${fmtDate(end)}${dl ? ` · договор ${fmtDate(dl)} · ${diff >= 0 ? `запас ${diff} дн.` : `опоздание ${-diff} дн.`}` : ''}</span>`;
+  return `<span class="cp-sum ${diff !== null && diff < 0 ? 'bad' : ''}">${term('calcEnd', 'сдача')} ${fmtDate(end)}${dl ? ` · договор ${fmtDate(dl)} · ${diff >= 0 ? term('slack', `запас ${diff} дн.`) : `опоздание ${-diff} дн.`}` : ''}</span>`;
 }
 /* ---------- 4.46: the baseline — a saved snapshot of the project's schedule to measure the shifts against ---------- */
 const baselinesOf = p => (Array.isArray(p?.baselines) ? p.baselines : []);
@@ -70,7 +70,7 @@ const shiftText = d => (d > 0 ? `+${d} дн.` : d < 0 ? `${d} дн.` : 'в ср�
 // The controls in the Gantt bar: show / hide; with one project picked — which baseline, fix a new one, remove.
 function baselineCtl(p) {
   const on = !!state.gantt.base;
-  const toggle = `<button class="btn sm ${on ? 'on' : ''}" type="button" data-act="bl-toggle" aria-pressed="${on}" title="${p ? 'Показать под полосами базовый план и сдвиг финиша' : 'Базовый план проектов под полосами. Чтобы зафиксировать или выбрать другой — выберите проект'}">Базовый план</button>`;
+  const toggle = `<button class="btn sm ${on ? 'on' : ''}" type="button" data-act="bl-toggle" aria-pressed="${on}" title="${p ? 'Показать под полосами базовый план и сдвиг финиша' : 'Базовый план проектов под полосами. Чтобы зафиксировать или выбрать другой — выберите проект'}${termsOn ? '\n\n' + TERMS.base : ''}">Базовый план</button>`;
   if (!p) return toggle;
   const list = baselinesOf(p), cur = baselineOf(p), may = canFixBaseline(p);
   const pick = list.length > 1 ? `<select id="bl-pick" class="sm-sel" aria-label="С каким базовым планом сравнивать" data-pid="${esc(p.id)}">${list.map(b => `<option value="${esc(b.id)}"${b.id === cur?.id ? ' selected' : ''}>${esc(b.name)} · ${fmtDate(String(b.at).slice(0, 10))}</option>`).join('')}</select>`
@@ -160,6 +160,8 @@ function viewGantt() {
   const crit = !!g.crit;
   // 4.46: with the baseline shown each lane is taller — the base dates run as a thin strip under the bar.
   const showBase = !!g.base, LH = showBase ? 34 : 26;
+  // 4.55: the width of the chart in pixels (from the last drawing) — a label that does not fit goes beside its bar.
+  const trackPx = trackRect()?.width || Math.max(400, innerWidth - (g.nameW || 220) - 80);
   // 4.21: the cards are put into rows in one pass (a filter per row was slow with hundreds of rows and thousands of cards).
   const by = keysOf => { const m = new Map(); for (const t of active) for (const k of keysOf(t)) { if (!m.has(k)) m.set(k, []); m.get(k).push(t); } return m; };
   const rowsOf = (m, k) => m.get(k) || [];
@@ -234,10 +236,17 @@ function viewGantt() {
       const noexec = !executorOf(t), wait = irdWaitOf(t);
       const awayHit = absHits(t).some(h => h.onFinish);
       const cp = crit ? cpOf(t.projectId) : null, isCrit = cp?.critical.has(t.id), fl = cp?.float.get(t.id);
+      // 4.55: readiness fills the bar; a label longer than the bar is written beside it, whole.
+      const rd = L.readiness(t), fillTo = clamp(pos(s) + (rd / 100) * (pos(planEnd) + dayW - pos(s)));
+      const fillW = right > left ? Math.max(0, Math.min(100, ((fillTo - left) / (right - left)) * 100)) : 0;
+      const short = ((right - left) / 100) * trackPx < label.length * 6.6 + 18;
+      // A short bar: the name, readiness and float go next to it.
+      const outText = `${esc(label)} · ${rd}%${crit && !isCrit && fl > 0 ? ` · ${term('slack', `запас ${fl} дн.`)}` : ''}`;
+      const outside = short && right > left ? (right > 82 ? `<span class="tl-out to-l" data-out="${t.id}" style="right:calc(${100 - left}% + 4px);top:${lane * LH + 3}px">${outText}</span>` : `<span class="tl-out" data-out="${t.id}" style="left:calc(${right}% + 4px);top:${lane * LH + 3}px">${outText}</span>`) : '';
       const bar = right > left ? `<button class="tl-bar tone-${tone} ${isCrit ? 'crit' : ''} ${pos(s) < 0 ? 'cut-l' : ''} ${pos(planEnd) + dayW > 100 ? 'cut-r' : ''} ${blocked ? 'blocked' : ''} ${noexec ? 'noexec' : ''} ${wait.length ? 'waitid' : ''} ${awayHit ? 'away' : ''}" type="button"
         data-act="open-task" data-id="${esc(t.id)}"${t.group ? '' : ` data-bar="${esc(t.id)}"`}
         style="left:${left}%;width:${Math.max(0.5, right - left)}%;top:${lane * LH + 3}px"
-        title="${esc(label)}\n${fmtDate(t.start)} → ${fmtDate(t.finish)} · ${esc(tm.text)}${wait.length ? '\nЖдёт исходные данные: ' + esc(irdWaitText(wait)) : ''}${awayHit ? '\nФиниш приходится на отсутствие: ' + esc(absHits(t).filter(h => h.onFinish).map(A.absenceText).join('; ')) : ''}\nТяните — сдвинуть работу, края — изменить старт или финиш">${isCrit ? '<span class="tl-cp" title="Критический путь: задержка сдвинет сдачу проекта">КП</span>' : ''}${noexec ? NOEXEC_ICON : ''}${esc(label)}${crit && !isCrit && fl > 0 ? `<span class="tl-float">запас ${fl} дн.</span>` : ''}</button>` : '';
+        title="${esc(label)}\n${fmtDate(t.start)} → ${fmtDate(t.finish)} · ${esc(tm.text)}${wait.length ? '\nЖдёт исходные данные: ' + esc(irdWaitText(wait)) : ''}${awayHit ? '\nФиниш приходится на отсутствие: ' + esc(absHits(t).filter(h => h.onFinish).map(A.absenceText).join('; ')) : ''}\nТяните — сдвинуть работу, края — изменить старт или финиш\nГотовность ${rd}%">${fillW ? `<i class="tl-fill" style="width:${fillW.toFixed(1)}%"></i>` : ''}${isCrit ? '<span class="tl-cp" title="Критический путь: задержка сдвинет сдачу проекта">КП</span>' : ''}${noexec ? NOEXEC_ICON : ''}${short ? '' : esc(label)}${crit && !isCrit && fl > 0 && !short ? `<span class="tl-float">${term('slack', `запас ${fl} дн.`)}</span>` : ''}</button>${outside}` : '';
       // 4.46: the base dates under the bar and how far the finish moved («+N дн.» opens the details).
       const bc = showBase && !t.group ? blCmp(t.projectId) : null, br = bc?.rows.get(t.id);
       let base = '';
@@ -257,7 +266,7 @@ function viewGantt() {
     const busy = lanes.length;
     const outside = [before ? `${before} раньше` : '', after ? `${after} позже` : ''].filter(Boolean).join(', ');
     return `<div class="tl-row ${grp.unassigned ? 'tl-unassigned' : ''}">
-      <div class="tl-name">${foldBtn(gkey, false)}<b title="${esc(grp.name)}">${esc(grp.name)}</b>${crit && byProject && state.projects.get(grp.key.slice(1)) ? cpSummary(state.projects.get(grp.key.slice(1))) : ''}<span class="hint">${grp.sub ? `${esc(grp.sub)} · ` : ''}${grp.tasks.length ? `в работе ${grp.tasks.length}` : byProject ? 'нет незавершённых' : 'свободен'}${!byProject && busy > 1 ? ` · одновременно до <span class="${busy >= 3 ? 'neg' : ''}">${busy}</span>` : ''}${outside ? ` · вне экрана: ${outside}` : ''}</span></div>
+      <div class="tl-name">${foldBtn(gkey, false)}<b title="${esc(grp.name)}">${esc(grp.name)}</b>${crit && byProject && state.projects.get(grp.key.slice(1)) ? cpSummary(state.projects.get(grp.key.slice(1))) : ''}<span class="hint">${grp.sub ? `${esc(grp.sub)} · ` : ''}${grp.tasks.length ? `в работе ${grp.tasks.length}` : byProject ? 'нет незавершённых' : 'свободен'}${!byProject && busy > 1 ? ` · одновременно до <span class="${busy >= 3 ? 'neg' : ''}">${busy}</span>` : ''}${outside ? ` · ${term('offscreen', 'вне экрана')}: ${outside}` : ''}</span></div>
       <div class="tl-track" data-gantt-track style="height:${Math.max(1, lanes.length) * LH + 6}px">${shade}${away}${grid}${today}${bars}</div>
     </div>`;
   }).join('');
@@ -270,7 +279,7 @@ function viewGantt() {
       ${gq.project && state.projects.has(gq.project) ? `<button class="btn ghostbtn sm" type="button" data-act="goto-project" data-id="${esc(gq.project)}" title="Открыть страницу проекта">← к проекту</button>` : ''}
       <select id="gq-mark" aria-label="Раздел" class="sm-sel"><option value="">Все разделы</option>${normalizeMarks(tasksArr().filter(t => t.status !== 'done').flatMap(sectionsOf)).map(m => `<option value="${esc(m)}"${gq.mark === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
       ${assignChk('gantt')}
-      <button class="btn sm ${crit ? 'on' : ''}" type="button" data-act="g-crit" title="Подсветить работы, от которых зависит дата сдачи; у остальных — запас дней">Критический путь</button>${crit && gq.project && state.projects.get(gq.project) ? cpSummary(state.projects.get(gq.project)) : ''}
+      <button class="btn sm ${crit ? 'on' : ''}" type="button" data-act="g-crit" title="${termsOn ? TERMS.crit : 'Подсветить работы, от которых зависит дата сдачи; у остальных — запас дней'}">Критический путь</button>${crit && gq.project && state.projects.get(gq.project) ? cpSummary(state.projects.get(gq.project)) : ''}
       ${baselineCtl(gq.project ? state.projects.get(gq.project) : null)}
       ${(() => { // 4.53: one clear button instead of «▸ все» / «▾ все»: fold every row or open them all again
         const keys = groups.map(g => 'g:' + g.key), shut = keys.length && keys.every(isFolded);

@@ -14,7 +14,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
-const VERSION = '1.26.0';
+const VERSION = '1.26.1';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.

@@ -58,11 +58,7 @@ function parseQuick(text) {
   // 41: «!15.12», «!завтра», «!+3» — the finish; «#шифр» or «#слово» — the project.
   const bang = rest.match(/\s!(\S+)/);
   if (bang) {
-    const v = bang[1].toLowerCase(), d = new Date(state.today + 'T00:00:00');
-    let iso = '';
-    const m = v.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/);
-    if (m) { const y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : state.today.slice(0, 4); iso = `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; if (!m[3] && iso < state.today) iso = `${Number(y) + 1}${iso.slice(4)}`; }
-    else if (v === 'завтра' || v === 'послезавтра' || /^\+\d{1,3}$/.test(v)) { d.setDate(d.getDate() + (v === 'завтра' ? 1 : v === 'послезавтра' ? 2 : Number(v.slice(1)))); iso = todayStr(d); }
+    const iso = shortDate(bang[1]);
     if (isDate(iso)) out.finish = iso; else out.problems.push(`срок «!${bang[1]}» не распознан — например !15.12, !завтра, !+3`);
     rest = rest.replace(bang[0], ' ');
   }

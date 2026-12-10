@@ -32,10 +32,13 @@ function placeIndex() {
 }
 // Short name of a card's section: ИОС1.1, ЭОМ… (cards outside the composition: their codes or the task text).
 const marksText = t => (t?.id && placeIndex().get(t.id)?.short) || sectionsOf(t).join(', ') || t.title || '—';
+// 4.55: every status has its sign besides the colour — readable on paper, in the dark themes, without telling colours.
+const STATUS_IC = { not_started: '○', in_progress: '▶', review: '◐', revision: '↺', paused: '‖', done: '✓', late: '!' };
+const stIcon = key => `<span class="st-ic" aria-hidden="true">${STATUS_IC[key] || '○'}</span>`;
 function statusChip(t) {
-  if (timing(t).overdue) return `<span class="chip tone-bad" title="Статус: ${esc(STATUSES[t.status]?.label)}">Срок сорван</span>`;
+  if (timing(t).overdue) return `<span class="chip tone-bad" title="Статус: ${esc(STATUSES[t.status]?.label)}">${stIcon('late')}Срок сорван</span>`;
   const s = STATUSES[t.status] || STATUSES.not_started;
-  return `<span class="chip tone-${s.tone}">${esc(s.label)}</span>`;
+  return `<span class="chip tone-${s.tone}">${stIcon(STATUSES[t.status] ? t.status : 'not_started')}${esc(s.label)}</span>`;
 }
 // Readiness as a thin bar with the number; «✎» when the chief can set it by hand.
 function readyHtml(t) {

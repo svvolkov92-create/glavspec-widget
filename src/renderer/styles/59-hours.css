@@ -53,3 +53,19 @@
 .ho-t { width: 100%; min-width: 0 }
 .ho-t td, .ho-t th { padding: 5px 8px; vertical-align: middle }
 .ho-t select { width: 100%; min-width: 180px }
+
+/* 4.55: the sign of a status (○ ▶ ◐ ↺ ‖ ✓ !) before its name */
+.st-ic { display: inline-block; min-width: 1em; margin-right: 4px; text-align: center; font-weight: 700; line-height: 1 }
+.kb-col-h .st-ic { margin: 0 2px 0 0 }
+
+/* 4.55: quick dates under «Плановый финиш» */
+.qd { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; align-items: center }
+/* the field next to one with quick dates keeps its input at the top, not centred in the taller row */
+.f:has(+ .f > .qd), .f:has(> .qd) { align-self: start }
+.btn.xs { height: 22px; padding: 0 7px; font-size: 11.5px; border-radius: 6px }
+.qd-in { flex: 1 1 110px; min-width: 90px; height: 22px !important; padding: 0 6px !important; font-size: 12px !important }
+.qd-in.bad { border-color: var(--bad) !important }
+
+/* 4.55: a term with an explanation on hover (Настройки → Вид и окно → Подсказки к терминам) */
+.term { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: 3px; cursor: help; }
+.term:focus-visible { outline: 2px solid var(--accent); }

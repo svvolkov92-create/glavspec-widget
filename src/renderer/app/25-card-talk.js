@@ -107,7 +107,7 @@ function taskMainPanel(t, isNew) {
           <label class="chk"><input type="checkbox" id="t-profile-ok" name="profileOk"${t.profileOk ? ' checked' : ''}> Всё равно назначить</label></div>
       </fieldset>
       <div class="f"><label for="t-start">Старт работ</label><input id="t-start" name="start" type="date" value="${esc(t.start || '')}"></div>
-      <div class="f"><label for="t-finish">Плановый финиш</label><input id="t-finish" name="finish" type="date" value="${esc(t.finish || '')}" data-orig="${esc(isNew ? '' : t.finish || '')}"></div>
+      <div class="f"><label for="t-finish">Плановый финиш</label><input id="t-finish" name="finish" type="date" value="${esc(t.finish || '')}" data-orig="${esc(isNew ? '' : t.finish || '')}">${canEditFields() ? quickDatesHtml('t-finish', t) : ''}</div>
       <div class="f wide shift" id="shift-box" hidden>
         <div class="shift-h">Срок переносится: <b id="shift-text"></b></div>
         <div class="fgrid">

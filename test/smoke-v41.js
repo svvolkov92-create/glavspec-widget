@@ -135,7 +135,9 @@ app.on('browser-window-created', (_e, win) => {
         await click('[data-act="g-crit"]'); await wait(300);
         const crit = await js(`['cp-kr', 'cp-eom', 'cp-pos', 'cp-ov'].map(id => document.querySelector('.tl-bar[data-bar="' + id + '"]')?.classList.contains('crit')).join()`);
         check('58: КР → ЭОМ → ПОС critical, ОВ not', crit === 'true,true,true,false', crit);
-        check('58: ОВ shows its float', /запас 11 дн/.test(await text('.tl-bar[data-bar="cp-ov"]')), await text('.tl-bar[data-bar="cp-ov"]'));
+        // 4.55: a short bar writes its name and float next to it
+        const ovText = await js(`(document.querySelector('.tl-bar[data-bar="cp-ov"]')?.textContent || '') + ' ' + (document.querySelector('.tl-out[data-out="cp-ov"]')?.textContent || '')`);
+        check('58: ОВ shows its float', /запас 11 дн/.test(ovText), ovText);
         const sum = await js(`document.querySelector('.cp-sum')?.textContent || ''`);
         check('58: «сдача … · договор … · запас 2 дн.»', /сдача .* договор .* запас 2 дн/.test(sum), sum);
         await shot('41-18-critical-path');

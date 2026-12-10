@@ -307,3 +307,10 @@ section.panel[id^="p-"], .cards > .card, .kb-lane, #gantt > .tl-row:not(.tl-head
 #file-menu { max-height: calc(100vh - 130px); overflow-y: auto }
 
 
+/* 4.55: in long tables the first column stays at the left while the table scrolls sideways (with the sticky header) */
+.tablewrap.sticky1 :is(th, td):first-child { position: sticky; left: 0; z-index: 1; background: color-mix(in srgb, var(--surface) calc(max(var(--alpha), .96) * 100%), transparent) }
+.tablewrap.sticky1 thead th:first-child { z-index: 3 }
+.tablewrap.sticky1 tr:hover > td:first-child { background: var(--surface) }
+.tablewrap.sticky1 .bulk-c { width: 34px; min-width: 34px; max-width: 34px; box-sizing: border-box }
+.tablewrap.sticky1 :is(th, td).bulk-c + :is(th, td) { position: sticky; left: 34px; z-index: 1; background: color-mix(in srgb, var(--surface) calc(max(var(--alpha), .96) * 100%), transparent) }
+.tablewrap.sticky1 thead th.bulk-c + th { z-index: 3 }

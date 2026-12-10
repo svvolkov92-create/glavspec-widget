@@ -672,7 +672,7 @@ function renderRemote() {
   const r = state.remote;
   if (!r) { if (chip) chip.hidden = true; return; }
   if (!chip) {
-    $('.user-wrap')?.insertAdjacentHTML('afterend', '<button class="srv-chip" id="srv-chip" type="button" data-act="server"></button>');
+    $('.user-wrap')?.insertAdjacentHTML('afterend', '<button class="srv-chip" id="srv-chip" type="button" data-act="srv-chip"></button>');
     chip = $('#srv-chip');
   }
   const off = !r.online, wait = r.pending || 0;
@@ -688,12 +688,35 @@ function renderRemote() {
   if (upd) updAuto();
   chip.hidden = false;
   chip.className = `srv-chip${r.authLost || old ? ' bad' : off ? ' off' : wait ? ' wait' : ''}`;
-  chip.innerHTML = `<i></i>${old ? `${old}${wait ? ` · ждут отправки ${wait}` : ''}` : r.authLost ? 'Войдите заново' : off ? `Нет связи${wait ? ` · ждут отправки ${wait}` : ''}` : wait ? `Отправляю ${wait}…` : upd ? 'Сервер · обновление' : 'Сервер'}`;
-  chip.title = old ? `${r.outdated.message} Изменения не потеряются: они ждут и уйдут после обновления.` : r.authLost ? r.authLost : off ? `Нет связи с сервером (${r.lastError || 'нет ответа'}). Работайте дальше: изменения отправятся сами, когда связь вернётся.` : `Общая база: ${r.url} · вы ${r.login}`;
+  // 4.55: on the server: «Сохранено · 12 с назад»; without a connection: «Нет связи · ждут отправки N» — a click shows what.
+  const saved = !old && !r.authLost && !off && !wait && !upd && r.savedAt ? `Сохранено · ${savedAgo(r.savedAt)}` : '';
+  if (saved) chip.className += ' saved';
+  chip.innerHTML = `<i></i>${old ? `${old}${wait ? ` · ждут отправки ${wait}` : ''}` : r.authLost ? 'Войдите заново' : off ? `Нет связи${wait ? ` · ждут отправки ${wait}` : ''}` : wait ? `Отправляю ${wait}…` : upd ? 'Сервер · обновление' : saved || 'Сервер'}`;
+  const list = (r.waiting || []).length ? `\nЖдут: ${r.waiting.join('; ')}${wait > r.waiting.length ? ` и ещё ${wait - r.waiting.length}` : ''}` : '';
+  chip.title = (old ? `${r.outdated.message} Изменения не потеряются: они ждут и уйдут после обновления.` : r.authLost ? r.authLost : off ? `Нет связи с сервером (${r.lastError || 'нет ответа'}). Работайте дальше: изменения отправятся сами, когда связь вернётся.` : `Общая база: ${r.url} · вы ${r.login}${r.savedAt ? `\nПоследнее изменение сохранено на сервере в ${new Date(r.savedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}`) + list;
   for (const f of r.failed || []) toast(`Не отправлено: ${f.message}`, true);
   const nConf = Array.isArray(r.conflicts) ? r.conflicts.length : r.conflicts;
   if (nConf && !document.querySelector('.conflict-modal')) conflictsDialog();
 }
+// «только что», «12 с назад», «3 мин назад», «в 14:05».
+function savedAgo(ts) {
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 10) return 'только что';
+  if (s < 60) return `${s} с назад`;
+  if (s < 3600) return `${Math.floor(s / 60)} мин назад`;
+  return `в ${new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+}
+setInterval(() => { if (state.remote && document.visibilityState === 'visible') renderRemote(); }, 15000); // the «N с назад» moves on
+// What waits for the connection — one click on the chip; with nothing waiting it opens «Сервер Пульта…».
+function waitingDialog() {
+  const r = state.remote || {}, list = r.waiting || [];
+  const { close } = openModal(`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="wq-t"><h2 id="wq-t">Ждут отправки: ${r.pending || list.length}</h2>
+    <p class="hint">${r.online ? 'Отправляю на сервер…' : 'Нет связи с сервером. Работайте дальше — изменения уйдут сами, когда связь вернётся. Закрыть Пульт можно: очередь сохранена на этом компьютере.'}</p>
+    <ol class="wq-list">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ol>${(r.pending || 0) > list.length ? `<p class="hint">и ещё ${r.pending - list.length}</p>` : ''}
+    <div class="modal-f"><button class="btn" type="button" data-wq-srv>Сервер Пульта…</button><button class="btn primary" type="button" data-m="close">Закрыть</button></div></div>`);
+  document.querySelector('[data-wq-srv]')?.addEventListener('click', () => { close(); ACTIONS.get('server')({ e: {}, id: '' }); });
+}
+onAct({ 'srv-chip': () => { if ((state.remote?.pending || 0) > 0) waitingDialog(); else ACTIONS.get('server')({ e: {}, id: '' }); } });
 const FIELD_L = { finish: 'Плановый финиш', start: 'Старт', status: 'Статус', title: 'Название', ownerId: 'Ответственный', execRef: 'Исполнитель', readiness: 'Готовность', name: 'Название', note: 'Заметка', budget: 'Бюджет', marks: 'Разделы', projectId: 'Проект' };
 const fieldVal = (f, v) => (v == null || v === '' ? '—' : /finish|start|date/i.test(f) && isDate(v) ? fmtDate(v) : f === 'status' ? (STATUSES[v]?.label || v) : f === 'ownerId' ? (state.users.get(v)?.name || v) : typeof v === 'object' ? JSON.stringify(v).slice(0, 60) : String(v).slice(0, 80));
 async function conflictsDialog() {
@@ -1033,10 +1056,13 @@ function placeIndex() {
 }
 // Short name of a card's section: ИОС1.1, ЭОМ… (cards outside the composition: their codes or the task text).
 const marksText = t => (t?.id && placeIndex().get(t.id)?.short) || sectionsOf(t).join(', ') || t.title || '—';
+// 4.55: every status has its sign besides the colour — readable on paper, in the dark themes, without telling colours.
+const STATUS_IC = { not_started: '○', in_progress: '▶', review: '◐', revision: '↺', paused: '‖', done: '✓', late: '!' };
+const stIcon = key => `<span class="st-ic" aria-hidden="true">${STATUS_IC[key] || '○'}</span>`;
 function statusChip(t) {
-  if (timing(t).overdue) return `<span class="chip tone-bad" title="Статус: ${esc(STATUSES[t.status]?.label)}">Срок сорван</span>`;
+  if (timing(t).overdue) return `<span class="chip tone-bad" title="Статус: ${esc(STATUSES[t.status]?.label)}">${stIcon('late')}Срок сорван</span>`;
   const s = STATUSES[t.status] || STATUSES.not_started;
-  return `<span class="chip tone-${s.tone}">${esc(s.label)}</span>`;
+  return `<span class="chip tone-${s.tone}">${stIcon(STATUSES[t.status] ? t.status : 'not_started')}${esc(s.label)}</span>`;
 }
 // Readiness as a thin bar with the number; «✎» when the chief can set it by hand.
 function readyHtml(t) {
@@ -1336,6 +1362,26 @@ onAct({
   'cm-copy': ({ el, act }) => { const t = state.tasks.get(el.dataset.id); if (t) cardMenuAct(act, t, el); },
   'cm-window': ({ el, act }) => { const t = state.tasks.get(el.dataset.id); if (t) cardMenuAct(act, t, el); },
 });
+/* ---------- 4.55: hints for the words of the Пульт (a dotted line, the explanation on hover) ---------- */
+// Off in «Настройки → Вид и окно → Подсказки к терминам» (remembered on this computer).
+const TERMS = {
+  slack: 'Запас — на сколько дней работа может опоздать, не сдвинув сдачу проекта. У работ на критическом пути запаса нет.',
+  crit: 'Критический путь — цепочка работ, от которой зависит дата сдачи: опоздает любая из них — сдвинется сдача проекта.',
+  base: 'Базовый план — снимок сроков, зафиксированный ГИПом (например, договорной график). С ним сравниваются текущие сроки: «+N дн.» — позже базового.',
+  calcEnd: 'Сдача (расчётная) — окончание последней работы проекта с учётом связей между разделами.',
+  offscreen: 'Вне экрана — работы этой строки, которые не попали в показанный период: раньше или позже. Сдвиньте диаграмму или выберите период шире.',
+  ready: 'Готовность — средняя по карточкам: принятые — 100 %, на проверке — 90 %, на доработке — 80 %, в работе — сколько указано в карточке (до 90 %), не начатые — 0.',
+  planToday: 'По плану к сегодня — доля карточек, у которых срок финиша уже наступил: столько должно быть сдано к сегодняшнему дню.',
+  costNow: 'Себестоимость сейчас — часы, записанные по разделу, × ставки людей в дни работы, плюс бюджет внештатника.',
+  costFc: 'Прогноз себестоимости — сколько раздел будет стоить к концу при нынешнем темпе: часы ÷ готовность. Пока готовность ниже 25 % — по плану часов.',
+  margin: 'Маржа — доля раздела в договоре минус прогноз себестоимости. Ниже 25 % доли — подсвечивается.',
+  share: 'Доля в договоре — часть суммы договора с заказчиком, которая приходится на этот раздел.',
+};
+let termsOn = loadLocal('termsOn', true) !== false;
+const term = (key, text) => (termsOn && TERMS[key] ? `<span class="term" tabindex="0" title="${esc(TERMS[key])}">${esc(text)}</span>` : esc(text));
+// The same, for text that already is HTML.
+const termHtml = (key, html) => (termsOn && TERMS[key] ? `<span class="term" tabindex="0" title="${esc(TERMS[key])}">${html}</span>` : html);
+onAct({ 'terms-on': ({ el }) => { termsOn = el.checked; saveLocal('termsOn', termsOn); renderNow(); } });
 /* ---------- «Настройки»: one window for everything about the look ---------- */
 // 4.12: «О программе» — which version this is (and the server's, when working through «Сервер Пульта»).
 async function openAbout() {
@@ -1805,8 +1851,8 @@ function progressDashboard(list) {
       <span class="meta">${canMoney() ? (wgt === 'budget' ? 'по бюджету' : 'по количеству карточек') : 'по количеству карточек'}</span><span class="spacer"></span>
       ${canMoney() ? `<span class="seg"><button class="btn sm ${wgt === 'count' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="count">По карточкам</button><button class="btn sm ${wgt === 'budget' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="budget">По бюджету</button></span>` : ''}</div>
     ${f ? '' : `<div class="pg-top">
-      <div class="pg-big"><span class="k">Готовность</span><b>${String(all.readyPct).replace('.', ',')}%</b><span class="hint">принято ${String(all.fact).replace('.', ',')}% · ${wgt === 'budget' ? `${money(all.done)} из ${money(all.total)}` : `${all.done} из ${all.total} карточек`}</span></div>
-      <div class="pg-big"><span class="k">По плану к сегодня</span><b>${String(all.plan).replace('.', ',')}%</b><span class="hint">срок финиша уже наступил</span></div>
+      <div class="pg-big"><span class="k">${term('ready', 'Готовность')}</span><b>${String(all.readyPct).replace('.', ',')}%</b><span class="hint">принято ${String(all.fact).replace('.', ',')}% · ${wgt === 'budget' ? `${money(all.done)} из ${money(all.total)}` : `${all.done} из ${all.total} карточек`}</span></div>
+      <div class="pg-big"><span class="k">${term('planToday', 'По плану к сегодня')}</span><b>${String(all.plan).replace('.', ',')}%</b><span class="hint">срок финиша уже наступил</span></div>
       <div class="pg-big"><span class="k">Разница</span><b class="${lagCls(all)}">${all.lag > 0 ? '−' : all.lag < 0 ? '+' : ''}${String(Math.abs(all.lag)).replace('.', ',')} п.п.</b><span class="hint">${lagText(all)}</span></div>
       <div class="pg-big"><span class="k">Проектов отстают</span><b class="${behind ? 'neg' : 'okv'}">${behind}</b><span class="hint">отставание ≥ 15 п.п.</span></div>
       <div class="pg-wide">${progBar(all)}</div></div>
@@ -5675,7 +5721,7 @@ const projDeadline = p => { const ph = k => (p?.phases || []).find(x => x.key ==
 function cpSummary(p, end = cpOf(p.id).end) {
   if (!end) return '';
   const dl = projDeadline(p), diff = dl ? dayNum(dl) - dayNum(end) : null;
-  return `<span class="cp-sum ${diff !== null && diff < 0 ? 'bad' : ''}" title="Расчётная сдача — окончание последней работы с учётом зависимостей">сдача ${fmtDate(end)}${dl ? ` · договор ${fmtDate(dl)} · ${diff >= 0 ? `запас ${diff} дн.` : `опоздание ${-diff} дн.`}` : ''}</span>`;
+  return `<span class="cp-sum ${diff !== null && diff < 0 ? 'bad' : ''}">${term('calcEnd', 'сдача')} ${fmtDate(end)}${dl ? ` · договор ${fmtDate(dl)} · ${diff >= 0 ? term('slack', `запас ${diff} дн.`) : `опоздание ${-diff} дн.`}` : ''}</span>`;
 }
 /* ---------- 4.46: the baseline — a saved snapshot of the project's schedule to measure the shifts against ---------- */
 const baselinesOf = p => (Array.isArray(p?.baselines) ? p.baselines : []);
@@ -5698,7 +5744,7 @@ const shiftText = d => (d > 0 ? `+${d} дн.` : d < 0 ? `${d} дн.` : 'в ср�
 // The controls in the Gantt bar: show / hide; with one project picked — which baseline, fix a new one, remove.
 function baselineCtl(p) {
   const on = !!state.gantt.base;
-  const toggle = `<button class="btn sm ${on ? 'on' : ''}" type="button" data-act="bl-toggle" aria-pressed="${on}" title="${p ? 'Показать под полосами базовый план и сдвиг финиша' : 'Базовый план проектов под полосами. Чтобы зафиксировать или выбрать другой — выберите проект'}">Базовый план</button>`;
+  const toggle = `<button class="btn sm ${on ? 'on' : ''}" type="button" data-act="bl-toggle" aria-pressed="${on}" title="${p ? 'Показать под полосами базовый план и сдвиг финиша' : 'Базовый план проектов под полосами. Чтобы зафиксировать или выбрать другой — выберите проект'}${termsOn ? '\n\n' + TERMS.base : ''}">Базовый план</button>`;
   if (!p) return toggle;
   const list = baselinesOf(p), cur = baselineOf(p), may = canFixBaseline(p);
   const pick = list.length > 1 ? `<select id="bl-pick" class="sm-sel" aria-label="С каким базовым планом сравнивать" data-pid="${esc(p.id)}">${list.map(b => `<option value="${esc(b.id)}"${b.id === cur?.id ? ' selected' : ''}>${esc(b.name)} · ${fmtDate(String(b.at).slice(0, 10))}</option>`).join('')}</select>`
@@ -5788,6 +5834,8 @@ function viewGantt() {
   const crit = !!g.crit;
   // 4.46: with the baseline shown each lane is taller — the base dates run as a thin strip under the bar.
   const showBase = !!g.base, LH = showBase ? 34 : 26;
+  // 4.55: the width of the chart in pixels (from the last drawing) — a label that does not fit goes beside its bar.
+  const trackPx = trackRect()?.width || Math.max(400, innerWidth - (g.nameW || 220) - 80);
   // 4.21: the cards are put into rows in one pass (a filter per row was slow with hundreds of rows and thousands of cards).
   const by = keysOf => { const m = new Map(); for (const t of active) for (const k of keysOf(t)) { if (!m.has(k)) m.set(k, []); m.get(k).push(t); } return m; };
   const rowsOf = (m, k) => m.get(k) || [];
@@ -5862,10 +5910,17 @@ function viewGantt() {
       const noexec = !executorOf(t), wait = irdWaitOf(t);
       const awayHit = absHits(t).some(h => h.onFinish);
       const cp = crit ? cpOf(t.projectId) : null, isCrit = cp?.critical.has(t.id), fl = cp?.float.get(t.id);
+      // 4.55: readiness fills the bar; a label longer than the bar is written beside it, whole.
+      const rd = L.readiness(t), fillTo = clamp(pos(s) + (rd / 100) * (pos(planEnd) + dayW - pos(s)));
+      const fillW = right > left ? Math.max(0, Math.min(100, ((fillTo - left) / (right - left)) * 100)) : 0;
+      const short = ((right - left) / 100) * trackPx < label.length * 6.6 + 18;
+      // A short bar: the name, readiness and float go next to it.
+      const outText = `${esc(label)} · ${rd}%${crit && !isCrit && fl > 0 ? ` · ${term('slack', `запас ${fl} дн.`)}` : ''}`;
+      const outside = short && right > left ? (right > 82 ? `<span class="tl-out to-l" data-out="${t.id}" style="right:calc(${100 - left}% + 4px);top:${lane * LH + 3}px">${outText}</span>` : `<span class="tl-out" data-out="${t.id}" style="left:calc(${right}% + 4px);top:${lane * LH + 3}px">${outText}</span>`) : '';
       const bar = right > left ? `<button class="tl-bar tone-${tone} ${isCrit ? 'crit' : ''} ${pos(s) < 0 ? 'cut-l' : ''} ${pos(planEnd) + dayW > 100 ? 'cut-r' : ''} ${blocked ? 'blocked' : ''} ${noexec ? 'noexec' : ''} ${wait.length ? 'waitid' : ''} ${awayHit ? 'away' : ''}" type="button"
         data-act="open-task" data-id="${esc(t.id)}"${t.group ? '' : ` data-bar="${esc(t.id)}"`}
         style="left:${left}%;width:${Math.max(0.5, right - left)}%;top:${lane * LH + 3}px"
-        title="${esc(label)}\n${fmtDate(t.start)} → ${fmtDate(t.finish)} · ${esc(tm.text)}${wait.length ? '\nЖдёт исходные данные: ' + esc(irdWaitText(wait)) : ''}${awayHit ? '\nФиниш приходится на отсутствие: ' + esc(absHits(t).filter(h => h.onFinish).map(A.absenceText).join('; ')) : ''}\nТяните — сдвинуть работу, края — изменить старт или финиш">${isCrit ? '<span class="tl-cp" title="Критический путь: задержка сдвинет сдачу проекта">КП</span>' : ''}${noexec ? NOEXEC_ICON : ''}${esc(label)}${crit && !isCrit && fl > 0 ? `<span class="tl-float">запас ${fl} дн.</span>` : ''}</button>` : '';
+        title="${esc(label)}\n${fmtDate(t.start)} → ${fmtDate(t.finish)} · ${esc(tm.text)}${wait.length ? '\nЖдёт исходные данные: ' + esc(irdWaitText(wait)) : ''}${awayHit ? '\nФиниш приходится на отсутствие: ' + esc(absHits(t).filter(h => h.onFinish).map(A.absenceText).join('; ')) : ''}\nТяните — сдвинуть работу, края — изменить старт или финиш\nГотовность ${rd}%">${fillW ? `<i class="tl-fill" style="width:${fillW.toFixed(1)}%"></i>` : ''}${isCrit ? '<span class="tl-cp" title="Критический путь: задержка сдвинет сдачу проекта">КП</span>' : ''}${noexec ? NOEXEC_ICON : ''}${short ? '' : esc(label)}${crit && !isCrit && fl > 0 && !short ? `<span class="tl-float">${term('slack', `запас ${fl} дн.`)}</span>` : ''}</button>${outside}` : '';
       // 4.46: the base dates under the bar and how far the finish moved («+N дн.» opens the details).
       const bc = showBase && !t.group ? blCmp(t.projectId) : null, br = bc?.rows.get(t.id);
       let base = '';
@@ -5885,7 +5940,7 @@ function viewGantt() {
     const busy = lanes.length;
     const outside = [before ? `${before} раньше` : '', after ? `${after} позже` : ''].filter(Boolean).join(', ');
     return `<div class="tl-row ${grp.unassigned ? 'tl-unassigned' : ''}">
-      <div class="tl-name">${foldBtn(gkey, false)}<b title="${esc(grp.name)}">${esc(grp.name)}</b>${crit && byProject && state.projects.get(grp.key.slice(1)) ? cpSummary(state.projects.get(grp.key.slice(1))) : ''}<span class="hint">${grp.sub ? `${esc(grp.sub)} · ` : ''}${grp.tasks.length ? `в работе ${grp.tasks.length}` : byProject ? 'нет незавершённых' : 'свободен'}${!byProject && busy > 1 ? ` · одновременно до <span class="${busy >= 3 ? 'neg' : ''}">${busy}</span>` : ''}${outside ? ` · вне экрана: ${outside}` : ''}</span></div>
+      <div class="tl-name">${foldBtn(gkey, false)}<b title="${esc(grp.name)}">${esc(grp.name)}</b>${crit && byProject && state.projects.get(grp.key.slice(1)) ? cpSummary(state.projects.get(grp.key.slice(1))) : ''}<span class="hint">${grp.sub ? `${esc(grp.sub)} · ` : ''}${grp.tasks.length ? `в работе ${grp.tasks.length}` : byProject ? 'нет незавершённых' : 'свободен'}${!byProject && busy > 1 ? ` · одновременно до <span class="${busy >= 3 ? 'neg' : ''}">${busy}</span>` : ''}${outside ? ` · ${term('offscreen', 'вне экрана')}: ${outside}` : ''}</span></div>
       <div class="tl-track" data-gantt-track style="height:${Math.max(1, lanes.length) * LH + 6}px">${shade}${away}${grid}${today}${bars}</div>
     </div>`;
   }).join('');
@@ -5898,7 +5953,7 @@ function viewGantt() {
       ${gq.project && state.projects.has(gq.project) ? `<button class="btn ghostbtn sm" type="button" data-act="goto-project" data-id="${esc(gq.project)}" title="Открыть страницу проекта">← к проекту</button>` : ''}
       <select id="gq-mark" aria-label="Раздел" class="sm-sel"><option value="">Все разделы</option>${normalizeMarks(tasksArr().filter(t => t.status !== 'done').flatMap(sectionsOf)).map(m => `<option value="${esc(m)}"${gq.mark === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
       ${assignChk('gantt')}
-      <button class="btn sm ${crit ? 'on' : ''}" type="button" data-act="g-crit" title="Подсветить работы, от которых зависит дата сдачи; у остальных — запас дней">Критический путь</button>${crit && gq.project && state.projects.get(gq.project) ? cpSummary(state.projects.get(gq.project)) : ''}
+      <button class="btn sm ${crit ? 'on' : ''}" type="button" data-act="g-crit" title="${termsOn ? TERMS.crit : 'Подсветить работы, от которых зависит дата сдачи; у остальных — запас дней'}">Критический путь</button>${crit && gq.project && state.projects.get(gq.project) ? cpSummary(state.projects.get(gq.project)) : ''}
       ${baselineCtl(gq.project ? state.projects.get(gq.project) : null)}
       ${(() => { // 4.53: one clear button instead of «▸ все» / «▾ все»: fold every row or open them all again
         const keys = groups.map(g => 'g:' + g.key), shut = keys.length && keys.every(isFolded);
@@ -6265,7 +6320,7 @@ function viewKanban() {
     const colKey = 'kb:' + st + (lane ? ':' + (list[0]?.ownerId || '') : ''), colLim = limitOf(colKey, 25), colAll = items.length;
     items = items.slice(0, colLim);
     return `<section class="kb-col tone-col-${STATUSES[st].tone}" data-kb-col="${st}">
-      <header class="kb-col-h"><span class="dot"></span><b>${STATUSES[st].label}</b><span class="cnt">${colAll + hidden}</span>${canMoney() ? `<span class="hint num">${money(sum)}</span>` : ''}</header>
+      <header class="kb-col-h"><span class="dot"></span>${stIcon(st)}<b>${STATUSES[st].label}</b><span class="cnt">${colAll + hidden}</span>${canMoney() ? `<span class="hint num">${money(sum)}</span>` : ''}</header>
       <div class="kb-list">${items.map(kanbanCard).join('') || `<div class="kb-empty">${lane ? '—' : 'Перетащите карточку сюда'}</div>`}
       ${moreBtn(colKey, colAll, items.length, 50)}${hidden ? `<div class="hint kb-more">Ещё ${hidden} принятых — см. «Все карточки»</div>` : ''}</div>
     </section>`;
@@ -6373,7 +6428,7 @@ function taskTable(list, { showProject = true, showContractor = true, empty = '�
   const rows = list.length ? shown.map(t => `<tr class="row${pick && state.bulk.has(t.id) ? ' picked' : ''}" data-act="open-task" data-id="${esc(t.id)}">${pick ? `<td class="bulk-c"><input type="checkbox" data-act="bulk-pick" data-id="${esc(t.id)}"${state.bulk.has(t.id) ? ' checked' : ''} aria-label="Выбрать"></td>` : ''}${cols.map(c => CELL[c.id](t)).join('')}<td class="more-c"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с карточкой (или правый щелчок)" aria-label="Действия с карточкой"></button></td></tr>`).join('')
     : `<tr class="empty-row"><td colspan="${cols.length + 1 + (pick ? 1 : 0)}">${esc(empty)}${emptyActs ? ` <span class="empty-acts">${emptyActs}</span>` : ''}</td></tr>`;
   const more = moreBtn(limitKey, list.length, shown.length, tall ? 300 : 100);
-  return `<div class="tablewrap${tall ? ' tall' : ''}"><table><thead>${head}</thead><tbody>${rows}</tbody></table>${more ? `<div class="more-row">${more}</div>` : ''}</div>`;
+  return `<div class="tablewrap${tall ? ' tall sticky1' : ''}"><table><thead>${head}</thead><tbody>${rows}</tbody></table>${more ? `<div class="more-row">${more}</div>` : ''}</div>`;
 }
 function viewTasks() {
   if (isEmpty()) return emptyState();
@@ -7510,7 +7565,7 @@ function taskMainPanel(t, isNew) {
           <label class="chk"><input type="checkbox" id="t-profile-ok" name="profileOk"${t.profileOk ? ' checked' : ''}> Всё равно назначить</label></div>
       </fieldset>
       <div class="f"><label for="t-start">Старт работ</label><input id="t-start" name="start" type="date" value="${esc(t.start || '')}"></div>
-      <div class="f"><label for="t-finish">Плановый финиш</label><input id="t-finish" name="finish" type="date" value="${esc(t.finish || '')}" data-orig="${esc(isNew ? '' : t.finish || '')}"></div>
+      <div class="f"><label for="t-finish">Плановый финиш</label><input id="t-finish" name="finish" type="date" value="${esc(t.finish || '')}" data-orig="${esc(isNew ? '' : t.finish || '')}">${canEditFields() ? quickDatesHtml('t-finish', t) : ''}</div>
       <div class="f wide shift" id="shift-box" hidden>
         <div class="shift-h">Срок переносится: <b id="shift-text"></b></div>
         <div class="fgrid">
@@ -7590,6 +7645,63 @@ onAct({
   'talk-edit-save': () => { talkEditSave(); },
   'talk-edit-cancel': () => { talkEditCancel(); },
 });
+/* ---------- 4.55: quick dates under the card's dates ---------- */
+// «15.12», «15.12.27», «завтра», «послезавтра», «+3» (days from `base`), «пн»…«вс» (the nearest such day, today too).
+// Returns ГГГГ-ММ-ДД or ''.
+const WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+function shortDate(text, base = state.today) {
+  const v = String(text || '').trim().toLowerCase().replace(/ё/g, 'е');
+  const d = new Date((isDate(base) ? base : state.today) + 'T00:00:00');
+  const m = v.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/);
+  if (m) {
+    const y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : state.today.slice(0, 4);
+    let iso = `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    if (!m[3] && iso < state.today) iso = `${Number(y) + 1}${iso.slice(4)}`;
+    return isDate(iso) ? iso : '';
+  }
+  if (v === 'сегодня') return state.today;
+  if (v === 'завтра' || v === 'послезавтра') { const t = new Date(state.today + 'T00:00:00'); t.setDate(t.getDate() + (v === 'завтра' ? 1 : 2)); return todayStr(t); }
+  if (/^[+-]\d{1,3}$/.test(v)) { d.setDate(d.getDate() + Number(v)); return todayStr(d); }
+  const wd = WEEKDAYS.indexOf(v.slice(0, 2));
+  if (wd >= 0 && v.length <= 11) { const t = new Date(state.today + 'T00:00:00'); t.setDate(t.getDate() + ((wd - t.getDay() + 7) % 7)); return todayStr(t); }
+  return '';
+}
+const endOfMonth = iso => { const d = new Date((isDate(iso) ? iso : state.today) + 'T00:00:00'); return todayStr(new Date(d.getFullYear(), d.getMonth() + 1, 0)); };
+// The next end of a project stage after the date — «К концу «Стадия П» · 26.12».
+function nextStageEnd(p, after) {
+  const list = (p?.phases || []).filter(x => x.key !== 'contract' && isDate(x.finish) && x.finish >= (isDate(after) ? after : state.today)).sort((a, b) => a.finish.localeCompare(b.finish));
+  return list[0] ? { date: list[0].finish, label: L.phaseLabel(list[0].key) } : null;
+}
+function quickDatesHtml(forId, t) {
+  const st = nextStageEnd(projectOf(t), t?.finish || state.today);
+  return `<div class="qd" data-for="${forId}">
+    <button class="btn ghostbtn xs" type="button" data-act="qd" data-v="+1">+1 день</button><button class="btn ghostbtn xs" type="button" data-act="qd" data-v="+7">+1 неделя</button><button class="btn ghostbtn xs" type="button" data-act="qd" data-v="eom">Конец месяца</button>${st ? `<button class="btn ghostbtn xs" type="button" data-act="qd" data-v="${st.date}" title="Конец этапа проекта">К концу «${esc(st.label)}» · ${fmtDate(st.date)}</button>` : ''}
+    <input class="qd-in" type="text" inputmode="text" placeholder="или: 15.12, пт, +3" aria-label="Дата коротко: 15.12, пт, +3, завтра"></div>`;
+}
+function setQuickDate(box, v) {
+  const input = document.getElementById(box.dataset.for);
+  if (!input) return false;
+  const base = isDate(input.value) ? input.value : state.today;
+  const iso = v === 'eom' ? endOfMonth(base) : isDate(v) ? v : shortDate(v, base);
+  if (!isDate(iso)) return false;
+  input.value = iso;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
+}
+onAct({ qd: ({ el }) => { const box = el.closest('.qd'); if (box) setQuickDate(box, el.dataset.v); } });
+document.addEventListener('keydown', e => {
+  const inp = e.target.closest?.('.qd-in');
+  if (!inp || e.key !== 'Enter') return;
+  e.preventDefault(); e.stopPropagation();
+  const box = inp.closest('.qd');
+  // «+3» typed here counts from today, like «пт» and «завтра»; the buttons count from the field's date.
+  const iso = shortDate(inp.value, state.today);
+  if (!iso) { inp.classList.add('bad'); inp.title = 'Не понял дату — например 15.12, 15.12.27, пт, завтра, +3'; return; }
+  inp.classList.remove('bad'); inp.title = '';
+  setQuickDate(box, iso);
+  inp.value = '';
+}, true);
 /* ---------- 4.1.1 (item 39): files of a card — dropped from Explorer, a screenshot pasted with Ctrl+V ---------- */
 const canFiles = () => typeof api.attachBytes === 'function';
 function taskFilesHtml(t) {
@@ -7943,10 +8055,10 @@ function renderEcon() {
   const over = e.planH && e.overH > 0.05 ? ` <span class="neg">+${hrs(e.overH)}</span>` : e.planH && e.overH < -0.05 ? ` <span class="pos">−${hrs(-e.overH)}</span>` : '';
   const pay = m && (e.share || e.now) ? `<div class="econ-pay ${e.loss ? 'loss' : e.low ? 'low' : ''}"><h3>Окупаемость раздела</h3>
       <div class="econ-kpis">
-        <div><span class="k">Доля в договоре</span><b>${e.share ? rub(e.share) : '—'}</b></div>
-        <div><span class="k">Себестоимость сейчас</span><b>${rub(e.now)}</b><span class="hint">часы ${rub(e.lab.cost)}${e.ext ? ` + внештат ${rub(e.ext)}` : ''}</span></div>
-        <div><span class="k">Прогноз себестоимости</span><b>${rub(e.fc)}</b><span class="hint">${e.byPlan ? 'по плану часов' : 'при текущем темпе'}</span></div>
-        <div><span class="k">Маржа (прогноз)</span><b class="${e.loss ? 'neg' : e.low ? 'warn' : 'pos'}">${e.margin === null ? '—' : `${rub(e.margin)} · ${pctTxt(e.pct)}`}</b>${e.loss ? '<span class="neg">убыток</span>' : e.low ? `<span class="warn">ниже ${L.MARGIN_MIN}%</span>` : ''}</div>
+        <div><span class="k">${term('share', 'Доля в договоре')}</span><b>${e.share ? rub(e.share) : '—'}</b></div>
+        <div><span class="k">${term('costNow', 'Себестоимость сейчас')}</span><b>${rub(e.now)}</b><span class="hint">часы ${rub(e.lab.cost)}${e.ext ? ` + внештат ${rub(e.ext)}` : ''}</span></div>
+        <div><span class="k">${term('costFc', 'Прогноз себестоимости')}</span><b>${rub(e.fc)}</b><span class="hint">${e.byPlan ? 'по плану часов' : 'при текущем темпе'}</span></div>
+        <div><span class="k">${term('margin', 'Маржа (прогноз)')}</span><b class="${e.loss ? 'neg' : e.low ? 'warn' : 'pos'}">${e.margin === null ? '—' : `${rub(e.margin)} · ${pctTxt(e.pct)}`}</b>${e.loss ? '<span class="neg">убыток</span>' : e.low ? `<span class="warn">ниже ${L.MARGIN_MIN}%</span>` : ''}</div>
       </div>
       ${e.share ? '' : '<p class="hint">Укажите долю раздела в договоре с заказчиком — появится маржа.</p>'}
       ${e.lab.rows.some(r => !r.rate) && e.lab.min ? '<p class="hint">У части людей не указана ставка — их часы пока не стоят ничего («Люди» → «Изменить» → «Ставки…»; часы до первой ставки тоже не стоят ничего).</p>' : ''}</div>` : '';
@@ -8016,15 +8128,15 @@ function costBlock(p) {
   const flag = e => (e.loss ? '<span class="chip tone-bad">убыток</span>' : e.low ? `<span class="chip tone-warn">ниже ${L.MARGIN_MIN}%</span>` : '');
   const share = x.contract && Math.abs(x.contract - x.share) > 1 ? `<span class="hint">распределено ${rub(x.share)} из ${rub(x.contract)}</span>` : '';
   return wrap(`<div class="econ-kpis wide">
-      ${x.contract ? `<div><span class="k">Договор с заказчиком</span><b>${rub(x.contract)}</b>${share}</div>` : `<div><span class="k">Доли разделов</span><b>${rub(x.share)}</b></div>`}
-      <div><span class="k">Себестоимость сейчас</span><b>${rub(x.now)}</b></div>
-      <div><span class="k">Прогноз себестоимости</span><b>${rub(x.fc)}</b></div>
-      <div class="main"><span class="k">Маржа (прогноз)</span><b class="${x.margin !== null && x.margin < 0 ? 'neg' : x.pct !== null && x.pct < L.MARGIN_MIN ? 'warn' : ''}">${x.margin === null ? '—' : `${rub(x.margin)} · ${pctTxt(x.pct)}`}</b>${x.share ? '' : '<span class="hint">укажите доли разделов в карточках</span>'}</div>
+      ${x.contract ? `<div><span class="k">Договор с заказчиком</span><b>${rub(x.contract)}</b>${share}</div>` : `<div><span class="k">${term('share', 'Доли разделов')}</span><b>${rub(x.share)}</b></div>`}
+      <div><span class="k">${term('costNow', 'Себестоимость сейчас')}</span><b>${rub(x.now)}</b></div>
+      <div><span class="k">${term('costFc', 'Прогноз себестоимости')}</span><b>${rub(x.fc)}</b></div>
+      <div class="main"><span class="k">${term('margin', 'Маржа (прогноз)')}</span><b class="${x.margin !== null && x.margin < 0 ? 'neg' : x.pct !== null && x.pct < L.MARGIN_MIN ? 'warn' : ''}">${x.margin === null ? '—' : `${rub(x.margin)} · ${pctTxt(x.pct)}`}</b>${x.share ? '' : '<span class="hint">укажите доли разделов в карточках</span>'}</div>
     </div>
     <div class="row-in"><span class="seg"><button class="btn sm ${costLowOnly ? '' : 'on'}" type="button" data-act="cost-low" data-v="0">Все</button><button class="btn sm ${costLowOnly ? 'on' : ''}" type="button" data-act="cost-low" data-v="1">Маржа ниже ${L.MARGIN_MIN}%</button></span>
       <span class="hint">Прогноз: часы ÷ готовность; до 25% готовности — по плану часов.</span><span class="spacer"></span>
       ${api.exportCost ? `<button class="btn ghostbtn sm" type="button" data-act="cost-xlsx" data-id="${esc(p.id)}">Excel</button>` : ''}</div>
-    <div class="tablewrap"><table class="econ-t proj"><thead><tr><th>Раздел</th><th>Исполнитель</th><th class="num">Готовность</th><th class="num">Часы план / факт</th><th class="num">Внештат</th><th class="num">Себест. сейчас</th><th class="num">Прогноз</th><th class="num">Доля договора</th><th class="num">Маржа (прогноз)</th></tr></thead><tbody>
+    <div class="tablewrap tall sticky1"><table class="econ-t proj"><thead><tr><th>Раздел</th><th>Исполнитель</th><th class="num">Готовность</th><th class="num">Часы план / факт</th><th class="num">Внештат</th><th class="num">Себест. сейчас</th><th class="num">Прогноз</th><th class="num">Доля договора</th><th class="num">Маржа (прогноз)</th></tr></thead><tbody>
       ${list.map(({ t, e }) => `<tr class="${e.low || e.loss ? 'low' : ''}"><td><button class="linklike" type="button" data-act="open-task" data-id="${esc(t.id)}" data-tab="hours">${esc(marksText(t))}</button></td><td class="hint">${esc(executorOf(t)?.name || '—')}</td>
         <td class="num">${Math.round(e.ready * 100)}%</td><td class="num">${e.planH || e.factH ? `${e.planH ? Math.round(e.planH) : '—'} / ${Math.round(e.factH)} ч` : '—'}</td><td class="num">${e.ext ? rub(e.ext) : '—'}</td>
         <td class="num">${rub(e.now)}</td><td class="num">${rub(e.fc)}${e.byPlan ? ' <span class="hint">по плану</span>' : ''}</td><td class="num">${e.share ? rub(e.share) : '—'}</td>
@@ -10255,7 +10367,9 @@ function viewSectionsHtml(full) {
   const iconHtml = w.appIcon ? `<div class="vm-sec"><span class="vm-h">Значок</span><div class="app-icons">${APP_ICON_VARIANTS.map(n => `<button class="app-ic ${w.appIcon === n ? 'on' : ''}" type="button" data-act="set-app-icon" data-v="${n}" title="Значок №${n}${n === 1 ? ' — основной' : ''}" aria-pressed="${w.appIcon === n}">${appIconSvg(n)}</button>`).join('')}</div>
     <span class="hint">Меняет значок окна, кнопки на панели задач и у часов. Ярлык и установщик остаются с основным (первым).</span></div>` : '';
   if (!full) return theme + backHtml + zoomHtml + densHtml;
-  return theme + backHtml + zoomHtml + densHtml + iconHtml + `
+  // 4.55: hints for the words like «запас», «базовый план», «прогноз себестоимости».
+  const termsHtml = `<div class="vm-sec"><span class="vm-h">Подсказки к терминам</span><label class="chk"><input type="checkbox" data-act="terms-on"${termsOn ? ' checked' : ''}> Подчёркивать термины пунктиром и объяснять при наведении</label></div>`;
+  return theme + backHtml + zoomHtml + densHtml + termsHtml + iconHtml + `
     <div class="vm-sec"><span class="vm-h">Меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div>
       ${nav.pos === 'left' ? `<label class="chk vm-mini"><input type="checkbox" data-act="nav-mini-chk"${nav.mini ? ' checked' : ''}> Только значки</label>` : ''}</div>
     <div class="vm-sec"><span class="vm-h">Положение окна</span>
@@ -10481,11 +10595,7 @@ function parseQuick(text) {
   // 41: «!15.12», «!завтра», «!+3» — the finish; «#шифр» or «#слово» — the project.
   const bang = rest.match(/\s!(\S+)/);
   if (bang) {
-    const v = bang[1].toLowerCase(), d = new Date(state.today + 'T00:00:00');
-    let iso = '';
-    const m = v.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/);
-    if (m) { const y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : state.today.slice(0, 4); iso = `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; if (!m[3] && iso < state.today) iso = `${Number(y) + 1}${iso.slice(4)}`; }
-    else if (v === 'завтра' || v === 'послезавтра' || /^\+\d{1,3}$/.test(v)) { d.setDate(d.getDate() + (v === 'завтра' ? 1 : v === 'послезавтра' ? 2 : Number(v.slice(1)))); iso = todayStr(d); }
+    const iso = shortDate(bang[1]);
     if (isDate(iso)) out.finish = iso; else out.problems.push(`срок «!${bang[1]}» не распознан — например !15.12, !завтра, !+3`);
     rest = rest.replace(bang[0], ' ');
   }

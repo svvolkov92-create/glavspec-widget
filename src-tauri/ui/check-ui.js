@@ -806,7 +806,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await up();
     await http2('POST', '/api/rpc', { fn: 'write', args: [[{ type: 'update', col: 'tasks', id: ctask.id, data: { finish: '2027-01-10' } }], {}] }, chief.token);
     await wait(9000);
-    check('server: back online — the queue went out', pult.store.data.tasks[tid].note === 'без связи' && await js(() => document.querySelector('#srv-chip')?.textContent) === 'Сервер');
+    check('server: back online — the queue went out («Сохранено · …», 4.55)', pult.store.data.tasks[tid].note === 'без связи' && /^Сохранено · /.test(await js(() => document.querySelector('#srv-chip')?.textContent) || ''));
     const cf = await js(() => ({ on: !!document.querySelector('.conflict-modal'), text: document.querySelector('.conflict-modal')?.textContent || '' }));
     check('server: two changed one field — the person is asked', cf.on && /Плановый финиш/.test(cf.text) && /20\.01\.27/.test(cf.text) && /10\.01\.27/.test(cf.text), cf.text.slice(0, 200));
     await p.screenshot({ path: require('os').tmpdir() + '/tauri-ui-conflict.png' }).catch(() => {});

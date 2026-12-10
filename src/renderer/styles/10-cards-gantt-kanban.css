@@ -279,3 +279,8 @@ tbody tr.row td[data-edit]:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb
 .jr-batch { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin: 4px 0 }
 .jr-batch summary { cursor: pointer }
 
+/* 4.55: readiness inside the bar; a label that does not fit — beside the bar */
+.tl-bar { isolation: isolate }
+.tl-bar .tl-fill { position: absolute; left: 0; top: 0; bottom: 0; background: currentColor; opacity: .2; z-index: -1; pointer-events: none }
+.tl-out { position: absolute; height: 20px; font: 600 11px/20px var(--f-ui); white-space: nowrap; color: var(--ink-2, var(--ink)); pointer-events: none; padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--paper, #fff) 80%, transparent); z-index: 2 }
+.tl-out .term { pointer-events: auto }

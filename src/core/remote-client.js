@@ -134,9 +134,11 @@ function createRemote(deps) {
   const QUEUEABLE = new Set(['write', 'taskSeen', 'addComment', 'editComment', 'thankComment', 'chatSend', 'chatEdit', 'chatSeen']);
   // After a change the answer waits for the fresh part of the base, so the window draws the result at once.
   const READ = new Set(['getJournal', 'accounts', 'backupGet']);
+  const WAIT_L = { taskSeen: 'отметка «прочитано»', addComment: 'комментарий', editComment: 'правка комментария', thankComment: 'спасибо', chatSend: 'сообщение', chatEdit: 'правка сообщения', chatSeen: 'отметка «прочитано»' };
   async function rpc(fn, ...args) {
     const r = await request('POST', '/api/rpc', { fn, args });
     goneOnline();
+    if (QUEUEABLE.has(fn) && !(r && r.ok === false)) state.savedAt = Date.now(); // 4.55: «Сохранено · N с назад»
     if (r && typeof r.rev === 'number' && r.rev !== state.rev && !READ.has(fn)) await refresh().catch(() => {});
     return r;
   }
@@ -280,7 +282,8 @@ function createRemote(deps) {
     state, call, resolve, refresh, upload, download, uploadUpdate, downloadUpdate, party, aiTest,
     aiDraft: (projectId, text, customer) => aiPost('/api/ai/draft', { projectId, text, customer }), aiBrief: facts => aiPost('/api/ai/brief', { facts }),
     view: () => state.view,
-    status: () => ({ online: state.online, pending: state.queue.length, conflicts: state.conflicts.length, failed: state.failed.splice(0), lastError: state.lastError, server: state.server, url: base, authLost: state.authLost, outdated: state.outdated }),
+    // 4.55: savedAt — the last change the server took; waiting — what is queued, in words (the write's own label).
+    status: () => ({ online: state.online, pending: state.queue.length, savedAt: state.savedAt || 0, waiting: state.queue.slice(0, 12).map(q => (q.fn === 'write' ? String(q.args[1]?.action || 'изменение') : WAIT_L[q.fn] || q.fn).slice(0, 120)), conflicts: state.conflicts.length, failed: state.failed.splice(0), lastError: state.lastError, server: state.server, url: base, authLost: state.authLost, outdated: state.outdated }),
     start() { stopped = false; loop(); },
     stop() { stopped = true; },
     setToken(t) { token = t; state.authLost = false; },
