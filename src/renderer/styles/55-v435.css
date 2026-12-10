@@ -1,15 +1,15 @@
 /* 4.35: the big messages window — compact, moved by its title, resized by its edges; no dimming behind it */
 .msg-panel.full { transform: none; border-radius: 10px; font-size: 13px }
-.msg-panel.full .mp-head { padding: 6px 8px 6px 12px; cursor: move; user-select: none }
-.msg-panel.full .mp-head b { font-size: 14px }
+.msg-panel.full .mp-head { padding: 8px 8px 8px 12px; cursor: move; user-select: none }
+.msg-panel.full .mp-head b { font-size: 13px }
 .msg-panel.full .mp-full { position: relative }
-.msg-panel.full .mc-item { padding: 7px 10px; gap: 8px }
-.msg-panel.full .mc-ic { width: 30px; height: 30px; font-size: 11px }
-.msg-panel.full .mc-tabs { margin: 6px 8px }
-.msg-panel.full .mc-head { padding: 7px 10px; gap: 8px }
-.msg-panel.full .mc-msgs { padding: 10px; gap: 6px }
-.msg-panel.full .mc-compose { padding: 8px 10px }
-.msg-panel.full .mc-sep { padding: 8px 10px 3px }
+.msg-panel.full .mc-item { padding: 8px 12px; gap: 8px }
+.msg-panel.full .mc-ic { width: 30px; height: 30px; font-size: 12px }
+.msg-panel.full .mc-tabs { margin: 8px 8px }
+.msg-panel.full .mc-head { padding: 8px 12px; gap: 8px }
+.msg-panel.full .mc-msgs { padding: 12px; gap: 8px }
+.msg-panel.full .mc-compose { padding: 8px 12px }
+.msg-panel.full .mc-sep { padding: 8px 12px 4px }
 .msg-panel.mp-moving { user-select: none; transition: none }
 .mp-rs { position: absolute; z-index: 5 }
 .mp-rs.rs-n, .mp-rs.rs-s { left: 10px; right: 10px; height: 6px; cursor: ns-resize }
@@ -25,11 +25,11 @@
 .mp-left { min-width: 0 }
 /* a project's chats (hub) */
 .mh { display: flex; flex-direction: column; flex: 1; min-height: 0 }
-.mh-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 8%, var(--surface)) }
-.mh-head .mc-ht b { font-size: 14px }
+.mh-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 8%, var(--surface)) }
+.mh-head .mc-ht b { font-size: 13px }
 .mh .mc-list { flex: 1 }
-.mh-add { margin: 8px 10px; align-self: flex-start }
-.mh-new { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line) }
+.mh-add { margin: 8px 12px; align-self: flex-start }
+.mh-new { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line) }
 .mh-new input { flex: 1; min-width: 0 }
 .mc-sub { color: var(--accent-text, var(--accent)); font-weight: 600 }
 .mc-ic.task.st-done { background: color-mix(in srgb, var(--ok, #2e9d5b) 18%, var(--sunk)); color: var(--ok, #2e9d5b) }

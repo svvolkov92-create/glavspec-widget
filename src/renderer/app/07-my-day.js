@@ -19,9 +19,9 @@ function viewDay() {
   if (isEmpty()) return emptyState();
   const a = attention(), me = state.me, spec = isSpec();
   const hour = new Date().getHours(), hello = hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
-  const mine = myCards(), notStarted = mine.filter(t => t.status === 'not_started'), working = mine.filter(t => ['in_progress', 'revision'].includes(t.status));
-  const review = spec ? [] : a.review, overdue = spec ? mine.filter(t => timing(t).overdue) : a.overdue;
-  const week = (spec ? mine : a.week).filter(t => !timing(t).overdue && isDate(t.finish) && dayNum(t.finish) - dayNum(state.today) <= 7);
+  const mine = myCards().filter(t => !snoozedNow(t)), notStarted = mine.filter(t => t.status === 'not_started'), working = mine.filter(t => ['in_progress', 'revision'].includes(t.status));
+  const review = spec ? [] : a.review, overdue = (spec ? mine.filter(t => timing(t).overdue) : a.overdue).filter(t => !snoozedNow(t));
+  const week = (spec ? mine : a.week.filter(t => !snoozedNow(t))).filter(t => !timing(t).overdue && isDate(t.finish) && dayNum(t.finish) - dayNum(state.today) <= 7);
   const unread = [...state.chats.values()].reduce((n, c) => n + msgUnread(c).length, 0);
   const idle = idlePeople(), docs = spec ? [] : dayDocs();
   const kpi = (label, n, tone, act, extra = '') => `<button class="kpi day-kpi" type="button"${act}><span class="hint">${label}</span><b class="num kv-${n ? tone : 'idle'}">${n}</b>${extra}</button>`;
@@ -30,11 +30,13 @@ function viewDay() {
     : kpi('Ждёт моей проверки', review.length, 'review', review.length ? ' data-act="review-queue"' : '') + kpi('Срок сорван', overdue.length, 'bad', ' data-act="att-go" data-v="overdue"') + kpi('Новые сообщения', unread, 'work', ' data-act="msg-open-any"') + kpi('Без работы', idle.length, 'warn', ' data-act="tab" data-id="people"', idle.length ? `<span class="hint">${esc(idle.slice(0, 2).map(u => u.name).join(', '))}${idle.length > 2 ? '…' : ''}</span>` : '');
   const row = (tag, tone, t, btn = '') => `<div class="day-row"><span class="chip tone-${tone}">${tag}</span><button class="linkbtn day-t" type="button" data-act="open-task" data-id="${esc(t.id)}">${marksHtml(t)} ${esc(projectOf(t)?.name || '')}<span class="hint"> — ${esc(executorOf(t)?.name || 'нет исполнителя')}</span></button><span class="spacer"></span>${btn}</div>`;
   const first = [
+    // 4.58: «Напомнить мне» — the day has come.
+    ...snoozeDue().map(({ t, d }) => row('напоминание', 'work', t, `<button class="btn ghostbtn sm" type="button" data-act="snooze-done" data-id="${esc(t.id)}" title="Напоминание от ${fmtDate(d)} — убрать отметку">✓</button>`)),
     ...aiProposalRows(), // 4.51: what the team's neural network proposes (MCP) — the project's GIP decides
     ...overdue.slice(0, 6).map(t => row(isDate(t.finish) ? `сорван ${dayNum(state.today) - dayNum(t.finish)} дн.` : 'срок сорван', 'bad', t)),
     ...(review.length ? [`<div class="day-row"><span class="chip tone-review">на проверке</span><span>${review.length} ${plural(review.length, 'карточка ждёт', 'карточки ждут', 'карточек ждут')} вашего решения</span><span class="spacer"></span><button class="btn primary sm" type="button" data-act="review-queue">Проверить ${review.length > 1 ? 'все ' + review.length : ''}</button></div>`] : []),
     ...week.slice(0, 6).map(t => row(`срок ${fmtDate(t.finish).slice(0, 5)}`, 'warn', t)),
-    ...docs.slice(0, 4).map(({ p, d, left }) => `<div class="day-row"><span class="chip tone-${left < 0 ? 'bad' : 'warn'}">${left < 0 ? 'документ истёк' : `истекает через ${left} дн.`}</span><button class="linkbtn day-t" type="button" data-act="goto-project" data-id="${esc(p.id)}">${esc(d.title)}<span class="hint"> — ${esc(p.name)}</span></button>${A.canManageCatalog(state.me) && d.id ? (docLetter(p, d.id) ? `<span class="chip tone-work">${esc(letterNo(docLetter(p, d.id)))}</span>` : `<button class="btn ghostbtn sm" type="button" data-act="doc-renew-day" data-id="${esc(p.id)}" data-doc="${esc(d.id)}" title="Письмо на продление по шаблону">✉ Запросить</button>`) : ''}</div>`),
+    ...docs.slice(0, 4).map(({ p, d, left }) => `<div class="day-row"><span class="chip tone-${left < 0 ? 'bad' : 'warn'}">${left < 0 ? 'документ истёк' : `истекает через ${left} дн.`}</span><button class="linkbtn day-t" type="button" data-act="goto-project" data-id="${esc(p.id)}">${esc(d.title)}<span class="hint"> — ${esc(p.name)}</span></button>${A.canManageCatalog(state.me) && d.id ? (docLetter(p, d.id) ? `<span class="chip tone-work">${esc(letterNo(docLetter(p, d.id)))}</span>` : `<button class="btn ghostbtn sm" type="button" data-act="doc-renew-day" data-id="${esc(p.id)}" data-doc="${esc(d.id)}" title="Письмо на продление по шаблону">${icon('mail')} Запросить</button>`) : ''}</div>`),
   ];
   // 4.15: remarks of the expertise this user answers.
   // 4.16: assignments issued to my sections — accept or return them.
@@ -54,9 +56,19 @@ function viewDay() {
     mine: () => `<section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('') || `<p class="hint day-empty">${spec ? 'Карточек пока нет — их выдаёт главспец или ГИП.' : 'Лично на вас карточек нет.'}</p>`}</div></section>`,
   };
   return `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>
-    ${launchCardHtml()}${blocksHtml('day', Object.keys(html), k => html[k](), { wide: k => k === 'kpis' || k === 'ai' })}</section>`;
+    ${launchCardHtml()}${favDayHtml()}${blocksHtml('day', Object.keys(html), k => html[k](), { wide: k => k === 'kpis' || k === 'ai' })}</section>`;
 }
 
+// 4.58: ★ favourites at the top of «Мой день»: projects and cards with what matters about them.
+function favDayHtml() {
+  const items = [...favs].map(k => { const [kind, id] = [k.slice(0, 1), k.slice(2)]; return kind === 'p' ? { kind, p: state.projects.get(id) } : { kind, t: state.tasks.get(id) }; }).filter(x => (x.p && !x.p.deletedAt) || (x.t && !x.t.deletedAt));
+  if (!items.length) return '';
+  const pChip = p => { const ts = tasksArr().filter(t => t.projectId === p.id), late = ts.filter(t => timing(t).overdue).length, work = ts.filter(t => ACTIVE.has(t.status)).length; return late ? `<span class="chip tone-bad">сорвано ${late}</span>` : `<span class="chip tone-work">в работе ${work}</span>`; };
+  const tChip = t => { const tm = timing(t); return t.status === 'done' ? '<span class="chip tone-ok">принято</span>' : `<span class="chip ${tm.overdue ? 'tone-bad' : 'tone-warn'}">${esc(tm.overdue ? 'сорвано' : 'до ' + fmtDate(t.finish).slice(0, 5))}</span>`; };
+  return `<section class="panel fav-day"><div class="panel-h"><h3>★ Избранное</h3><span class="meta">${items.length}</span></div><div class="day-list">${items.map(x => x.p
+    ? `<div class="day-row">${favStar('p', x.p.id)}<button class="linkbtn day-t" type="button" data-act="project-page" data-id="${esc(x.p.id)}"><b>${esc(x.p.name)}</b>${x.p.code ? `<span class="hint"> · ${esc(x.p.code)}</span>` : ''}</button><span class="spacer"></span>${pChip(x.p)}</div>`
+    : `<div class="day-row">${favStar('t', x.t.id)}<button class="linkbtn day-t" type="button" data-act="open-task" data-id="${esc(x.t.id)}">${marksHtml(x.t)} ${esc(projectOf(x.t)?.name || '')}</button><span class="spacer"></span>${tChip(x.t)}</div>`).join('')}</div></section>`;
+}
 // What waits for the user right now: to check, overdue of mine (or all, for GIP/chief), unread mentions.
 function badgeCount() {
   const a = attention(), spec = isSpec();

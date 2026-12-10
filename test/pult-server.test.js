@@ -499,14 +499,19 @@ test('pult server: presence on a card, reactions 👍 👀 ✅', async () => {
 
     // Reactions under a comment: one per person and kind; the same press takes it back; unknown kinds refused.
     assert.ok((await s.rpc(chief, 'addComment', 't1', 'Готово, смотрите')).ok);
-    const cid = (await s.call('GET', '/api/view', null, gip)).body.data.tasks.find(t => t.id === 't1').comments.at(-1).id;
+    // 4.58: «@Фамилия» in a card's discussion — only those who may see the card.
+    assert.ok((await s.rpc(chief, 'addComment', 't1', '@Волков @Иванов гляньте')).ok);
+    const ment = (await s.call('GET', '/api/view', null, gip)).body.data.tasks.find(t => t.id === 't1');
+    assert.deepEqual(ment.comments.at(-1).mentions, ['u-gip'], 'Иванов does not see t1 — not mentioned');
+    assert.ok(ment.notify['u-gip']);
+    const cid = (await s.call('GET', '/api/view', null, gip)).body.data.tasks.find(t => t.id === 't1').comments.at(-2).id;
     assert.equal((await s.rpc(gip, 'reactComment', 't1', cid, 'ok')).on, true);
     assert.equal((await s.rpc(chief, 'reactComment', 't1', cid, 'ok')).on, true);
     assert.equal((await s.rpc(gip, 'reactComment', 't1', cid, 'seen')).on, true);
     assert.equal((await s.rpc(gip, 'reactComment', 't1', cid, 'seen')).on, false, 'pressed again — taken back');
     assert.equal((await s.rpc(gip, 'reactComment', 't1', cid, 'love')).ok, false);
     assert.equal((await s.rpc(other, 'reactComment', 't1', cid, 'ok')).ok, false, 'not his card');
-    const c = (await s.call('GET', '/api/view', null, gip)).body.data.tasks.find(t => t.id === 't1').comments.at(-1);
+    const c = (await s.call('GET', '/api/view', null, gip)).body.data.tasks.find(t => t.id === 't1').comments.at(-2);
     assert.deepEqual(c.reactions, { ok: ['u-gip', 'u-chief'] });
 
     // Reactions under a chat message.

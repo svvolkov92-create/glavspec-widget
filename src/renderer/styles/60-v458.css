@@ -1,0 +1,260 @@
+/* ===================== 4.58 ===================== */
+
+/* --- 22: the Gantt bar — main things in sight, the rest in three menus --- */
+.gantt-bar .g-sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px }
+.g-menu { position: relative }
+.g-menu > summary { list-style: none; cursor: pointer; user-select: none }
+.g-menu > summary::-webkit-details-marker { display: none }
+.g-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 220px; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow) }
+.g-pop .seg { flex-direction: column; align-items: stretch }
+.g-pop .seg .btn { justify-content: flex-start; border-radius: 6px !important }
+.g-pop .bl-ctl { display: flex; flex-direction: column; align-items: stretch; gap: 8px }
+.g-pop .btn, .g-pop .chk { justify-content: flex-start; white-space: nowrap }
+.g-cp { margin: -2px 0 8px }
+
+/* --- 34: two levels of the scale — months over weeks/days; «сегодня · 10.12» --- */
+.tl-head .tl-track { height: 40px }
+.tl-month { position: absolute; top: 0; height: 17px; border-left: 1px solid var(--line); padding-left: 4px; font: 600 12px/17px var(--f-ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--ink) 3%, transparent) }
+.tl-head .tl-tick { top: 23px }
+.tl-head .tl-name { padding-top: 16px }
+.tl-today b { top: 18px; background: var(--surface); padding: 0 4px; border-radius: 3px; white-space: nowrap }
+
+/* --- 6: the dot to draw a link; the line while drawing; arrows can be right-clicked --- */
+.tl-link-h { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); z-index: 4; cursor: crosshair; opacity: 0; transition: opacity .12s }
+.tl-row:hover .tl-link-h, body.bar-dragging .tl-link-h { opacity: 1 }
+#link-line { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 70 }
+#link-line line { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4 }
+.tl-bar.link-to { outline: 2px dashed var(--accent); outline-offset: 2px }
+.tl-links path.hit { stroke: transparent !important; stroke-width: 10; pointer-events: stroke; cursor: context-menu }
+
+/* --- 1: the calendar --- */
+.cal { border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
+.cal-wd, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) }
+.cal-wd span { padding: 8px 8px; font: 600 12px/1 var(--f-ui); color: var(--muted); text-transform: uppercase; background: color-mix(in srgb, var(--ink) 4%, transparent) }
+.cal-d { min-height: 104px; padding: 4px 4px 8px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; min-width: 0 }
+.cal-d:nth-child(7n + 1) { border-left: 0 }
+.cal-d.other { background: color-mix(in srgb, var(--ink) 3%, transparent) }
+.cal-d.other .cal-n b { color: var(--muted); font-weight: 500 }
+.cal-d.off { background: color-mix(in srgb, var(--bad) 4%, transparent) }
+.cal-d.today { box-shadow: inset 0 0 0 2px var(--accent) }
+.cal-d.drop { background: var(--accent-soft) }
+.cal-n { display: flex; align-items: baseline; gap: 8px; font-size: 12px; min-width: 0 }
+.cal-n b { font: 600 13px/1.2 var(--f-mono) }
+.cal-hol { color: var(--bad); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cal-away { margin-left: auto; padding: 0 4px; border-radius: 6px; background: var(--warn-soft, #fff4dc); font-weight: 600; cursor: help }
+.cal-it { appearance: none; display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; padding: 2px 8px; border: 0; border-left: 3px solid var(--accent); border-radius: 4px; background: var(--accent-soft); color: var(--ink); font: 600 12px/1.3 var(--f-ui); text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden }
+.cal-it .cal-p { margin-left: auto; padding-left: 4px; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis }
+.cal-it .st-ic { flex: none }
+.cal-it.t-bad { border-left-color: var(--bad); background: var(--bad-soft, #fde8e8) }
+.cal-it.t-review { border-left-color: #7C5CC4; background: color-mix(in srgb, #7C5CC4 12%, transparent) }
+.cal-it.t-done { border-left-color: var(--muted); background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--muted) }
+.cal-it.t-ms { border-left-color: #1D6FD1; background: color-mix(in srgb, #1D6FD1 10%, transparent) }
+.cal-it.t-ms.done { opacity: .6 }
+.cal-it[draggable="true"] { cursor: grab }
+.cal-more { padding-left: 4px }
+.cal-key { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 4px 0 12px; background: var(--accent-soft); border-left: 3px solid var(--accent) }
+.cal-key.t-bad { border-left-color: var(--bad); background: var(--bad-soft, #fde8e8) }
+.cal-key.t-review { border-left-color: #7C5CC4 }
+.cal-key.t-done { border-left-color: var(--muted); background: color-mix(in srgb, var(--ink) 5%, transparent) }
+.cal-key.t-ms { border-left-color: #1D6FD1 }
+
+/* --- 36: printing the Gantt --- */
+#print-head { display: none }
+@media print {
+  body.print-gantt { background: #fff !important; color: #111 }
+  body.print-gantt .shell > *:not(.body), body.print-gantt .nav, body.print-gantt #drawer-root, body.print-gantt .toast, body.print-gantt .msg-pill, body.print-gantt .msg-panel, body.print-gantt #toasts { display: none !important }
+  body.print-gantt #app > *:not(section.panel) { display: none !important }
+  body.print-gantt section.panel .gantt-bar, body.print-gantt .g-cp, body.print-gantt .panel-h .seg, body.print-gantt .tl-link-h, body.print-gantt .tl-resize { display: none !important }
+  body.print-gantt #print-head { display: flex; align-items: center; gap: 12px; padding: 0 0 8px; border-bottom: 2px solid #E8641A; margin-bottom: 8px; font: 13px/1.3 Montserrat, Arial, sans-serif; color: #1F1915 }
+  body.print-gantt #print-head img { height: 22px }
+  body.print-gantt #print-head b { font-size: 15px }
+  body.print-gantt #app { overflow: visible !important; height: auto !important }
+  body.print-gantt .panel { box-shadow: none !important; border: 0 !important }
+  body.print-gantt .tablewrap { overflow: visible !important }
+  body.print-gantt .tl-row { break-inside: avoid }
+  body.print-gantt .tl-head { position: static }
+  body.print-gantt * { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+}
+
+/* --- 4: the card pinned on the right --- */
+#drawer-root.pinned .scrim { display: none }
+body.drawer-pinned #app { margin-right: var(--drawer-w, 540px) }
+body.drawer-pinned .msg-fab, body.drawer-pinned .msg-pill { right: calc(var(--drawer-w, 540px) + 16px) }
+.drawer-pin[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft) }
+#drawer-root.pinned .drawer { box-shadow: -1px 0 0 var(--line), -8px 0 24px rgba(0,0,0,.08) }
+
+/* --- 2: load by weeks --- */
+.load-t { border-collapse: separate; border-spacing: 3px; width: 100% }
+.load-t th { font-weight: 600; text-align: left; white-space: nowrap; padding: 4px 8px }
+.load-t thead th.r { text-align: center }
+.load-t td.ld { padding: 0; min-width: 52px }
+.ld-b { appearance: none; width: 100%; height: 30px; border: 0; border-radius: 5px; font: 600 13px/1 var(--f-mono); color: var(--ink); cursor: pointer; position: relative; background: transparent }
+.ld-zero .ld-b, .ld-key.ld-zero { background: color-mix(in srgb, var(--ink) 4%, transparent); color: var(--muted) }
+.ld-lo .ld-b, .ld-key.ld-lo { background: color-mix(in srgb, #1E7A45 16%, transparent) }
+.ld-mid .ld-b, .ld-key.ld-mid { background: color-mix(in srgb, #E8820C 22%, transparent) }
+.ld-hi .ld-b, .ld-key.ld-hi { background: color-mix(in srgb, var(--bad) 24%, transparent); color: var(--bad) }
+.ld.away .ld-b, .ld-key.away { background-image: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--ink) 12%, transparent) 5px 7px) }
+.ld-away { position: absolute; right: 3px; bottom: 2px; font: 500 12px/1 var(--f-ui); font-style: normal; color: var(--muted) }
+.ld-key { display: inline-block; width: 16px; height: 11px; border-radius: 3px; vertical-align: -1px; margin: 0 4px 0 12px }
+
+/* --- 18: reasons of shifts --- */
+.an-go { appearance: none; display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 4px }
+.an-go:hover { background: color-mix(in srgb, var(--ink) 5%, transparent) }
+.an-sub { margin-top: 12px }
+.an-months { display: flex; align-items: flex-end; gap: 8px; height: 120px; padding: 4px 0 }
+.an-mo { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; height: 100%; min-width: 0 }
+.an-stack { display: flex; flex-direction: column-reverse; width: 70%; max-width: 34px; min-height: 2px; border-radius: 3px 3px 0 0; overflow: hidden }
+.an-stack i { display: block; min-height: 2px }
+.sr-c { background: #E8820C } .sr-i { background: #1D6FD1 } .sr-x { background: var(--bad) } .sr-o { background: var(--muted) }
+.sr-key { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin: 0 4px 0 12px }
+
+/* --- 35: trends --- */
+.trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin: 8px 0 }
+.trend { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto auto; column-gap: 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface) }
+.trend .k { grid-column: 1 / -1; font-size: 12px; color: var(--muted) }
+.trend b { font-size: 18px }
+.trend .spark { grid-row: 2 / 4; grid-column: 2; color: var(--accent) }
+.trend .spark.up-good, .trend .hint.up-good { color: #1E7A45 }
+.trend .spark.up-bad, .trend .hint.up-bad { color: var(--bad) }
+
+/* --- 38: empty lists with the next step --- */
+.empty-mini { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 16px 8px; color: var(--muted) }
+.em-ic { width: 48px; height: 40px; color: var(--muted); flex: none }
+.empty-mini .em-t { font-weight: 600; color: var(--ink) }
+.empty-mini .empty-acts { display: inline-flex; gap: 8px }
+.empty-big { display: flex; align-items: center; gap: 24px; padding: 24px 24px }
+.empty-big .em-ic { width: 96px; height: 80px }
+.empty-big h3 { margin: 0 0 4px }
+
+/* --- 37: a skeleton instead of «Загружаем данные…» --- */
+.skel { display: grid; gap: 12px; padding: 8px 0 }
+.skel i { display: block; height: 16px; border-radius: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 6%, transparent) 0%, color-mix(in srgb, var(--ink) 11%, transparent) 50%, color-mix(in srgb, var(--ink) 6%, transparent) 100%); background-size: 300% 100%; animation: skel 1.3s ease-in-out infinite }
+.skel .sk-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px }
+.skel .sk-row i { height: 64px }
+.skel i.w9 { width: 90% } .skel i.w7 { width: 70% } .skel i.w5 { width: 50% } .skel i.w3 { width: 30%; height: 22px }
+@keyframes skel { 0% { background-position: 100% 0 } 100% { background-position: 0 0 } }
+@media (prefers-reduced-motion: reduce) { .skel i { animation: none } }
+
+/* --- 39: notifications at the bottom centre, stacked, never over «Сообщения» --- */
+.toast, .toast.has-act { left: 50% !important; right: auto !important; top: auto !important; bottom: 18px !important; transform: translateX(-50%) !important; max-width: min(560px, max(300px, calc(100% - 480px))) }
+/* with a card open the notes go to the top, so the card's buttons stay free */
+body:has(#dform) .toast { top: 62px !important; bottom: auto !important }
+body:has(#dform) #toasts { top: 110px; bottom: auto; flex-direction: column-reverse }
+#toasts { position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%); z-index: 59; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none }
+#toasts .toast { position: static !important; transform: none !important; opacity: .78; transition: opacity .3s, transform .3s; max-width: min(560px, max(300px, calc(100vw - 480px))) }
+#toasts .toast.out { opacity: 0 }
+@media (max-width: 760px) { .toast, .toast.has-act, #toasts .toast { max-width: calc(100vw - 24px) } }
+.send-undo { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 61; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 13px; box-shadow: var(--shadow); overflow: hidden; max-width: min(560px, calc(100vw - 24px)) }
+.send-undo span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.send-undo button { appearance: none; border: 1px solid currentColor; background: none; color: inherit; border-radius: 5px; padding: 2px 12px; font-weight: 600; cursor: pointer; flex: none }
+.send-undo i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--accent); transform-origin: left; animation: toast-left linear forwards }
+
+/* --- 21: the menu in one line — tabs scroll if the window is narrow, «Отчёты и данные» becomes an icon --- */
+.shell:not(.nav-left) .nav { flex-wrap: nowrap; gap: 0 12px }
+.shell:not(.nav-left) .tabs { flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none }
+.shell:not(.nav-left) .tabs::-webkit-scrollbar { display: none }
+.shell:not(.nav-left) .adds { flex: none; flex-wrap: nowrap; padding: 4px 0 }
+.shell:not(.nav-left) #btn-file > .ico { display: block }
+.shell:not(.nav-left) #btn-file > .lbl { display: none }
+@media (min-width: 1560px) { .shell:not(.nav-left) #btn-file > .lbl { display: inline } }
+.nav-bar { min-height: 24px; margin: -2px 0 8px }
+.nav-bar .btn.sm { padding-top: 2px; padding-bottom: 2px }
+
+/* --- 23: one filled button per screen — a switched-on toggle is a light plate with an accent edge --- */
+.btn.on, .seg > .btn.on, .gantt-bar .btn.on, .stage-bar .btn.on, .g-mode .btn.on, .view-menu .btn.on, .jr-filters .btn.on, .tpl-row .btn.on,
+:root[data-theme="tandem"] .btn.on, :root[data-theme="tandem"] .seg > .btn.on {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface)) !important; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)) !important;
+  color: var(--accent-text, var(--accent)) !important; text-shadow: none; box-shadow: none }
+@media (forced-colors: active) { .btn.on { background: Highlight !important; color: HighlightText !important } }
+
+/* --- 28: section chips — no frame, no slant, the colour of the direction as a stripe, the icon once --- */
+.code { font: 600 12px/1 var(--f-ui) !important; border-top: 0 !important; border-right: 0 !important; border-bottom: 0 !important; border-left: 3px solid color-mix(in srgb, var(--ink) 28%, transparent); border-radius: 3px; background: color-mix(in srgb, var(--ink) 7%, transparent); padding: 4px 8px 4px 8px; gap: 0 }
+.code .kico { display: none }
+.marks { gap: 4px }
+.marks > .code:first-child .kico { display: inline-block; margin-right: 4px }
+.st-mark .code { font-size: 15px !important }
+:root[data-theme="graphite"] .code { color: inherit; background: rgba(255,255,255,.08) }
+:root[data-theme="tracing"] .code { font-family: var(--f-mono) !important }
+
+/* --- 29: red only for an overdue deadline and for deleting --- */
+.att-btn.tone-bad, .att-btn.tone-warn { border-color: var(--line); color: var(--ink); background: var(--surface) }
+.att-btn b { display: inline-grid; place-items: center; min-width: 20px; height: 18px; padding: 0 8px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 10%, transparent); font-size: 12px }
+.att-btn.tone-bad b { background: var(--bad); color: #fff }
+#gantt .tl-bar .tl-cp { background: var(--ink); color: var(--bg) }
+.mc-at { background: var(--ink); color: var(--bg) }
+.tab .cnt.bad, .dtab .cnt.bad { color: var(--bad) }
+
+/* --- 30: «нет исполнителя» — a thin dashed edge; the bright tape only with «Без исполнителя» pressed --- */
+.kb-card.noexec { border: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent) !important; padding: 8px 8px }
+.kb-card.noexec::before { display: none }
+.hl-noexec .kb-card.noexec { border: 2px solid transparent !important }
+.hl-noexec .kb-card.noexec::before { display: block }
+.kb-noexec { color: var(--muted); font-weight: 600 }
+.kb-who { display: flex; align-items: center; gap: 8px; font-size: 12px }
+.kb-assign { font-size: 12px }
+button.kb-warn { appearance: none; cursor: pointer; font: inherit; font-size: 12px; color: var(--ink); border: 1px solid var(--line); background: var(--glass) }
+button.kb-warn.on { border: 2px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, repeating-linear-gradient(45deg, #111 0 5px, #f5c400 5px 10px) border-box }
+
+/* --- 33: the Kanban card — sections big, the project small, who and when at the bottom --- */
+.kb-card .kb-top .marks .code { font-size: 13px !important; padding: 4px 8px 4px 8px }
+.kb-card .kb-proj { font-size: 12px; color: var(--muted); margin-top: 2px }
+.kb-card .kb-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px }
+.kb-ava { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink); font: 700 12px/1 var(--f-ui); flex: none }
+.kb-name { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.kb-date { font: 600 12px/1 var(--f-mono); padding: 4px 8px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 6%, transparent); white-space: nowrap }
+.kb-date.warn { background: var(--warn-soft, #fff4dc) }
+.kb-date.bad { background: var(--bad); color: #fff }
+
+/* --- 5: «+ карточка» in a column --- */
+.kb-add { padding: 4px 2px 2px }
+.kb-add-in { width: 100%; height: 30px; border: 1px dashed var(--line); border-radius: 6px; background: transparent; padding: 0 8px; font: inherit; font-size: 13px; color: var(--ink) }
+.kb-add-in:focus { border-style: solid; border-color: var(--accent); background: var(--surface); outline: none }
+.kb-add-in::placeholder { color: var(--muted) }
+
+/* --- 27: tables — numbers to the right with even digits, a soft row under the mouse, «Итого» --- */
+.num, td.num, .r.num { font-variant-numeric: tabular-nums }
+td.r, th.r { text-align: right }
+tbody tr.row:hover > td { background: color-mix(in srgb, var(--accent) 6%, transparent) }
+tfoot tr.tot > td { font-weight: 700; border-top: 2px solid var(--line); background: color-mix(in srgb, var(--ink) 4%, transparent) }
+th .col-rs { position: absolute; top: 0; right: -3px; bottom: 0; width: 7px; cursor: col-resize; z-index: 2 }
+th .col-rs:hover, body.col-resizing th .col-rs { background: color-mix(in srgb, var(--accent) 40%, transparent) }
+.tablewrap th { position: relative }
+
+/* --- 15: one-press filters --- */
+.qf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px }
+.qf { appearance: none; height: 28px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); color: var(--ink); font: 600 12px/1 var(--f-ui); cursor: pointer }
+.qf.on { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); color: var(--accent-text, var(--accent)) }
+.qf-clear { margin-left: 4px; font-size: 12px }
+
+/* --- 3, 9, 10, 11, 13 --- */
+.peek { position: fixed; z-index: 75; width: 320px; padding: 12px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); display: grid; gap: 8px; font-size: 13px; pointer-events: none }
+.pk-h { display: flex; align-items: center; gap: 8px; min-width: 0 }
+.pk-p { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.pk-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.pk-c { padding: 8px 8px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 5%, transparent); font-size: 12px }
+.at-pick { position: fixed; z-index: 80; display: grid; min-width: 240px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow) }
+.at-opt { appearance: none; display: grid; text-align: left; padding: 8px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer }
+.at-opt.act, .at-opt:hover { background: var(--accent-soft) }
+.fav-star { appearance: none; border: 0; background: none; padding: 0 4px; font-size: 18px; line-height: 1; color: var(--muted); cursor: pointer; vertical-align: middle }
+.fav-star.on { color: #E8A317 }
+.fav-star:hover { color: #E8A317 }
+.fav-day .day-row .fav-star { font-size: 15px }
+.f.changed > input, .f.changed > select, .f.changed textarea, .f.changed .ep-q, .f.changed .status-ro { box-shadow: 0 0 0 2px color-mix(in srgb, #E8A317 60%, transparent); border-radius: 6px }
+.chg-chip { display: inline-block; margin: 0 0 4px 8px; padding: 1px 8px; border-radius: 8px; background: color-mix(in srgb, #E8A317 20%, transparent); font-size: 12px; font-weight: 600; color: var(--ink) }
+.chg-note { margin-bottom: 12px }
+
+/* --- 24: one set of line icons — inside text they sit on the baseline, in the menu badges they are centred --- */
+.btn > .ico, .linkbtn > .ico, .hint > .ico, .tag > .ico, .chip > .ico, .thanks-btn > .ico, .thanks-n > .ico, span > .ico, td > .ico { width: 14px; height: 14px; vertical-align: -2px; margin-right: 2px }
+.fmt > .ico { width: 16px; height: 16px; margin: 0 }
+.menu .fmt { display: inline-grid; place-items: center }
+
+/* --- 31: contrast — text at least 4.5 : 1 in every theme (measured on the chips, buttons, links, tables) --- */
+:root[data-theme="light"] .chip.tone-bad, :root[data-theme="light"] .chip.tone-warn, :root[data-theme="light"] .chip.tone-ok, :root[data-theme="light"] .chip.tone-idle,
+:root:not([data-theme]) .chip.tone-bad, :root:not([data-theme]) .chip.tone-warn, :root:not([data-theme]) .chip.tone-ok, :root:not([data-theme]) .chip.tone-idle,
+:root[data-theme="tracing"] .chip.tone-bad, :root[data-theme="tracing"] .chip.tone-review { color: color-mix(in srgb, currentColor 78%, #000) }
+:root[data-theme="tandem"] .btn.primary, :root[data-theme="tandem"] .btn.primary:hover { background: #B8470B !important; border-color: #B8470B !important; color: #fff !important }
+:root[data-theme="tandem"] .chip.tone-work { color: #8A3708 }
+:root[data-theme="tandem"] .linkbtn, :root[data-theme="tandem"] a { color: #8A3708 }
+:root[data-theme="tracing"] .btn.on { color: color-mix(in srgb, var(--accent-text, var(--accent)) 70%, #000) !important }
+:root[data-theme="station"] .chip.tone-work { color: color-mix(in srgb, currentColor 70%, #fff) }
+:root[data-theme="coal"] .btn.primary { background: #C23A00 !important; border-color: #C23A00 !important; color: #fff !important }

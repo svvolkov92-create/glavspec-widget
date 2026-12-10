@@ -201,14 +201,16 @@ function viewSectionsHtml(full) {
   if (!full) return theme + backHtml + zoomHtml + densHtml;
   // 4.55: hints for the words like «запас», «базовый план», «прогноз себестоимости».
   const termsHtml = `<div class="vm-sec"><span class="vm-h">Подсказки к терминам</span><label class="chk"><input type="checkbox" data-act="terms-on"${termsOn ? ' checked' : ''}> Подчёркивать термины пунктиром и объяснять при наведении</label></div>`;
+ const sendHtml = `<div class="vm-sec"><span class="vm-h">Отмена отправки сообщения</span><div class="seg">${[[0, 'Сразу'], [5, '5 с'], [10, '10 с']].map(([v, l]) => `<button class="btn sm ${sendUndoSec() === v ? 'on' : ''}" type="button" data-act="send-undo" data-v="${v}">${l}</button>`).join('')}</div><span class="hint">Сколько секунд после «Отправить» горит «Отменить» — сообщение вернётся в поле ввода.</span></div>`;
   const launchHtml = A.isGip(state.me) && loadLocal('launchHide', false) ? `<div class="vm-sec"><span class="vm-h">«Запуск мастерской»</span><button class="btn sm" type="button" data-act="launch-show">Вернуть в «Мой день»</button></div>` : '';
-  return theme + backHtml + zoomHtml + densHtml + termsHtml + launchHtml + iconHtml + `
+  return theme + backHtml + zoomHtml + densHtml + termsHtml + sendHtml + launchHtml + iconHtml + `
     <div class="vm-sec"><span class="vm-h">Меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div>
       ${nav.pos === 'left' ? `<label class="chk vm-mini"><input type="checkbox" data-act="nav-mini-chk"${nav.mini ? ' checked' : ''}> Только значки</label>` : ''}</div>
     <div class="vm-sec"><span class="vm-h">Положение окна</span>
       ${LEVELS.map(([k, l, d]) => `<label class="vm-level ${k === 'desktop' && w.desktopSupported === false ? 'off' : ''}"><input type="radio" name="vm-level" value="${k}" ${w.level === k ? 'checked' : ''} ${k === 'desktop' && w.desktopSupported === false ? 'disabled' : ''}>
         <span><b>${l}</b><small>${k === 'desktop' && w.desktopSupported === false ? 'Недоступно в этой системе' : d}</small></span></label>`).join('')}</div>`;
 }
+onAct({ 'send-undo': ({ el }) => { saveLocal('sendUndo', Number(el.dataset.v)); renderViewMenu?.(); const b = document.querySelector('.settings-modal'); if (b) b.querySelectorAll('[data-act="send-undo"]').forEach(x => x.classList.toggle('on', x.dataset.v === el.dataset.v)); } });
 function setViewMenu(open) {
   if (open) renderViewMenu();
   $('#view-menu').hidden = !open;

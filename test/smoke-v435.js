@@ -28,6 +28,7 @@ app.on('browser-window-created', (_e, win) => {
     try {
       win.setSize(1500, 950); await wait(900);
       await js(`window.api.switchUser('u-gip')`); await wait(400);
+      await js(`localStorage.setItem('glavspec.sendUndo', '0')`); // 4.58: messages go at once in this walkthrough
       await click('[data-act="seed-demo"]'); await wait(800);
       const pid = 'demo-p2';
       const task = Object.entries(data().tasks).find(([, t]) => t.projectId === pid && !t.deletedAt)[0];

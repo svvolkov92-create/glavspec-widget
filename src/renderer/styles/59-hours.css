@@ -1,12 +1,12 @@
 /* =================== 4.47: hours, rates and the cost of a section =================== */
-.econ-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 6px 0 10px }
+.econ-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 8px 0 12px }
 .econ-kpis > div { display: grid; gap: 1px; align-content: start; min-width: 0 }
 .econ-kpis .k { font-size: 12px; color: var(--muted) }
-.econ-kpis b { font-size: 16px; font-weight: 650 }
-.econ-kpis .hint, .econ-kpis .neg, .econ-kpis .warn { font-size: 11.5px }
+.econ-kpis b { font-size: 15px; font-weight: 650 }
+.econ-kpis .hint, .econ-kpis .neg, .econ-kpis .warn { font-size: 12px }
 .econ-kpis.wide > div { padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--glass) }
 .econ-kpis.wide > div.main { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)) }
-.econ-pay { padding: 10px 12px; margin-bottom: 12px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 6px; background: var(--accent-soft) }
+.econ-pay { padding: 12px 12px; margin-bottom: 12px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 6px; background: var(--accent-soft) }
 .econ-pay.low { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); background: var(--warn-soft) }
 .econ-pay.loss { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); background: var(--bad-soft) }
 .econ-pay h3 { margin: 0 }
@@ -15,43 +15,43 @@
 #econ .warn, .econ-t .warn, .econ-kpis .warn { color: var(--warn) }
 .econ-t { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 8px }
 #econ .econ-t { min-width: 0 }
-.econ-t th { text-align: left; font-weight: 600; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line) }
-.econ-t td { padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent) }
+.econ-t th { text-align: left; font-weight: 600; color: var(--muted); padding: 8px 8px; border-bottom: 1px solid var(--line) }
+.econ-t td { padding: 8px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent) }
 .econ-t .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums }
 .econ-t tr.tot td { font-weight: 650; border-bottom: 0 }
 .econ-t tr.low td { background: color-mix(in srgb, var(--warn-soft) 60%, transparent) }
 .econ-t .linklike { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--accent-text, var(--accent)); cursor: pointer; text-align: left }
 .econ-t .linklike:hover { text-decoration: underline }
 @media (max-width: 700px) { .econ-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-.pt-cost-in { padding: 10px 12px }
+.pt-cost-in { padding: 12px 12px }
 /* 4.50: issues of a section in the card */
-.iss-box { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line) }
+.iss-box { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line) }
 .iss-list { display: grid; gap: 4px }
-.iss-row { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: var(--glass) }
+.iss-row { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; background: var(--glass) }
 .iss-row summary { cursor: pointer }
-.iss-files { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 }
-.iss-pick { display: grid; gap: 4px; max-height: 240px; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px }
+.iss-files { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 }
+.iss-pick { display: grid; gap: 4px; max-height: 240px; overflow: auto; padding: 8px 8px; border: 1px solid var(--line); border-radius: 6px }
 .iss-box .btn { justify-self: start }
 
 /* 4.51: a new MCP key with its config, shown once; the proposals of the neural network in «Мой день» */
-.mcp-fresh{border:1px solid var(--accent, #F26A1F);border-radius:8px;padding:8px 10px;margin:8px 0}
+.mcp-fresh{border:1px solid var(--accent, #F26A1F);border-radius:8px;padding:8px 12px;margin:8px 0}
 .mcp-fresh textarea{width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical}
 .day-row.ai-prop .day-t{white-space:normal}
 
 /* 4.54: rates with the date they act from */
-.rate-now { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; min-height: 22px }
+.rate-now { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; min-height: 22px }
 .rates-t { width: 100%; min-width: 0; margin: 8px 0 }
-.rates-t td { padding: 3px 6px 3px 0; vertical-align: middle }
+.rates-t td { padding: 4px 8px 4px 0; vertical-align: middle }
 .rates-t input { width: 100% }
 .rates-t td:last-child { width: 32px }
 
 /* 4.54: handing a person's cards over before deleting him */
 .modal.wide-m { width: min(860px, calc(100vw - 32px)) }
-.ho-all { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 }
+.ho-all { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0 }
 .ho-all select { flex: 1 1 220px; max-width: 320px }
-.ho-list { max-height: min(48vh, 420px); overflow: auto; border: 1px solid var(--line); border-radius: 6px; margin: 6px 0 10px }
+.ho-list { max-height: min(48vh, 420px); overflow: auto; border: 1px solid var(--line); border-radius: 6px; margin: 8px 0 12px }
 .ho-t { width: 100%; min-width: 0 }
-.ho-t td, .ho-t th { padding: 5px 8px; vertical-align: middle }
+.ho-t td, .ho-t th { padding: 4px 8px; vertical-align: middle }
 .ho-t select { width: 100%; min-width: 180px }
 
 /* 4.55: the sign of a status (○ ▶ ◐ ↺ ‖ ✓ !) before its name */
@@ -59,11 +59,11 @@
 .kb-col-h .st-ic { margin: 0 2px 0 0 }
 
 /* 4.55: quick dates under «Плановый финиш» */
-.qd { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; align-items: center }
+.qd { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; align-items: center }
 /* the field next to one with quick dates keeps its input at the top, not centred in the taller row */
 .f:has(+ .f > .qd), .f:has(> .qd) { align-self: start }
-.btn.xs { height: 22px; padding: 0 7px; font-size: 11.5px; border-radius: 6px }
-.qd-in { flex: 1 1 110px; min-width: 90px; height: 22px !important; padding: 0 6px !important; font-size: 12px !important }
+.btn.xs { height: 22px; padding: 0 8px; font-size: 12px; border-radius: 6px }
+.qd-in { flex: 1 1 110px; min-width: 90px; height: 22px !important; padding: 0 8px !important; font-size: 12px !important }
 .qd-in.bad { border-color: var(--bad) !important }
 
 /* 4.55: a term with an explanation on hover (Настройки → Вид и окно → Подсказки к терминам) */
@@ -71,19 +71,19 @@
 .term:focus-visible { outline: 2px solid var(--accent); }
 
 /* 4.56: the finish on someone's absence — what to do */
-#abs-warn .abs-acts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px }
+#abs-warn .abs-acts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px }
 /* 4.56: load in the executor list */
-.ep-load { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; font-size: 11px; font-weight: 600 }
-.ep-load > span { padding: 0 6px; border-radius: 8px; line-height: 17px; background: var(--chip, rgba(127,127,127,.12)) }
+.ep-load { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; font-size: 12px; font-weight: 600 }
+.ep-load > span { padding: 0 8px; border-radius: 8px; line-height: 17px; background: var(--chip, rgba(127,127,127,.12)) }
 .ep-load .ep-free { background: color-mix(in srgb, #1E7A45 14%, transparent); color: #1E6B3E }
 .ep-load .ep-late { background: var(--bad-soft, #fde8e8); color: var(--bad, #b42318) }
 .ep-load .ep-away { background: var(--warn-soft, #fff4dc); color: var(--ink) }
 /* 4.56: the path and «Назад» */
-.nav-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; min-height: 28px; font-size: 12.5px }
+.nav-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; min-height: 28px; font-size: 12px }
 .nav-bar .btn[disabled] { opacity: .45 }
 .nav-bar .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 0 0 0 4px; padding: 0; list-style: none; min-width: 0 }
 .nav-bar .crumbs li { display: inline-flex; align-items: center; min-width: 0 }
-.nav-bar .crumbs li + li::before { content: '›'; margin: 0 6px; color: var(--muted, #888) }
+.nav-bar .crumbs li + li::before { content: '›'; margin: 0 8px; color: var(--muted, #888) }
 .nav-bar .crumbs span[aria-current] { font-weight: 600; color: var(--ink); max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .nav-bar .crumbs .linkbtn { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 /* 4.56: numbers that open their cards */
@@ -102,7 +102,7 @@ button.kpi:focus-visible, button.pt-kpi:focus-visible { outline: 2px solid var(-
 .launch-list li.done .launch-ic { color: #1E7A45 }
 /* 4.57: reactions 👍 👀 ✅ */
 .rx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px }
-.rx, .rx-add, .rx-opt { appearance: none; font: 600 11.5px/1 var(--f-ui, inherit); color: var(--ink); border: 1px solid var(--line); background: var(--glass, transparent); border-radius: 11px; height: 22px; padding: 0 7px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px }
+.rx, .rx-add, .rx-opt { appearance: none; font: 600 12px/1 var(--f-ui, inherit); color: var(--ink); border: 1px solid var(--line); background: var(--glass, transparent); border-radius: 11px; height: 22px; padding: 0 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px }
 .rx.on { border-color: var(--accent); background: var(--accent-soft) }
 .rx-add { opacity: 0; transition: opacity .12s; color: var(--muted) }
 .chat-msg:hover .rx-add, .msg-item:hover .rx-add, .rx-add:focus-visible, .rx-row:has(.rx-pick:not([hidden])) .rx-add, .rx-row:has(.rx) .rx-add { opacity: 1 }
@@ -110,13 +110,13 @@ button.kpi:focus-visible, button.pt-kpi:focus-visible { outline: 2px solid var(-
 .rx-pick[hidden] { display: none }
 .rx-opt .rx-l { font-weight: 500; color: var(--muted) }
 /* 4.57: «Сейчас открыто у …» */
-.presence { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 16px; border-bottom: 1px solid var(--line); background: var(--warn-soft, #fff7e6); font-size: 12.5px }
+.presence { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--warn-soft, #fff7e6); font-size: 12px }
 .presence[hidden] { display: none }
 .pr-l { color: var(--muted) }
-.pr-who { display: inline-flex; align-items: center; gap: 5px }
-.pr-av { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; font: 700 9.5px/1 var(--f-ui, inherit); font-style: normal }
+.pr-who { display: inline-flex; align-items: center; gap: 4px }
+.pr-av { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; font: 700 12px/1 var(--f-ui, inherit); font-style: normal }
 .pr-who.editing .pr-av { background: #C2410C }
-.pr-warn { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+.pr-warn { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
 /* 4.57: the row picked from the keyboard */
 #app tr.row.kb-cur > td { background: var(--accent-soft) }
 #app tr.row.kb-cur > td:first-child { box-shadow: inset 3px 0 0 var(--accent) }

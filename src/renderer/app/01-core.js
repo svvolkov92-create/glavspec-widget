@@ -7,6 +7,15 @@ const A = window.Access;
 
 // Tab icons: 16×16 strokes in currentColor.
 const ICON = {
+  // 4.58 (24): one set of thin line icons instead of emoji in buttons.
+  folder: '<path d="M1.8 4h4.3l1.5 1.7h6.6v7.5H1.8z" stroke-linejoin="round"/>',
+  mail: '<rect x="1.8" y="3.5" width="12.4" height="9" rx="1.2"/><path d="m2.3 4.2 5.7 4.6 5.7-4.6" stroke-linejoin="round"/>',
+  gear: '<path d="M2.5 4.5h7M12.5 4.5h1M2.5 11.5h1M6.5 11.5h7" stroke-linecap="round"/><circle cx="11" cy="4.5" r="1.6"/><circle cx="5" cy="11.5" r="1.6"/>',
+  heart: '<path d="M8 13.3S2 9.8 2 6a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 3.8-6 7.3-6 7.3z" stroke-linejoin="round"/>',
+  bell: '<path d="M4 11V7.2a4 4 0 0 1 8 0V11l1.2 1.3H2.8zM6.6 13.8a1.5 1.5 0 0 0 2.8 0" stroke-linejoin="round"/>',
+  link: '<path d="M6.8 9.2a2.6 2.6 0 0 0 3.7 0l2.2-2.2a2.6 2.6 0 0 0-3.7-3.7l-.9.9M9.2 6.8a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9" stroke-linecap="round"/>',
+  warn: '<path d="M8 2.2 14.3 13H1.7z" stroke-linejoin="round"/><path d="M8 6.5v3.2M8 11.4v.1" stroke-linecap="round"/>',
+  edit: '<path d="m10.8 2.7 2.5 2.5-7.6 7.6-3.1.6.6-3.1z" stroke-linejoin="round"/>',
   find: '<circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14" stroke-linecap="round"/>',
   clip: '<path d="M13 7.5 8 12.5a3.2 3.2 0 0 1-4.5-4.5l5.2-5.2a2.1 2.1 0 0 1 3 3L6.6 10.9a1 1 0 0 1-1.5-1.5l4.6-4.6" stroke-linecap="round" stroke-linejoin="round"/>',
   file: '<path d="M4 1.8h5.4L12.6 5v9.2H4z" stroke-linejoin="round"/><path d="M9.2 1.8V5.2h3.4" stroke-linejoin="round"/>',
@@ -265,6 +274,16 @@ const days = n => `${n}\u00a0${plural(Math.abs(n), 'день', 'дня', 'дне
 const TOAST_UNDO_MS = 10000;
 function toast(msg, bad = false, action = null) {
   const el = $('#toast');
+  // 4.58 (39): the one shown before stays a moment above the new one (up to three at once), then fades.
+  if (!el.hidden && el.textContent.trim() && el.querySelector('span')?.textContent !== msg) {
+    let stack = $('#toasts');
+    if (!stack) { stack = document.createElement('div'); stack.id = 'toasts'; document.body.append(stack); }
+    const old = el.cloneNode(true);
+    old.removeAttribute('id'); old.classList.add('toast-old'); old.querySelector('button')?.remove(); old.querySelector('.toast-left')?.remove();
+    stack.append(old);
+    while (stack.children.length > 2) stack.firstChild.remove();
+    setTimeout(() => { old.classList.add('out'); setTimeout(() => old.remove(), 300); }, 2600);
+  }
   el.replaceChildren();
   const span = document.createElement('span');
   span.textContent = msg;
@@ -278,7 +297,7 @@ function toast(msg, bad = false, action = null) {
   }
   // Short for plain notes; an error stays 7 s; a note with «Отменить» stays 10 s (backlog 46) with a bar
   // running down, so it is clear how long the undo is offered. Hovering keeps it open.
-  const ms = bad ? 7000 : action ? TOAST_UNDO_MS : 1800;
+  const ms = bad ? 7000 : action ? TOAST_UNDO_MS : 4000;
   if (action && !bad) {
     const bar = document.createElement('i');
     bar.className = 'toast-left';

@@ -62,7 +62,7 @@ function finishExtras(t) {
   if (ms.overdue.length) out.push(`<span class="tag bad" title="Сорвана контрольная точка">КТ «${esc(ms.overdue[0].title || 'без названия')}» ${fmtDate(ms.overdue[0].date)}</span>`);
   else if (ms.next) out.push(`<span class="tag" title="Ближайшая контрольная точка">КТ «${esc(ms.next.title || 'без названия')}» ${fmtDate(ms.next.date)}</span>`);
   const issues = L.dependencyIssues(t, state.tasks, state.today);
-  if (issues.length) out.push(`<span class="tag bad" title="${esc(issues.map(i => i.text).join('; '))}">⛓ ждёт ${esc(sectionsOf(issues[0].pred).join(', '))}</span>`);
+  if (issues.length) out.push(`<span class="tag bad" title="${esc(issues.map(i => i.text).join('; '))}">${icon('link')} ждёт ${esc(sectionsOf(issues[0].pred).join(', '))}</span>`);
   return out.length ? `<div class="tags">${out.join('')}</div>` : '';
 }
 
@@ -180,6 +180,9 @@ function cardMenuHtml(t) {
     ${editor && isDate(t.finish) ? item('cm-plus1', `Срок +1 рабочий день <span class="hint">→ ${fmtDate(nextWorkDay(t.finish))}</span>`) : ''}
     ${editor ? item('cm-assign', 'Назначить исполнителя…') : ''}
     ${chat ? item('cm-chat', 'Обсудить в чате проекта') : ''}
+    ${item('cm-snooze', snoozes[t.id] ? `Напомнить мне… <span class="hint">${fmtDate(snoozes[t.id])}</span>` : 'Напомнить мне…')}
+    ${item('cm-fav', isFav('t', t.id) ? '★ Убрать из избранного' : '☆ В избранное')}
+    ${editor && !isSpec() ? item('cm-similar', 'Создать похожую…') : ''}
     ${item('cm-copy', 'Копировать название')}
     ${p && canDetach() ? item('cm-window', 'Проект в отдельном окне') : ''}`;
 }
@@ -307,7 +310,7 @@ function colOrder() {
 function setColPrefs(patch) { colPrefs = { ...colPrefs, ...patch }; saveLocal('cols', colPrefs); renderNow(); }
 
 function colsMenu() {
-  return `<div class="menu-wrap cols-wrap"><button class="btn ghostbtn sm" type="button" data-act="cols-pop" title="Какие столбцы показывать и в каком порядке. Порядок можно менять и перетаскиванием заголовков">⚙ Столбцы</button>
+  return `<div class="menu-wrap cols-wrap"><button class="btn ghostbtn sm" type="button" data-act="cols-pop" title="Какие столбцы показывать и в каком порядке. Порядок можно менять и перетаскиванием заголовков">${icon('gear')} Столбцы</button>
     <div class="menu cols-menu"${colsOpen ? '' : ' hidden'}><p class="hint">Галка — показывать. Стрелки или перетаскивание заголовка таблицы — порядок.</p>${colRowsHtml()}</div></div>`;
 }
 function colRowsHtml() {

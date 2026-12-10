@@ -186,7 +186,12 @@
     const notify = { ...(t.notify || {}) };
     const to = new Set([...A.ownersOf(t), ...A.reviewersOf(t, users, store.data.projects), ...(t.comments || []).map(c => c.userId)]);
     for (const uid of to) if (uid && uid !== me.id) notify[uid] = now;
-    const comment = { id: now.replace(/\D/g, '') + Math.random().toString(36).slice(2, 6), ts: now, userId: me.id, user: me.name, text: body };
+    // 4.58: «@Фамилия» in a card's discussion calls that person (if the card is theirs to see).
+    const sur = n => String(n || '').replace(/^Пример:\s*/, '').split(/\s+/)[0].toLowerCase().replace(/ё/g, 'е');
+    const words = new Set([...body.matchAll(/@([\p{L}-]+)/gu)].map(x => x[1].toLowerCase().replace(/ё/g, 'е')));
+    const mentions = words.size ? (Array.isArray(users) ? users : Object.values(users || {})).filter(u => u && !u.deletedAt).filter(u => u.id !== me.id && words.has(sur(u.name)) && A.canSeeTask(u, t, users, null, store.data.projects)).map(u => u.id) : [];
+    for (const uid of mentions) notify[uid] = now;
+    const comment = { id: now.replace(/\D/g, '') + Math.random().toString(36).slice(2, 6), ts: now, userId: me.id, user: me.name, text: body, ...(mentions.length ? { mentions } : {}) };
     store.apply({ type: 'update', col: 'tasks', id, data: { comments: [...(t.comments || []), comment], notify, seen: { ...(t.seen || {}), [me.id]: now }, updatedAt: now } });
     journal.append([{ col: 'tasks', id, kind: 'update', title: L.sectionsOf(t).join(', '), changes: [{ f: 'comment', label: 'Комментарий', to: body.slice(0, 200) }] }], { action: 'Комментарий', user: me.name });
     changed();

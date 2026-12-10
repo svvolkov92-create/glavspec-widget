@@ -83,6 +83,7 @@ function progressDashboard(list) {
       <div class="pg-big"><span class="k">Разница</span><b class="${lagCls(all)}">${all.lag > 0 ? '−' : all.lag < 0 ? '+' : ''}${String(Math.abs(all.lag)).replace('.', ',')} п.п.</b><span class="hint">${lagText(all)}</span></div>
       <div class="pg-big"><span class="k">Проектов отстают</span><b class="${behind ? 'neg' : 'okv'}">${behind}</b><span class="hint">отставание ≥ 15 п.п.</span></div>
       <div class="pg-wide">${progBar(all)}</div></div>
+    ${trendStrip(list)}
     <div class="tablewrap"><table class="pg-t">${head}<tbody>
       ${pgGroup('proj', 'По проектам', '<span class="hint">сначала отстающие</span>', projects.length, () => projects.map(x => progRow(x.pr.name, x.p, 'goto-project', x.pr.id)).join(''))}
       ${pgGroup('dir', 'По направлениям', '', dirs.length, () => dirs.map(x => progRow(x.d.label, x.p)).join(''))}
@@ -90,9 +91,36 @@ function progressDashboard(list) {
     </tbody></table></div>`}</section>`;
 }
 
+// 4.58 (35): mini-charts for 8 weeks — accepted (share of the cards that existed), overdue at the week's end, shifts in the week.
+function trendSeries(list) {
+  const weeks = Array.from({ length: 8 }, (_, i) => addDays(state.today, -7 * (7 - i)));
+  const accOf = new Map(list.map(t => [t.id, t.status === 'done' ? L.reviewStats(t, state.today).accepted || '' : '']));
+  const made = t => String(t.createdAt || t.start || '').slice(0, 10) || '0000';
+  const shifts = list.flatMap(t => (t.history || []).filter(h => h && h.type === 'finish' && isDate(h.date)).map(h => h.date));
+  return weeks.map(end => {
+    const alive = list.filter(t => made(t) <= end);
+    const acc = alive.filter(t => accOf.get(t.id) && accOf.get(t.id) <= end).length;
+    const late = alive.filter(t => isDate(t.finish) && t.finish < end && !(accOf.get(t.id) && accOf.get(t.id) <= end) && !(t.status === 'review' && (t.history || []).some(h => h.type === 'status' && h.to === 'review' && h.date <= end))).length;
+    return { end, acc: alive.length ? Math.round((acc / alive.length) * 100) : 0, late, shifts: shifts.filter(d => d > addDays(end, -7) && d <= end).length };
+  });
+}
+function spark(values, tone = '') {
+  const max = Math.max(1, ...values), min = Math.min(0, ...values), w = 96, h = 26;
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * w},${h - 2 - ((v - min) / (max - min || 1)) * (h - 4)}`).join(' ');
+  return `<svg class="spark ${tone}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${w}" cy="${pts.split(' ').at(-1).split(',')[1]}" r="2.4" fill="currentColor"/></svg>`;
+}
+function trendStrip(list) {
+  if (!list.length) return '';
+  const s = trendSeries(list), last = s.at(-1), first = s[0];
+  const item = (label, key, fmt, goodUp) => {
+    const v = s.map(x => x[key]), d = last[key] - first[key], tone = d === 0 ? '' : (d > 0) === goodUp ? 'up-good' : 'up-bad';
+    return `<div class="trend" title="${esc(`${label} по неделям: ${s.map(x => `${fmtDate(x.end).slice(0, 5)} — ${fmt(x[key])}`).join(', ')}`)}"><span class="k">${label}</span><b class="num">${fmt(last[key])}</b>${spark(v, tone)}<span class="hint ${tone}">${d === 0 ? 'без изменений' : `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} за 8 нед.`}</span></div>`;
+  };
+  return `<div class="trends">${item('Принято', 'acc', x => `${x} %`, true)}${item('Сорвано на конец недели', 'late', x => String(x), false)}${item('Переносов за неделю', 'shifts', x => String(x), false)}</div>`;
+}
 function kpiStrip(list) {
   const tt = totals(list);
-  if (!canMoney()) return `<div class="kpis">
+  if (!canMoney()) return trendStrip(list) + `<div class="kpis">
     <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти карточки"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
     <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти карточки"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
     <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти карточки"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
@@ -100,7 +128,7 @@ function kpiStrip(list) {
     <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Всего карточек</span><span class="v">${tt.count}</span></button>
   </div>`;
   const dueNow = list.reduce((a, t) => a + L.cents(L.paymentPlan(t, state.today).dueNow), 0) / 100;
-  return `<div class="kpis">
+  return trendStrip(list) + `<div class="kpis">
     <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти карточки"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
     <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти карточки"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
     <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти карточки"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
@@ -162,9 +190,29 @@ function analyticsPanel(tasks) {
       ${kpi('Кругов замечаний', a.rounds === null ? '—' : String(a.rounds.toFixed(1)).replace('.', ','), 'в среднем на работу')}
       ${kpi('Средний перенос', a.shift === null ? '—' : `${a.shift} дн.`, a.shifts ? `переносов: ${a.shifts}` : 'переносов не было')}
       ${kpi('Часов по «Фокусу»', a.hours || '—', 'по таймеру в карточках')}</div>
-    <div class="an-cols"><div><h4>Причины переносов</h4>${reasons.length ? reasons.map(([r, n]) => bar(SHIFT_REASONS[r] || 'не указана', n, rmax, `${pct(n, a.shifts)}%`)).join('') : '<p class="hint">Переносов не было.</p>'}</div>
+    <div class="an-cols"><div><h4>Причины переносов</h4>${reasons.length ? reasons.map(([r, n]) => `<button class="an-go" type="button" data-act="shift-list" data-v="${esc(r)}" title="Список переносов по этой причине">${bar(SHIFT_REASONS[r] || 'не указана', n, rmax, `${n} · ${pct(n, a.shifts)}%`)}</button>`).join('') + shiftMonths(tasks) : '<p class="hint">Переносов не было.</p>'}</div>
       <div><h4>По направлениям — сдано в срок</h4>${dirs.length ? dirs.map(([d, x]) => bar(d, pct(x.ok, x.n), 100, `${pct(x.ok, x.n)}%`, 'an-' + tone(pct(x.ok, x.n)))).join('') : '<p class="hint">Принятых работ пока нет.</p>'}</div></div>`}</section>`;
 }
+// 4.58 (18): the shifts of the finish by month and reason (6 months), a click — the list of them.
+const SHIFT_TONE = { customer: 'c', input: 'i', contractor: 'x', other: 'o', '': 'o' };
+function shiftEntries(tasks) { return tasks.flatMap(t => (t.history || []).filter(h => h && h.type === 'finish' && isDate(h.date)).map(h => ({ t, h }))); }
+function shiftMonths(tasks) {
+  const all = shiftEntries(tasks), months = [];
+  const d = new Date(state.today + 'T00:00:00'); d.setDate(1);
+  for (let i = 5; i >= 0; i--) { const x = new Date(d); x.setMonth(d.getMonth() - i); months.push(todayStr(x).slice(0, 7)); }
+  const rows = months.map(m => { const list = all.filter(x => x.h.date.slice(0, 7) === m); const by = {}; for (const x of list) { const r = SHIFT_REASONS[x.h.reason] ? x.h.reason : 'other'; by[r] = (by[r] || 0) + 1; } return { m, n: list.length, by }; });
+  const max = Math.max(1, ...rows.map(r => r.n));
+  if (!rows.some(r => r.n)) return '';
+  return `<h4 class="an-sub">По месяцам</h4><div class="an-months">${rows.map(r => `<div class="an-mo" title="${esc(`${MONTHS_FULL[Number(r.m.slice(5)) - 1]}: переносов ${r.n}${Object.entries(r.by).map(([k, n]) => `\n${SHIFT_REASONS[k] || 'другое'} — ${n}`).join('')}`)}"><span class="an-stack" style="height:${Math.round((r.n / max) * 100)}%">${Object.entries(r.by).map(([k, n]) => `<i class="sr-${SHIFT_TONE[k] || 'o'}" style="flex:${n}"></i>`).join('')}</span><b class="num">${r.n || ''}</b><span class="hint">${MONTHS[Number(r.m.slice(5)) - 1]}</span></div>`).join('')}</div>
+    <div class="tl-legend hint">${Object.entries(SHIFT_REASONS).map(([k, l]) => `<span class="sr-key sr-${SHIFT_TONE[k]}"></span>${esc(l.toLowerCase())}`).join(' ')}</div>`;
+}
+function shiftListDialog(reason) {
+  const list = shiftEntries(tasksArr()).filter(x => (SHIFT_REASONS[x.h.reason] ? x.h.reason : 'other') === (SHIFT_REASONS[reason] ? reason : 'other')).sort((a, b) => b.h.date.localeCompare(a.h.date));
+  openModal(`<div class="modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="sl-t"><h2 id="sl-t">Переносы: ${esc(SHIFT_REASONS[reason] || 'другая причина')} · ${list.length}</h2>
+    <div class="tablewrap tall"><table><thead><tr><th>Когда</th><th>Раздел</th><th>Проект</th><th>Финиш</th><th>Комментарий</th></tr></thead><tbody>${list.map(({ t, h }) => `<tr class="row" data-act="open-task" data-id="${esc(t.id)}"><td class="num">${fmtDate(h.date)}</td><td>${marksHtml(t)}</td><td>${esc(projectOf(t)?.name || '—')}</td><td class="num">${fmtDate(h.from)} → ${fmtDate(h.to)}</td><td class="hint">${esc(h.note || '')}</td></tr>`).join('') || '<tr class="empty-row"><td colspan="5">Переносов нет.</td></tr>'}</tbody></table></div>
+    <div class="modal-f"><button class="btn primary" type="button" data-m="close">Закрыть</button></div></div>`);
+}
+onAct({ 'shift-list': ({ el }) => { shiftListDialog(el.dataset.v); } });
 function viewOverview() {
   if (isEmpty()) return emptyState();
   const list = tasksArr();
@@ -244,7 +292,7 @@ function ovOrder(keys) {
 }
 function setOvPrefs(patch) { ovPrefs = { ...ovPrefs, ...patch }; saveLocal('overview', ovPrefs); renderNow(); }
 function ovMenu() {
-  return `<button class="btn ghostbtn sm" type="button" data-act="settings" data-sec="ov" title="Какие панели показывать и в каком порядке">⚙ Панели</button>`;
+  return `<button class="btn ghostbtn sm" type="button" data-act="settings" data-sec="ov" title="Какие панели показывать и в каком порядке">${icon('gear')} Панели</button>`;
 }
 const ovKeys = () => Object.keys(OV_TITLES).filter(k => !['projects', 'progress'].includes(k) && (canMoney() || !['pay', 'noact'].includes(k)));
 // 4.30: all the blocks in one order (the old order of the page: «Выполнение» first, the customers' and «Проекты» last).

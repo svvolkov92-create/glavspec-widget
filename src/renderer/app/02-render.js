@@ -43,6 +43,7 @@ function footer() {
     ${hasDemo ? '<button class="btn ghostbtn sm" data-act="clear-demo" type="button">Удалить примеры</button>' : ''}
   </div>`;
 }
+const SKELETON = '<div class="skel" aria-label="Загружаем данные…" role="status"><i class="w3"></i><div class="sk-row"><i></i><i></i><i></i><i></i></div><i class="w9"></i><i class="w7"></i><i class="w9"></i><i class="w5"></i><i class="w7"></i></div>';
 function render() {
   if (renderQueued) return;
   renderQueued = true;
@@ -73,7 +74,7 @@ function renderNow() {
     t.id === 'tasks' ? `<span class="cnt">${tasksArr().length}</span>` : t.id === 'overview' && overdueCount ? `<span class="cnt bad">${overdueCount}</span>` : ''}</button>`).join('');
 
   const app = $('#app');
-  if (!state.loaded) { app.innerHTML = '<div class="hint">Загружаем данные…</div>'; return; }
+  if (!state.loaded) { app.innerHTML = SKELETON; return; } // 4.58 (37): the frame of the screen while the data comes
   const active = document.activeElement?.id, caret = document.activeElement?.selectionStart;
   if (SOLO?.kind === 'tray') { app.innerHTML = viewTrayPanel(); return; }
   if (!SOLO && state.me) api.setBadge?.(badgeCount()); // 4.1.1 (34): the number over the taskbar icon
@@ -82,6 +83,7 @@ function renderNow() {
   if (state.win.compact) { app.innerHTML = viewCompact(); renderMsg(); renderFocus(); return; }
   if (state.tab === 'team') { state.tab = 'people'; peopleMode = 'tree'; } // «Команда» merged into «Исполнители» in 2.5
   const view = { day: viewDay, overview: viewOverview, projects: viewProjects, people: viewPeople, orgs: viewOrgs, gantt: viewGantt, kanban: viewKanban, tasks: viewTasks }[state.tab] || viewOverview;
+  const flip = flipBefore();
   app.innerHTML = navBarHtml() + docTabsHtml() + view() + footer();
   layoutBlocks(); // 4.36: «Мой день» and «Сводка» — blocks in their places
   renderMsg(); msgNotify(); renderFocus();
@@ -92,6 +94,7 @@ function renderNow() {
   navNote();
   kbMark(false); // 4.57: the keyboard highlight survives a re-render
   lassoMark();
+  flipAfter(flip);
 }
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */

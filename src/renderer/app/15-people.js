@@ -97,7 +97,7 @@ function gameStats(u, ct = null) {
   const all = ownedByAll(u.id);
   const ft = L.firstTime(all, state.today), th = L.thanksFor(all, u.id);
   if (!ft.done && !th) return '';
-  return `<div class="game-line">${ft.done ? `<span title="Принято без единого круга замечаний: ${ft.clean} из ${ft.done}">✓ с первого раза <b>${ft.pct}%</b> <span class="hint">(${ft.clean} из ${ft.done})</span></span>` : ''}${th ? `<span title="Сколько раз коллеги сказали «спасибо» в обсуждениях">♥ спасибо <b>${th}</b></span>` : ''}</div>`;
+  return `<div class="game-line">${ft.done ? `<span title="Принято без единого круга замечаний: ${ft.clean} из ${ft.done}">✓ с первого раза <b>${ft.pct}%</b> <span class="hint">(${ft.clean} из ${ft.done})</span></span>` : ''}${th ? `<span title="Сколько раз коллеги сказали «спасибо» в обсуждениях">${icon('heart')} спасибо <b>${th}</b></span>` : ''}</div>`;
 }
 function contractorCard(c, list) {
     const ct = list.filter(t => t.contractorId === c.id).sort(sortByDeadline), x = totals(ct);
@@ -164,7 +164,7 @@ function staffList(staff, list) {
       const ab = upcomingAbsences(u)[0];
       return `<tr class="row" data-act="person-open" data-id="${esc(u.id)}"${dropAttr(u)} title="Открыть: анкета и чем занят"><td>${avatarHtml(u, 'sm')}<span class="kicons">${userIcons(u)}</span><b>${esc(userLabel(u))}</b></td><td class="hint">${esc(A.roleLabel(u) || '')}${u.chiefId && state.users.get(u.chiefId) ? ` · ${esc(state.users.get(u.chiefId).name)}` : ''}</td>
         <td class="r num">${x.active || '—'}</td><td class="r num ${x.overdue ? 'neg' : ''}">${x.overdue || '—'}</td><td class="r num">${x.review || '—'}</td><td class="r num">${wait || '—'}</td>
-        ${game ? `<td class="r num">${ft.pct === null ? '—' : ft.pct + '%'}</td><td class="r num">${th ? '♥ ' + th : '—'}</td>` : ''}
+        ${game ? `<td class="r num">${ft.pct === null ? '—' : ft.pct + '%'}</td><td class="r num">${th ? icon('heart') + ' ' + th : '—'}</td>` : ''}
         <td>${ab ? `<span class="chip tone-warn">${esc(A.ABSENCE_KINDS[ab.kind] || 'нет')} ${fmtDate(ab.from)}–${fmtDate(ab.to)}</span>` : ''}</td>
         <td class="nowrap">${A.canEditAbsences(state.me, u) ? `<button class="btn ghostbtn sm" type="button" data-act="absences" data-id="${esc(u.id)}">Отпуска</button>` : ''}${A.isGip(state.me) ? `<button class="btn ghostbtn sm" data-act="open-user" data-id="${esc(u.id)}" type="button">Изменить</button>` : ''}</td></tr>`;
     }).join('')}</tbody></table></div>`;
@@ -189,13 +189,14 @@ function viewPeople() {
   const list = tasksArr(), staff = peopleStaff(), people = peopleOutside();
   const gip = A.isGip(state.me);
   const head = (title, hint, btn) => `<div class="people-h"><h2>${title}</h2>${hint}<span class="spacer"></span>${btn}</div>`;
-  const mode = ['cards', 'list', 'tree', 'org'].includes(peopleMode) && !(peopleMode === 'tree' && isSpec()) ? peopleMode : 'cards';
-  const modeSeg = `<span class="seg"><button class="btn sm ${mode === 'cards' ? 'on' : ''}" type="button" data-act="people-mode" data-v="cards" title="Коротко: кто чем занят — щелчок по карточке откроет человека">Карточки</button><button class="btn sm ${mode === 'list' ? 'on' : ''}" type="button" data-act="people-mode" data-v="list" title="Одна строка на человека">Список</button><button class="btn sm ${mode === 'tree' ? 'on' : ''}" type="button" data-act="people-mode" data-v="tree" title="Структура: ГИП → главспецы → специалисты, цифры по группам, доступ к бюджету"${isSpec() ? ' hidden' : ''}>Структура</button><button class="btn sm ${mode === 'org' ? 'on' : ''}" type="button" data-act="people-mode" data-v="org" title="Оргструктура: отделы и группы с руководителями — видна всем штатным">Оргструктура</button></span>`;
+  const mode = ['cards', 'list', 'load', 'tree', 'org'].includes(peopleMode) && !(peopleMode === 'tree' && isSpec()) ? peopleMode : 'cards';
+  const modeSeg = `<span class="seg"><button class="btn sm ${mode === 'cards' ? 'on' : ''}" type="button" data-act="people-mode" data-v="cards" title="Коротко: кто чем занят — щелчок по карточке откроет человека">Карточки</button><button class="btn sm ${mode === 'list' ? 'on' : ''}" type="button" data-act="people-mode" data-v="list" title="Одна строка на человека">Список</button><button class="btn sm ${mode === 'load' ? 'on' : ''}" type="button" data-act="people-mode" data-v="load" title="Сколько карточек у каждого по неделям вперёд и где отпуска (4.58)">Загрузка</button><button class="btn sm ${mode === 'tree' ? 'on' : ''}" type="button" data-act="people-mode" data-v="tree" title="Структура: ГИП → главспецы → специалисты, цифры по группам, доступ к бюджету"${isSpec() ? ' hidden' : ''}>Структура</button><button class="btn sm ${mode === 'org' ? 'on' : ''}" type="button" data-act="people-mode" data-v="org" title="Оргструктура: отделы и группы с руководителями — видна всем штатным">Оргструктура</button></span>`;
   return head(`Штатные <span class="cnt">${staff.length}</span>`, tip('people-staff', 'У каждого штатного свой пульт — войти можно, выбрав имя в заголовке.', 'inline'),
       modeSeg + (gip && mode !== 'tree' && mode !== 'org' ? '<button class="btn sm" data-act="new-user" data-role="specialist" type="button">+ Сотрудник</button>' : ''))
     + (mode === 'org' ? viewOrg() : mode === 'tree' ? viewTeam()
       : !staff.length ? `<p class="hint people-empty">${gip ? 'Штатных сотрудников пока нет.' : 'Специалистов в вашей команде пока нет — их добавляет ГИП.'}</p>`
       : mode === 'list' ? staffList(staff, list)
+      : mode === 'load' ? loadGrid(staff, list)
       : `<div class="cards pplcards">${staff.map(u => staffCard(u, list)).join('')}</div>`)
     + (isSpec() ? '' : head(`Подрядчики <span class="cnt">${people.length}</span>`, tip('people-outside', 'Внештатные, без доступа к программе — сроки и оплату по ним ведёт главспец. Сгруппированы по направлениям из специализации.', 'inline'),
       `${people.length ? `<button class="btn ghostbtn sm" type="button" data-act="cg-all" data-on="1">▾ Раскрыть группы</button><button class="btn ghostbtn sm" type="button" data-act="cg-all" data-on="0">▸ Свернуть</button>` : ''}<button class="btn sm" data-act="new-contractor" type="button">+ Подрядчик</button>`)
@@ -203,6 +204,28 @@ function viewPeople() {
       : `<p class="hint people-empty">${A.isGip(state.me) ? 'Добавьте подрядчиков с контактами — затем их можно будет назначать на карточки.' : 'Здесь — ваши подрядчики: добавленные вами и работающие по карточкам вашей группы.'}</p>`));
 }
 
+// 4.58: «Загрузка» — people × the next weeks: how many cards of each run in that week; absences marked.
+const LOAD_WEEKS = 8;
+function loadGrid(staff, list) {
+  const mon = (() => { const d = new Date(state.today + 'T00:00:00'); return addDays(state.today, -((d.getDay() + 6) % 7)); })();
+  const weeks = Array.from({ length: LOAD_WEEKS }, (_, i) => { const a = addDays(mon, i * 7); return { a, b: addDays(a, 6) }; });
+  const weekNo = iso => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - y) / 864e5 - 3 + ((y.getDay() + 6) % 7)) / 7); };
+  const active = list.filter(t => ACTIVE.has(t.status) && (isDate(t.finish) || isDate(t.start)));
+  const tone = n => (n >= 5 ? 'hi' : n >= 3 ? 'mid' : n ? 'lo' : 'zero');
+  const rows = staff.map(u => {
+    const mine = active.filter(t => t.ownerId === u.id || executorOf(t)?.u?.id === u.id || hasOwner(t, u.id));
+    const cells = weeks.map(w => {
+      const away = A.absencesOf(u).find(a => a.from <= w.b && a.to >= w.a);
+      const n = mine.filter(t => { const s = isDate(t.start) ? t.start : t.finish, f = isDate(t.finish) ? t.finish : t.start; return s <= w.b && f >= w.a; }).length;
+      const late = mine.filter(t => isDate(t.finish) && t.finish >= w.a && t.finish <= w.b).length;
+      return `<td class="ld ld-${tone(n)}${away ? ' away' : ''}"><button class="ld-b" type="button" data-act="load-cell" data-id="${esc(u.id)}" title="${esc(`${u.name}, неделя ${fmtDate(w.a).slice(0, 5)}–${fmtDate(w.b).slice(0, 5)}: в работе ${n}${late ? `, сдач ${late}` : ''}${away ? ` · ${A.ABSENCE_KINDS[away.kind] || 'отсутствует'} ${fmtDate(away.from)}–${fmtDate(away.to)}` : ''}`)}">${away && !n ? 'отп.' : n}${away && n ? '<i class="ld-away">отп.</i>' : ''}</button></td>`;
+    }).join('');
+    return `<tr><th scope="row"><button class="linkbtn" type="button" data-act="open-user" data-id="${esc(u.id)}">${esc(u.name)}</button><span class="hint"> · ${esc(A.roleLabel(u) || '')}</span></th>${cells}</tr>`;
+  }).join('');
+  return `<section class="panel"><div class="panel-h"><h3>Загрузка по неделям</h3><span class="meta">сколько карточек у человека идёт в эту неделю</span></div>
+    <div class="tablewrap"><table class="load-t"><thead><tr><th>Кто</th>${weeks.map(w => `<th class="r" title="${fmtDate(w.a)} – ${fmtDate(w.b)}">${weekNo(w.a)}<span class="hint"> · ${fmtDate(w.a).slice(0, 5)}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="tl-legend hint"><span class="ld-key ld-zero"></span>свободен <span class="ld-key ld-lo"></span>1–2 <span class="ld-key ld-mid"></span>3–4 <span class="ld-key ld-hi"></span>5 и больше <span class="ld-key away"></span>отпуск или больничный · щелчок — карточки человека</div></section>`;
+}
 // Staff have their own panel in the program; outside contractors do not and are tracked by the chief.
 function staffArr() {
   const all = liveUsers().filter(u => !A.isGip(u));
@@ -213,6 +236,7 @@ function staffArr() {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'set-game': ({ el }) => { game = el.dataset.v === '1'; saveLocal('game', game); renderNow(); },
+  'load-cell': ({ id }) => { openCounter('active'); state.filters.owner = id; renderNow(); },
   'people-mode': ({ el }) => { peopleMode = el.dataset.v; saveLocal('peopleMode', peopleMode); renderNow(); },
   'cg-toggle': ({ id }) => { toggleSet(cgOpen, id, 'cgOpen'); },
   'co-toggle': ({ id }) => { toggleSet(coOpen, id, 'coOpen'); },

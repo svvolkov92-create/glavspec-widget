@@ -476,6 +476,30 @@ function msgOpen(chatId = msg.chatId) {
   renderMsg();
   setTimeout(() => document.getElementById('msg-text')?.focus(), 30);
 }
+// 4.58 (20): «Отменить отправку» — the message waits N seconds (Настройки → Вид и окно), «Отменить» puts it back.
+const sendUndoSec = () => { const v = Number(loadLocal('sendUndo', 5)); return [0, 5, 10].includes(v) ? v : 5; };
+function sendUndoWait(c, text) {
+  return new Promise(resolve => {
+    const box = document.createElement('div');
+    box.className = 'send-undo';
+    let left = sendUndoSec();
+    const draw = () => { box.innerHTML = `<span>Отправляется через ${left} с: «${esc(text.slice(0, 60))}${text.length > 60 ? '…' : ''}»</span><button type="button">Отменить</button><i style="animation-duration:${sendUndoSec()}s"></i>`; };
+    draw();
+    $$('.send-undo').forEach((x, i) => { x.style.bottom = `${112 + (i + 1) * 48}px`; });
+    document.body.append(box);
+    const tick = setInterval(() => { left--; if (left > 0) { const s = box.querySelector('span'); if (s) s.textContent = `Отправляется через ${left} с: «${text.slice(0, 60)}${text.length > 60 ? '…' : ''}»`; } }, 1000);
+    const end = sent => { clearInterval(tick); clearTimeout(timer); box.remove(); resolve(sent); };
+    const timer = setTimeout(() => end(true), sendUndoSec() * 1000);
+    box.addEventListener('click', e => {
+      if (!e.target.closest('button')) return;
+      end(false);
+      msg.drafts[c.id] = msg.drafts[c.id] ? `${text}\n${msg.drafts[c.id]}` : text;
+      const cur = document.getElementById('msg-text');
+      if (cur && msg.chatId === c.id) { cur.value = msg.drafts[c.id]; cur.focus(); }
+      toast('Сообщение не отправлено — вернулось в поле ввода');
+    });
+  });
+}
 async function msgSend() {
   if (msg.chatId.startsWith('t:')) return msgTaskSend();
   if (msg.chatId.startsWith('c:')) return msgCustSend();
@@ -488,6 +512,8 @@ async function msgSend() {
   // Emptied before sending: the panel re-renders from the draft while the message is saved.
   msg.drafts[c.id] = '';
   ta.value = '';
+  // 4.58 (20): a few seconds to take it back (not with files — those go at once).
+  if (!files.length && sendUndoSec() > 0 && !(await sendUndoWait(c, text))) return;
   const r = await api.chatSend(c.id, text, c.kind === 'project' ? c.projectId : undefined, files.length ? files : undefined);
   if (!r?.ok) {
     if (!msg.drafts[c.id]) { msg.drafts[c.id] = text; const cur = document.getElementById('msg-text'); if (cur && !cur.value) cur.value = text; }

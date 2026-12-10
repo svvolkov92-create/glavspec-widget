@@ -13,7 +13,7 @@ function renderTalk() {
       ${talkEdit?.cid === c.id ? `<div class="msg-edit"><textarea id="talk-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(talkEdit.text)}</textarea>
         <div class="row-in"><button class="btn primary sm" type="button" data-act="talk-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="talk-edit-cancel">Отмена</button><span class="hint">Ctrl+Enter — сохранить, Esc — отмена</span></div></div>`
         : `<div class="msg-t">${esc(c.text)}</div>`}${thankBtn(t, c)}${talkEdit?.cid === c.id ? '' : reactRow('task', t.id, c.id, c.reactions, c.pending)}</div>`).join('') : '<div class="hint">Обсуждения пока нет. Здесь видят друг друга ответственные по карточке и их руководители.</div>'}</div>
-    <div class="talk-new"><textarea id="talk-text" rows="2" maxlength="2000" placeholder="Написать… (Ctrl+Enter — отправить)">${esc(draft)}</textarea>
+    <div class="talk-new"><textarea id="talk-text" rows="2" maxlength="2000" placeholder="Написать… «@» и фамилия — позвать коллегу (Ctrl+Enter — отправить)">${esc(draft)}</textarea>
       <button class="btn primary" type="button" data-act="talk-send">Отправить</button></div>`;
   const tl = box.querySelector('.talk'); tl.scrollTop = tl.scrollHeight;
   if (typing) { const ta = $('#talk-text'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
@@ -23,9 +23,9 @@ function renderTalk() {
 function thankBtn(t, c) {
   if (!game) return '';
   const n = (c.thanks || []).length, mine = (c.thanks || []).includes(state.me?.id), own = c.userId === state.me?.id;
-  if (own) return n ? `<div class="thanks-row"><span class="thanks-n" title="Вас поблагодарили">♥ спасибо: ${n}</span></div>` : '';
+  if (own) return n ? `<div class="thanks-row"><span class="thanks-n" title="Вас поблагодарили">${icon('heart')} спасибо: ${n}</span></div>` : '';
   if (!c.userId) return '';
-  return `<div class="thanks-row"><button class="thanks-btn${mine ? ' on' : ''}" type="button" data-act="thank" data-task="${esc(t.id)}" data-cid="${esc(c.id)}" aria-pressed="${mine}" title="${mine ? 'Убрать спасибо' : 'Поблагодарить — например, за помощь или быструю проверку'}">♥ Спасибо${n ? ` · ${n}` : ''}</button></div>`;
+  return `<div class="thanks-row"><button class="thanks-btn${mine ? ' on' : ''}" type="button" data-act="thank" data-task="${esc(t.id)}" data-cid="${esc(c.id)}" aria-pressed="${mine}" title="${mine ? 'Убрать спасибо' : 'Поблагодарить — например, за помощь или быструю проверку'}">${icon('heart')} Спасибо${n ? ` · ${n}` : ''}</button></div>`;
 }
 async function thank(taskId, cid) {
   const res = await api.thankComment(taskId, cid);
@@ -97,7 +97,7 @@ function taskMainPanel(t, isNew) {
         <div class="f wide"><label for="t-folder">Папка раздела</label>
           <div class="row-in"><input id="t-folder" name="folder" value="${esc(t.folder || '')}" placeholder="\\\\server\\Проекты\\0425-24\\ЭОМ" maxlength="400">
             <button class="btn" data-act="pick-task-folder" type="button">Выбрать…</button>${projectOf(t)?.folder ? '<button class="btn ghostbtn" data-act="suggest-task-folder" type="button" title="Папка проекта + раздел">Из папки проекта</button>' : ''}</div>
-          <span class="hint">Чертежи и файлы раздела. Кнопка «📁 Папка» в шапке карточки откроет её в Проводнике.</span></div>`;
+          <span class="hint">Чертежи и файлы раздела. Кнопка «Папка» в шапке карточки откроет её в Проводнике.</span></div>`;
   const note = `<div class="f wide"><label for="t-note">Примечание</label><textarea id="t-note" name="note" maxlength="2000">${esc(t.note || '')}</textarea></div>`;
   const moreOpen = !t.projectId || !marks.length || !!loadLocal('cardMore', false);
   return `
@@ -118,6 +118,7 @@ function taskMainPanel(t, isNew) {
       </fieldset>
       <div class="f"><label for="t-start">Старт работ</label><input id="t-start" name="start" type="date" value="${esc(t.start || '')}"></div>
       <div class="f"><label for="t-finish">Плановый финиш</label><input id="t-finish" name="finish" type="date" value="${esc(t.finish || '')}" data-orig="${esc(isNew ? '' : t.finish || '')}">${canEditFields() ? quickDatesHtml('t-finish', t) : ''}</div>
+      ${canEditFields() && t.kind !== 'assign' ? repeatField(t) : ''}
       <div class="f wide shift" id="shift-box" hidden>
         <div class="shift-h">Срок переносится: <b id="shift-text"></b></div>
         <div class="fgrid">

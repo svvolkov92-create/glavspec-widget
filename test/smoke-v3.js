@@ -45,7 +45,8 @@ app.on('browser-window-created', (_e, win) => {
       await wait(400);
 
       await step('header', async () => {
-        check('fonts loaded', await js(`document.fonts.check('14px "Golos Text"') && document.fonts.check('italic 14px "Roboto Condensed"')`));
+        // 4.58: section chips use the interface font (Roboto Condensed stays for the composition table only)
+        check('fonts loaded', await js(`document.fonts.check('14px "Golos Text"')`));
         check('one attention button', await js(`!!document.querySelector('#att-wrap .att-btn') && !document.querySelector('#counters')`), await text('#att-wrap .att-btn'));
         await click('[data-act="att-menu"]'); await wait(150);
         check('attention list', await js(`document.querySelectorAll('.att-menu [data-act="counter"]').length`) >= 3, await text('.att-menu'));

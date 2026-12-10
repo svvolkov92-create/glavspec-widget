@@ -15,12 +15,14 @@ function kanbanCard(t) {
   const msLate = L.milestonesOf(t, state.today).overdue.length;
   const flags = v.flags && ((due > 0 && canMoney()) || msLate);
   const wait = irdWaitOf(t);
+  // 4.58 (33): the sections big on top, the project small under them, the bottom line — who (initials) and the date.
+  const who = c || (ownerOf(t) ? { name: ownerOf(t).name } : null);
   return `<article class="kb-card ${c ? '' : 'noexec'} ${tm.overdue ? 'late' : ''}" draggable="true" data-kb-id="${esc(t.id)}" data-act="open-task" data-id="${esc(t.id)}" role="button" tabindex="0"
       title="${esc(p?.name || '')}${t.title ? ' · ' + esc(t.title) : ''}\n${c ? '' : 'Исполнитель не назначен. '}Перетащите карточку в другую колонку, чтобы сменить статус">
-    <div class="kb-top"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с карточкой (или правый щелчок)" aria-label="Действия с карточкой"></button>${marksHtml(t)}${tm.overdue ? '<span class="chip tone-bad">срок сорван</span>' : ''}${wait.length ? `<span class="chip tone-warn kb-wait" title="Ждёт исходные данные: ${esc(irdWaitText(wait))}">ждёт ИД</span>` : ''}</div>
+    <div class="kb-top"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с карточкой (или правый щелчок)" aria-label="Действия с карточкой"></button>${marksHtml(t)}${wait.length ? `<span class="chip tone-warn kb-wait" title="Ждёт исходные данные: ${esc(irdWaitText(wait))}">ждёт ИД</span>` : ''}</div>
     ${v.proj ? `<div class="kb-proj">${esc(p?.name || '—')}${t.title ? ` · ${esc(t.title)}` : ''}</div>` : ''}
-    ${v.who ? `<div class="kb-who">${c ? execLine(t) : '<b class="kb-noexec">нет исполнителя</b>'}</div>` : ''}
-    ${v.due ? `<div class="kb-foot"><span class="due ${tm.cls}">${esc(tm.text)}</span><span class="num hint">${fmtDate(t.finish)}</span></div>` : ''}
+    ${v.who && !c ? `<div class="kb-who"><span class="kb-noexec">○ нет исполнителя</span>${canEditFields() ? `<button class="linkbtn kb-assign" type="button" data-act="cm-assign" data-id="${esc(t.id)}">Назначить</button>` : ''}</div>` : ''}
+    ${v.due || (v.who && c) ? `<div class="kb-foot">${v.who && who ? `<span class="kb-ava" title="${esc(c ? `Исполнитель: ${c.name}` : `Ответственный: ${who.name}`)}">${esc(initials(who.name))}</span><span class="kb-name">${esc(atSurname(who.name))}</span>` : ''}<span class="spacer"></span>${v.due ? `<span class="kb-date ${tm.overdue ? 'bad' : tm.cls}" title="${esc(tm.text)}">${fmtDate(t.finish).slice(0, 5)}${tm.overdue ? ' · сорван' : ''}</span>` : ''}</div>` : ''}
     ${flags ? `<div class="kb-flags">${msLate ? `<span class="tag bad">КТ сорвана</span>` : ''}${due > 0 && canMoney() ? `<span class="tag warn">пора платить ${money(due)}</span>` : ''}</div>` : ''}
   </article>`;
 }
@@ -67,11 +69,12 @@ function viewKanban() {
     return `<section class="kb-col tone-col-${STATUSES[st].tone}" data-kb-col="${st}">
       <header class="kb-col-h"><span class="dot"></span>${stIcon(st)}<b>${STATUSES[st].label}</b><span class="cnt">${colAll + hidden}</span>${canMoney() ? `<span class="hint num">${money(sum)}</span>` : ''}</header>
       <div class="kb-list">${items.map(kanbanCard).join('') || `<div class="kb-empty">${lane ? '—' : 'Перетащите карточку сюда'}</div>`}
+      ${!lane && (st === 'not_started' || st === 'in_progress') && A.canCreateTasks(state.me) && !isSpec() ? `<div class="kb-add"><input class="kb-add-in" data-st="${st}" placeholder="+ карточка" title="Раздел, #проект, !срок, @ответственный — например «ЭОМ #Склад !пт @Орлов». Enter — создать" aria-label="Новая карточка в колонке «${STATUSES[st].label}»"></div>` : ''}
       ${moreBtn(colKey, colAll, items.length, 50)}${hidden ? `<div class="hint kb-more">Ещё ${hidden} принятых — см. «Все карточки»</div>` : ''}</div>
     </section>`;
   }).join('');
   // Swimlanes: one row of columns per responsible person (by the main owner, so a card appears once).
-  const body = !lanes ? `<div class="kb kb-fit" id="kb-board">${colsOf(list)}</div>` : [...liveUsers().sort(byName), null].map(u => {
+  const body = !lanes ? `<div class="kb kb-fit${state.kanban.hlNoExec ? ' hl-noexec' : ''}" id="kb-board">${colsOf(list)}</div>` : [...liveUsers().sort(byName), null].map(u => {
     const own = list.filter(t => (u ? t.ownerId === u.id : !ownerOf(t)));
     if (!own.length) return '';
     const key = 'k:' + (u ? u.id : 'none'), fold = isFolded(key), active = own.filter(t => t.status !== 'done').length;
@@ -85,7 +88,7 @@ function viewKanban() {
       <select id="kb-contractor" aria-label="Исполнитель">${execFilterOpts(opt, f.contractor)}</select>
       ${isSpec() ? '' : `<span class="seg"><button class="btn sm ${lanes ? '' : 'on'}" type="button" data-act="kb-lanes" data-v="">Одной доской</button><button class="btn sm ${lanes ? 'on' : ''}" type="button" data-act="kb-lanes" data-v="owner">По ответственным</button></span>`}
       ${assignChk('kanban')}${kbViewMenu()}
-      ${noExec ? `<span class="kb-warn">Без исполнителя: <b>${noExec}</b></span>` : ''}
+      ${noExec ? `<button class="kb-warn${state.kanban.hlNoExec ? ' on' : ''}" type="button" data-act="kb-hl-noexec" aria-pressed="${!!state.kanban.hlNoExec}" title="Подсветить карточки без исполнителя">Без исполнителя: <b>${noExec}</b></button>` : ''}
       <span class="help-dot" tabindex="0" title="Перетаскивайте карточки между колонками, чтобы менять статус: можно только туда, куда ведут кнопки карточки (например, «В работе» → «На проверке»).">?</span>
     </div>
     ${body}`;
@@ -111,7 +114,7 @@ async function changeStatus(id, to, note = 'перенесено на канба
   if (q === 'submit' && isSpec()) { toast('Чтобы сдать на проверку, откройте карточку и опишите, что сделано.', true); renderNow(); return openTask(id); }
   const now = new Date();
   const history = [...(Array.isArray(t.history) ? t.history : []), { ts: now.toISOString(), date: todayStr(now), type: 'status', from: t.status, to, note }];
-  if (await write(op.update('tasks', id, { status: to, history }), `${marksText(t)}: ${STATUSES[to].label.toLowerCase()}`) && q === 'accept') celebrateAccept(id);
+  if (await write(op.update('tasks', id, { status: to, history }), `${marksText(t)}: ${STATUSES[to].label.toLowerCase()}`) && q === 'accept') { celebrateAccept(id); afterAccept(id); }
 }
 document.addEventListener('dragstart', e => {
   const card = e.target.closest?.('[data-kb-id]');
@@ -143,3 +146,16 @@ onAct({
   'kb-lanes': ({ el }) => { state.kanban.lanes = el.dataset.v; saveLocal('kbLanes', el.dataset.v); renderNow(); },
   'kb-show-all': ({ el }) => { for (const [k] of KB_SHOW) state.kbShow[k] = el.dataset.v === '1'; saveLocal('kbShow', state.kbShow); renderKeepMenu('.kb-view'); },
 });
+
+// 4.58 (5): «+ карточка» at the bottom of a column — the quick-entry line of Ctrl+K, the status of that column.
+document.addEventListener('keydown', async e => {
+  const inp = e.target.closest?.('.kb-add-in');
+  if (!inp || e.key !== 'Enter' || !inp.value.trim()) return;
+  e.preventDefault(); e.stopPropagation();
+  const q = parseQuick('+ ' + inp.value.replace(/^\+\s*/, ''));
+  if (!q.projectId && state.kanban.project) { q.projectId = state.kanban.project; q.problems = q.problems.filter(x => !/^проект не найден/.test(x)); }
+  const st = inp.dataset.st === 'in_progress' ? 'in_progress' : 'not_started';
+  inp.value = '';
+  await quickCreate(q, false, st);
+}, true);
+onAct({ 'kb-hl-noexec': () => { state.kanban.hlNoExec = !state.kanban.hlNoExec; renderNow(); } });

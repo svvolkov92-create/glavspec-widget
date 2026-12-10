@@ -35,6 +35,7 @@ app.on('browser-window-created', (_e, win) => {
     try {
       win.setSize(1400, 950); await wait(900);
       await js(`window.api.switchUser('u-gip')`); await wait(400);
+      await js(`localStorage.setItem('glavspec.sendUndo', '0')`); // 4.58: messages go at once in this walkthrough
       await click('[data-act="seed-demo"]'); await wait(900);
       const openTask = async id => { await click('[data-act="tab"][data-id="tasks"]'); await wait(300); await click(`[data-act="open-task"][data-id="${id}"]`); await wait(500); };
 

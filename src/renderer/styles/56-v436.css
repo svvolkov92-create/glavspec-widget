@@ -15,10 +15,10 @@
 @keyframes mh-under { from { transform: none } to { transform: translateX(-12%); opacity: .6 } }
 /* groups of assignments */
 .asg-t tr.asg-grp td { background: color-mix(in srgb, var(--accent) 5%, transparent) }
-.asg-t tr.asg-sub td:first-child { padding-left: 28px }
+.asg-t tr.asg-sub td:first-child { padding-left: 32px }
 .asg-indent { display: inline-block; width: 6px }
 .asg-menu { min-width: 300px; max-width: min(440px, 94vw) }
-.asg-menu button { display: flex; justify-content: space-between; gap: 10px; align-items: center }
+.asg-menu button { display: flex; justify-content: space-between; gap: 12px; align-items: center }
 .asg-menu button > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 /* the subgroups of «Выполнение» fold */
 .pg-t tr.grp .tree-tg { margin-right: 4px }
@@ -41,7 +41,7 @@
 .bgrid:not(.laid) .blk-rs { display: none }
 .anim .bgrid.laid > .ov-blk { will-change: left, top }
 /* 4.37: search in the messenger */
-.mc-search, .mc-findbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line) }
+.mc-search, .mc-findbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line) }
 .mc-search .ico, .mc-findbar .ico { width: 14px; height: 14px; color: var(--muted); flex: none }
 .mc-search input, .mc-findbar input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 4px 2px; font: inherit; color: inherit; outline: none }
 .mc-findbar { background: var(--sunk) }

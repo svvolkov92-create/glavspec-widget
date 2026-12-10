@@ -748,10 +748,10 @@ app.on('browser-window-created', (_e, win) => {
         check('drawer full width', await js(`document.querySelector('#dform').classList.contains('full')`));
         await click('[data-act="drawer-wide"]'); await wait(100);
         await click('[data-act="request-close"]'); await wait(200);
-        // toast bottom-right
+        // 4.58: the toast at the bottom centre — it no longer covers «Сообщения» in the right corner
         await js(`document.querySelector('[data-act="sort"][data-key="finish"]').click()`); await wait(100);
         await js(`window.api && document.querySelector('#toast') && (document.querySelector('#toast').hidden = false)`);
-        check('toast at right', await js(`(() => { const r = document.querySelector('#toast').getBoundingClientRect(); return innerWidth - r.right < 40; })()`));
+        check('toast at the bottom centre', await js(`(() => { const r = document.querySelector('#toast').getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2) < 40 && innerHeight - r.bottom < 60; })()`));
         // scroll memory
         await js(`document.querySelector('#app').scrollTop = 120`); await wait(400);
         const sc = await js(`document.querySelector('#app').scrollTop`);

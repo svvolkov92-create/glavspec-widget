@@ -30,7 +30,32 @@ function ganttTicks(from, span) {
   return out;
 }
 
-const ganttModeSeg = () => `<span class="seg g-mode"><button class="btn sm ${state.gantt.mode === 'vac' ? '' : 'on'}" type="button" data-act="g-mode" data-v="work">Работы</button><button class="btn sm ${state.gantt.mode === 'vac' ? 'on' : ''}" type="button" data-act="g-mode" data-v="vac">График отпусков</button></span>`;
+// 4.58: the upper level of the scale — months (years when the chart spans more than a year and a half).
+function ganttMonths(from, span, pos) {
+  const out = [], end = addDays(from, span);
+  let [y, m] = from.split('-').map(Number);
+  for (let i = 0; i < 60; i++) {
+    const a = `${y}-${String(m).padStart(2, '0')}-01`;
+    if (a > end) break;
+    let ny = y, nm = m + 1; if (nm > 12) { nm = 1; ny++; }
+    const b = `${ny}-${String(nm).padStart(2, '0')}-01`;
+    const l = Math.max(0, pos(a)), r = Math.min(100, pos(b));
+    if (r > l) out.push(`<span class="tl-month" style="left:${l}%;width:${r - l}%">${r - l > 6 ? `${MONTHS_FULL[m - 1]} ${y}` : r - l > 2.5 ? MONTHS[m - 1] : ''}</span>`);
+    y = ny; m = nm;
+  }
+  return span > 540 ? '' : out.join('');
+}
+const MONTHS_FULL = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+// 4.58: rare switches of the Gantt live in three menus; the open one stays open through re-renders.
+const gMenuOpen = new Set();
+const gMenu = (key, label, html, on = false) => (html ? `<details class="g-menu" data-gm="${key}"${gMenuOpen.has(key) ? ' open' : ''}><summary class="btn sm${on ? ' on' : ''}">${label} ▾</summary><div class="g-pop">${html}</div></details>` : '');
+document.addEventListener('toggle', e => {
+  const d = e.target;
+  if (!d.matches?.('details.g-menu')) return;
+  if (d.open) { gMenuOpen.clear(); gMenuOpen.add(d.dataset.gm); $$('details.g-menu[open]').forEach(x => { if (x !== d) x.open = false; }); } else gMenuOpen.delete(d.dataset.gm);
+}, true);
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('details.g-menu')) { gMenuOpen.clear(); $$('details.g-menu[open]').forEach(x => { x.open = false; }); } }, true);
+const ganttModeSeg = () => { const m = ['vac', 'cal'].includes(state.gantt.mode) ? state.gantt.mode : 'work'; return `<span class="seg g-mode"><button class="btn sm ${m === 'work' ? 'on' : ''}" type="button" data-act="g-mode" data-v="work">Работы</button><button class="btn sm ${m === 'cal' ? 'on' : ''}" type="button" data-act="g-mode" data-v="cal" title="Месяц сеткой: сдачи разделов, вехи проектов, отпуска (4.58)">Календарь</button><button class="btn sm ${m === 'vac' ? 'on' : ''}" type="button" data-act="g-mode" data-v="vac">График отпусков</button></span>`; };
 // 4.1: a card without an executor — a red person with a question mark (Gantt bars and the legend).
 const NOEXEC_ICON = '<svg class="noexec-ic" viewBox="0 0 16 16" aria-label="нет исполнителя" role="img"><circle cx="6" cy="4.6" r="2.6" fill="currentColor"/><path d="M1.2 14.5c.3-3.3 2.2-5.2 4.8-5.2s4.5 1.9 4.8 5.2z" fill="currentColor"/><text x="12.6" y="8.6" font-size="8.5" font-weight="800" text-anchor="middle" fill="currentColor" font-family="Arial,sans-serif">?</text></svg>';
 // «Межраздельные задания» — shown or hidden in one view; remembered per view.
@@ -148,6 +173,7 @@ function fixBaseline(p) {
 function viewGantt() {
   if (isEmpty()) return emptyState();
   if (state.gantt.mode === 'vac') return viewVacations();
+  if (state.gantt.mode === 'cal') return viewCalendar();
   const g = state.gantt;
   const from = g.from, span = g.days, to = addDays(from, span);
   const pos = d => ((dayNum(d) - dayNum(from)) / span) * 100;
@@ -158,6 +184,7 @@ function viewGantt() {
   const active = tasksArr().filter(t => t.status !== 'done' && (state.showAssign.gantt || t.kind !== 'assign') && (!gq.project || t.projectId === gq.project) && (!gq.mark || sectionsOf(t).includes(gq.mark)));
   const byProject = g.group === 'project', byOwner = g.group === 'owner' && !isSpec();
   const crit = !!g.crit;
+  const linkOn = canEditFields(); // 4.58: a link «waits for data» is drawn from a bar's end to another bar
   // 4.46: with the baseline shown each lane is taller — the base dates run as a thin strip under the bar.
   const showBase = !!g.base, LH = showBase ? 34 : 26;
   // 4.55: the width of the chart in pixels (from the last drawing) — a label that does not fit goes beside its bar.
@@ -195,8 +222,8 @@ function viewGantt() {
   const unofficial = years.filter(y => !L.Cal.isOfficialYear(y));
 
   const head = `<div class="tl-row tl-head"><div class="tl-name">${byProject ? 'Проект' : byOwner ? 'Ответственный' : 'Исполнитель'}<span class="tl-resize" data-gantt-resize title="Потяните, чтобы изменить ширину"></span></div>
-    <div class="tl-track" data-gantt-track>${ticks.map(t => `<span class="tl-tick ${t.major ? 'major' : ''}" style="left:${pos(t.iso)}%">${esc(t.label)}</span>`).join('')}
-    ${inRange(state.today) ? `<span class="tl-today" style="left:${pos(state.today) + dayW / 2}%"><b>сегодня</b></span>` : ''}</div></div>`;
+    <div class="tl-track" data-gantt-track>${ganttMonths(from, span, pos)}${ticks.map(t => `<span class="tl-tick ${t.major ? 'major' : ''}" style="left:${pos(t.iso)}%">${esc(t.label)}</span>`).join('')}
+    ${inRange(state.today) ? `<span class="tl-today" style="left:${pos(state.today) + dayW / 2}%"><b>сегодня · ${fmtDate(state.today).slice(0, 5)}</b></span>` : ''}</div></div>`;
 
   const rows = groups.map(grp => {
     const gkey = 'g:' + grp.key;
@@ -246,7 +273,7 @@ function viewGantt() {
       const bar = right > left ? `<button class="tl-bar tone-${tone} ${isCrit ? 'crit' : ''} ${pos(s) < 0 ? 'cut-l' : ''} ${pos(planEnd) + dayW > 100 ? 'cut-r' : ''} ${blocked ? 'blocked' : ''} ${noexec ? 'noexec' : ''} ${wait.length ? 'waitid' : ''} ${awayHit ? 'away' : ''}" type="button"
         data-act="open-task" data-id="${esc(t.id)}"${t.group ? '' : ` data-bar="${esc(t.id)}"`}
         style="left:${left}%;width:${Math.max(0.5, right - left)}%;top:${lane * LH + 3}px"
-        title="${esc(label)}\n${fmtDate(t.start)} → ${fmtDate(t.finish)} · ${esc(tm.text)}${wait.length ? '\nЖдёт исходные данные: ' + esc(irdWaitText(wait)) : ''}${awayHit ? '\nФиниш приходится на отсутствие: ' + esc(absHits(t).filter(h => h.onFinish).map(A.absenceText).join('; ')) : ''}\nТяните — сдвинуть работу, края — изменить старт или финиш\nГотовность ${rd}%">${fillW ? `<i class="tl-fill" style="width:${fillW.toFixed(1)}%"></i>` : ''}${isCrit ? '<span class="tl-cp" title="Критический путь: задержка сдвинет сдачу проекта">КП</span>' : ''}${noexec ? NOEXEC_ICON : ''}${short ? '' : esc(label)}${crit && !isCrit && fl > 0 && !short ? `<span class="tl-float">${term('slack', `запас ${fl} дн.`)}</span>` : ''}</button>${outside}` : '';
+        title="${esc(label)}\n${fmtDate(t.start)} → ${fmtDate(t.finish)} · ${esc(tm.text)}${wait.length ? '\nЖдёт исходные данные: ' + esc(irdWaitText(wait)) : ''}${awayHit ? '\nФиниш приходится на отсутствие: ' + esc(absHits(t).filter(h => h.onFinish).map(A.absenceText).join('; ')) : ''}\nТяните — сдвинуть работу, края — изменить старт или финиш\nГотовность ${rd}%">${fillW ? `<i class="tl-fill" style="width:${fillW.toFixed(1)}%"></i>` : ''}${isCrit ? '<span class="tl-cp" title="Критический путь: задержка сдвинет сдачу проекта">КП</span>' : ''}${noexec ? NOEXEC_ICON : ''}${short ? '' : esc(label)}${crit && !isCrit && fl > 0 && !short ? `<span class="tl-float">${term('slack', `запас ${fl} дн.`)}</span>` : ''}</button>${outside}${linkOn && !t.group && right < 100 ? `<span class="tl-link-h" data-link="${esc(t.id)}" style="left:calc(${right}% - 4px);top:${lane * LH + 9}px" title="Протяните к другой работе — она будет ждать данные от этой"></span>` : ''}` : '';
       // 4.46: the base dates under the bar and how far the finish moved («+N дн.» opens the details).
       const bc = showBase && !t.group ? blCmp(t.projectId) : null, br = bc?.rows.get(t.id);
       let base = '';
@@ -278,19 +305,21 @@ function viewGantt() {
       <select id="gq-project" aria-label="Проект" class="sm-sel"><option value="">Все проекты</option>${liveProjects().map(p => `<option value="${esc(p.id)}"${gq.project === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
       ${gq.project && state.projects.has(gq.project) ? `<button class="btn ghostbtn sm" type="button" data-act="goto-project" data-id="${esc(gq.project)}" title="Открыть страницу проекта">← к проекту</button>` : ''}
       <select id="gq-mark" aria-label="Раздел" class="sm-sel"><option value="">Все разделы</option>${normalizeMarks(tasksArr().filter(t => t.status !== 'done').flatMap(sectionsOf)).map(m => `<option value="${esc(m)}"${gq.mark === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
-      ${assignChk('gantt')}
-      <button class="btn sm ${crit ? 'on' : ''}" type="button" data-act="g-crit" title="${termsOn ? TERMS.crit : 'Подсветить работы, от которых зависит дата сдачи; у остальных — запас дней'}">Критический путь</button>${crit && gq.project && state.projects.get(gq.project) ? cpSummary(state.projects.get(gq.project)) : ''}
-      ${baselineCtl(gq.project ? state.projects.get(gq.project) : null)}
-      ${(() => { // 4.53: one clear button instead of «▸ все» / «▾ все»: fold every row or open them all again
-        const keys = groups.map(g => 'g:' + g.key), shut = keys.length && keys.every(isFolded);
-        return keys.length > 1 ? `<button class="btn ghostbtn sm" type="button" data-act="fold-all" data-on="${shut ? 0 : 1}" data-keys="${esc(keys.join(' '))}" title="${shut ? 'Показать полосы всех строк' : 'Оставить от каждой строки только заголовок — так видно больше строк'}">${shut ? '▾ Развернуть строки' : '▸ Свернуть строки'}</button>` : '';
-      })()}
-      <div class="seg" role="group" aria-label="Группировка"><button class="btn sm ${byProject || byOwner ? '' : 'on'}" type="button" data-act="g-group" data-group="contractor">По исполнителям</button>${isSpec() ? '' : `<button class="btn sm ${byOwner ? 'on' : ''}" type="button" data-act="g-group" data-group="owner">По ответственным</button>`}<button class="btn sm ${byProject ? 'on' : ''}" type="button" data-act="g-group" data-group="project">По проектам</button></div>
+      <span class="g-sep"></span>
       <div class="seg" role="group" aria-label="Масштаб">${preset}</div>
       <div class="seg"><button class="btn sm" type="button" data-act="g-zoom" data-dir="in" title="Крупнее (Ctrl + колесо вверх)">+</button><button class="btn sm" type="button" data-act="g-zoom" data-dir="out" title="Мельче (Ctrl + колесо вниз)">−</button></div>
       <div class="seg"><button class="btn sm" type="button" data-act="g-shift" data-dir="-1" title="Назад">←</button><button class="btn sm" type="button" data-act="g-today">Сегодня</button><button class="btn sm" type="button" data-act="g-shift" data-dir="1" title="Вперёд">→</button></div>
-      <span class="help-dot" tabindex="0" title="Фон диаграммы тяните мышью — прокрутка по датам; полоску — сдвиг работы; край полоски — старт или финиш. Ctrl + колесо — масштаб.">?</span>
+      <span class="spacer"></span>
+      ${gMenu('show', 'Показать', `${assignChk('gantt')}<button class="btn sm ${crit ? 'on' : ''}" type="button" data-act="g-crit" title="${termsOn ? TERMS.crit : 'Подсветить работы, от которых зависит дата сдачи; у остальных — запас дней'}">Критический путь</button>${(() => { // 4.53: one clear button instead of «▸ все» / «▾ все»: fold every row or open them all again
+        const keys = groups.map(g => 'g:' + g.key), shut = keys.length && keys.every(isFolded);
+        return keys.length > 1 ? `<button class="btn ghostbtn sm" type="button" data-act="fold-all" data-on="${shut ? 0 : 1}" data-keys="${esc(keys.join(' '))}" title="${shut ? 'Показать полосы всех строк' : 'Оставить от каждой строки только заголовок — так видно больше строк'}">${shut ? '▾ Развернуть строки' : '▸ Свернуть строки'}</button>` : '';
+      })()}`, crit || !!state.showAssign.gantt)}
+      ${gMenu('group', byProject ? 'По проектам' : byOwner ? 'По ответственным' : 'По исполнителям', `<div class="seg" role="group" aria-label="Группировка"><button class="btn sm ${byProject || byOwner ? '' : 'on'}" type="button" data-act="g-group" data-group="contractor">По исполнителям</button>${isSpec() ? '' : `<button class="btn sm ${byOwner ? 'on' : ''}" type="button" data-act="g-group" data-group="owner">По ответственным</button>`}<button class="btn sm ${byProject ? 'on' : ''}" type="button" data-act="g-group" data-group="project">По проектам</button></div>`)}
+      ${gMenu('base', 'Базовый план', baselineCtl(gq.project ? state.projects.get(gq.project) : null), !!g.base)}
+      <button class="btn ghostbtn sm" type="button" data-act="g-print" title="Печать диаграммы на А3 или А4 с шапкой «Тандема»">Печать…</button>
+      <span class="help-dot" tabindex="0" title="Фон диаграммы тяните мышью — прокрутка по датам; полоску — сдвиг работы; край полоски — старт или финиш; точку на конце полоски — связь «ждёт данные». С Shift — рамка: выделить несколько полос и сдвинуть их разом. Ctrl + колесо — масштаб.">?</span>
     </div>
+    ${crit && gq.project && state.projects.get(gq.project) ? `<div class="g-cp">${cpSummary(state.projects.get(gq.project))}</div>` : ''}
     ${baselineSummary(gq.project ? state.projects.get(gq.project) : null)}
     <div class="tablewrap"><div class="tl" id="gantt" style="--tl-name:${g.nameW}px">${head}${rows || `<div class="none">${gq.project || gq.mark ? 'Под выбранный проект и раздел незавершённых карточек нет — сбросьте фильтр над диаграммой.' : 'Нет незавершённых карточек. Когда у карточек появятся старт и финиш, здесь будет видно, кто чем занят и где пересекаются сроки.'}</div>`}</div></div>
     <div class="tl-legend hint"><span class="tl-key tone-work"></span>в работе <span class="tl-key tone-idle"></span>не начат <span class="tl-key tone-review"></span>на проверке
@@ -343,7 +372,7 @@ function viewVacations() {
       <label class="chk"><input type="checkbox" data-act="vac-only"${only ? ' checked' : ''}> Только отсутствующие</label>
       <span class="help-dot" tabindex="0" title="Отпуска и больничные штатных. Красная риска — финиш карточки во время отсутствия. Строка «Отсутствуют» — сколько человек нет одновременно. «＋» у имени — добавить отпуск.">?</span></div>
     <div class="tablewrap"><div class="tl vac" style="--tl-name:${g.nameW}px">
-      <div class="tl-row tl-head"><div class="tl-name">Сотрудник</div><div class="tl-track">${ticks.map(tk => `<span class="tl-tick ${tk.major ? 'major' : ''}" style="left:${pos(tk.iso)}%">${esc(tk.label)}</span>`).join('')}${nowIn ? `<span class="tl-today" style="left:${pos(state.today) + dayW / 2}%"><b>сегодня</b></span>` : ''}</div></div>
+      <div class="tl-row tl-head"><div class="tl-name">Сотрудник</div><div class="tl-track">${ganttMonths(from, span, pos)}${ticks.map(tk => `<span class="tl-tick ${tk.major ? 'major' : ''}" style="left:${pos(tk.iso)}%">${esc(tk.label)}</span>`).join('')}${nowIn ? `<span class="tl-today" style="left:${pos(state.today) + dayW / 2}%"><b>сегодня</b></span>` : ''}</div></div>
       <div class="tl-row vac-sum"><div class="tl-name" title="Сколько штатных отсутствует одновременно"><b>Отсутствуют</b></div><div class="tl-track" style="height:20px">${grid}${cells.join('')}</div></div>
       ${rows || `<div class="none">${only && all.length ? 'В этот период никто не отсутствует.' : 'Штатных сотрудников пока нет.'}</div>`}</div></div>
     <div class="tl-legend hint"><span class="vac-key k-vacation"></span>отпуск <span class="vac-key k-sick"></span>больничный <span class="vac-key k-other"></span>другое <span class="vac-hit legend"></span>финиш карточки на отсутствие</div>
@@ -375,7 +404,7 @@ function drawGanttLinks() {
       const d = x2 - x1 >= 14
         ? `M${x1} ${y1} H${x1 + 7} V${y2} H${x2 - 2}`
         : `M${x1} ${y1} h7 V${(y1 + y2) / 2} H${x2 - 9} V${y2} H${x2 - 2}`; // the dependent starts before: route around
-      paths.push(`<path d="${d}" class="${issues.has(pid) ? 'bad' : ''}" marker-end="url(#${issues.has(pid) ? 'arr-bad' : 'arr'})"/>`);
+      paths.push(`<path d="${d}" class="${issues.has(pid) ? 'bad' : ''}" marker-end="url(#${issues.has(pid) ? 'arr-bad' : 'arr'})"/><path d="${d}" class="hit" data-from="${esc(pid)}" data-to="${esc(t.id)}"><title>${esc(marksText(t))} ждёт ${esc(marksText(state.tasks.get(pid) || {}))} · правый щелчок — убрать связь</title></path>`);
     }
   }
   if (!paths.length) return;
@@ -420,6 +449,14 @@ document.addEventListener('pointerdown', e => {
   if (!e.target.closest('#gantt [data-gantt-track]')) return;
   const r = trackRect();
   if (!r) return;
+  // 4.58: from the dot at a bar's end to another bar — «that one waits for data from this one».
+  const lh = canEditFields() ? e.target.closest('.tl-link-h[data-link]') : null;
+  if (lh) {
+    e.preventDefault();
+    const hr = lh.getBoundingClientRect();
+    ganttDrag = { mode: 'link', from: lh.dataset.link, x0: hr.left + hr.width / 2, y0: hr.top + hr.height / 2, moved: false };
+    return;
+  }
   const bar = canEditFields() ? e.target.closest('.tl-bar[data-bar]') : null; // specialists only pan the chart
   if (bar) {
     const t = state.tasks.get(bar.dataset.bar);
@@ -428,6 +465,12 @@ document.addEventListener('pointerdown', e => {
     const x = e.clientX - br.left;
     const edit = x <= EDGE_PX && !bar.classList.contains('cut-l') ? 'start' : br.width - x <= EDGE_PX && !bar.classList.contains('cut-r') ? 'finish' : 'move';
     track('drag:gantt');
+    // 4.58: several bars picked with the frame — the one dragged moves them all («волна»).
+    if (edit === 'move' && state.bulk?.size > 1 && state.bulk.has(t.id)) {
+      const els = $$('#gantt .tl-bar[data-bar]').filter(b => state.bulk.has(b.dataset.bar));
+      ganttDrag = { mode: 'wave', id: t.id, x: e.clientX, width: r.width, els: els.map(el => ({ el, left: parseFloat(el.style.left) })), moved: false, delta: 0 };
+      return;
+    }
     ganttDrag = { mode: 'bar', edit, id: t.id, x: e.clientX, width: r.width, el: bar, left: parseFloat(bar.style.left), w: parseFloat(bar.style.width), moved: false, delta: 0 };
     return;
   }
@@ -444,7 +487,29 @@ document.addEventListener('pointermove', e => {
     }
     return;
   }
+  if (d.mode === 'link') {
+    d.moved = true;
+    let ln = document.getElementById('link-line');
+    if (!ln) { ln = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ln.id = 'link-line'; ln.innerHTML = '<line/>'; document.body.append(ln); }
+    const l = ln.firstChild; l.setAttribute('x1', d.x0); l.setAttribute('y1', d.y0); l.setAttribute('x2', e.clientX); l.setAttribute('y2', e.clientY);
+    $$('#gantt .tl-bar.link-to').forEach(x => x.classList.remove('link-to'));
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#gantt .tl-bar[data-bar]');
+    if (over && over.dataset.bar !== d.from) over.classList.add('link-to');
+    return;
+  }
   const dx = e.clientX - d.x;
+  if (d.mode === 'wave') {
+    if (!d.moved && Math.abs(dx) < 4) return;
+    if (!d.moved) { d.moved = true; document.body.classList.add('bar-dragging'); }
+    d.delta = Math.round((dx / d.width) * state.gantt.days);
+    const step = 100 / state.gantt.days;
+    for (const x of d.els) { x.el.style.left = x.left + d.delta * step + '%'; x.el.classList.add('editing'); }
+    let hint = document.getElementById('drag-hint');
+    if (!hint) { hint = document.createElement('div'); hint.id = 'drag-hint'; document.body.append(hint); }
+    hint.textContent = `${d.els.length} ${plural(d.els.length, 'работа', 'работы', 'работ')}: ${d.delta > 0 ? '+' : ''}${d.delta} дн.`;
+    hint.style.left = e.clientX + 14 + 'px'; hint.style.top = e.clientY + 16 + 'px';
+    return;
+  }
   if (d.mode === 'resize') {
     state.gantt.nameW = Math.round(Math.min(420, Math.max(110, d.w + dx)));
     document.getElementById('gantt')?.style.setProperty('--tl-name', state.gantt.nameW + 'px');
@@ -537,7 +602,49 @@ document.addEventListener('pointerup', () => {
     if (!t || !d.delta) { renderNow(); return; }
     commitDates(d.id, draggedDates(t, d), d.follow?.moved);
   }
+  if (d.mode === 'wave' && d.moved) { if (d.delta) shiftWave([...state.bulk], d.delta); else renderNow(); }
+  if (d.mode === 'link') {
+    document.getElementById('link-line')?.remove();
+    const to = $('#gantt .tl-bar.link-to')?.dataset.bar;
+    $$('#gantt .tl-bar.link-to').forEach(x => x.classList.remove('link-to'));
+    if (to && to !== d.from) linkTasks(d.from, to);
+  }
 });
+// 4.58: several cards moved by the same number of days, one reason for all.
+async function shiftWave(ids, days) {
+  const list = ids.map(id => state.tasks.get(id)).filter(t => t && (isDate(t.start) || isDate(t.finish)));
+  if (!list.length) return renderNow();
+  const first = list.find(t => isDate(t.finish));
+  const r = first ? await askShiftReason(first, first.finish, addDays(first.finish, days)) : { reason: '', note: '' };
+  if (!r) return renderNow();
+  const now = new Date(), stamp = { ts: now.toISOString(), date: todayStr(now) };
+  const ops = list.map(t => {
+    const next = { start: isDate(t.start) ? addDays(t.start, days) : t.start || '', finish: isDate(t.finish) ? addDays(t.finish, days) : t.finish || '' };
+    const history = [...(t.history || [])];
+    if (isDate(t.finish)) history.push({ ...stamp, type: 'finish', from: t.finish, to: next.finish, reason: r.reason, note: r.note ? `${r.note} (вместе)` : 'сдвинуто вместе с другими' });
+    return op.update('tasks', t.id, { ...next, history });
+  });
+  await write(ops, `Сдвинуто ${list.length} ${plural(list.length, 'работа', 'работы', 'работ')} на ${days > 0 ? '+' : ''}${days} дн.`);
+}
+// 4.58: «B waits for data from A» — B.dependsOn gets A (no loops).
+async function linkTasks(fromId, toId) {
+  const a = state.tasks.get(fromId), b = state.tasks.get(toId);
+  if (!a || !b) return;
+  if (L.depsOf(b).includes(fromId)) return toast(`«${marksText(b)}» уже ждёт «${marksText(a)}».`);
+  if (L.wouldCycle(toId, fromId, state.tasks)) return toast('Так получится круг: эти работы уже ждут друг друга через другие.', true);
+  if (!(await confirmBox(`«${marksText(b)}» будет ждать данные от «${marksText(a)}»: начать раньше её окончания нельзя, сдвиг «${marksText(a)}» потянет и её. Связать?`, 'Связать'))) return;
+  await write(op.update('tasks', toId, { dependsOn: [...L.depsOf(b), fromId] }), `${marksText(b)} ждёт ${marksText(a)}`);
+}
+// Right click on an arrow — take the link away.
+document.addEventListener('contextmenu', async e => {
+  const p = e.target.closest?.('#gantt .tl-links path[data-to]');
+  if (!p) return;
+  e.preventDefault(); e.stopPropagation();
+  const a = state.tasks.get(p.dataset.from), b = state.tasks.get(p.dataset.to);
+  if (!a || !b || !canEditFields()) return;
+  if (!(await confirmBox(`Убрать связь: «${marksText(b)}» больше не ждёт «${marksText(a)}»?`, 'Убрать'))) return;
+  await write(op.update('tasks', b.id, { dependsOn: L.depsOf(b).filter(x => x !== a.id) }), `${marksText(b)}: связь с ${marksText(a)} убрана`);
+}, true);
 document.addEventListener('wheel', e => {
   if (!e.target.closest('#gantt')) return;
   const r = trackRect();

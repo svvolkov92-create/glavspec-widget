@@ -4,6 +4,7 @@ function closeDrawer() {
   const root = $('#drawer-root');
   leaveAnimated(root.querySelector('.scrim'), root.querySelector('.drawer'));
   root.innerHTML = '';
+  document.body.classList.remove('drawer-pinned'); root.classList.remove('pinned');
   presenceStop();
   navNote();
 }
@@ -122,13 +123,22 @@ function applyDrawerSize() {
   if (drawerPrefs.w && !drawerPrefs.full) d.style.width = `min(${drawerPrefs.w}px, 100%)`; else d.style.removeProperty('width');
   const b = $('[data-act="drawer-wide"]');
   if (b) b.title = drawerPrefs.full ? 'Обычная ширина' : 'Развернуть на всё окно';
+  // 4.58: «Закрепить справа» — no dimming, the list stays usable on the left.
+  const pin = !!drawerPrefs.pin && !drawerPrefs.full && !phoneOn();
+  document.body.classList.toggle('drawer-pinned', pin);
+  $('#drawer-root')?.classList.toggle('pinned', pin);
+  const pb = $('[data-act="drawer-pin"]');
+  if (pb) { pb.setAttribute('aria-pressed', String(pin)); pb.title = pin ? 'Открепить: карточка поверх списка' : 'Закрепить справа — список слева не затемняется, щелчок по строке меняет карточку'; }
+  const setW = () => document.documentElement.style.setProperty('--drawer-w', `${Math.round(d.getBoundingClientRect().width)}px`);
+  setW();
+  if (pin && !d._ro) { d._ro = new ResizeObserver(setW); d._ro.observe(d); }
 }
 function setDrawerFull(on) { drawerPrefs.full = on; saveLocal('drawer', drawerPrefs); applyDrawerSize(); }
 function drawerShell({ title, body, footer: foot, wide = false, form = true, head = '', nav = '' }) {
   $('#drawer-root').innerHTML = `<div class="scrim" data-act="request-close"></div>
     <${form ? 'form' : 'div'} class="drawer ${wide ? 'wide' : ''}" id="dform" ${form ? 'novalidate' : ''} role="dialog" aria-modal="true" aria-labelledby="dtitle">
       <div class="drawer-grip" data-drawer-grip title="Потяните, чтобы изменить ширину"></div>
-      <div class="drawer-h"><h2 id="dtitle">${title}</h2>${nav}<button class="icon" data-act="drawer-wide" type="button" title="Развернуть на всё окно"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="icon" data-act="request-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></div>
+      <div class="drawer-h"><h2 id="dtitle">${title}</h2>${nav}<button class="icon drawer-pin" data-act="drawer-pin" type="button" aria-pressed="false" title="Закрепить справа"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9.5 2.5v11" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 4.5h2.5v7h-2.5z" fill="currentColor"/></svg></button><button class="icon" data-act="drawer-wide" type="button" title="Развернуть на всё окно"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="icon" data-act="request-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></div>
       ${head}
       <div class="drawer-b">${body}</div>
       ${foot ? `<div class="drawer-f">${foot}</div>` : ''}
@@ -210,7 +220,7 @@ function taskStrip(t) {
       ${keys.length ? `<input id="qa-note" class="qa-in" placeholder="${note}" maxlength="500" aria-label="Комментарий к действию">` : ''}
       ${focusBtn(t)}
       <span class="spacer"></span>
-      ${t.folder ? `<button class="btn ghostbtn sm" type="button" data-act="open-task-folder" data-id="${esc(t.id)}" title="${esc(t.folder)}">📁 Папка</button>` : ''}
+      ${t.folder ? `<button class="btn ghostbtn sm" type="button" data-act="open-task-folder" data-id="${esc(t.id)}" title="${esc(t.folder)}">${icon('folder')} Папка</button>` : ''}
     </div>
   </div>`;
 }
@@ -224,6 +234,8 @@ function stepTask(dir) {
 }
 
 function openTask(id, preset = {}, tab = 'main') {
+  // 4.58: with the card pinned the list is clickable — unsaved edits are asked about first.
+  if (drawerPrefs.pin && state.drawer && state.drawer.id !== id && state.dirtyBase && formSnapshot() !== state.dirtyBase) { requestClose(); return; }
   if (tab === 'msg') tab = 'talk'; // the message composer lives inside «Обсуждение» since 2.5
   const saved = id ? state.tasks.get(id) : null;
   if (id && !saved) return toast('Карточка не найдена — возможно, её удалили.', true);
@@ -249,7 +261,7 @@ function openTask(id, preset = {}, tab = 'main') {
     return '';
   };
   drawerShell({
-    title: isNew ? 'Новая карточка' : t.kind === 'assign' ? esc(t.title) : `Карточка ${esc(marksText(t))}`,
+    title: isNew ? 'Новая карточка' : `${t.kind === 'assign' ? esc(t.title) : `Карточка ${esc(marksText(t))}`}${favStar('t', t.id)}`,
     wide: true,
     nav: navHtml,
     head: isNew ? '' : taskStrip(t),
@@ -281,6 +293,7 @@ function openTask(id, preset = {}, tab = 'main') {
   if (isNew) $('#t-project')?.focus();
   navNote(); // 4.56: the card is a step of «Назад»
   if (!isNew) presenceStart(); // 4.57: «Сейчас открыто у …»
+  if (!isNew) markChanges(id); // 4.58: what others changed since your last look
 }
 
 // A specialist works with own cards: status (quick actions), milestones done, note. Everything else is read-only.
@@ -410,6 +423,7 @@ async function submitTask(quick = null, { stay = false } = {}) {
     contractNo: val('contractNo'), contractDate: val('contractDate'),
     invoiceReceived: checked('invoiceReceived'), actSigned: checked('actSigned'), folder: val('folder'),
   };
+  if ($('#dform [name="repeat"]')) data.repeat = REPEAT[val('repeat')] ? val('repeat') : ''; // 4.58
   if (!data.projectId) return formError('Выберите проект.', 'main', 'projectId');
   if (!sections.length && !data.title) return formError('Выберите раздел или, для задачи без раздела, напишите уточнение в «Дополнительно».', 'main');
   if (old?.kind === 'assign' || $('#dform input[name="official"]')) Object.assign(data, { official: checked('official'), officialNo: val('officialNo'), officialBy: val('officialBy') });
@@ -487,7 +501,7 @@ async function submitTask(quick = null, { stay = false } = {}) {
   const ok = await write(ops.length > 1 ? ops : taskOp, old ? (quick ? QUICK[quick].okMsg : 'Карточка сохранена') : 'Карточка добавлена');
   if (!ok) return false;
   dropTaskDraft(old ? id : 'new');
-  if (quick === 'accept' && old) celebrateAccept(id);
+  if (quick === 'accept' && old) { celebrateAccept(id); setTimeout(() => afterAccept(id), 300); }
   if (old && quick) focusAfterQuick(id, quick);
   if (quick || stay) { await refresh(); openTask(savedId, {}, tab); } else closeDrawer();
   return true;
@@ -546,6 +560,7 @@ document.addEventListener('input', e => { if (e.target.id === 't-start' || e.tar
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'drawer-wide': () => { setDrawerFull(!drawerPrefs.full); },
+  'drawer-pin': () => { drawerPrefs.pin = !drawerPrefs.pin; if (drawerPrefs.pin) drawerPrefs.full = false; saveLocal('drawer', drawerPrefs); applyDrawerSize(); toast(drawerPrefs.pin ? 'Карточка закреплена справа: список слева работает, щелчок по строке открывает другую' : 'Карточка снова поверх списка'); },
   'task-step': ({ el }) => { stepTask(Number(el.dataset.dir)); },
   'new-task': ({ el }) => { setCreateMenu(false); openTask(null, { projectId: el.dataset.project }); },
   'dtab': ({ id }) => { setDrawerTab(id); },

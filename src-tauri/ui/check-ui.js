@@ -92,6 +92,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await p.goto('http://127.0.0.1:8766/'); await wait(1200);
   check('first start: GIP and chief created and saved', disk.data && Object.keys(disk.data.users).length === 2 && disk.settings.userId === 'u-chief', JSON.stringify(disk.settings.userId));
   await js(() => window.api.switchUser('u-gip')); await wait(300);
+  await js(() => localStorage.setItem('glavspec.sendUndo', '0')); // 4.58: messages go at once in these checks
   check('user switch saved', disk.settings.userId === 'u-gip');
   await p.click('[data-act="seed-demo"]'); await wait(1200);
   // 56: with data, the first start shows the introduction for the role (GIP: from «Мой день»).

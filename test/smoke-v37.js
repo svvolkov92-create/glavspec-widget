@@ -95,7 +95,8 @@ app.on('browser-window-created', (_e, win) => {
         // 4.1 (backlog item 18): the window stays translucent, buttons are solid.
         check('«Тандем» keeps the window translucent, buttons solid', /^(rgba|color)\(.*0\.8\d*\)\|/.test(glass) && /^rgb\(/.test(glass.split('|')[1]), glass);
         const st = await js(`(() => { const b = document.querySelector('#btn-create'); const c = getComputedStyle(b); return c.borderRadius + '|' + c.fontWeight + '|' + c.backgroundColor; })()`);
-        check('square orange primary button, weight 600', /^0px\|600\|rgb\(242, 106, 31\)/.test(st), st);
+        // 4.58: the darker brand orange — white text on it reads at 4.5 : 1
+        check('square orange primary button, weight 600', /^0px\|600\|rgb\(184, 71, 11\)/.test(st), st);
         await click('[data-act="tab"][data-id="tasks"]'); await wait(300);
         await shot('37-02-tandem-tasks');
         await click('[data-act="tab"][data-id="projects"]'); await wait(200);

@@ -1,11 +1,11 @@
 /* ---------- bookmarks and separate windows (4.0) ---------- */
 .doc-tabs { display: flex; align-items: flex-end; gap: 2px; margin: -4px 0 12px; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin }
 .dtab { display: flex; align-items: center; gap: 1px; flex: 0 1 230px; min-width: 96px; height: 32px; padding: 0 4px 0 2px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; color: var(--muted); background: none; font: inherit; cursor: pointer; user-select: none }
-.dtab.home { flex: none; min-width: 0; padding: 0 12px; gap: 6px }
+.dtab.home { flex: none; min-width: 0; padding: 0 12px; gap: 8px }
 .dtab:hover { background: color-mix(in srgb, var(--ink) 6%, transparent) }
 .dtab.on { color: var(--ink); background: var(--glass); border-color: var(--line); height: 33px; margin-bottom: -1px; font-weight: 600 }
-.dt-open { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 6px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer }
-.dt-open .mono { color: var(--muted); font-size: 11px; font-weight: 400 }
+.dt-open { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer }
+.dt-open .mono { color: var(--muted); font-size: 12px; font-weight: 400 }
 .dt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .dt-btn { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer; opacity: .5 }
 .dtab:hover .dt-btn, .dtab.on .dt-btn, .dt-btn:focus-visible { opacity: 1 }

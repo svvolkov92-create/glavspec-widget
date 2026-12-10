@@ -1,3 +1,5 @@
+// 4.58 (38): an empty list says what will be here and offers the next step, with a small drawing.
+const EMPTY_IC = '<svg class="em-ic" viewBox="0 0 48 40" aria-hidden="true"><rect x="4" y="8" width="30" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 16h18M10 22h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="18" y="4" width="26" height="20" rx="3" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/><path d="M24 12h14M24 17h9" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></svg>';
 function taskTable(list, { showProject = true, showContractor = true, empty = 'Карточек пока нет.', emptyActs = '', tall = false, limitKey = 'table', select = false } = {}) {
   list = sortTasks(asgCompact(list)); // 4.36: assignments of one section to one direction — one row
   const showMoney = canMoney(), edit = canEditFields(), showOwner = !isSpec();
@@ -24,12 +26,56 @@ function taskTable(list, { showProject = true, showContractor = true, empty = '�
   const lim = limitOf(limitKey, tall ? 150 : 15), shown = list.slice(0, lim);
   const pick = select && state.bulk;
   const allOn = pick && shown.length && shown.every(t => state.bulk.has(t.id));
-  const head = `<tr>${pick ? `<th class="bulk-c"><input type="checkbox" data-act="bulk-all" aria-label="Выбрать все показанные"${allOn ? ' checked' : ''} data-ids="${esc(shown.map(t => t.id).join(' '))}"></th>` : ''}${cols.map(c => HEAD[c.id]().replace('<th', `<th draggable="true" data-col="${c.id}"`)).join('')}<th class="more-c" aria-label="Действия"></th></tr>`;
+  // 4.58 (17): the width of a column — by dragging the border of its head (double click — back to auto); remembered.
+  const colW = id => (colPrefs.w?.[id] ? ` style="width:${colPrefs.w[id]}px"` : '');
+  const head = `<tr>${pick ? `<th class="bulk-c"><input type="checkbox" data-act="bulk-all" aria-label="Выбрать все показанные"${allOn ? ' checked' : ''} data-ids="${esc(shown.map(t => t.id).join(' '))}"></th>` : ''}${cols.map(c => HEAD[c.id]().replace('<th', `<th draggable="true" data-col="${c.id}"${colW(c.id)}`).replace(/<\/th>$/, `<span class="col-rs" data-col-rs="${c.id}" title="Потяните — ширина столбца; двойной щелчок — по содержимому"></span></th>`)).join('')}<th class="more-c" aria-label="Действия"></th></tr>`;
+  // 4.58 (27): «Итого» under the money columns.
+  const sumOf = f => shown.reduce((a, t) => a + L.cents(f(t)), 0) / 100;
+  const SUM = { budget: () => money(sumOf(budgetOf)), paid: () => money(sumOf(paidOf)), rest: () => money(sumOf(restOf)) };
+  const foot = showMoney && shown.length > 1 && cols.some(c => SUM[c.id]) ? `<tfoot><tr class="tot">${pick ? '<td></td>' : ''}${cols.map((c, i) => `<td class="${SUM[c.id] ? 'r num' : ''}">${SUM[c.id] ? SUM[c.id]() : i === 0 ? `Итого${list.length > shown.length ? ` <span class="hint">(показано ${shown.length})</span>` : ''}` : ''}</td>`).join('')}<td></td></tr></tfoot>` : '';
   const rows = list.length ? shown.map(t => `<tr class="row${pick && state.bulk.has(t.id) ? ' picked' : ''}" data-act="open-task" data-id="${esc(t.id)}">${pick ? `<td class="bulk-c"><input type="checkbox" data-act="bulk-pick" data-id="${esc(t.id)}"${state.bulk.has(t.id) ? ' checked' : ''} aria-label="Выбрать"></td>` : ''}${cols.map(c => CELL[c.id](t)).join('')}<td class="more-c"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с карточкой (или правый щелчок)" aria-label="Действия с карточкой"></button></td></tr>`).join('')
-    : `<tr class="empty-row"><td colspan="${cols.length + 1 + (pick ? 1 : 0)}">${esc(empty)}${emptyActs ? ` <span class="empty-acts">${emptyActs}</span>` : ''}</td></tr>`;
+    : `<tr class="empty-row"><td colspan="${cols.length + 1 + (pick ? 1 : 0)}"><div class="empty-mini">${EMPTY_IC}<span class="em-t">${esc(empty)}</span>${emptyActs ? `<span class="empty-acts">${emptyActs}</span>` : ''}</div></td></tr>`;
   const more = moreBtn(limitKey, list.length, shown.length, tall ? 300 : 100);
-  return `<div class="tablewrap${tall ? ' tall sticky1' : ''}"><table><thead>${head}</thead><tbody>${rows}</tbody></table>${more ? `<div class="more-row">${more}</div>` : ''}</div>`;
+  return `<div class="tablewrap${tall ? ' tall sticky1' : ''}"><table><thead>${head}</thead><tbody>${rows}</tbody>${list.length ? foot : ''}</table>${more ? `<div class="more-row">${more}</div>` : ''}</div>`;
 }
+// 4.58 (15): one-press filters over the table; they add up (the statuses replace each other).
+const QF = [
+  ['me', 'Мои', f => f.owner === 'me', f => { f.owner = f.owner === 'me' ? '' : 'me'; }],
+  ['overdue', 'Сорвано', f => f.status === 'overdue', f => { f.status = f.status === 'overdue' ? '' : 'overdue'; }],
+  ['week', 'Сдача на неделе', f => f.status === 'att:week', f => { f.status = f.status === 'att:week' ? '' : 'att:week'; }],
+  ['review', 'На проверке', f => f.status === 'review', f => { f.status = f.status === 'review' ? '' : 'review'; }],
+  ['noexec', 'Без исполнителя', f => f.contractor === '__none', f => { f.contractor = f.contractor === '__none' ? '' : '__none'; }],
+  ['new', 'Новое для меня', f => f.status === 'new', f => { f.status = f.status === 'new' ? '' : 'new'; }],
+];
+function quickFilters() {
+  const f = state.filters, any = Object.entries(f).some(([k, v]) => v && k !== 'q') || f.q;
+  return `<div class="qf-row" role="group" aria-label="Быстрые фильтры">${QF.filter(([k]) => k !== 'me' || !isSpec()).map(([k, l, on]) => `<button class="qf${on(f) ? ' on' : ''}" type="button" data-act="qf" data-v="${k}" aria-pressed="${on(f)}">${on(f) ? '✓ ' : ''}${l}</button>`).join('')}${any ? '<button class="linkbtn qf-clear" type="button" data-act="qf-clear">Сбросить фильтры</button>' : ''}</div>`;
+}
+onAct({
+  'qf': ({ el }) => { const x = QF.find(q => q[0] === el.dataset.v); if (!x) return; x[3](state.filters); shownLimits.delete('tasks'); renderNow(); },
+  'qf-clear': () => { state.filters = { ...EMPTY_FILTERS }; shownLimits.delete('tasks'); renderNow(); },
+});
+// 4.58 (17): dragging a column border.
+let colRs = null;
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest?.('.col-rs[data-col-rs]');
+  if (!h) return;
+  e.preventDefault(); e.stopPropagation();
+  const th = h.closest('th');
+  colRs = { id: h.dataset.colRs, th, x: e.clientX, w: th.getBoundingClientRect().width };
+  document.body.classList.add('col-resizing');
+}, true);
+document.addEventListener('pointermove', e => { if (colRs) colRs.th.style.width = `${Math.max(48, Math.round(colRs.w + e.clientX - colRs.x))}px`; });
+document.addEventListener('pointerup', () => {
+  if (!colRs) return;
+  const w = Math.round(colRs.th.getBoundingClientRect().width);
+  colPrefs.w = { ...(colPrefs.w || {}), [colRs.id]: w };
+  colRs = null;
+  document.body.classList.remove('col-resizing');
+  saveLocal('cols', colPrefs);
+});
+document.addEventListener('dblclick', e => { const h = e.target.closest?.('.col-rs[data-col-rs]'); if (!h) return; e.preventDefault(); e.stopPropagation(); const w = { ...(colPrefs.w || {}) }; delete w[h.dataset.colRs]; setColPrefs({ w }); }, true);
+document.addEventListener('dragstart', e => { if (e.target.closest?.('.col-rs') || document.body.classList.contains('col-resizing')) e.preventDefault(); }, true);
 function viewTasks() {
   if (isEmpty()) return emptyState();
   const f = state.filters, q = f.q.trim().toLowerCase();
@@ -59,6 +105,7 @@ function viewTasks() {
       <input id="f-q" type="search" placeholder="Поиск: раздел, проект, подрядчик, договор" value="${esc(f.q)}">
     </div>
     <section class="panel"><div class="panel-h"><h3>Карточки</h3><span class="meta">${tt.count}${canMoney() ? ` · бюджет ${money(tt.budget)} · оплачено ${money(tt.paid)} · остаток ${money(tt.rest)}` : ''}</span><span class="spacer"></span>${canEditFields() ? `<button class="btn ghostbtn sm${state.bulk ? ' on' : ''}" type="button" data-act="bulk-toggle" title="Отметить несколько карточек и изменить их разом">${state.bulk ? 'Готово' : 'Выбрать несколько'}</button>` : ''}${colsMenu()}</div>
+    ${quickFilters()}
     ${state.bulk ? bulkBar() : ''}
     ${taskTable(list, list.length ? { tall: true, limitKey: 'tasks', select: canEditFields() } : tasksEmpty())}</section>`;
 }

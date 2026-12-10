@@ -12,7 +12,14 @@ const recentRank = it => { const i = recents.findIndex(r => r.kind === it.kind &
 // With an empty query: the recent items that still exist, newest first.
 function recentItems() {
   const out = [];
+  // 4.58: ★ favourites before the recent ones.
+  for (const k of favs) {
+    const [kind, id] = [k.slice(0, 1), k.slice(2)];
+    if (kind === 't') { const t = state.tasks.get(id); if (t) out.push({ kind: 'task', id: t.id, fav: true, title: '★ ' + marksText(t), sub: `${projectOf(t)?.name || '—'} · ${timing(t).text}` }); }
+    else if (kind === 'p') { const p = state.projects.get(id); if (p) out.push({ kind: 'project', id: p.id, fav: true, title: '★ ' + p.name, sub: `проект${p.code ? ' · ' + p.code : ''}` }); }
+  }
   for (const r of recents) {
+    if (favs.has(`${r.kind === 'task' ? 't' : r.kind === 'project' ? 'p' : '-'}:${r.id}`)) continue;
     if (r.kind === 'task') { const t = state.tasks.get(r.id); if (t) out.push({ kind: 'task', id: t.id, title: marksText(t), sub: `${projectOf(t)?.name || '—'} · ${executorOf(t)?.name || 'нет исполнителя'} · ${timing(t).text}` }); }
     else if (r.kind === 'project') { const p = state.projects.get(r.id); if (p) out.push({ kind: 'project', id: p.id, title: p.name, sub: `проект${p.code ? ' · ' + p.code : ''}${p.archived ? ' · в архиве' : ''}` }); }
     else if (r.kind === 'contractor') { const c = state.contractors.get(r.id); if (c) out.push({ kind: 'contractor', id: c.id, title: c.name, sub: `подрядчик${c.specialty ? ' · ' + c.specialty : ''}` }); }
@@ -40,7 +47,8 @@ function searchAll(query) {
   if (A.canSeeOrgs(state.me)) for (const o of state.orgs?.values() || []) {
     if (match(norm([o.name, o.inn, ...(o.contacts || []).map(k => k.name)].join(' ')))) out.push({ kind: 'org', id: o.id, rank: 2, title: o.name, sub: orgSub(o) });
   }
-  return out.sort((a, b) => a.archived - b.archived || recentRank(a) - recentRank(b) || a.rank - b.rank).slice(0, 14);
+  const favRank = it => (isFav(it.kind === 'task' ? 't' : it.kind === 'project' ? 'p' : '-', it.id) ? 0 : 1); // 4.58: ★ first
+  return out.sort((a, b) => a.archived - b.archived || favRank(a) - favRank(b) || recentRank(a) - recentRank(b) || a.rank - b.rank).slice(0, 14);
 }
 // Quick entry: «+ ЭОМ Корпус 3 до 15.12 @Орлов уточнение» in the search box. Marks are known codes, the project is
 // matched by name or code, «до дд.мм[.гггг]» is the finish, «@фамилия» the responsible; the rest is the title.
@@ -92,14 +100,14 @@ function parseQuick(text) {
   if (!out.marks.length && !out.title) out.problems.push('нужен раздел или текст задачи');
   return out;
 }
-async function quickCreate(q, full) {
+async function quickCreate(q, full, status = 'not_started') {
   const draft = { sections: q.marks, section: q.marks.join(', '), title: q.title, finish: q.finish, ownerId: q.ownerId || state.me?.id || '' };
   const owner = state.users.get(draft.ownerId);
   const misfit = owner && A.profileGaps(owner, draft).length;
   if (full || q.problems.length || misfit || !A.canCreateTasks(state.me)) return openTask(null, { projectId: q.projectId, draft });
   const now = new Date();
-  const ok = await write(op.set('tasks', newId(), { projectId: q.projectId, ...draft, contractorId: '', start: todayStr(), status: 'not_started', budget: 0, note: '', coOwnerIds: [], profileOk: false,
-    milestones: [], plan: [], payments: [], dependsOn: [], history: [{ ts: now.toISOString(), date: todayStr(now), type: 'status', from: null, to: 'not_started', note: 'быстрый ввод' }], createdAt: now.toISOString() }),
+  const ok = await write(op.set('tasks', newId(), { projectId: q.projectId, ...draft, contractorId: '', start: todayStr(), status, budget: 0, note: '', coOwnerIds: [], profileOk: false,
+    milestones: [], plan: [], payments: [], dependsOn: [], history: [{ ts: now.toISOString(), date: todayStr(now), type: 'status', from: null, to: status, note: 'быстрый ввод' }], createdAt: now.toISOString() }),
     `Карточка добавлена: ${marksText(draft)} · ${state.projects.get(q.projectId)?.name || ''}`);
   return ok;
 }
@@ -113,12 +121,12 @@ function openPalette(opts = {}) {
   root.innerHTML = `<div class="palette" role="dialog" aria-modal="true" aria-label="Поиск">
     <input id="pal-q" placeholder="Поиск: раздел, объект, подрядчик… · «+ ЭОМ #Корпус3 !15.12 @Орлов» — новая карточка" autocomplete="off" spellcheck="false">
     <div class="pal-list" id="pal-list" role="listbox"></div>
-    <div class="pal-foot hint">↑↓ — выбор · Enter — открыть · Esc — закрыть · начните с «+», чтобы быстро добавить карточку</div>
+    <div class="pal-foot hint">↑↓ — выбор · Enter — открыть · «+» — новая карточка · команды: «перенести ОВ склад на пт», «назначить Белову ВК», «гант склад», «тёмная тема»</div>
   </div>`;
   document.body.append(root);
   const input = root.querySelector('#pal-q'), list = root.querySelector('#pal-list');
   let items = [], sel = 0;
-  const kindLabel = { task: 'карточка', project: 'проект', contractor: 'подрядчик' };
+  const kindLabel = { task: 'карточка', project: 'проект', contractor: 'подрядчик', org: 'контрагент', cmd: 'команда' };
   const draw = () => {
     if (/^\s*\+/.test(input.value)) {
       const q = parseQuick(input.value), pr = state.projects.get(q.projectId);
@@ -130,9 +138,9 @@ function openPalette(opts = {}) {
       return;
     }
     const empty = !input.value.trim();
-    items = empty ? recentItems() : searchAll(input.value);
+    items = empty ? recentItems() : [...paletteCommands(input.value), ...searchAll(input.value.replace(/^>\s*/, ''))];
     sel = Math.min(sel, Math.max(0, items.length - 1));
-    list.innerHTML = (empty && items.length ? '<div class="pal-h hint">Недавние</div>' : '') + (items.length ? items.map((it, i) => `<div class="pal-item ${i === sel ? 'sel' : ''}" role="option" aria-selected="${i === sel}" data-i="${i}">
+    list.innerHTML = (empty && items.length ? `<div class="pal-h hint">${items[0].fav ? 'Избранное и недавние' : 'Недавние'}</div>` : '') + (items.length ? items.map((it, i) => `<div class="pal-item ${i === sel ? 'sel' : ''}" role="option" aria-selected="${i === sel}" data-i="${i}">
         <span class="pal-kind">${kindLabel[it.kind]}</span><span class="pal-t">${esc(it.title)}</span><span class="pal-s hint">${esc(it.sub)}${!empty && recentRank(it) < RECENT_MAX ? ' · недавно' : ''}</span></div>`).join('')
       : `<div class="none">${input.value.trim() ? 'Ничего не найдено.' : 'Начните вводить — например «СКУД» или фамилию исполнителя.'}</div>`);
     list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
@@ -142,6 +150,7 @@ function openPalette(opts = {}) {
     if (!it) return;
     close();
     if (state.win.compact) { api.setCompact(false); state.win.compact = false; }
+    if (it.kind === 'cmd') { if (!it.off) it.run(); return; }
     if (it.kind === 'task') openTask(it.id);
     else if (it.kind === 'contractor') openContractor(it.id);
     else if (it.kind === 'org') openOrg(it.id);

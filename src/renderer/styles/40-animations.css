@@ -24,9 +24,9 @@
 .anim .dpanel:not([hidden]) { animation: a-fade-in .14s ease-out }
 .anim .chat-msg.fresh { animation: a-rise .2s ease-out }
 /* Off: nothing moves. */
-.marks .st-stage { font-size: 10px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 3px; align-self: center }
+.marks .st-stage { font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 4px; align-self: center }
 /* Files attached to a request to the customer */
-.aq-files, .req-files { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 4px 0 }
-.aq-file { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; background: var(--glass) }
+.aq-files, .req-files { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 4px 0 }
+.aq-file { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; background: var(--glass) }
 .aq-file .ico { width: 13px; height: 13px }
 

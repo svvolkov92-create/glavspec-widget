@@ -79,7 +79,7 @@ async function updSectionHtml() {
       ${s.next.notes ? `<details class="upd-notes"><summary>Что нового в ${esc(s.next.version)}</summary><pre>${esc(s.next.notes)}</pre></details>` : ''}` : ''}
     <label class="chk"><input type="checkbox" data-sv-auto="release"${s.autoRelease ? ' checked' : ''}> Выпускать новые версии сразу всем (без проверки ГИПом)</label>
     <p>Сервер: ${ver(srv.version || '')}${srv.next ? ` · <span class="chip tone-work">доступен ${esc(srv.next.version)}</span> ${srv.request ? '<span class="hint">обновляется — сервер перезапустится на минуту</span>' : '<button class="btn sm" type="button" data-sv="upd-server">Обновить сервер сейчас</button>'}` : ''}</p>
-    ${srv.last ? `<p class="hint">${srv.last.ok ? '' : '⚠ '}${esc(srv.last.message || '')} · ${esc(when(srv.last.at))}</p>` : ''}
+    ${srv.last ? `<p class="hint">${srv.last.ok ? '' : icon('warn') + ' '}${esc(srv.last.message || '')} · ${esc(when(srv.last.at))}</p>` : ''}
     <label class="chk"><input type="checkbox" data-sv-auto="server"${s.autoServer ? ' checked' : ''}> Обновлять сервер ночью (в 03:30), с копией базы и возвратом при сбое</label>
   </div>${updManualHtml()}`;
   return html;
