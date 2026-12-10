@@ -110,6 +110,16 @@ app.on('browser-window-created', (_e, win) => {
         const t7 = (await data()).tasks['demo-t7'];
         check('the link and its kind are gone', !(t7.dependsOn || []).includes('demo-t6') && !(t7.depOpts || {})['demo-t6'], JSON.stringify(t7.depOpts));
       });
+      await step('4.59.1: «Чертёжный лист» with the menu on the left — «Отчёты и данные» readable', async () => {
+        await js(`window.api.setTheme('sheet')`); await wait(400);
+        await act('nav-pos', { v: 'left' }); await wait(500);
+        const c = await js(`(() => { const b = getComputedStyle(document.querySelector('#btn-file')), n = getComputedStyle(document.querySelector('.nav-left .nav')); return { bg: b.backgroundColor, fg: b.color, nav: n.backgroundColor }; })()`);
+        // the button lies on the dark menu: its own background must not be light under the light text
+        const lum = s => { const m = s.match(/[\d.]+/g).map(Number); return m.length > 3 && m[3] === 0 ? null : (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; };
+        const bg = lum(c.bg) ?? lum(c.nav), fg = lum(c.fg);
+        check('light text on a dark background', bg < 0.3 && fg > 0.8, JSON.stringify(c));
+        await act('nav-pos', { v: 'top' }); await js(`window.api.setTheme('light')`); await wait(300);
+      });
     } catch (e) { log.push('[smoke error] ' + (e.stack || e)); }
     fs.writeFileSync(path.join(outDir, 'log.txt'), log.join('\n'));
     app.exit(0);

@@ -2255,7 +2255,8 @@ mark.mc-hit.cur { background: #ffb300; color: #1a1200; box-shadow: 0 0 0 2px col
 :root[data-theme="sheet"] .nav-left .nav { background: #1e1e1e; border-right-color: #1e1e1e }
 :root[data-theme="sheet"] .nav-left .tab { color: #f7f4ef; border-radius: 0; border-bottom: 1px solid #3a3734 }
 :root[data-theme="sheet"] .nav-left .tab[aria-selected="true"] { background: #f7f4ef; color: #1e1e1e; border-left-color: #f7f4ef }
-:root[data-theme="sheet"] .nav-left .adds .btn { background: transparent; color: #f7f4ef; border-color: #3a3734 }
+/* 4.59.1: :not(.primary) — the general «solid button» rule (42-v41) is more specific and painted it light under light text */
+:root[data-theme="sheet"] .nav-left .adds .btn:not(.primary) { background: transparent; color: #f7f4ef; border-color: #3a3734 }
 :root[data-theme="sheet"] .nav-left .adds .btn.primary { background: #f7f4ef; color: #1e1e1e }
 :root[data-theme="sheet"] h2 { letter-spacing: -.03em; font-weight: 400 }
 
