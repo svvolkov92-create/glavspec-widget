@@ -112,7 +112,7 @@ app.on('browser-window-created', (_e, win) => {
         check('stamp', await js(`document.querySelectorAll('.stamp .st-c').length`) === 8 && /Объект/.test(await text('.stamp')));
         check('no status list in card', !(await js(`!!document.querySelector('select#t-status')`)));
         check('actions for «в работе»', (await js(`[...document.querySelectorAll('.st-acts [data-act="quick"]')].map(b => b.dataset.q).join()`)) === 'submit,pause');
-        check('rare fields folded', await js(`!!document.querySelector('details.more #t-note')`));
+        check('rare fields folded', await js(`!!document.querySelector('details.more #t-title')`));
         await js(`document.querySelector('details.more').open = true`);
         await click('[data-act="suggest-task-folder"]'); await wait(100);
         const fold = await js(`document.querySelector('#t-folder').value`);

@@ -72,4 +72,5 @@ onAct({
   'bulk-start': ({ act }) => { bulkDo(act.slice(5)); },
   'bulk-trash': ({ act }) => { bulkDo(act.slice(5)); },
   'counter': ({ el }) => { attOpen = false; openCounter(el.dataset.f); },
+  'kpi-go': ({ el }) => { openCounter(el.dataset.f || '', el.dataset.p || ''); },
 });

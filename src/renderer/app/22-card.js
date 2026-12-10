@@ -4,6 +4,7 @@ function closeDrawer() {
   const root = $('#drawer-root');
   leaveAnimated(root.querySelector('.scrim'), root.querySelector('.drawer'));
   root.innerHTML = '';
+  navNote();
 }
 function formSnapshot() {
   const f = $('#dform');
@@ -277,6 +278,7 @@ function openTask(id, preset = {}, tab = 'main') {
   markClean();
   offerTaskDraft();
   if (isNew) $('#t-project')?.focus();
+  navNote(); // 4.56: the card is a step of «Назад»
 }
 
 // A specialist works with own cards: status (quick actions), milestones done, note. Everything else is read-only.
@@ -355,6 +357,7 @@ function formError(msg, tab, field = '') {
     const err = $('#form-err');
     const f = field && ($(`#dform [name="${field}"]`) || $(`#dform #${field}`));
     const target = (f && f.closest('.f, .exec-pick, fieldset, label')) || f || err;
+    const closed = f && f.closest ? f.closest('details:not([open])') : null; if (closed) closed.open = true; // 4.56: «Ещё поля» opens on its own error
     if (f) { f.classList.add('field-bad'); f.addEventListener('input', () => f.classList.remove('field-bad'), { once: true }); }
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     if (f && f.focus) f.focus({ preventScroll: true });

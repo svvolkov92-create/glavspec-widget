@@ -90,9 +90,10 @@ const HOTKEYS = [
     ['Alt+1…9', 'вкладки по порядку (зажмите Alt — подсказки на экране)'], ['F11 или двойной щелчок по заголовку', 'окно на весь экран / обратно'], ['Ctrl+Alt+G', 'сквозные клики вкл/выкл (работает и из других программ)'],
     ['Ctrl+щелчок или средняя кнопка по разделу', 'открыть раздел вкладкой — со своими фильтрами'], ['Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+W', 'следующая / предыдущая вкладка, закрыть вкладку'],
     ['Ctrl+Alt+N', 'быстрая карточка из любой программы: «+ ЭОМ #шифр !15.12 @Орлов», Enter — и Пульт снова в трее'],
+    ['Alt+← / Alt+→, боковые кнопки мыши', 'назад / вперёд по экранам: проект, Гант проекта, карточка (4.56)'],
     ['Ctrl + = / − / 0', 'масштаб интерфейса'], ['F1 или ?', 'эта подсказка']]],
-  ['Таблицы и списки', [['Двойной щелчок по ячейке', 'правка прямо в таблице: статус, подрядчик, даты, бюджет'], ['Щелчок по заголовку столбца', 'сортировка'],
-    ['Счётчик в заголовке («сорвано 2»…)', 'открыть эти карточки списком']]],
+  ['Таблицы и списки', [['Двойной щелчок по ячейке или «✎»', 'правка прямо в таблице: статус, ответственный, исполнитель, даты, готовность, бюджет; Enter — сохранить, Esc — отменить'], ['Щелчок по заголовку столбца', 'сортировка'],
+    ['Любая цифра «Сводки» и страницы проекта («сорвано 2», «на проверке»…)', 'открыть эти карточки списком']]],
   ['Открытая карточка', [['Alt+↑ / Alt+↓', 'предыдущая / следующая карточка списка'], ['Ctrl+Enter в обсуждении', 'отправить сообщение'], ['Esc', 'закрыть (спросит про несохранённое)']]],
   ['Диаграмма Ганта и Канбан', [['Shift + колесо', 'прокрутка вбок'], ['Тянуть фон', 'прокрутка по датам (Гант)'], ['Ctrl + колесо', 'масштаб (Гант)'], ['Тянуть полоску / её край', 'сдвинуть работу / изменить старт или финиш']]],
 ];
@@ -100,8 +101,9 @@ function openHelp() {
   if (document.querySelector('.help-modal')) return;
   const root = document.createElement('div');
   root.className = 'modal-back help-modal';
-  root.innerHTML = `<div class="modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h2 id="mtitle">Горячие клавиши</h2>
+  root.innerHTML = `<div class="modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h2 id="mtitle">Горячие клавиши и словарь</h2>
     ${HOTKEYS.map(([h, rows]) => `<h3 class="help-h">${h}</h3><table class="help-t">${rows.map(([k, d]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(d)}</td></tr>`).join('')}</table>`).join('')}
+    <h3 class="help-h">Словарь Пульта</h3><table class="help-t glossary">${Object.values(TERMS).map(x => { const [k, ...d] = x.split(' — '); return `<tr><td><b>${esc(k)}</b></td><td>${esc(d.join(' — '))}</td></tr>`; }).join('')}</table>
     <div class="modal-f"><button class="btn primary" type="button" data-m="cancel">Понятно</button></div></div>`;
   document.body.append(root);
   const close = () => root.remove();
@@ -110,9 +112,11 @@ function openHelp() {
   root.querySelector('button').focus();
 }
 
-function openCounter(f) {
+// 4.56: every number of «Сводка» and of the project page opens its cards (`project` — only this project's).
+function openCounter(f, project = '') {
   if (state.win.compact) { api.setCompact(false); state.win.compact = false; }
-  state.filters = { ...EMPTY_FILTERS, status: f };
+  if (state.drawer) closeDrawer();
+  state.filters = { ...EMPTY_FILTERS, status: f, project };
   state.tab = 'tasks'; saveLocal('tab', 'tasks');
   renderNow();
   $('#app').scrollTop = 0;

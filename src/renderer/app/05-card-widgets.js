@@ -227,7 +227,9 @@ function startCellEdit(td) {
   const inputs = {
     // Only the actions this status allows (as the buttons in the card): «В работе» → «Сдал на проверку»…
     status: () => `<select class="cell-in"><option value="${t.status}" selected>${esc(STATUSES[t.status]?.label || '')}</option>${quickKeys(t.status).map(k => `<option value="${QUICK[k].to}">→ ${esc(QUICK[k].label)}</option>`).join('')}</select>`,
-    contractor: () => `<select class="cell-in">${contractorOptions(sectionsOf(t), t.contractorId || '')}</select>`,
+    // 4.56: staff and outside executors, each with the load: in work, overdue, an absence over the card's dates.
+    contractor: () => { const cur = execRefOf(t), list = execCandidates(sectionsOf(t), false), o = x => `<option value="${esc(x.ref)}"${x.ref === cur ? ' selected' : ''}>${esc(`${x.name} — ${x.n ? `в работе ${x.n}` : 'свободен'}${x.late ? `, сорвано ${x.late}` : ''}${x.away ? ` · ${x.away}` : ''}${x.fit ? '' : ' · не по профилю'}`)}</option>`;
+      return `<select class="cell-in"><option value=""${cur ? '' : ' selected'}>— без исполнителя —</option>${cur && !list.some(x => x.ref === cur) ? `<option value="${esc(cur)}" selected>${esc(refName(cur) || '(в корзине)')}</option>` : ''}<optgroup label="Штатные">${list.filter(x => x.ref.startsWith('u:')).map(o).join('')}</optgroup><optgroup label="Внештатные">${list.filter(x => x.ref.startsWith('c:')).map(o).join('')}</optgroup></select>`; },
     start: () => `<input class="cell-in" type="date" value="${esc(t.start || '')}">`,
     finish: () => `<input class="cell-in" type="date" value="${esc(t.finish || '')}">`,
     ready: () => `<input class="cell-in" type="number" min="${L.READY_MIN}" max="${L.READY_MAX}" step="5" value="${L.readiness(t)}">`,
@@ -253,10 +255,20 @@ async function commitCell(id, field, value) {
   if (!t) return;
   if (field === 'status') return value !== t.status ? changeStatus(id, value, 'изменено в таблице') : renderNow();
   if (field === 'contractor') {
-    if ((t.contractorId || '') === value) return renderNow();
-    if (value && misfitText(t, 'contractor', value)) { renderNow(); return reassign(id, 'contractor', t.contractorId || '', value); }
-    const c = state.contractors.get(value);
-    return write(op.update('tasks', id, { contractorId: value, ...(value ? { execUserId: '' } : {}) }), `${marksText(t)}: ${c ? c.name : 'подрядчик снят'}`);
+    if (execRefOf(t) === value) return renderNow();
+    // The staff executor also stands in coOwnerIds (rights, lists) — the old one leaves, unless they are the co-executor too.
+    const coU = refUser(coExecRefOf(t))?.id, oldU = t.execUserId || '';
+    const co = (t.coOwnerIds || []).filter(x => x !== oldU || x === coU);
+    const u = refUser(value);
+    if (u) {
+      const data = { execUserId: u.id, contractorId: '', coOwnerIds: [...co, u.id].filter((x, k, a) => x && x !== t.ownerId && a.indexOf(x) === k) };
+      if (A.profileGaps(u, t).length) data.profileOk = true; // picked from a list that says «не по профилю»
+      return write(op.update('tasks', id, data), `${marksText(t)}: исполнитель ${u.name}`);
+    }
+    const cid = value.startsWith('c:') ? value.slice(2) : '';
+    if (cid && misfitText(t, 'contractor', cid)) { renderNow(); return reassign(id, 'contractor', t.contractorId || '', cid); }
+    const c = state.contractors.get(cid);
+    return write(op.update('tasks', id, { contractorId: cid, execUserId: '', ...(oldU ? { coOwnerIds: co } : {}) }), `${marksText(t)}: ${c ? c.name : 'исполнитель снят'}`);
   }
   if (field === 'ready') {
     const n = Math.round(Number(String(value).replace(',', '.')));

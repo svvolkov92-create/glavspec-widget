@@ -89,11 +89,21 @@ const quickFor = (from, to) => Object.keys(QUICK).find(k => QUICK[k].to === to &
 function taskMainPanel(t, isNew) {
   const projects = [...state.projects.values()].filter(p => !p.archived || p.id === t.projectId).sort(byName);
   const marks = sectionsOf(t);
+  // 4.56: an open card shows first what changes every day — who, dates, status, readiness, the note;
+  // the project, sections, clarification and folder go under «Ещё поля» (open while something there is missing).
+  const where = `<div class="f wide"><label class="req" for="t-project">Проект</label><select id="t-project" name="projectId">${selOpts(projects, t.projectId, '— выберите —')}</select></div>
+      ${marksField(t)}`;
+  const extra = `<div class="f wide"><label for="t-title">Уточнение</label><input id="t-title" name="title" value="${esc(t.title || '')}" placeholder="Корпус 2, стадия Р" maxlength="120"></div>
+        <div class="f wide"><label for="t-folder">Папка раздела</label>
+          <div class="row-in"><input id="t-folder" name="folder" value="${esc(t.folder || '')}" placeholder="\\\\server\\Проекты\\0425-24\\ЭОМ" maxlength="400">
+            <button class="btn" data-act="pick-task-folder" type="button">Выбрать…</button>${projectOf(t)?.folder ? '<button class="btn ghostbtn" data-act="suggest-task-folder" type="button" title="Папка проекта + раздел">Из папки проекта</button>' : ''}</div>
+          <span class="hint">Чертежи и файлы раздела. Кнопка «📁 Папка» в шапке карточки откроет её в Проводнике.</span></div>`;
+  const note = `<div class="f wide"><label for="t-note">Примечание</label><textarea id="t-note" name="note" maxlength="2000">${esc(t.note || '')}</textarea></div>`;
+  const moreOpen = !t.projectId || !marks.length || !!loadLocal('cardMore', false);
   return `
     ${!projects.length ? '<div class="note-box">Сначала добавьте проект — карточка всегда относится к проекту.</div>' : ''}
     <div class="fgrid">
-      <div class="f wide"><label class="req" for="t-project">Проект</label><select id="t-project" name="projectId">${selOpts(projects, t.projectId, '— выберите —')}</select></div>
-      ${marksField(t)}
+      ${isNew ? where : ''}
       <fieldset class="f wide who-box"><legend>Кто делает</legend>
         <div class="who-grid">
           <div class="f"><label class="req" for="t-owner" title="${A.isGip(state.me) ? 'ГИП может спустить карточку любому главспецу или специалисту.' : A.isChief(state.me) ? 'Главспец спускает карточки только своим специалистам.' : 'Карточку спустил вам руководитель.'}">Ответственный в команде</label><select id="t-owner" name="ownerId">${ownerOptions(t.ownerId || state.me?.id, marks)}</select></div>
@@ -123,17 +133,13 @@ function taskMainPanel(t, isNew) {
           <input id="t-ready" name="readiness" type="number" min="${L.READY_MIN}" max="${L.READY_MAX}" step="1" value="${L.readinessManual(t.status) ? L.readiness(t) : ''}"></div>
         <span class="hint" id="ready-hint"></span></div>
       ${taskMoneyOn(t) ? `<div class="f"><label for="t-budget">Бюджет, ₽</label><input id="t-budget" name="budget" inputmode="decimal" value="${t.budget ? esc(String(t.budget).replace('.', ',')) : ''}" placeholder="150 000"></div>` : ''}
-      <details class="f wide more"${t.title || t.note || t.folder ? ' open' : ''}><summary>Дополнительно: уточнение, папка раздела, примечание</summary><div class="fgrid">
-        <div class="f wide"><label for="t-title">Уточнение</label><input id="t-title" name="title" value="${esc(t.title || '')}" placeholder="Корпус 2, стадия Р" maxlength="120"></div>
-        <div class="f wide"><label for="t-folder">Папка раздела</label>
-          <div class="row-in"><input id="t-folder" name="folder" value="${esc(t.folder || '')}" placeholder="\\\\server\\Проекты\\0425-24\\ЭОМ" maxlength="400">
-            <button class="btn" data-act="pick-task-folder" type="button">Выбрать…</button>${projectOf(t)?.folder ? '<button class="btn ghostbtn" data-act="suggest-task-folder" type="button" title="Папка проекта + раздел">Из папки проекта</button>' : ''}</div>
-          <span class="hint">Чертежи и файлы раздела. Кнопка «📁 Папка» в шапке карточки откроет её в Проводнике.</span></div>
-        <div class="f wide"><label for="t-note">Примечание</label><textarea id="t-note" name="note" maxlength="2000">${esc(t.note || '')}</textarea></div>
-      </div></details>
+      ${isNew ? `<details class="f wide more"${t.title || t.note || t.folder ? ' open' : ''}><summary>Дополнительно: уточнение, папка раздела, примечание</summary><div class="fgrid">${extra}${note}</div></details>`
+        : `${note}<details class="f wide more more-fields"${moreOpen ? ' open' : ''}><summary>Ещё поля: проект, раздел, уточнение, папка</summary><div class="fgrid">${where}${extra}</div></details>`}
       ${taskFilesHtml(t)}
     </div>`;
 }
+// «Ещё поля» stays as the user left it (on this computer).
+document.addEventListener('toggle', e => { if (e.target.matches?.('#dform details.more-fields')) saveLocal('cardMore', e.target.open); }, true);
 function renderMessage(kind) {
   const box = $('#msg-box');
   const t = state.tasks.get(state.drawer?.id);

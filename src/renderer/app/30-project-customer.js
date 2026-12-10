@@ -249,6 +249,7 @@ onAct({
   'ird-techcard': ({ id }) => { state.draft.ird.push(...Techcard.SOURCE_DATA.filter(([t]) => !state.draft.ird.some(x => x.title.trim().toLowerCase() === t.toLowerCase())).map(([title, who]) => ({ id: newId(), title, kind: irdKindOf(title), who: who === 'Изыскатели' ? '«Тандем»' : who.replace('Заказчик / технолог', 'Заказчик'), status: 'plan', due: '', note: '', for: L.irdSuggestFor(title) }))); renderCustomer(); },
   'doc-renew': ({ el }) => { const x = state.draft?.docs[Number(el.dataset.i)]; if (!x?.title) return; x.id ||= newId(); docRenew(state.projects.get(state.drawer.id), x); },
   'goto-ird': ({ id }) => { custSec = 'ird'; saveLocal('custSec', 'ird'); openProject(id, 'cust'); },
+  'goto-req': ({ id }) => { custSec = 'req'; saveLocal('custSec', 'req'); openProject(id, 'cust'); },
   'ird-for-fill': () => { let n = 0; for (const x of state.draft.ird) if (x.title && !L.irdForList(x.for).length) { const f = L.irdSuggestFor(x.title); if (f.length) { x.for = f; n++; } } renderCustomer(); toast(n ? `Разделы подставлены у ${n} ${plural(n, 'документа', 'документов', 'документов')} — проверьте и сохраните проект.` : 'Подставлять нечего.'); },
   'pd-add': ({ el }) => { draftList(el.dataset.list).push(PD_NEW[el.dataset.list]()); renderCustomer(); },
   'pd-del': ({ el }) => { draftList(el.dataset.list).splice(Number(el.dataset.i), 1); renderCustomer(); },

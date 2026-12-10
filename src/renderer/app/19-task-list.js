@@ -39,7 +39,7 @@ function viewTasks() {
     if (f.project && t.projectId !== f.project) return false;
     if (!execMatch(t, f.contractor)) return false;
     if (attIds && !attIds.has(t.id)) return false;
-    if (f.status.startsWith('att:') ? false : f.status === 'overdue' ? !timing(t).overdue : f.status === 'new' ? !unread(t) : f.status === 'quiet' ? !quietList([t]).length : (f.status && t.status !== f.status)) return false;
+    if (f.status.startsWith('att:') ? false : f.status === 'active' ? !ACTIVE.has(t.status) : f.status === 'grp:work' ? !['in_progress', 'revision'].includes(t.status) : f.status === 'grp:idle' ? !['not_started', 'paused'].includes(t.status) : f.status === 'overdue' ? !timing(t).overdue : f.status === 'new' ? !unread(t) : f.status === 'quiet' ? !quietList([t]).length : (f.status && t.status !== f.status)) return false;
     if (f.owner && !hasOwner(t, f.owner === 'me' ? state.me?.id : f.owner)) return false;
     if (f.mark && !sectionsOf(t).includes(f.mark)) return false;
     if (q) {
@@ -54,7 +54,7 @@ function viewTasks() {
       ${isSpec() ? '' : `<select id="f-owner" aria-label="Ответственный">${opt('', 'Все ответственные', f.owner)}${opt('me', 'Мои карточки', f.owner)}${liveUsers().sort(byName).map(u => opt(u.id, u.name, f.owner)).join('')}</select>`}
       <select id="f-project" aria-label="Проект">${opt('', 'Все проекты', f.project)}${liveProjects().map(p => opt(p.id, p.name, f.project)).join('')}</select>
       <select id="f-contractor" aria-label="Исполнитель">${execFilterOpts(opt, f.contractor)}</select>
-      <select id="f-status" aria-label="Статус">${opt('', 'Любой статус', f.status)}${opt('overdue', 'Срок сорван', f.status)}${opt('new', 'Новое для меня', f.status)}${opt('att:week', 'Сдача ≤ 7 дней', f.status)}${opt('att:milestones', 'Сорваны КТ', f.status)}${opt('att:pay', 'Пора платить', f.status)}${opt('quiet', 'Тишина', f.status)}${Object.entries(STATUSES).map(([k, s]) => opt(k, s.label, f.status)).join('')}</select>
+      <select id="f-status" aria-label="Статус">${opt('', 'Любой статус', f.status)}${opt('active', 'Незавершённые', f.status)}${opt('grp:work', 'В работе и на доработке', f.status)}${opt('grp:idle', 'Не начато и пауза', f.status)}${opt('overdue', 'Срок сорван', f.status)}${opt('new', 'Новое для меня', f.status)}${opt('att:week', 'Сдача ≤ 7 дней', f.status)}${opt('att:milestones', 'Сорваны КТ', f.status)}${opt('att:pay', 'Пора платить', f.status)}${opt('quiet', 'Тишина', f.status)}${Object.entries(STATUSES).map(([k, s]) => opt(k, s.label, f.status)).join('')}</select>
       <select id="f-mark" aria-label="Раздел">${opt('', 'Любой раздел', f.mark)}${normalizeMarks(tasksArr().flatMap(sectionsOf)).map(m => opt(m, m, f.mark)).join('')}</select>
       <input id="f-q" type="search" placeholder="Поиск: раздел, проект, подрядчик, договор" value="${esc(f.q)}">
     </div>

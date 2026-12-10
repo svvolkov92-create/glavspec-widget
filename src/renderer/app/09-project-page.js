@@ -173,16 +173,18 @@ function viewProjectPage(p) {
   // Summary.
   const x = totals(tasks), now = L.projectNow(p, state.today);
   const reqOpen = (p.requests || []).filter(r => !r.done);
-  const tile = (num, label, tone = '') => `<div class="pt-kpi${tone ? ' ' + tone : ''}"><b>${num}</b><span>${label}</span></div>`;
+  // 4.56: a number with `go` opens its cards (or what it counts); the rest are plain tiles.
+  const tile = (num, label, tone = '', go = '') => (go ? `<button type="button" class="pt-kpi go${tone ? ' ' + tone : ''}" ${go} title="Открыть"><b>${num}</b><span>${label}</span></button>` : `<div class="pt-kpi${tone ? ' ' + tone : ''}"><b>${num}</b><span>${label}</span></div>`);
+  const goF = f => `data-act="kpi-go" data-f="${f}" data-p="${esc(p.id)}"`;
   const summary = `<section class="panel pt-sum"><div class="pt-kpis">
-      ${tile(`${x.done} из ${x.count}`, 'задач сдано')}
-      ${tile(taskCounts(tasks).idle, 'не начато')}
-      ${tile(taskCounts(tasks).work, 'в работе')}
-      ${tile(x.review, 'на проверке')}
-      ${tile(x.overdue, 'сорвано сроков', x.overdue ? 'bad' : '')}
+      ${tile(`${x.done} из ${x.count}`, 'задач сдано', '', goF('done'))}
+      ${tile(taskCounts(tasks).idle, 'не начато', '', goF('grp:idle'))}
+      ${tile(taskCounts(tasks).work, 'в работе', '', goF('grp:work'))}
+      ${tile(x.review, 'на проверке', '', goF('review'))}
+      ${tile(x.overdue, 'сорвано сроков', x.overdue ? 'bad' : '', goF('overdue'))}
       ${now.current ? tile(esc(L.phaseLabel(now.current.key)), now.behind ? `текущий этап · отставание ${now.behind} дн.` : 'текущий этап', now.behind ? 'bad' : '') : ''}
       ${now.next ? tile(now.daysToNext != null ? `${now.daysToNext} дн.` : '—', `до вехи «${esc(now.next.title)}»`) : ''}
-      ${reqOpen.length ? tile(reqOpen.length, 'ждём от заказчика', 'warn') : ''}
+      ${reqOpen.length ? tile(reqOpen.length, 'ждём от заказчика', 'warn', `data-act="goto-req" data-id="${esc(p.id)}"`) : ''}
       ${(rs => (rs.length ? tile(`★ ${(rs.reduce((a, m) => a + m.score, 0) / rs.length).toFixed(1).replace('.', ',')}`, `оценка заказчика · ${rs.length} ${plural(rs.length, 'оценка', 'оценки', 'оценок')}`, rs.some(m => m.score <= 3) ? 'warn' : '') : ''))((cab?.messages || []).filter(m => m.projectId === p.id && m.kind === 'rating' && m.score))}
       ${forecastTile(tasks, tile)}
       ${canMoney() ? tile(money(x.rest), 'остаток к оплате') : ''}

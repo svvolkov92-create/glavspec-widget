@@ -2479,6 +2479,37 @@ mark.mc-hit.cur { background: #ffb300; color: #1a1200; box-shadow: 0 0 0 2px col
 /* 4.55: a term with an explanation on hover (Настройки → Вид и окно → Подсказки к терминам) */
 .term { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: 3px; cursor: help; }
 .term:focus-visible { outline: 2px solid var(--accent); }
+
+/* 4.56: the finish on someone's absence — what to do */
+#abs-warn .abs-acts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px }
+/* 4.56: load in the executor list */
+.ep-load { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; font-size: 11px; font-weight: 600 }
+.ep-load > span { padding: 0 6px; border-radius: 8px; line-height: 17px; background: var(--chip, rgba(127,127,127,.12)) }
+.ep-load .ep-free { background: color-mix(in srgb, #1E7A45 14%, transparent); color: #1E6B3E }
+.ep-load .ep-late { background: var(--bad-soft, #fde8e8); color: var(--bad, #b42318) }
+.ep-load .ep-away { background: var(--warn-soft, #fff4dc); color: var(--ink) }
+/* 4.56: the path and «Назад» */
+.nav-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; min-height: 28px; font-size: 12.5px }
+.nav-bar .btn[disabled] { opacity: .45 }
+.nav-bar .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 0 0 0 4px; padding: 0; list-style: none; min-width: 0 }
+.nav-bar .crumbs li { display: inline-flex; align-items: center; min-width: 0 }
+.nav-bar .crumbs li + li::before { content: '›'; margin: 0 6px; color: var(--muted, #888) }
+.nav-bar .crumbs span[aria-current] { font-weight: 600; color: var(--ink); max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.nav-bar .crumbs .linkbtn { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* 4.56: numbers that open their cards */
+button.kpi, button.pt-kpi { appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer }
+.kpis > button.kpi { border: 0; border-radius: 0 }
+button.kpi:hover .v, button.pt-kpi:hover b { text-decoration: underline; text-underline-offset: 3px }
+button.kpi:focus-visible, button.pt-kpi:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+/* 4.56: «Запуск мастерской» */
+.panel.launch { margin-bottom: 12px }
+.launch-bar { height: 4px; margin: 0 12px; border-radius: 2px; background: var(--line) }
+.launch-bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent) }
+.launch-list { list-style: none; margin: 0; padding: 8px 12px 12px; display: grid; gap: 4px }
+.launch-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px }
+.launch-list li.done { color: var(--muted) }
+.launch-ic { width: 16px; text-align: center; font-weight: 700 }
+.launch-list li.done .launch-ic { color: #1E7A45 }
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }

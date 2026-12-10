@@ -51,7 +51,7 @@ function progBar(p) {
 const lagCls = p => (p.lag >= 15 ? 'neg' : p.lag >= 5 ? 'warnv' : 'okv');
 const lagText = p => (p.lag > 0 ? `отставание ${String(p.lag).replace('.', ',')} п.п.` : p.lag < 0 ? `опережение ${String(-p.lag).replace('.', ',')} п.п.` : 'по плану');
 function progRow(label, p, act = '', id = '') {
-  return `<tr${act ? ` class="row" data-act="${act}" data-id="${esc(id)}"` : ''}><td><b>${esc(label)}</b><div class="hint">${p.count} карт.${p.late ? ` · <span class="neg">сорвано ${p.late}</span>` : ''}</div></td>
+  return `<tr${act ? ` class="row" data-act="${act}" data-id="${esc(id)}"` : ''}><td><b>${esc(label)}</b><div class="hint">${p.count} карт.${p.late ? ` · ${act === 'goto-project' ? `<button class="linkbtn neg" type="button" data-act="kpi-go" data-f="overdue" data-p="${esc(id)}" title="Открыть сорванные карточки проекта">сорвано ${p.late}</button>` : `<span class="neg">сорвано ${p.late}</span>`}` : ''}</div></td>
     <td class="pg-cell">${progBar(p)}</td><td class="r num"><b>${String(p.readyPct).replace('.', ',')}%</b></td><td class="r num">${String(p.fact).replace('.', ',')}%</td><td class="r num hint">${String(p.plan).replace('.', ',')}%</td>
     <td class="r ${lagCls(p)}">${lagText(p)}</td></tr>`;
 }
@@ -93,21 +93,21 @@ function progressDashboard(list) {
 function kpiStrip(list) {
   const tt = totals(list);
   if (!canMoney()) return `<div class="kpis">
-    <div class="kpi"><span class="k">В работе</span><span class="v">${tt.active}</span></div>
-    <div class="kpi ${tt.overdue ? 'bad' : ''}"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></div>
-    <div class="kpi ${tt.review ? 'review' : ''}"><span class="k">На проверке</span><span class="v">${tt.review}</span></div>
-    <div class="kpi ok"><span class="k">Принято</span><span class="v">${tt.done}</span></div>
-    <div class="kpi"><span class="k">Всего карточек</span><span class="v">${tt.count}</span></div>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти карточки"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
+    <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти карточки"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
+    <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти карточки"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
+    <button type="button" class="kpi ok" data-act="kpi-go" data-f="done" title="Открыть эти карточки"><span class="k">Принято</span><span class="v">${tt.done}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Всего карточек</span><span class="v">${tt.count}</span></button>
   </div>`;
   const dueNow = list.reduce((a, t) => a + L.cents(L.paymentPlan(t, state.today).dueNow), 0) / 100;
   return `<div class="kpis">
-    <div class="kpi"><span class="k">В работе</span><span class="v">${tt.active}</span></div>
-    <div class="kpi ${tt.overdue ? 'bad' : ''}"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></div>
-    <div class="kpi ${tt.review ? 'review' : ''}"><span class="k">На проверке</span><span class="v">${tt.review}</span></div>
-    <div class="kpi"><span class="k">Бюджет</span><span class="v" title="${money(tt.budget)}">${money(tt.budget)}</span></div>
-    <div class="kpi ok"><span class="k">Оплачено</span><span class="v" title="${money(tt.paid)}">${money(tt.paid)}</span></div>
-    <div class="kpi ${dueNow > 0 ? 'warn' : ''}"><span class="k">Пора платить</span><span class="v" title="${money(dueNow)}">${money(dueNow)}</span></div>
-    <div class="kpi"><span class="k">Всего осталось</span><span class="v" title="${money(tt.rest)}">${money(tt.rest)}</span></div>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти карточки"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
+    <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти карточки"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
+    <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти карточки"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Бюджет</span><span class="v" title="${money(tt.budget)}">${money(tt.budget)}</span></button>
+    <button type="button" class="kpi ok" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Оплачено</span><span class="v" title="${money(tt.paid)}">${money(tt.paid)}</span></button>
+    <button type="button" class="kpi ${dueNow > 0 ? 'warn' : ''}" data-act="kpi-go" data-f="att:pay" title="Открыть эти карточки"><span class="k">Пора платить</span><span class="v" title="${money(dueNow)}">${money(dueNow)}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Всего осталось</span><span class="v" title="${money(tt.rest)}">${money(tt.rest)}</span></button>
   </div>`;
 }
 
@@ -176,8 +176,8 @@ function viewOverview() {
       <td><b>${esc(p.name)}</b>${p.code ? ` <span class="hint mono">${esc(p.code)}</span>` : ''}</td>
       <td>${projectStageChip(p)}</td>
       <td>${goalHtml(pt, true)}</td>
-      <td class="num ${x.overdue ? 'neg' : ''}">${x.overdue || '—'}</td>
-      <td class="num">${x.review || '—'}</td>
+      <td class="num ${x.overdue ? 'neg' : ''}">${x.overdue ? `<button class="linkbtn num" type="button" data-act="kpi-go" data-f="overdue" data-p="${esc(p.id)}" title="Открыть сорванные карточки проекта">${x.overdue}</button>` : '—'}</td>
+      <td class="num">${x.review ? `<button class="linkbtn num" type="button" data-act="kpi-go" data-f="review" data-p="${esc(p.id)}" title="Открыть карточки на проверке">${x.review}</button>` : '—'}</td>
       ${canMoney() ? `<td class="r num">${money(x.budget)}</td><td class="r num">${money(x.paid)}</td>` : ''}
       ${canMoney() ? `<td class="r num ${x.rest < 0 ? 'neg' : ''}">${money(x.rest)}</td>` : ''}</tr>`;
   }).join('');

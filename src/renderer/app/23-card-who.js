@@ -35,13 +35,18 @@ const execFilterOpts = (opt, sel) => `${opt('', 'Все исполнители',
 const execLine = t => { const e = executorOf(t), co = coExecRefOf(t) ? refName(coExecRefOf(t)) : ''; return e ? `${esc(e.name)}${co ? ` <span class="hint">+ ${esc(co)}</span>` : ''}` : ''; };
 function execCandidates(marks, onlyFit) {
   const can = new Set(A.assignableOwners(state.me, liveUsers()).map(u => u.id));
-  const load = { u: id => tasksArr().filter(t => ACTIVE.has(t.status) && (t.execUserId === id || hasOwner(t, id))).length, c: id => tasksArr().filter(t => t.contractorId === id && ACTIVE.has(t.status)).length };
+  // 4.56: load next to every name — cards in work, of them overdue; for staff also an absence over the card's dates.
+  const mine = { u: id => tasksArr().filter(t => ACTIVE.has(t.status) && (t.execUserId === id || hasOwner(t, id))), c: id => tasksArr().filter(t => t.contractorId === id && ACTIVE.has(t.status)) };
+  const load = { u: id => mine.u(id).length, c: id => mine.c(id).length };
+  const late = list => list.filter(t => timing(t).overdue).length;
+  const from = val('start') || state.today, to = val('finish') || addDays(from, 14);
+  const awayOf = u => A.absencesOf(u).filter(a => a.from <= to && a.to >= (from < state.today ? state.today : from)).map(a => `${A.ABSENCE_KINDS[a.kind] || 'отсутствует'} ${fmtDate(a.from)}–${fmtDate(a.to)}`)[0] || '';
   // `own`: the section is in the person's own directions / specialty — such people come first; the GIP (not limited) after them.
   const ownDir = u => marks.some(m => (u.directions || []).includes(A.directionOfMark(m)?.id));
-  const staff = liveUsers().filter(u => can.has(u.id)).map(u => ({ ref: 'u:' + u.id, name: u.name, sub: `штатный · ${A.roleLabel(u) || ''}${A.directionLabels(u).length ? ' · ' + A.directionLabels(u).join(', ') : ''}`, fit: !A.profileGaps(u, { sections: marks }).length, own: ownDir(u), n: load.u(u.id) }));
-  const outside = contractorsArr().map(c => { const n = marks.length ? L.matchCount(c, marks) : 0; return { ref: 'c:' + c.id, name: c.name, sub: `внештатный${c.specialty ? ' · ' + c.specialty : ''}`, fit: !marks.length || n > 0, own: n > 0, n: load.c(c.id) }; });
+  const staff = liveUsers().filter(u => can.has(u.id)).map(u => ({ ref: 'u:' + u.id, name: u.name, sub: `штатный · ${A.roleLabel(u) || ''}${A.directionLabels(u).length ? ' · ' + A.directionLabels(u).join(', ') : ''}`, fit: !A.profileGaps(u, { sections: marks }).length, own: ownDir(u), n: load.u(u.id), late: late(mine.u(u.id)), away: awayOf(u) }));
+  const outside = contractorsArr().map(c => { const n = marks.length ? L.matchCount(c, marks) : 0; return { ref: 'c:' + c.id, name: c.name, sub: `внештатный${c.specialty ? ' · ' + c.specialty : ''}`, fit: !marks.length || n > 0, own: n > 0, n: load.c(c.id), late: late(mine.c(c.id)), away: '' }; });
   const all = [...staff, ...outside];
-  return (onlyFit && marks.length ? all.filter(x => x.fit) : all).sort((a, b) => (b.own - a.own) || (b.fit - a.fit) || a.n - b.n || a.name.localeCompare(b.name, 'ru'));
+  return (onlyFit && marks.length ? all.filter(x => x.fit) : all).sort((a, b) => (b.own - a.own) || (b.fit - a.fit) || (!!a.away - !!b.away) || a.late - b.late || a.n - b.n || a.name.localeCompare(b.name, 'ru'));
 }
 function execPickerHtml(key, label, hint, ref) {
   return `<div class="f exec-pick" data-pick="${key}"><label for="t-${key}-q">${label} <span class="hint">${hint}</span></label>
@@ -55,7 +60,7 @@ function epRender(box, open = true) {
   const ref = box.querySelector('input[type="hidden"]').value;
   const text = q.value.trim().toLowerCase(), current = refName(ref).toLowerCase();
   const items = execCandidates(selectedMarks(), $('#exec-fit')?.checked).filter(x => !text || text === current || x.name.toLowerCase().includes(text)).slice(0, 40);
-  list.innerHTML = items.map((x, i) => `<button type="button" role="option" class="ep-opt${x.ref === ref ? ' sel' : ''}${i === 0 ? ' act' : ''}" data-act="ep-pick" data-pick="${box.dataset.pick}" data-ref="${esc(x.ref)}"><b>${esc(x.name)}</b>${x.fit ? '' : ' <span class="chip tone-warn">не по профилю</span>'}<span class="hint">${esc(x.sub)} · в работе ${x.n}</span></button>`).join('')
+  list.innerHTML = items.map((x, i) => `<button type="button" role="option" class="ep-opt${x.ref === ref ? ' sel' : ''}${i === 0 ? ' act' : ''}" data-act="ep-pick" data-pick="${box.dataset.pick}" data-ref="${esc(x.ref)}"><b>${esc(x.name)}</b>${x.fit ? '' : ' <span class="chip tone-warn">не по профилю</span>'}<span class="hint">${esc(x.sub)}</span><span class="ep-load">${x.n ? `<span class="ep-n">в работе ${x.n}</span>` : '<span class="ep-free">свободен</span>'}${x.late ? `<span class="ep-late">сорвано ${x.late}</span>` : ''}${x.away ? `<span class="ep-away">${esc(x.away)}</span>` : ''}</span></button>`).join('')
     || `<div class="hint ep-none">${$('#exec-fit')?.checked ? 'Подходящих по специальности нет — снимите галку «Только подходящие».' : 'Никого не нашлось.'}</div>`;
   list.hidden = !open; q.setAttribute('aria-expanded', String(open));
 }
@@ -99,8 +104,16 @@ function updateAbsenceWarn() {
   const box = $('#abs-warn');
   if (!box) return;
   const hits = A.absenceHits({ ownerId: $('#t-owner')?.value, coOwnerIds: formOwners().slice(1), start: val('start'), finish: val('finish') }, liveUsers());
-  box.hidden = !hits.length;
-  box.textContent = hits.length ? `Внимание: ${hits.map(h => A.absenceText(h) + (h.onFinish ? ' — на эти дни приходится финиш' : '')).join('; ')}.` : '';
+  // 4.56: the finish falls on someone's absence — offer the first working day after it or another person.
+  const onFinish = hits.filter(h => h.onFinish);
+  const key = `${val('finish')}|${formOwners().join(',')}`;
+  if (box.dataset.keep && box.dataset.keep !== key) delete box.dataset.keep;
+  box.hidden = !hits.length || box.dataset.keep === key;
+  if (box.hidden) { box.innerHTML = ''; return; }
+  const after = onFinish.length ? nextWorkDay(onFinish.map(h => h.absence.to).sort().at(-1)) : '';
+  const edit = canEditFields();
+  box.innerHTML = `<span>Внимание: ${esc(hits.map(h => A.absenceText(h) + (h.onFinish ? ' — на эти дни приходится финиш' : '')).join('; '))}.</span>${onFinish.length && edit ? `
+    <span class="abs-acts"><button class="btn xs" type="button" data-act="abs-after" data-v="${after}">Финиш ${fmtDate(after)} — после отсутствия</button><button class="btn ghostbtn xs" type="button" data-act="abs-other">Другой исполнитель…</button><button class="btn ghostbtn xs" type="button" data-act="abs-keep" data-key="${esc(key)}">Оставить как есть</button></span>` : ''}`;
 }
 function updateOwnerWarn() {
   updateAbsenceWarn();
@@ -114,6 +127,9 @@ function updateOwnerWarn() {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'ep-pick': ({ el }) => { epSet(el.dataset.pick, el.dataset.ref); },
+  'abs-after': ({ el }) => { const f = $('#t-finish'); if (!f || !isDate(el.dataset.v)) return; f.value = el.dataset.v; f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); },
+  'abs-other': () => { const q = $('#t-exec-q'); if (!q) return; q.scrollIntoView({ block: 'center' }); q.focus(); },
+  'abs-keep': ({ el }) => { const box = $('#abs-warn'); if (box) { box.dataset.keep = el.dataset.key; updateAbsenceWarn(); } },
   'ep-clear': ({ el }) => { epSet(el.dataset.pick, ''); $(`#t-${el.dataset.pick}-q`)?.focus(); },
   'smart-exec': ({ el }) => { epSet('exec', el.dataset.ref); execPickersRefresh(); smartDefaults(); scheduleTaskDraft({ target: el }); },
 });

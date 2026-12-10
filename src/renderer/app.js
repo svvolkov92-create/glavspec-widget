@@ -509,13 +509,14 @@ function renderNow() {
   if (state.win.compact) { app.innerHTML = viewCompact(); renderMsg(); renderFocus(); return; }
   if (state.tab === 'team') { state.tab = 'people'; peopleMode = 'tree'; } // «Команда» merged into «Исполнители» in 2.5
   const view = { day: viewDay, overview: viewOverview, projects: viewProjects, people: viewPeople, orgs: viewOrgs, gantt: viewGantt, kanban: viewKanban, tasks: viewTasks }[state.tab] || viewOverview;
-  app.innerHTML = docTabsHtml() + view() + footer();
+  app.innerHTML = navBarHtml() + docTabsHtml() + view() + footer();
   layoutBlocks(); // 4.36: «Мой день» and «Сводка» — blocks in their places
   renderMsg(); msgNotify(); renderFocus();
   if (active === 'f-q') { const el = $('#f-q'); el.focus(); try { el.setSelectionRange(caret, caret); } catch { /* not a text input any more */ } }
   if (state.tab === 'gantt') drawGanttLinks();
   if (state.tab === 'kanban') fitKanban();
   if (state.drawer?.kind === 'task' && state.drawer.id) { renderPayments(); renderEcon(); renderPlanPreview(); renderTalk(); if (state.drawer.tab === 'log') loadTaskLog(state.drawer.id); }
+  navNote();
 }
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
@@ -1251,7 +1252,9 @@ function startCellEdit(td) {
   const inputs = {
     // Only the actions this status allows (as the buttons in the card): «В работе» → «Сдал на проверку»…
     status: () => `<select class="cell-in"><option value="${t.status}" selected>${esc(STATUSES[t.status]?.label || '')}</option>${quickKeys(t.status).map(k => `<option value="${QUICK[k].to}">→ ${esc(QUICK[k].label)}</option>`).join('')}</select>`,
-    contractor: () => `<select class="cell-in">${contractorOptions(sectionsOf(t), t.contractorId || '')}</select>`,
+    // 4.56: staff and outside executors, each with the load: in work, overdue, an absence over the card's dates.
+    contractor: () => { const cur = execRefOf(t), list = execCandidates(sectionsOf(t), false), o = x => `<option value="${esc(x.ref)}"${x.ref === cur ? ' selected' : ''}>${esc(`${x.name} — ${x.n ? `в работе ${x.n}` : 'свободен'}${x.late ? `, сорвано ${x.late}` : ''}${x.away ? ` · ${x.away}` : ''}${x.fit ? '' : ' · не по профилю'}`)}</option>`;
+      return `<select class="cell-in"><option value=""${cur ? '' : ' selected'}>— без исполнителя —</option>${cur && !list.some(x => x.ref === cur) ? `<option value="${esc(cur)}" selected>${esc(refName(cur) || '(в корзине)')}</option>` : ''}<optgroup label="Штатные">${list.filter(x => x.ref.startsWith('u:')).map(o).join('')}</optgroup><optgroup label="Внештатные">${list.filter(x => x.ref.startsWith('c:')).map(o).join('')}</optgroup></select>`; },
     start: () => `<input class="cell-in" type="date" value="${esc(t.start || '')}">`,
     finish: () => `<input class="cell-in" type="date" value="${esc(t.finish || '')}">`,
     ready: () => `<input class="cell-in" type="number" min="${L.READY_MIN}" max="${L.READY_MAX}" step="5" value="${L.readiness(t)}">`,
@@ -1277,10 +1280,20 @@ async function commitCell(id, field, value) {
   if (!t) return;
   if (field === 'status') return value !== t.status ? changeStatus(id, value, 'изменено в таблице') : renderNow();
   if (field === 'contractor') {
-    if ((t.contractorId || '') === value) return renderNow();
-    if (value && misfitText(t, 'contractor', value)) { renderNow(); return reassign(id, 'contractor', t.contractorId || '', value); }
-    const c = state.contractors.get(value);
-    return write(op.update('tasks', id, { contractorId: value, ...(value ? { execUserId: '' } : {}) }), `${marksText(t)}: ${c ? c.name : 'подрядчик снят'}`);
+    if (execRefOf(t) === value) return renderNow();
+    // The staff executor also stands in coOwnerIds (rights, lists) — the old one leaves, unless they are the co-executor too.
+    const coU = refUser(coExecRefOf(t))?.id, oldU = t.execUserId || '';
+    const co = (t.coOwnerIds || []).filter(x => x !== oldU || x === coU);
+    const u = refUser(value);
+    if (u) {
+      const data = { execUserId: u.id, contractorId: '', coOwnerIds: [...co, u.id].filter((x, k, a) => x && x !== t.ownerId && a.indexOf(x) === k) };
+      if (A.profileGaps(u, t).length) data.profileOk = true; // picked from a list that says «не по профилю»
+      return write(op.update('tasks', id, data), `${marksText(t)}: исполнитель ${u.name}`);
+    }
+    const cid = value.startsWith('c:') ? value.slice(2) : '';
+    if (cid && misfitText(t, 'contractor', cid)) { renderNow(); return reassign(id, 'contractor', t.contractorId || '', cid); }
+    const c = state.contractors.get(cid);
+    return write(op.update('tasks', id, { contractorId: cid, execUserId: '', ...(oldU ? { coOwnerIds: co } : {}) }), `${marksText(t)}: ${c ? c.name : 'исполнитель снят'}`);
   }
   if (field === 'ready') {
     const n = Math.round(Number(String(value).replace(',', '.')));
@@ -1579,6 +1592,60 @@ onAct({
   'nav-mini-chk': ({ el }) => { setNav({ mini: el.checked }); },
   'set-theme': ({ el }) => { api.setTheme(el.dataset.v); },
 });
+/* ---------- 4.56: «Запуск мастерской» in «Мой день» of the GIP — what to set up after the server, each step leads there ----------
+   The server, accounts, updates and the cabinet are asked in the background (at most every 5 minutes); the card hides
+   itself when every step is done, or by «Скрыть» (remembered on this computer). */
+let launchInfo = null, launchAt = 0, launchBusy = false;
+async function launchRefresh(force = false) {
+  if (launchBusy || (!force && Date.now() - launchAt < 5 * 60 * 1000)) return;
+  launchBusy = true;
+  try {
+    const remote = !!state.remote?.url;
+    const [acc, upd, legal] = await Promise.all([
+      remote ? api.serverCall('accounts').catch(() => null) : null,
+      remote ? api.serverCall('updStatus').catch(() => null) : null,
+      cab?.url && api.cabinetLegal ? api.cabinetLegal().catch(() => null) : null,
+    ]);
+    launchInfo = { remote, acc: acc?.ok ? acc.accounts : null, token: upd?.ok ? !!upd.token : null, legal: legal?.ok ? !!legal.ready : null };
+    launchAt = Date.now();
+  } finally { launchBusy = false; }
+  // Only the card itself is redrawn: a whole render would drop the introduction's highlight and the like.
+  const slot = $('#launch-slot'); if (slot) slot.innerHTML = launchInner();
+}
+function launchSteps() {
+  const info = launchInfo || {};
+  const team = liveUsers().filter(u => !u.demo);
+  const staff = team;
+  const noRate = staff.filter(u => !(Number(u.rate) > 0) && !(Array.isArray(u.rates) && u.rates.some(r => Number(r.rate) > 0)));
+  const projects = liveProjects().filter(p => !p.demo && !p.archived);
+  const noBase = projects.filter(p => !baselinesOf(p).length);
+  const accs = (info.acc || []).filter(a => team.some(u => u.id === a.userId));
+  const invited = accs.filter(a => a.login || a.invite).length;
+  const steps = [
+    { done: !!info.remote, label: 'База на сервере', hint: 'вся команда работает с одними данными', act: 'data-act="server"' },
+    info.remote ? { done: info.token === true, unknown: info.token === null, label: 'Обновления с GitHub', hint: 'Пульт у всех обновляется сам', act: 'data-act="server"' } : null,
+    info.remote ? { done: info.acc ? accs.length > 0 && invited === accs.length : false, unknown: !info.acc, label: `Люди приглашены${info.acc ? ` (${invited} из ${accs.length})` : ''}`, hint: 'у каждого свой логин', act: 'data-act="server"' } : null,
+    A.canSeeCost(state.me) ? { done: !!staff.length && !noRate.length, label: `Ставки у всех штатных${noRate.length ? ` (нет у ${noRate.length})` : ''}`, hint: 'для себестоимости', act: noRate[0] ? `data-act="open-user" data-id="${esc(noRate[0].id)}"` : 'data-act="tab" data-id="people"' } : null,
+    projects.length ? { done: !noBase.length, label: `Базовый план по проектам${noBase.length ? ` (нет у ${noBase.length})` : ''}`, hint: 'чтобы видеть сдвиг сроков', act: noBase[0] ? `data-act="project-gantt" data-id="${esc(noBase[0].id)}"` : 'data-act="tab" data-id="gantt"' } : null,
+    cab?.url ? { done: info.legal === true, unknown: info.legal === null, label: 'Кабинет: согласие и политика', hint: 'без них заказчик не войдёт', act: 'data-act="cab-legal"' } : null,
+  ].filter(Boolean);
+  return steps;
+}
+function launchCardHtml() {
+  if (!A.isGip(state.me) || SOLO || loadLocal('launchHide', false)) return '';
+  launchRefresh();
+  return `<div id="launch-slot">${launchInner()}</div>`;
+}
+function launchInner() {
+  if (!launchInfo || !A.isGip(state.me) || loadLocal('launchHide', false)) return '';
+  const steps = launchSteps(), done = steps.filter(s => s.done).length;
+  if (!steps.length || done === steps.length) return '';
+  return `<section class="panel launch"><div class="panel-h"><h3>Запуск мастерской</h3><span class="meta">${done} из ${steps.length}</span><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="launch-hide" title="Убрать карточку с «Моего дня»">Скрыть</button></div>
+    <div class="launch-bar"><i style="width:${Math.round((done / steps.length) * 100)}%"></i></div>
+    <ol class="launch-list">${steps.map(s => `<li class="${s.done ? 'done' : ''}"><span class="launch-ic" aria-hidden="true">${s.done ? '✓' : '○'}</span>${s.done ? `<span>${esc(s.label)}</span>` : `<button class="linkbtn" type="button" ${s.act}>${esc(s.label)} →</button>`}<span class="hint">${s.unknown ? 'сервер не ответил — проверим позже' : esc(s.hint)}</span></li>`).join('')}</ol></section>`;
+}
+onAct({ 'launch-show': () => { saveLocal('launchHide', false); launchAt = 0; renderNow(); toast('«Запуск мастерской» снова в «Моём дне».'); },
+  'launch-hide': () => { saveLocal('launchHide', true); renderNow(); toast('«Запуск мастерской» скрыт. Вернуть: «Настройки» → «Вид и окно».'); } });
 /* ---------- 4.1.1: «Мой день» (item 48) — what is mine today, per role; every row is a button ---------- */
 function myCards() { const me = state.me?.id; return tasksArr().filter(t => ACTIVE.has(t.status) && (t.ownerId === me || executorOf(t)?.u?.id === me || hasOwner(t, me))); }
 function dayDocs() {
@@ -1635,7 +1702,7 @@ function viewDay() {
     mine: () => `<section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('') || `<p class="hint day-empty">${spec ? 'Карточек пока нет — их выдаёт главспец или ГИП.' : 'Лично на вас карточек нет.'}</p>`}</div></section>`,
   };
   return `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>
-    ${blocksHtml('day', Object.keys(html), k => html[k](), { wide: k => k === 'kpis' || k === 'ai' })}</section>`;
+    ${launchCardHtml()}${blocksHtml('day', Object.keys(html), k => html[k](), { wide: k => k === 'kpis' || k === 'ai' })}</section>`;
 }
 
 // What waits for the user right now: to check, overdue of mine (or all, for GIP/chief), unread mentions.
@@ -1824,7 +1891,7 @@ function progBar(p) {
 const lagCls = p => (p.lag >= 15 ? 'neg' : p.lag >= 5 ? 'warnv' : 'okv');
 const lagText = p => (p.lag > 0 ? `отставание ${String(p.lag).replace('.', ',')} п.п.` : p.lag < 0 ? `опережение ${String(-p.lag).replace('.', ',')} п.п.` : 'по плану');
 function progRow(label, p, act = '', id = '') {
-  return `<tr${act ? ` class="row" data-act="${act}" data-id="${esc(id)}"` : ''}><td><b>${esc(label)}</b><div class="hint">${p.count} карт.${p.late ? ` · <span class="neg">сорвано ${p.late}</span>` : ''}</div></td>
+  return `<tr${act ? ` class="row" data-act="${act}" data-id="${esc(id)}"` : ''}><td><b>${esc(label)}</b><div class="hint">${p.count} карт.${p.late ? ` · ${act === 'goto-project' ? `<button class="linkbtn neg" type="button" data-act="kpi-go" data-f="overdue" data-p="${esc(id)}" title="Открыть сорванные карточки проекта">сорвано ${p.late}</button>` : `<span class="neg">сорвано ${p.late}</span>`}` : ''}</div></td>
     <td class="pg-cell">${progBar(p)}</td><td class="r num"><b>${String(p.readyPct).replace('.', ',')}%</b></td><td class="r num">${String(p.fact).replace('.', ',')}%</td><td class="r num hint">${String(p.plan).replace('.', ',')}%</td>
     <td class="r ${lagCls(p)}">${lagText(p)}</td></tr>`;
 }
@@ -1866,21 +1933,21 @@ function progressDashboard(list) {
 function kpiStrip(list) {
   const tt = totals(list);
   if (!canMoney()) return `<div class="kpis">
-    <div class="kpi"><span class="k">В работе</span><span class="v">${tt.active}</span></div>
-    <div class="kpi ${tt.overdue ? 'bad' : ''}"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></div>
-    <div class="kpi ${tt.review ? 'review' : ''}"><span class="k">На проверке</span><span class="v">${tt.review}</span></div>
-    <div class="kpi ok"><span class="k">Принято</span><span class="v">${tt.done}</span></div>
-    <div class="kpi"><span class="k">Всего карточек</span><span class="v">${tt.count}</span></div>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти карточки"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
+    <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти карточки"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
+    <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти карточки"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
+    <button type="button" class="kpi ok" data-act="kpi-go" data-f="done" title="Открыть эти карточки"><span class="k">Принято</span><span class="v">${tt.done}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Всего карточек</span><span class="v">${tt.count}</span></button>
   </div>`;
   const dueNow = list.reduce((a, t) => a + L.cents(L.paymentPlan(t, state.today).dueNow), 0) / 100;
   return `<div class="kpis">
-    <div class="kpi"><span class="k">В работе</span><span class="v">${tt.active}</span></div>
-    <div class="kpi ${tt.overdue ? 'bad' : ''}"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></div>
-    <div class="kpi ${tt.review ? 'review' : ''}"><span class="k">На проверке</span><span class="v">${tt.review}</span></div>
-    <div class="kpi"><span class="k">Бюджет</span><span class="v" title="${money(tt.budget)}">${money(tt.budget)}</span></div>
-    <div class="kpi ok"><span class="k">Оплачено</span><span class="v" title="${money(tt.paid)}">${money(tt.paid)}</span></div>
-    <div class="kpi ${dueNow > 0 ? 'warn' : ''}"><span class="k">Пора платить</span><span class="v" title="${money(dueNow)}">${money(dueNow)}</span></div>
-    <div class="kpi"><span class="k">Всего осталось</span><span class="v" title="${money(tt.rest)}">${money(tt.rest)}</span></div>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти карточки"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
+    <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти карточки"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
+    <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти карточки"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Бюджет</span><span class="v" title="${money(tt.budget)}">${money(tt.budget)}</span></button>
+    <button type="button" class="kpi ok" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Оплачено</span><span class="v" title="${money(tt.paid)}">${money(tt.paid)}</span></button>
+    <button type="button" class="kpi ${dueNow > 0 ? 'warn' : ''}" data-act="kpi-go" data-f="att:pay" title="Открыть эти карточки"><span class="k">Пора платить</span><span class="v" title="${money(dueNow)}">${money(dueNow)}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Всего осталось</span><span class="v" title="${money(tt.rest)}">${money(tt.rest)}</span></button>
   </div>`;
 }
 
@@ -1949,8 +2016,8 @@ function viewOverview() {
       <td><b>${esc(p.name)}</b>${p.code ? ` <span class="hint mono">${esc(p.code)}</span>` : ''}</td>
       <td>${projectStageChip(p)}</td>
       <td>${goalHtml(pt, true)}</td>
-      <td class="num ${x.overdue ? 'neg' : ''}">${x.overdue || '—'}</td>
-      <td class="num">${x.review || '—'}</td>
+      <td class="num ${x.overdue ? 'neg' : ''}">${x.overdue ? `<button class="linkbtn num" type="button" data-act="kpi-go" data-f="overdue" data-p="${esc(p.id)}" title="Открыть сорванные карточки проекта">${x.overdue}</button>` : '—'}</td>
+      <td class="num">${x.review ? `<button class="linkbtn num" type="button" data-act="kpi-go" data-f="review" data-p="${esc(p.id)}" title="Открыть карточки на проверке">${x.review}</button>` : '—'}</td>
       ${canMoney() ? `<td class="r num">${money(x.budget)}</td><td class="r num">${money(x.paid)}</td>` : ''}
       ${canMoney() ? `<td class="r num ${x.rest < 0 ? 'neg' : ''}">${money(x.rest)}</td>` : ''}</tr>`;
   }).join('');
@@ -2536,16 +2603,18 @@ function viewProjectPage(p) {
   // Summary.
   const x = totals(tasks), now = L.projectNow(p, state.today);
   const reqOpen = (p.requests || []).filter(r => !r.done);
-  const tile = (num, label, tone = '') => `<div class="pt-kpi${tone ? ' ' + tone : ''}"><b>${num}</b><span>${label}</span></div>`;
+  // 4.56: a number with `go` opens its cards (or what it counts); the rest are plain tiles.
+  const tile = (num, label, tone = '', go = '') => (go ? `<button type="button" class="pt-kpi go${tone ? ' ' + tone : ''}" ${go} title="Открыть"><b>${num}</b><span>${label}</span></button>` : `<div class="pt-kpi${tone ? ' ' + tone : ''}"><b>${num}</b><span>${label}</span></div>`);
+  const goF = f => `data-act="kpi-go" data-f="${f}" data-p="${esc(p.id)}"`;
   const summary = `<section class="panel pt-sum"><div class="pt-kpis">
-      ${tile(`${x.done} из ${x.count}`, 'задач сдано')}
-      ${tile(taskCounts(tasks).idle, 'не начато')}
-      ${tile(taskCounts(tasks).work, 'в работе')}
-      ${tile(x.review, 'на проверке')}
-      ${tile(x.overdue, 'сорвано сроков', x.overdue ? 'bad' : '')}
+      ${tile(`${x.done} из ${x.count}`, 'задач сдано', '', goF('done'))}
+      ${tile(taskCounts(tasks).idle, 'не начато', '', goF('grp:idle'))}
+      ${tile(taskCounts(tasks).work, 'в работе', '', goF('grp:work'))}
+      ${tile(x.review, 'на проверке', '', goF('review'))}
+      ${tile(x.overdue, 'сорвано сроков', x.overdue ? 'bad' : '', goF('overdue'))}
       ${now.current ? tile(esc(L.phaseLabel(now.current.key)), now.behind ? `текущий этап · отставание ${now.behind} дн.` : 'текущий этап', now.behind ? 'bad' : '') : ''}
       ${now.next ? tile(now.daysToNext != null ? `${now.daysToNext} дн.` : '—', `до вехи «${esc(now.next.title)}»`) : ''}
-      ${reqOpen.length ? tile(reqOpen.length, 'ждём от заказчика', 'warn') : ''}
+      ${reqOpen.length ? tile(reqOpen.length, 'ждём от заказчика', 'warn', `data-act="goto-req" data-id="${esc(p.id)}"`) : ''}
       ${(rs => (rs.length ? tile(`★ ${(rs.reduce((a, m) => a + m.score, 0) / rs.length).toFixed(1).replace('.', ',')}`, `оценка заказчика · ${rs.length} ${plural(rs.length, 'оценка', 'оценки', 'оценок')}`, rs.some(m => m.score <= 3) ? 'warn' : '') : ''))((cab?.messages || []).filter(m => m.projectId === p.id && m.kind === 'rating' && m.score))}
       ${forecastTile(tasks, tile)}
       ${canMoney() ? tile(money(x.rest), 'остаток к оплате') : ''}
@@ -6439,7 +6508,7 @@ function viewTasks() {
     if (f.project && t.projectId !== f.project) return false;
     if (!execMatch(t, f.contractor)) return false;
     if (attIds && !attIds.has(t.id)) return false;
-    if (f.status.startsWith('att:') ? false : f.status === 'overdue' ? !timing(t).overdue : f.status === 'new' ? !unread(t) : f.status === 'quiet' ? !quietList([t]).length : (f.status && t.status !== f.status)) return false;
+    if (f.status.startsWith('att:') ? false : f.status === 'active' ? !ACTIVE.has(t.status) : f.status === 'grp:work' ? !['in_progress', 'revision'].includes(t.status) : f.status === 'grp:idle' ? !['not_started', 'paused'].includes(t.status) : f.status === 'overdue' ? !timing(t).overdue : f.status === 'new' ? !unread(t) : f.status === 'quiet' ? !quietList([t]).length : (f.status && t.status !== f.status)) return false;
     if (f.owner && !hasOwner(t, f.owner === 'me' ? state.me?.id : f.owner)) return false;
     if (f.mark && !sectionsOf(t).includes(f.mark)) return false;
     if (q) {
@@ -6454,7 +6523,7 @@ function viewTasks() {
       ${isSpec() ? '' : `<select id="f-owner" aria-label="Ответственный">${opt('', 'Все ответственные', f.owner)}${opt('me', 'Мои карточки', f.owner)}${liveUsers().sort(byName).map(u => opt(u.id, u.name, f.owner)).join('')}</select>`}
       <select id="f-project" aria-label="Проект">${opt('', 'Все проекты', f.project)}${liveProjects().map(p => opt(p.id, p.name, f.project)).join('')}</select>
       <select id="f-contractor" aria-label="Исполнитель">${execFilterOpts(opt, f.contractor)}</select>
-      <select id="f-status" aria-label="Статус">${opt('', 'Любой статус', f.status)}${opt('overdue', 'Срок сорван', f.status)}${opt('new', 'Новое для меня', f.status)}${opt('att:week', 'Сдача ≤ 7 дней', f.status)}${opt('att:milestones', 'Сорваны КТ', f.status)}${opt('att:pay', 'Пора платить', f.status)}${opt('quiet', 'Тишина', f.status)}${Object.entries(STATUSES).map(([k, s]) => opt(k, s.label, f.status)).join('')}</select>
+      <select id="f-status" aria-label="Статус">${opt('', 'Любой статус', f.status)}${opt('active', 'Незавершённые', f.status)}${opt('grp:work', 'В работе и на доработке', f.status)}${opt('grp:idle', 'Не начато и пауза', f.status)}${opt('overdue', 'Срок сорван', f.status)}${opt('new', 'Новое для меня', f.status)}${opt('att:week', 'Сдача ≤ 7 дней', f.status)}${opt('att:milestones', 'Сорваны КТ', f.status)}${opt('att:pay', 'Пора платить', f.status)}${opt('quiet', 'Тишина', f.status)}${Object.entries(STATUSES).map(([k, s]) => opt(k, s.label, f.status)).join('')}</select>
       <select id="f-mark" aria-label="Раздел">${opt('', 'Любой раздел', f.mark)}${normalizeMarks(tasksArr().flatMap(sectionsOf)).map(m => opt(m, m, f.mark)).join('')}</select>
       <input id="f-q" type="search" placeholder="Поиск: раздел, проект, подрядчик, договор" value="${esc(f.q)}">
     </div>
@@ -6575,9 +6644,10 @@ const HOTKEYS = [
     ['Alt+1…9', 'вкладки по порядку (зажмите Alt — подсказки на экране)'], ['F11 или двойной щелчок по заголовку', 'окно на весь экран / обратно'], ['Ctrl+Alt+G', 'сквозные клики вкл/выкл (работает и из других программ)'],
     ['Ctrl+щелчок или средняя кнопка по разделу', 'открыть раздел вкладкой — со своими фильтрами'], ['Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+W', 'следующая / предыдущая вкладка, закрыть вкладку'],
     ['Ctrl+Alt+N', 'быстрая карточка из любой программы: «+ ЭОМ #шифр !15.12 @Орлов», Enter — и Пульт снова в трее'],
+    ['Alt+← / Alt+→, боковые кнопки мыши', 'назад / вперёд по экранам: проект, Гант проекта, карточка (4.56)'],
     ['Ctrl + = / − / 0', 'масштаб интерфейса'], ['F1 или ?', 'эта подсказка']]],
-  ['Таблицы и списки', [['Двойной щелчок по ячейке', 'правка прямо в таблице: статус, подрядчик, даты, бюджет'], ['Щелчок по заголовку столбца', 'сортировка'],
-    ['Счётчик в заголовке («сорвано 2»…)', 'открыть эти карточки списком']]],
+  ['Таблицы и списки', [['Двойной щелчок по ячейке или «✎»', 'правка прямо в таблице: статус, ответственный, исполнитель, даты, готовность, бюджет; Enter — сохранить, Esc — отменить'], ['Щелчок по заголовку столбца', 'сортировка'],
+    ['Любая цифра «Сводки» и страницы проекта («сорвано 2», «на проверке»…)', 'открыть эти карточки списком']]],
   ['Открытая карточка', [['Alt+↑ / Alt+↓', 'предыдущая / следующая карточка списка'], ['Ctrl+Enter в обсуждении', 'отправить сообщение'], ['Esc', 'закрыть (спросит про несохранённое)']]],
   ['Диаграмма Ганта и Канбан', [['Shift + колесо', 'прокрутка вбок'], ['Тянуть фон', 'прокрутка по датам (Гант)'], ['Ctrl + колесо', 'масштаб (Гант)'], ['Тянуть полоску / её край', 'сдвинуть работу / изменить старт или финиш']]],
 ];
@@ -6585,8 +6655,9 @@ function openHelp() {
   if (document.querySelector('.help-modal')) return;
   const root = document.createElement('div');
   root.className = 'modal-back help-modal';
-  root.innerHTML = `<div class="modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h2 id="mtitle">Горячие клавиши</h2>
+  root.innerHTML = `<div class="modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h2 id="mtitle">Горячие клавиши и словарь</h2>
     ${HOTKEYS.map(([h, rows]) => `<h3 class="help-h">${h}</h3><table class="help-t">${rows.map(([k, d]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(d)}</td></tr>`).join('')}</table>`).join('')}
+    <h3 class="help-h">Словарь Пульта</h3><table class="help-t glossary">${Object.values(TERMS).map(x => { const [k, ...d] = x.split(' — '); return `<tr><td><b>${esc(k)}</b></td><td>${esc(d.join(' — '))}</td></tr>`; }).join('')}</table>
     <div class="modal-f"><button class="btn primary" type="button" data-m="cancel">Понятно</button></div></div>`;
   document.body.append(root);
   const close = () => root.remove();
@@ -6595,9 +6666,11 @@ function openHelp() {
   root.querySelector('button').focus();
 }
 
-function openCounter(f) {
+// 4.56: every number of «Сводка» and of the project page opens its cards (`project` — only this project's).
+function openCounter(f, project = '') {
   if (state.win.compact) { api.setCompact(false); state.win.compact = false; }
-  state.filters = { ...EMPTY_FILTERS, status: f };
+  if (state.drawer) closeDrawer();
+  state.filters = { ...EMPTY_FILTERS, status: f, project };
   state.tab = 'tasks'; saveLocal('tab', 'tasks');
   renderNow();
   $('#app').scrollTop = 0;
@@ -6684,6 +6757,7 @@ onAct({
   'bulk-start': ({ act }) => { bulkDo(act.slice(5)); },
   'bulk-trash': ({ act }) => { bulkDo(act.slice(5)); },
   'counter': ({ el }) => { attOpen = false; openCounter(el.dataset.f); },
+  'kpi-go': ({ el }) => { openCounter(el.dataset.f || '', el.dataset.p || ''); },
 });
 /* ---------- drawer shell ---------- */
 function closeDrawer() {
@@ -6691,6 +6765,7 @@ function closeDrawer() {
   const root = $('#drawer-root');
   leaveAnimated(root.querySelector('.scrim'), root.querySelector('.drawer'));
   root.innerHTML = '';
+  navNote();
 }
 function formSnapshot() {
   const f = $('#dform');
@@ -6964,6 +7039,7 @@ function openTask(id, preset = {}, tab = 'main') {
   markClean();
   offerTaskDraft();
   if (isNew) $('#t-project')?.focus();
+  navNote(); // 4.56: the card is a step of «Назад»
 }
 
 // A specialist works with own cards: status (quick actions), milestones done, note. Everything else is read-only.
@@ -7042,6 +7118,7 @@ function formError(msg, tab, field = '') {
     const err = $('#form-err');
     const f = field && ($(`#dform [name="${field}"]`) || $(`#dform #${field}`));
     const target = (f && f.closest('.f, .exec-pick, fieldset, label')) || f || err;
+    const closed = f && f.closest ? f.closest('details:not([open])') : null; if (closed) closed.open = true; // 4.56: «Ещё поля» opens on its own error
     if (f) { f.classList.add('field-bad'); f.addEventListener('input', () => f.classList.remove('field-bad'), { once: true }); }
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     if (f && f.focus) f.focus({ preventScroll: true });
@@ -7277,13 +7354,18 @@ const execFilterOpts = (opt, sel) => `${opt('', 'Все исполнители',
 const execLine = t => { const e = executorOf(t), co = coExecRefOf(t) ? refName(coExecRefOf(t)) : ''; return e ? `${esc(e.name)}${co ? ` <span class="hint">+ ${esc(co)}</span>` : ''}` : ''; };
 function execCandidates(marks, onlyFit) {
   const can = new Set(A.assignableOwners(state.me, liveUsers()).map(u => u.id));
-  const load = { u: id => tasksArr().filter(t => ACTIVE.has(t.status) && (t.execUserId === id || hasOwner(t, id))).length, c: id => tasksArr().filter(t => t.contractorId === id && ACTIVE.has(t.status)).length };
+  // 4.56: load next to every name — cards in work, of them overdue; for staff also an absence over the card's dates.
+  const mine = { u: id => tasksArr().filter(t => ACTIVE.has(t.status) && (t.execUserId === id || hasOwner(t, id))), c: id => tasksArr().filter(t => t.contractorId === id && ACTIVE.has(t.status)) };
+  const load = { u: id => mine.u(id).length, c: id => mine.c(id).length };
+  const late = list => list.filter(t => timing(t).overdue).length;
+  const from = val('start') || state.today, to = val('finish') || addDays(from, 14);
+  const awayOf = u => A.absencesOf(u).filter(a => a.from <= to && a.to >= (from < state.today ? state.today : from)).map(a => `${A.ABSENCE_KINDS[a.kind] || 'отсутствует'} ${fmtDate(a.from)}–${fmtDate(a.to)}`)[0] || '';
   // `own`: the section is in the person's own directions / specialty — such people come first; the GIP (not limited) after them.
   const ownDir = u => marks.some(m => (u.directions || []).includes(A.directionOfMark(m)?.id));
-  const staff = liveUsers().filter(u => can.has(u.id)).map(u => ({ ref: 'u:' + u.id, name: u.name, sub: `штатный · ${A.roleLabel(u) || ''}${A.directionLabels(u).length ? ' · ' + A.directionLabels(u).join(', ') : ''}`, fit: !A.profileGaps(u, { sections: marks }).length, own: ownDir(u), n: load.u(u.id) }));
-  const outside = contractorsArr().map(c => { const n = marks.length ? L.matchCount(c, marks) : 0; return { ref: 'c:' + c.id, name: c.name, sub: `внештатный${c.specialty ? ' · ' + c.specialty : ''}`, fit: !marks.length || n > 0, own: n > 0, n: load.c(c.id) }; });
+  const staff = liveUsers().filter(u => can.has(u.id)).map(u => ({ ref: 'u:' + u.id, name: u.name, sub: `штатный · ${A.roleLabel(u) || ''}${A.directionLabels(u).length ? ' · ' + A.directionLabels(u).join(', ') : ''}`, fit: !A.profileGaps(u, { sections: marks }).length, own: ownDir(u), n: load.u(u.id), late: late(mine.u(u.id)), away: awayOf(u) }));
+  const outside = contractorsArr().map(c => { const n = marks.length ? L.matchCount(c, marks) : 0; return { ref: 'c:' + c.id, name: c.name, sub: `внештатный${c.specialty ? ' · ' + c.specialty : ''}`, fit: !marks.length || n > 0, own: n > 0, n: load.c(c.id), late: late(mine.c(c.id)), away: '' }; });
   const all = [...staff, ...outside];
-  return (onlyFit && marks.length ? all.filter(x => x.fit) : all).sort((a, b) => (b.own - a.own) || (b.fit - a.fit) || a.n - b.n || a.name.localeCompare(b.name, 'ru'));
+  return (onlyFit && marks.length ? all.filter(x => x.fit) : all).sort((a, b) => (b.own - a.own) || (b.fit - a.fit) || (!!a.away - !!b.away) || a.late - b.late || a.n - b.n || a.name.localeCompare(b.name, 'ru'));
 }
 function execPickerHtml(key, label, hint, ref) {
   return `<div class="f exec-pick" data-pick="${key}"><label for="t-${key}-q">${label} <span class="hint">${hint}</span></label>
@@ -7297,7 +7379,7 @@ function epRender(box, open = true) {
   const ref = box.querySelector('input[type="hidden"]').value;
   const text = q.value.trim().toLowerCase(), current = refName(ref).toLowerCase();
   const items = execCandidates(selectedMarks(), $('#exec-fit')?.checked).filter(x => !text || text === current || x.name.toLowerCase().includes(text)).slice(0, 40);
-  list.innerHTML = items.map((x, i) => `<button type="button" role="option" class="ep-opt${x.ref === ref ? ' sel' : ''}${i === 0 ? ' act' : ''}" data-act="ep-pick" data-pick="${box.dataset.pick}" data-ref="${esc(x.ref)}"><b>${esc(x.name)}</b>${x.fit ? '' : ' <span class="chip tone-warn">не по профилю</span>'}<span class="hint">${esc(x.sub)} · в работе ${x.n}</span></button>`).join('')
+  list.innerHTML = items.map((x, i) => `<button type="button" role="option" class="ep-opt${x.ref === ref ? ' sel' : ''}${i === 0 ? ' act' : ''}" data-act="ep-pick" data-pick="${box.dataset.pick}" data-ref="${esc(x.ref)}"><b>${esc(x.name)}</b>${x.fit ? '' : ' <span class="chip tone-warn">не по профилю</span>'}<span class="hint">${esc(x.sub)}</span><span class="ep-load">${x.n ? `<span class="ep-n">в работе ${x.n}</span>` : '<span class="ep-free">свободен</span>'}${x.late ? `<span class="ep-late">сорвано ${x.late}</span>` : ''}${x.away ? `<span class="ep-away">${esc(x.away)}</span>` : ''}</span></button>`).join('')
     || `<div class="hint ep-none">${$('#exec-fit')?.checked ? 'Подходящих по специальности нет — снимите галку «Только подходящие».' : 'Никого не нашлось.'}</div>`;
   list.hidden = !open; q.setAttribute('aria-expanded', String(open));
 }
@@ -7341,8 +7423,16 @@ function updateAbsenceWarn() {
   const box = $('#abs-warn');
   if (!box) return;
   const hits = A.absenceHits({ ownerId: $('#t-owner')?.value, coOwnerIds: formOwners().slice(1), start: val('start'), finish: val('finish') }, liveUsers());
-  box.hidden = !hits.length;
-  box.textContent = hits.length ? `Внимание: ${hits.map(h => A.absenceText(h) + (h.onFinish ? ' — на эти дни приходится финиш' : '')).join('; ')}.` : '';
+  // 4.56: the finish falls on someone's absence — offer the first working day after it or another person.
+  const onFinish = hits.filter(h => h.onFinish);
+  const key = `${val('finish')}|${formOwners().join(',')}`;
+  if (box.dataset.keep && box.dataset.keep !== key) delete box.dataset.keep;
+  box.hidden = !hits.length || box.dataset.keep === key;
+  if (box.hidden) { box.innerHTML = ''; return; }
+  const after = onFinish.length ? nextWorkDay(onFinish.map(h => h.absence.to).sort().at(-1)) : '';
+  const edit = canEditFields();
+  box.innerHTML = `<span>Внимание: ${esc(hits.map(h => A.absenceText(h) + (h.onFinish ? ' — на эти дни приходится финиш' : '')).join('; '))}.</span>${onFinish.length && edit ? `
+    <span class="abs-acts"><button class="btn xs" type="button" data-act="abs-after" data-v="${after}">Финиш ${fmtDate(after)} — после отсутствия</button><button class="btn ghostbtn xs" type="button" data-act="abs-other">Другой исполнитель…</button><button class="btn ghostbtn xs" type="button" data-act="abs-keep" data-key="${esc(key)}">Оставить как есть</button></span>` : ''}`;
 }
 function updateOwnerWarn() {
   updateAbsenceWarn();
@@ -7356,6 +7446,9 @@ function updateOwnerWarn() {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'ep-pick': ({ el }) => { epSet(el.dataset.pick, el.dataset.ref); },
+  'abs-after': ({ el }) => { const f = $('#t-finish'); if (!f || !isDate(el.dataset.v)) return; f.value = el.dataset.v; f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); },
+  'abs-other': () => { const q = $('#t-exec-q'); if (!q) return; q.scrollIntoView({ block: 'center' }); q.focus(); },
+  'abs-keep': ({ el }) => { const box = $('#abs-warn'); if (box) { box.dataset.keep = el.dataset.key; updateAbsenceWarn(); } },
   'ep-clear': ({ el }) => { epSet(el.dataset.pick, ''); $(`#t-${el.dataset.pick}-q`)?.focus(); },
   'smart-exec': ({ el }) => { epSet('exec', el.dataset.ref); execPickersRefresh(); smartDefaults(); scheduleTaskDraft({ target: el }); },
 });
@@ -7547,11 +7640,21 @@ const quickFor = (from, to) => Object.keys(QUICK).find(k => QUICK[k].to === to &
 function taskMainPanel(t, isNew) {
   const projects = [...state.projects.values()].filter(p => !p.archived || p.id === t.projectId).sort(byName);
   const marks = sectionsOf(t);
+  // 4.56: an open card shows first what changes every day — who, dates, status, readiness, the note;
+  // the project, sections, clarification and folder go under «Ещё поля» (open while something there is missing).
+  const where = `<div class="f wide"><label class="req" for="t-project">Проект</label><select id="t-project" name="projectId">${selOpts(projects, t.projectId, '— выберите —')}</select></div>
+      ${marksField(t)}`;
+  const extra = `<div class="f wide"><label for="t-title">Уточнение</label><input id="t-title" name="title" value="${esc(t.title || '')}" placeholder="Корпус 2, стадия Р" maxlength="120"></div>
+        <div class="f wide"><label for="t-folder">Папка раздела</label>
+          <div class="row-in"><input id="t-folder" name="folder" value="${esc(t.folder || '')}" placeholder="\\\\server\\Проекты\\0425-24\\ЭОМ" maxlength="400">
+            <button class="btn" data-act="pick-task-folder" type="button">Выбрать…</button>${projectOf(t)?.folder ? '<button class="btn ghostbtn" data-act="suggest-task-folder" type="button" title="Папка проекта + раздел">Из папки проекта</button>' : ''}</div>
+          <span class="hint">Чертежи и файлы раздела. Кнопка «📁 Папка» в шапке карточки откроет её в Проводнике.</span></div>`;
+  const note = `<div class="f wide"><label for="t-note">Примечание</label><textarea id="t-note" name="note" maxlength="2000">${esc(t.note || '')}</textarea></div>`;
+  const moreOpen = !t.projectId || !marks.length || !!loadLocal('cardMore', false);
   return `
     ${!projects.length ? '<div class="note-box">Сначала добавьте проект — карточка всегда относится к проекту.</div>' : ''}
     <div class="fgrid">
-      <div class="f wide"><label class="req" for="t-project">Проект</label><select id="t-project" name="projectId">${selOpts(projects, t.projectId, '— выберите —')}</select></div>
-      ${marksField(t)}
+      ${isNew ? where : ''}
       <fieldset class="f wide who-box"><legend>Кто делает</legend>
         <div class="who-grid">
           <div class="f"><label class="req" for="t-owner" title="${A.isGip(state.me) ? 'ГИП может спустить карточку любому главспецу или специалисту.' : A.isChief(state.me) ? 'Главспец спускает карточки только своим специалистам.' : 'Карточку спустил вам руководитель.'}">Ответственный в команде</label><select id="t-owner" name="ownerId">${ownerOptions(t.ownerId || state.me?.id, marks)}</select></div>
@@ -7581,17 +7684,13 @@ function taskMainPanel(t, isNew) {
           <input id="t-ready" name="readiness" type="number" min="${L.READY_MIN}" max="${L.READY_MAX}" step="1" value="${L.readinessManual(t.status) ? L.readiness(t) : ''}"></div>
         <span class="hint" id="ready-hint"></span></div>
       ${taskMoneyOn(t) ? `<div class="f"><label for="t-budget">Бюджет, ₽</label><input id="t-budget" name="budget" inputmode="decimal" value="${t.budget ? esc(String(t.budget).replace('.', ',')) : ''}" placeholder="150 000"></div>` : ''}
-      <details class="f wide more"${t.title || t.note || t.folder ? ' open' : ''}><summary>Дополнительно: уточнение, папка раздела, примечание</summary><div class="fgrid">
-        <div class="f wide"><label for="t-title">Уточнение</label><input id="t-title" name="title" value="${esc(t.title || '')}" placeholder="Корпус 2, стадия Р" maxlength="120"></div>
-        <div class="f wide"><label for="t-folder">Папка раздела</label>
-          <div class="row-in"><input id="t-folder" name="folder" value="${esc(t.folder || '')}" placeholder="\\\\server\\Проекты\\0425-24\\ЭОМ" maxlength="400">
-            <button class="btn" data-act="pick-task-folder" type="button">Выбрать…</button>${projectOf(t)?.folder ? '<button class="btn ghostbtn" data-act="suggest-task-folder" type="button" title="Папка проекта + раздел">Из папки проекта</button>' : ''}</div>
-          <span class="hint">Чертежи и файлы раздела. Кнопка «📁 Папка» в шапке карточки откроет её в Проводнике.</span></div>
-        <div class="f wide"><label for="t-note">Примечание</label><textarea id="t-note" name="note" maxlength="2000">${esc(t.note || '')}</textarea></div>
-      </div></details>
+      ${isNew ? `<details class="f wide more"${t.title || t.note || t.folder ? ' open' : ''}><summary>Дополнительно: уточнение, папка раздела, примечание</summary><div class="fgrid">${extra}${note}</div></details>`
+        : `${note}<details class="f wide more more-fields"${moreOpen ? ' open' : ''}><summary>Ещё поля: проект, раздел, уточнение, папка</summary><div class="fgrid">${where}${extra}</div></details>`}
       ${taskFilesHtml(t)}
     </div>`;
 }
+// «Ещё поля» stays as the user left it (on this computer).
+document.addEventListener('toggle', e => { if (e.target.matches?.('#dform details.more-fields')) saveLocal('cardMore', e.target.open); }, true);
 function renderMessage(kind) {
   const box = $('#msg-box');
   const t = state.tasks.get(state.drawer?.id);
@@ -9269,6 +9368,7 @@ onAct({
   'ird-techcard': ({ id }) => { state.draft.ird.push(...Techcard.SOURCE_DATA.filter(([t]) => !state.draft.ird.some(x => x.title.trim().toLowerCase() === t.toLowerCase())).map(([title, who]) => ({ id: newId(), title, kind: irdKindOf(title), who: who === 'Изыскатели' ? '«Тандем»' : who.replace('Заказчик / технолог', 'Заказчик'), status: 'plan', due: '', note: '', for: L.irdSuggestFor(title) }))); renderCustomer(); },
   'doc-renew': ({ el }) => { const x = state.draft?.docs[Number(el.dataset.i)]; if (!x?.title) return; x.id ||= newId(); docRenew(state.projects.get(state.drawer.id), x); },
   'goto-ird': ({ id }) => { custSec = 'ird'; saveLocal('custSec', 'ird'); openProject(id, 'cust'); },
+  'goto-req': ({ id }) => { custSec = 'req'; saveLocal('custSec', 'req'); openProject(id, 'cust'); },
   'ird-for-fill': () => { let n = 0; for (const x of state.draft.ird) if (x.title && !L.irdForList(x.for).length) { const f = L.irdSuggestFor(x.title); if (f.length) { x.for = f; n++; } } renderCustomer(); toast(n ? `Разделы подставлены у ${n} ${plural(n, 'документа', 'документов', 'документов')} — проверьте и сохраните проект.` : 'Подставлять нечего.'); },
   'pd-add': ({ el }) => { draftList(el.dataset.list).push(PD_NEW[el.dataset.list]()); renderCustomer(); },
   'pd-del': ({ el }) => { draftList(el.dataset.list).splice(Number(el.dataset.i), 1); renderCustomer(); },
@@ -10369,7 +10469,8 @@ function viewSectionsHtml(full) {
   if (!full) return theme + backHtml + zoomHtml + densHtml;
   // 4.55: hints for the words like «запас», «базовый план», «прогноз себестоимости».
   const termsHtml = `<div class="vm-sec"><span class="vm-h">Подсказки к терминам</span><label class="chk"><input type="checkbox" data-act="terms-on"${termsOn ? ' checked' : ''}> Подчёркивать термины пунктиром и объяснять при наведении</label></div>`;
-  return theme + backHtml + zoomHtml + densHtml + termsHtml + iconHtml + `
+  const launchHtml = A.isGip(state.me) && loadLocal('launchHide', false) ? `<div class="vm-sec"><span class="vm-h">«Запуск мастерской»</span><button class="btn sm" type="button" data-act="launch-show">Вернуть в «Мой день»</button></div>` : '';
+  return theme + backHtml + zoomHtml + densHtml + termsHtml + launchHtml + iconHtml + `
     <div class="vm-sec"><span class="vm-h">Меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div>
       ${nav.pos === 'left' ? `<label class="chk vm-mini"><input type="checkbox" data-act="nav-mini-chk"${nav.mini ? ' checked' : ''}> Только значки</label>` : ''}</div>
     <div class="vm-sec"><span class="vm-h">Положение окна</span>
@@ -11522,6 +11623,89 @@ document.addEventListener('input', e => {
 // "Overdue" depends on the calendar day: re-render when the date changes while the widget stays open.
 setInterval(() => { if (todayStr() !== state.today) render(); }, 60 * 1000);
 
+/* ---------- 4.56: the path «Проекты › Склад › Гант проекта › ОВ» and «Назад» / «Вперёд» (Alt+← / Alt+→, side mouse buttons) ----------
+   A step is where you are: the section, the open project page, the project the Gantt is filtered by, the open card.
+   Steps are noted after each render and on opening / closing a card; going back or forward does not add one. */
+let navStack = [], navAt = -1, navJumping = false;
+const navHere = () => ({
+  tab: state.tab,
+  p: state.tab === 'projects' ? state.openProjectId || '' : '',
+  g: state.tab === 'gantt' ? state.ganttFilter?.project || '' : '',
+  card: state.drawer?.kind === 'task' && state.drawer.id ? state.drawer.id : '',
+});
+const navKey = x => (x ? `${x.tab}|${x.p}|${x.g}|${x.card}` : '');
+function navNote() {
+  if (navJumping || SOLO || !state.loaded || phoneOn()) return;
+  const here = navHere();
+  if (navKey(here) === navKey(navStack[navAt])) return renderNavBar();
+  navStack = navStack.slice(0, navAt + 1).concat(here).slice(-50);
+  navAt = navStack.length - 1;
+  renderNavBar();
+}
+async function navGo(dir) {
+  const j = navAt + dir, to = navStack[j];
+  if (!to) return;
+  // Unsaved edits in the open card: ask as ✕ does, and stay.
+  if (state.drawer && navHere().card !== to.card && state.dirtyBase && formSnapshot() !== state.dirtyBase) { requestClose(); return; }
+  navJumping = true;
+  try {
+    navAt = j;
+    if (state.tab !== to.tab) { scrollPos[state.tab] = $('#app')?.scrollTop || 0; state.tab = to.tab; saveLocal('tab', to.tab); }
+    if (to.tab === 'projects') state.openProjectId = to.p || null;
+    if (to.tab === 'gantt') state.ganttFilter = { ...(state.ganttFilter || { mark: '' }), project: to.g };
+    if (to.card && state.tasks.has(to.card)) { if (state.drawer?.id !== to.card) openTask(to.card); }
+    else if (state.drawer) closeDrawer();
+    renderNow();
+  } finally { navJumping = false; }
+  renderNavBar();
+}
+// The path of where you are; every step but the last one leads there.
+function navCrumbs() {
+  const h = navHere(), out = [];
+  const tabLabel = TABS.find(t => t.id === h.tab)?.label || '';
+  const p = state.projects.get(h.p || h.g);
+  if (p) {
+    out.push({ label: 'Проекты', act: 'project-back-all' });
+    out.push({ label: p.name, act: 'project-page', id: p.id });
+    if (h.g) out.push({ label: 'Гант проекта', act: h.card ? 'nav-close-card' : '' });
+  } else out.push({ label: tabLabel, act: h.card ? 'nav-close-card' : '' });
+  const t = h.card && state.tasks.get(h.card);
+  if (t) out.push({ label: `${marksText(t)}${t.title ? ' · ' + t.title : ''}` });
+  return out;
+}
+function navBarHtml() {
+  if (SOLO || !state.loaded) return '<div id="nav-bar" hidden></div>';
+  const crumbs = navCrumbs(), back = navAt > 0, fwd = navAt < navStack.length - 1;
+  if (!back && !fwd && crumbs.length < 2) return '<div id="nav-bar" hidden></div>';
+  const prev = navStack[navAt - 1];
+  return `<nav id="nav-bar" class="nav-bar" aria-label="Где вы">
+    <button class="btn ghostbtn sm" type="button" data-act="nav-back"${back ? '' : ' disabled'} title="Назад${prev ? ' — ' + esc(navLabel(prev)) : ''} (Alt+←, боковая кнопка мыши)">← Назад</button>${fwd ? `<button class="btn ghostbtn sm" type="button" data-act="nav-fwd" title="Вперёд (Alt+→)">→</button>` : ''}
+    <ol class="crumbs">${crumbs.map((c, i) => `<li>${i < crumbs.length - 1 && c.act ? `<button class="linkbtn" type="button" data-act="${c.act}"${c.id ? ` data-id="${esc(c.id)}"` : ''}>${esc(c.label)}</button>` : `<span${i === crumbs.length - 1 ? ' aria-current="page"' : ''}>${esc(c.label)}</span>`}</li>`).join('')}</ol></nav>`;
+}
+function navLabel(x) {
+  const t = x.card && state.tasks.get(x.card), p = state.projects.get(x.p || x.g);
+  return t ? marksText(t) : p ? (x.g ? `Гант «${p.name}»` : p.name) : TABS.find(z => z.id === x.tab)?.label || '';
+}
+function renderNavBar() { const old = $('#nav-bar'); if (old) old.outerHTML = navBarHtml(); }
+onAct({
+  'nav-back': () => { navGo(-1); },
+  'nav-fwd': () => { navGo(1); },
+  'nav-close-card': () => { requestClose(); },
+  'project-back-all': () => { if (state.drawer && state.dirtyBase && formSnapshot() !== state.dirtyBase) { requestClose(); return; } if (state.drawer) closeDrawer(); state.tab = 'projects'; saveLocal('tab', 'projects'); state.openProjectId = null; renderNow(); },
+});
+document.addEventListener('keydown', e => {
+  if (!e.altKey || e.ctrlKey || e.shiftKey || e.metaKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.defaultPrevented) return;
+  if (SOLO || phoneOn() || document.querySelector('.modal-back')) return;
+  e.preventDefault();
+  navGo(e.key === 'ArrowLeft' ? -1 : 1);
+});
+// Side mouse buttons: 3 — back, 4 — forward.
+document.addEventListener('mouseup', e => {
+  if (e.button !== 3 && e.button !== 4) return;
+  if (SOLO || phoneOn() || document.querySelector('.modal-back')) return;
+  e.preventDefault();
+  navGo(e.button === 3 ? -1 : 1);
+});
 /* ---------- boot ---------- */
 // What the testing aid (feedback-ui.js) may use; remove together with that file.
 window.AppBridge = { state, toast, esc, TABS, setFileMenu: open => setFileMenu(open), quickEntry, openTarget };
