@@ -49,11 +49,25 @@ const MONTHS_FULL = ['Январь', 'Февраль', 'Март', 'Апрель
 // 4.58: rare switches of the Gantt live in three menus; the open one stays open through re-renders.
 const gMenuOpen = new Set();
 const gMenu = (key, label, html, on = false) => (html ? `<details class="g-menu" data-gm="${key}"${gMenuOpen.has(key) ? ' open' : ''}><summary class="btn sm${on ? ' on' : ''}">${label} ▾</summary><div class="g-pop">${html}</div></details>` : '');
+// The bar over the chart scrolls sideways and would clip a list dropping out of it: the open list is put over
+// the window (position: fixed) under its button, inside the window's edges.
+function placeGMenus() {
+  for (const d of $$('details.g-menu[open]')) {
+    const pop = d.querySelector('.g-pop'), r = d.querySelector('summary')?.getBoundingClientRect();
+    if (!pop || !r) continue;
+    pop.style.position = 'fixed';
+    pop.style.top = `${Math.round(r.bottom + 4)}px`;
+    pop.style.right = 'auto';
+    pop.style.left = `${Math.round(Math.max(8, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 8)))}px`;
+  }
+}
 document.addEventListener('toggle', e => {
   const d = e.target;
   if (!d.matches?.('details.g-menu')) return;
-  if (d.open) { gMenuOpen.clear(); gMenuOpen.add(d.dataset.gm); $$('details.g-menu[open]').forEach(x => { if (x !== d) x.open = false; }); } else gMenuOpen.delete(d.dataset.gm);
+  if (d.open) { gMenuOpen.clear(); gMenuOpen.add(d.dataset.gm); $$('details.g-menu[open]').forEach(x => { if (x !== d) x.open = false; }); placeGMenus(); } else gMenuOpen.delete(d.dataset.gm);
 }, true);
+window.addEventListener('resize', placeGMenus);
+document.addEventListener('scroll', placeGMenus, true);
 document.addEventListener('pointerdown', e => { if (!e.target.closest?.('details.g-menu')) { gMenuOpen.clear(); $$('details.g-menu[open]').forEach(x => { x.open = false; }); } }, true);
 const ganttModeSeg = () => { const m = ['vac', 'cal'].includes(state.gantt.mode) ? state.gantt.mode : 'work'; return `<span class="seg g-mode"><button class="btn sm ${m === 'work' ? 'on' : ''}" type="button" data-act="g-mode" data-v="work">Работы</button><button class="btn sm ${m === 'cal' ? 'on' : ''}" type="button" data-act="g-mode" data-v="cal" title="Месяц сеткой: сдачи разделов, вехи проектов, отпуска (4.58)">Календарь</button><button class="btn sm ${m === 'vac' ? 'on' : ''}" type="button" data-act="g-mode" data-v="vac">График отпусков</button></span>`; };
 // 4.1: a card without an executor — a red person with a question mark (Gantt bars and the legend).

@@ -51,4 +51,4 @@ function launchInner() {
     <ol class="launch-list">${steps.map(s => `<li class="${s.done ? 'done' : ''}"><span class="launch-ic" aria-hidden="true">${s.done ? '✓' : '○'}</span>${s.done ? `<span>${esc(s.label)}</span>` : `<button class="linkbtn" type="button" ${s.act}>${esc(s.label)} →</button>`}<span class="hint">${s.unknown ? 'сервер не ответил — проверим позже' : esc(s.hint)}</span></li>`).join('')}</ol></section>`;
 }
 onAct({ 'launch-show': () => { saveLocal('launchHide', false); launchAt = 0; renderNow(); toast('«Запуск мастерской» снова в «Моём дне».'); },
-  'launch-hide': () => { saveLocal('launchHide', true); renderNow(); toast('«Запуск мастерской» скрыт. Вернуть: «Настройки» → «Вид и окно».'); } });
+  'launch-hide': () => { saveLocal('launchHide', true); renderNow(); toast('«Запуск мастерской» скрыт. Вернуть: «Настройки» → «Внешний вид».'); } });

@@ -476,7 +476,7 @@ function msgOpen(chatId = msg.chatId) {
   renderMsg();
   setTimeout(() => document.getElementById('msg-text')?.focus(), 30);
 }
-// 4.58 (20): «Отменить отправку» — the message waits N seconds (Настройки → Вид и окно), «Отменить» puts it back.
+// 4.58 (20): «Отменить отправку» — the message waits N seconds (Настройки → Внешний вид), «Отменить» puts it back.
 const sendUndoSec = () => { const v = Number(loadLocal('sendUndo', 5)); return [0, 5, 10].includes(v) ? v : 5; };
 function sendUndoWait(c, text) {
   return new Promise(resolve => {

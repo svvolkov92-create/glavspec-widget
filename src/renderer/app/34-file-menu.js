@@ -165,7 +165,7 @@ const LEVELS = [['top', 'Поверх всех окон', 'Окно всегда
   ['desktop', 'На рабочем столе', 'Окно лежит под всеми программами, как виджет; кнопки на панели задач нет — открывается значком в трее']];
 const ZOOM_STEPS = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
 function renderViewMenu() {
-  $('#view-menu-body').innerHTML = viewSectionsHtml(false) + `<div class="vm-sec"><button class="btn sm" type="button" data-act="settings" data-sec="">Все настройки…</button></div>`;
+  $('#view-menu-body').innerHTML = viewSectionsHtml(false) + `<div class="vm-sec vm-all"><button class="linkbtn" type="button" data-act="settings" data-sec="view">Шрифт, фон окна, анимации, подсказки — «Внешний вид»…</button></div>`;
   if (document.querySelector('.settings-modal')) renderSettings();
 }
 // 4.10 (69): «Т из Ганта» in the colours the user picked — the same drawing as tools/make-icons.js.
@@ -198,7 +198,10 @@ function viewSectionsHtml(full) {
   // 4.10 (69): the icon of the window, the taskbar button and the tray. The installer and shortcuts keep №1.
   const iconHtml = w.appIcon ? `<div class="vm-sec"><span class="vm-h">Значок</span><div class="app-icons">${APP_ICON_VARIANTS.map(n => `<button class="app-ic ${w.appIcon === n ? 'on' : ''}" type="button" data-act="set-app-icon" data-v="${n}" title="Значок №${n}${n === 1 ? ' — основной' : ''}" aria-pressed="${w.appIcon === n}">${appIconSvg(n)}</button>`).join('')}</div>
     <span class="hint">Меняет значок окна, кнопки на панели задач и у часов. Ярлык и установщик остаются с основным (первым).</span></div>` : '';
-  if (!full) return theme + backHtml + zoomHtml + densHtml;
+  // 4.58.1: the quick menu is short — the theme as one list, the zoom, the density; the rest in «Внешний вид».
+  if (!full) return `<div class="vm-sec"><span class="vm-h">Тема</span><select id="vm-theme" class="vm-theme" aria-label="Тема">${THEMES.map(([k, l]) => `<option value="${k}"${w.theme === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="vm-sec vm-row"><span class="vm-h">Масштаб</span><div class="vm-zoom"><button class="btn sm" type="button" data-act="zoom-step" data-dir="-1" title="Ctrl + −" ${zoom <= ZOOM_STEPS[0] ? 'disabled' : ''}>−</button><b class="num">${Math.round(zoom * 100)}%</b><button class="btn sm" type="button" data-act="zoom-step" data-dir="1" title="Ctrl + =" ${zoom >= ZOOM_STEPS.at(-1) ? 'disabled' : ''}>+</button>${zoom !== 1 ? '<button class="btn ghostbtn sm" type="button" data-act="zoom-step" data-dir="0" title="Ctrl + 0">100%</button>' : ''}</div></div>
+    <div class="vm-sec vm-row"><span class="vm-h">Плотность</span><div class="seg"><button class="btn sm ${dense ? '' : 'on'}" type="button" data-act="set-dense" data-v="0">Удобно</button><button class="btn sm ${dense ? 'on' : ''}" type="button" data-act="set-dense" data-v="1">Компактно</button></div></div>`;
   // 4.55: hints for the words like «запас», «базовый план», «прогноз себестоимости».
   const termsHtml = `<div class="vm-sec"><span class="vm-h">Подсказки к терминам</span><label class="chk"><input type="checkbox" data-act="terms-on"${termsOn ? ' checked' : ''}> Подчёркивать термины пунктиром и объяснять при наведении</label></div>`;
  const sendHtml = `<div class="vm-sec"><span class="vm-h">Отмена отправки сообщения</span><div class="seg">${[[0, 'Сразу'], [5, '5 с'], [10, '10 с']].map(([v, l]) => `<button class="btn sm ${sendUndoSec() === v ? 'on' : ''}" type="button" data-act="send-undo" data-v="${v}">${l}</button>`).join('')}</div><span class="hint">Сколько секунд после «Отправить» горит «Отменить» — сообщение вернётся в поле ввода.</span></div>`;
@@ -211,6 +214,7 @@ function viewSectionsHtml(full) {
         <span><b>${l}</b><small>${k === 'desktop' && w.desktopSupported === false ? 'Недоступно в этой системе' : d}</small></span></label>`).join('')}</div>`;
 }
 onAct({ 'send-undo': ({ el }) => { saveLocal('sendUndo', Number(el.dataset.v)); renderViewMenu?.(); const b = document.querySelector('.settings-modal'); if (b) b.querySelectorAll('[data-act="send-undo"]').forEach(x => x.classList.toggle('on', x.dataset.v === el.dataset.v)); } });
+document.addEventListener('change', e => { if (e.target.id === 'vm-theme') api.setTheme(e.target.value); });
 function setViewMenu(open) {
   if (open) renderViewMenu();
   $('#view-menu').hidden = !open;

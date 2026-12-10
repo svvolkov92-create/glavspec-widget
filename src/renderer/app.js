@@ -565,6 +565,7 @@ function renderNow() {
   kbMark(false); // 4.57: the keyboard highlight survives a re-render
   lassoMark();
   flipAfter(flip);
+  placeGMenus(); // 4.58.1: an open Gantt menu stays over the window after a re-render
 }
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
@@ -1546,7 +1547,7 @@ onAct({
   'rx-more': ({ el }) => { const p = el.nextElementSibling; if (p) p.hidden = !p.hidden; },
 });
 /* ---------- 4.55: hints for the words of the Пульт (a dotted line, the explanation on hover) ---------- */
-// Off in «Настройки → Вид и окно → Подсказки к терминам» (remembered on this computer).
+// Off in «Настройки → Внешний вид → Подсказки к терминам» (remembered on this computer).
 const TERMS = {
   slack: 'Запас — на сколько дней работа может опоздать, не сдвинув сдачу проекта. У работ на критическом пути запаса нет.',
   crit: 'Критический путь — цепочка работ, от которой зависит дата сдачи: опоздает любая из них — сдвинется сдача проекта.',
@@ -1626,7 +1627,7 @@ function renderSettings() {
   if (!body) return;
   const top = body.scrollTop;
   const tabs = orderedTabs().filter(t => t.act ? !SOLO : visibleTabs().includes(t));
-  body.innerHTML = `<section class="set-sec" data-sec-id="view" data-sec-label="Вид и окно"><h3>Вид и окно</h3>${viewSectionsHtml(true)}<p class="hint">Прозрачность, «поверх окон» и сквозные клики — в меню «Окно» в заголовке.</p></section>
+  body.innerHTML = `<section class="set-sec" data-sec-id="view" data-sec-label="Внешний вид"><h3>Внешний вид</h3>${viewSectionsHtml(true)}<p class="hint">Прозрачность, «поверх окон» и сквозные клики — в меню «Окно» в заголовке.</p></section>
     <section class="set-sec" data-sec-id="tabs" data-sec-label="Меню"><h3>Меню</h3><div class="vm-sec"><span class="vm-h">Где меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div></div><p class="hint">Снимите галку — пункт уйдёт из меню (раздел останется доступен по ссылкам). Порядок — стрелками или перетаскиванием прямо в меню.</p>${tabs.map((x, i) => `<div class="cols-row"><label class="chk"><input type="checkbox" data-act="tab-hide" data-id="${x.id}"${hiddenTabs.includes(x.id) ? '' : ' checked'}> ${icon(x.act ? 'chat' : x.id)} ${esc(x.label)}${x.act ? ' <span class="hint">— мессенджер на всё окно</span>' : ''}</label><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="-1"${i ? '' : ' disabled'}>↑</button><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="1"${i < tabs.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}
       <button class="btn ghostbtn sm" type="button" data-act="tabs-reset">Как было</button></section>
     <section class="set-sec" data-sec-id="game" data-sec-label="Поощрения"><h3>Поощрения</h3><p class="hint">«Принято с первого раза», общая цель проекта и «Спасибо» в обсуждении. Считаются качество и общий результат, а не количество карточек.</p>
@@ -1815,7 +1816,7 @@ function launchInner() {
     <ol class="launch-list">${steps.map(s => `<li class="${s.done ? 'done' : ''}"><span class="launch-ic" aria-hidden="true">${s.done ? '✓' : '○'}</span>${s.done ? `<span>${esc(s.label)}</span>` : `<button class="linkbtn" type="button" ${s.act}>${esc(s.label)} →</button>`}<span class="hint">${s.unknown ? 'сервер не ответил — проверим позже' : esc(s.hint)}</span></li>`).join('')}</ol></section>`;
 }
 onAct({ 'launch-show': () => { saveLocal('launchHide', false); launchAt = 0; renderNow(); toast('«Запуск мастерской» снова в «Моём дне».'); },
-  'launch-hide': () => { saveLocal('launchHide', true); renderNow(); toast('«Запуск мастерской» скрыт. Вернуть: «Настройки» → «Вид и окно».'); } });
+  'launch-hide': () => { saveLocal('launchHide', true); renderNow(); toast('«Запуск мастерской» скрыт. Вернуть: «Настройки» → «Внешний вид».'); } });
 /* ---------- 4.1.1: «Мой день» (item 48) — what is mine today, per role; every row is a button ---------- */
 function myCards() { const me = state.me?.id; return tasksArr().filter(t => ACTIVE.has(t.status) && (t.ownerId === me || executorOf(t)?.u?.id === me || hasOwner(t, me))); }
 function dayDocs() {
@@ -3718,7 +3719,7 @@ function msgOpen(chatId = msg.chatId) {
   renderMsg();
   setTimeout(() => document.getElementById('msg-text')?.focus(), 30);
 }
-// 4.58 (20): «Отменить отправку» — the message waits N seconds (Настройки → Вид и окно), «Отменить» puts it back.
+// 4.58 (20): «Отменить отправку» — the message waits N seconds (Настройки → Внешний вид), «Отменить» puts it back.
 const sendUndoSec = () => { const v = Number(loadLocal('sendUndo', 5)); return [0, 5, 10].includes(v) ? v : 5; };
 function sendUndoWait(c, text) {
   return new Promise(resolve => {
@@ -6141,11 +6142,25 @@ const MONTHS_FULL = ['Январь', 'Февраль', 'Март', 'Апрель
 // 4.58: rare switches of the Gantt live in three menus; the open one stays open through re-renders.
 const gMenuOpen = new Set();
 const gMenu = (key, label, html, on = false) => (html ? `<details class="g-menu" data-gm="${key}"${gMenuOpen.has(key) ? ' open' : ''}><summary class="btn sm${on ? ' on' : ''}">${label} ▾</summary><div class="g-pop">${html}</div></details>` : '');
+// The bar over the chart scrolls sideways and would clip a list dropping out of it: the open list is put over
+// the window (position: fixed) under its button, inside the window's edges.
+function placeGMenus() {
+  for (const d of $$('details.g-menu[open]')) {
+    const pop = d.querySelector('.g-pop'), r = d.querySelector('summary')?.getBoundingClientRect();
+    if (!pop || !r) continue;
+    pop.style.position = 'fixed';
+    pop.style.top = `${Math.round(r.bottom + 4)}px`;
+    pop.style.right = 'auto';
+    pop.style.left = `${Math.round(Math.max(8, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 8)))}px`;
+  }
+}
 document.addEventListener('toggle', e => {
   const d = e.target;
   if (!d.matches?.('details.g-menu')) return;
-  if (d.open) { gMenuOpen.clear(); gMenuOpen.add(d.dataset.gm); $$('details.g-menu[open]').forEach(x => { if (x !== d) x.open = false; }); } else gMenuOpen.delete(d.dataset.gm);
+  if (d.open) { gMenuOpen.clear(); gMenuOpen.add(d.dataset.gm); $$('details.g-menu[open]').forEach(x => { if (x !== d) x.open = false; }); placeGMenus(); } else gMenuOpen.delete(d.dataset.gm);
 }, true);
+window.addEventListener('resize', placeGMenus);
+document.addEventListener('scroll', placeGMenus, true);
 document.addEventListener('pointerdown', e => { if (!e.target.closest?.('details.g-menu')) { gMenuOpen.clear(); $$('details.g-menu[open]').forEach(x => { x.open = false; }); } }, true);
 const ganttModeSeg = () => { const m = ['vac', 'cal'].includes(state.gantt.mode) ? state.gantt.mode : 'work'; return `<span class="seg g-mode"><button class="btn sm ${m === 'work' ? 'on' : ''}" type="button" data-act="g-mode" data-v="work">Работы</button><button class="btn sm ${m === 'cal' ? 'on' : ''}" type="button" data-act="g-mode" data-v="cal" title="Месяц сеткой: сдачи разделов, вехи проектов, отпуска (4.58)">Календарь</button><button class="btn sm ${m === 'vac' ? 'on' : ''}" type="button" data-act="g-mode" data-v="vac">График отпусков</button></span>`; };
 // 4.1: a card without an executor — a red person with a question mark (Gantt bars and the legend).
@@ -11244,7 +11259,7 @@ const LEVELS = [['top', 'Поверх всех окон', 'Окно всегда
   ['desktop', 'На рабочем столе', 'Окно лежит под всеми программами, как виджет; кнопки на панели задач нет — открывается значком в трее']];
 const ZOOM_STEPS = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
 function renderViewMenu() {
-  $('#view-menu-body').innerHTML = viewSectionsHtml(false) + `<div class="vm-sec"><button class="btn sm" type="button" data-act="settings" data-sec="">Все настройки…</button></div>`;
+  $('#view-menu-body').innerHTML = viewSectionsHtml(false) + `<div class="vm-sec vm-all"><button class="linkbtn" type="button" data-act="settings" data-sec="view">Шрифт, фон окна, анимации, подсказки — «Внешний вид»…</button></div>`;
   if (document.querySelector('.settings-modal')) renderSettings();
 }
 // 4.10 (69): «Т из Ганта» in the colours the user picked — the same drawing as tools/make-icons.js.
@@ -11277,7 +11292,10 @@ function viewSectionsHtml(full) {
   // 4.10 (69): the icon of the window, the taskbar button and the tray. The installer and shortcuts keep №1.
   const iconHtml = w.appIcon ? `<div class="vm-sec"><span class="vm-h">Значок</span><div class="app-icons">${APP_ICON_VARIANTS.map(n => `<button class="app-ic ${w.appIcon === n ? 'on' : ''}" type="button" data-act="set-app-icon" data-v="${n}" title="Значок №${n}${n === 1 ? ' — основной' : ''}" aria-pressed="${w.appIcon === n}">${appIconSvg(n)}</button>`).join('')}</div>
     <span class="hint">Меняет значок окна, кнопки на панели задач и у часов. Ярлык и установщик остаются с основным (первым).</span></div>` : '';
-  if (!full) return theme + backHtml + zoomHtml + densHtml;
+  // 4.58.1: the quick menu is short — the theme as one list, the zoom, the density; the rest in «Внешний вид».
+  if (!full) return `<div class="vm-sec"><span class="vm-h">Тема</span><select id="vm-theme" class="vm-theme" aria-label="Тема">${THEMES.map(([k, l]) => `<option value="${k}"${w.theme === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="vm-sec vm-row"><span class="vm-h">Масштаб</span><div class="vm-zoom"><button class="btn sm" type="button" data-act="zoom-step" data-dir="-1" title="Ctrl + −" ${zoom <= ZOOM_STEPS[0] ? 'disabled' : ''}>−</button><b class="num">${Math.round(zoom * 100)}%</b><button class="btn sm" type="button" data-act="zoom-step" data-dir="1" title="Ctrl + =" ${zoom >= ZOOM_STEPS.at(-1) ? 'disabled' : ''}>+</button>${zoom !== 1 ? '<button class="btn ghostbtn sm" type="button" data-act="zoom-step" data-dir="0" title="Ctrl + 0">100%</button>' : ''}</div></div>
+    <div class="vm-sec vm-row"><span class="vm-h">Плотность</span><div class="seg"><button class="btn sm ${dense ? '' : 'on'}" type="button" data-act="set-dense" data-v="0">Удобно</button><button class="btn sm ${dense ? 'on' : ''}" type="button" data-act="set-dense" data-v="1">Компактно</button></div></div>`;
   // 4.55: hints for the words like «запас», «базовый план», «прогноз себестоимости».
   const termsHtml = `<div class="vm-sec"><span class="vm-h">Подсказки к терминам</span><label class="chk"><input type="checkbox" data-act="terms-on"${termsOn ? ' checked' : ''}> Подчёркивать термины пунктиром и объяснять при наведении</label></div>`;
  const sendHtml = `<div class="vm-sec"><span class="vm-h">Отмена отправки сообщения</span><div class="seg">${[[0, 'Сразу'], [5, '5 с'], [10, '10 с']].map(([v, l]) => `<button class="btn sm ${sendUndoSec() === v ? 'on' : ''}" type="button" data-act="send-undo" data-v="${v}">${l}</button>`).join('')}</div><span class="hint">Сколько секунд после «Отправить» горит «Отменить» — сообщение вернётся в поле ввода.</span></div>`;
@@ -11290,6 +11308,7 @@ function viewSectionsHtml(full) {
         <span><b>${l}</b><small>${k === 'desktop' && w.desktopSupported === false ? 'Недоступно в этой системе' : d}</small></span></label>`).join('')}</div>`;
 }
 onAct({ 'send-undo': ({ el }) => { saveLocal('sendUndo', Number(el.dataset.v)); renderViewMenu?.(); const b = document.querySelector('.settings-modal'); if (b) b.querySelectorAll('[data-act="send-undo"]').forEach(x => x.classList.toggle('on', x.dataset.v === el.dataset.v)); } });
+document.addEventListener('change', e => { if (e.target.id === 'vm-theme') api.setTheme(e.target.value); });
 function setViewMenu(open) {
   if (open) renderViewMenu();
   $('#view-menu').hidden = !open;

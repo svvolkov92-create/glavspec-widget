@@ -95,6 +95,7 @@ function renderNow() {
   kbMark(false); // 4.57: the keyboard highlight survives a re-render
   lassoMark();
   flipAfter(flip);
+  placeGMenus(); // 4.58.1: an open Gantt menu stays over the window after a re-render
 }
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */

@@ -471,10 +471,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // 4.4: Windows — Mica (32), Snap Layouts (33), a side of the screen (37), notification buttons (36), Ctrl+Alt+N (41), Alt hints (40).
   {
     const actClick = (act, extra = {}) => js(([a, x]) => { const b = document.createElement('button'); b.dataset.act = a; Object.assign(b.dataset, x); document.body.append(b); b.click(); b.remove(); }, [act, extra]);
-    await js(() => document.querySelector('[data-act="view-menu"]').click()); await wait(200);
-    const vm = await js(() => [...document.querySelectorAll('#view-menu [data-act="set-backdrop"]')].map(b => b.textContent));
+    // 4.58.1: «Фон окна» is in «Настройки» → «Внешний вид» (the «Окно» menu is short now)
+    const openLook = () => js(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'view'; document.body.append(b); b.click(); b.remove(); });
+    await openLook(); await wait(300);
+    const vm = await js(() => [...document.querySelectorAll('.settings-modal [data-act="set-backdrop"]')].map(b => b.textContent));
     check('4.4: «Фон окна» offers Mica and acrylic on Windows 11', vm.join() === 'Своя прозрачность,Mica,Акрил', vm.join());
-    await js(() => document.querySelector('#view-menu [data-act="set-backdrop"][data-v="mica"]').click()); await wait(400);
+    await js(() => document.querySelector('.settings-modal [data-act="set-backdrop"][data-v="mica"]').click()); await wait(400);
+    await js(() => document.querySelector('.settings-modal [data-m="close"]')?.click()); await wait(200);
     const m1 = await js(() => ({ attr: document.documentElement.dataset.backdrop, slider: document.querySelector('#alpha').disabled, calls: window.__win.calls.filter(c => c.startsWith('fx:')) }));
     check('4.4: Mica is applied, the translucency slider steps aside', m1.attr === 'mica' && m1.slider && m1.calls.at(-1) === 'fx:mica' && disk.settings.backdrop === 'mica', JSON.stringify(m1));
     // 4.12: Kanban under Mica — a card without an executor has only a black-and-yellow frame, its inside is a plain card.
@@ -485,10 +488,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await js(() => document.querySelector('.kb-card.noexec')?.scrollIntoView({ block: 'center' })); await wait(200);
     await p.screenshot({ path: require('os').tmpdir() + '/tauri-ui-kanban-mica.png' }).catch(() => {});
     await js(id => { const b = document.createElement('button'); b.dataset.act = 'tab'; b.dataset.id = id; document.body.append(b); b.click(); b.remove(); }, tabWas); await wait(500);
-    await js(() => { const b = document.createElement('button'); b.dataset.act = 'view-menu'; document.body.append(b); b.click(); b.remove(); }); await wait(300);
-    await js(() => document.querySelector('#view-menu [data-act="set-backdrop"][data-v="none"]').click()); await wait(400);
+    await openLook(); await wait(300);
+    await js(() => document.querySelector('.settings-modal [data-act="set-backdrop"][data-v="none"]').click()); await wait(400);
+    await js(() => document.querySelector('.settings-modal [data-m="close"]')?.click()); await wait(200);
     check('4.4: back to the own translucency', await js(() => document.documentElement.dataset.backdrop === 'none' && window.__win.calls.at(-1) === 'fx:none' && !document.querySelector('#alpha').disabled));
-    await js(() => document.querySelector('[data-act="view-menu"]').click()); await wait(100);
     // 33: resting on «развернуть»
     await p.hover('#btn-max'); await wait(900);
     check('4.4: hovering «развернуть» asks Windows for the Snap Layouts', sysCalls.includes('snap'));

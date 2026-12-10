@@ -32,6 +32,9 @@ app.on('browser-window-created', (_e, win) => {
     const page = async pid => { await click('[data-act="tab"][data-id="projects"]'); await wait(200); await js(`document.querySelector('[data-act="project-back"]')?.click()`); await wait(150); await click(`[data-act="project-page"][data-id="${pid}"]`); await wait(400); };
     const drag = (fromSel, toSel) => js(`(() => { const dt = new DataTransfer(); const a = document.querySelector(${JSON.stringify(fromSel)}), b = document.querySelector(${JSON.stringify(toSel)});
       a.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt })); b.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt })); b.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); })()`);
+    // 4.58.1: animations live in «Настройки» → «Внешний вид» (the «Окно» menu is short now)
+    const openLook = async () => { await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'view'; document.body.append(b); b.click(); b.remove(); })()`); await wait(300); };
+    const closeLook = async () => { await js(`document.querySelector('.settings-modal [data-m="close"]')?.click()`); await wait(200); };
     try {
       win.setSize(1400, 950); await wait(900);
       await js(`window.api.switchUser('u-gip')`); await wait(400);
@@ -56,8 +59,7 @@ app.on('browser-window-created', (_e, win) => {
         const reduced = await js(`matchMedia('(prefers-reduced-motion: reduce)').matches`);
         check(`default follows Windows (less motion: ${reduced})`, (await js(`document.documentElement.classList.contains('anim')`)) === !reduced);
         if (reduced) {
-          await click('#btn-view'); await wait(150); await click('[data-act="set-anim"][data-v="1"]'); await wait(150);
-          await js(`if (!document.querySelector('#view-menu').hidden) document.querySelector('#btn-view').click()`); await wait(100);
+          await openLook(); await click('.settings-modal [data-act="set-anim"][data-v="1"]'); await wait(150); await closeLook();
           check('switched on by hand', await js(`document.documentElement.classList.contains('anim')`));
         }
         await click('[data-act="msg-open"]'); await wait(300);
@@ -66,15 +68,11 @@ app.on('browser-window-created', (_e, win) => {
         check('closing: a copy slides out, the panel is gone at once', await js(`!!document.querySelector('body > .msg-panel.leaving') && !document.querySelector('#msg-root .msg-panel')`));
         await wait(300);
         check('copy removed after the animation', !(await js(`!!document.querySelector('.leaving')`)));
-        await click('#btn-view'); await wait(200);
-        await click('[data-act="set-anim"][data-v="0"]'); await wait(200);
+        await openLook(); await click('.settings-modal [data-act="set-anim"][data-v="0"]'); await wait(200); await closeLook();
         check('switched off: no class, remembered', !(await js(`document.documentElement.classList.contains('anim')`)) && (await js(`localStorage.getItem('glavspec.anim')`)) === 'false');
         await click('[data-act="msg-open"]'); await wait(200); await click('[data-act="msg-close"]'); await wait(30);
         check('off: no slide-out copy', !(await js(`!!document.querySelector('.leaving')`)));
-        await click('#btn-view').catch(() => {}); await wait(100);
-        await js(`document.querySelector('#view-menu').hidden || document.querySelector('#btn-view').click()`); await wait(100);
-        await js(`document.querySelector('[data-act="set-anim"][data-v="1"]')?.click()`); await wait(100);
-        await js(`if (!document.querySelector('#view-menu').hidden) document.querySelector('#btn-view').click()`); await wait(100);
+        await openLook(); await js(`document.querySelector('.settings-modal [data-act="set-anim"][data-v="1"]')?.click()`); await wait(100); await closeLook();
       });
 
       await step('card: save, save and exit, exit without saving', async () => {

@@ -2683,7 +2683,7 @@ html.phone #toast { bottom: calc(68px + env(safe-area-inset-bottom)); left: 10px
 .g-menu { position: relative }
 .g-menu > summary { list-style: none; cursor: pointer; user-select: none }
 .g-menu > summary::-webkit-details-marker { display: none }
-.g-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 220px; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow) }
+.g-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 45; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 220px; max-height: calc(100vh - 120px); overflow: auto; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow) }
 .g-pop .seg { flex-direction: column; align-items: stretch }
 .g-pop .seg .btn { justify-content: flex-start; border-radius: 6px !important }
 .g-pop .bl-ctl { display: flex; flex-direction: column; align-items: stretch; gap: 8px }
@@ -2863,11 +2863,12 @@ body:has(#dform) #toasts { top: 110px; bottom: auto; flex-direction: column-reve
 .tab .cnt.bad, .dtab .cnt.bad { color: var(--bad) }
 
 /* --- 30: «нет исполнителя» — a thin dashed edge; the bright tape only with «Без исполнителя» pressed --- */
-.kb-card.noexec { border: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent) !important; padding: 8px 8px }
+.kb-card.noexec { border: 2px dashed #D99A00 !important; background: color-mix(in srgb, #F5C400 9%, var(--surface)) !important; padding: 8px }
 .kb-card.noexec::before { display: none }
 .hl-noexec .kb-card.noexec { border: 2px solid transparent !important }
 .hl-noexec .kb-card.noexec::before { display: block }
-.kb-noexec { color: var(--muted); font-weight: 600 }
+.kb-noexec { color: #8A6400; font-weight: 700 }
+:root[data-theme="dark"] .kb-noexec, :root[data-theme="graphite"] .kb-noexec, :root[data-theme="station"] .kb-noexec, :root[data-theme="terminal"] .kb-noexec, :root[data-theme="coal"] .kb-noexec, :root[data-theme="onyx"] .kb-noexec { color: #F5C400 }
 .kb-who { display: flex; align-items: center; gap: 8px; font-size: 12px }
 .kb-assign { font-size: 12px }
 button.kb-warn { appearance: none; cursor: pointer; font: inherit; font-size: 12px; color: var(--ink); border: 1px solid var(--line); background: var(--glass) }
@@ -2936,3 +2937,16 @@ th .col-rs:hover, body.col-resizing th .col-rs { background: color-mix(in srgb, 
 :root[data-theme="tracing"] .btn.on { color: color-mix(in srgb, var(--accent-text, var(--accent)) 70%, #000) !important }
 :root[data-theme="station"] .chip.tone-work { color: color-mix(in srgb, currentColor 70%, #fff) }
 :root[data-theme="coal"] .btn.primary { background: #C23A00 !important; border-color: #C23A00 !important; color: #fff !important }
+
+/* --- 4.58.1: the «Окно» menu, short --- */
+.view-menu .vm-row { display: flex; flex-direction: row; align-items: center; gap: 12px }
+.view-menu .vm-row .vm-h { margin: 0; flex: 0 0 96px }
+.view-menu .vm-zoom .num { min-width: 48px; text-align: center }
+.kb-who { flex-wrap: wrap; row-gap: 4px; white-space: normal }
+.kb-who .kb-assign { white-space: nowrap }
+.vm-theme { width: 100%; height: 32px }
+.vm-zoom { display: flex; align-items: center; gap: 8px }
+.vm-all { padding-top: 4px; border-top: 1px solid var(--line) }
+.vm-all .linkbtn { font-size: 12px; text-align: left }
+#view-menu-body { display: grid; gap: 12px }
+.view-menu .vm-zoom .btn { border: 1px solid var(--line); min-width: 32px; justify-content: center }

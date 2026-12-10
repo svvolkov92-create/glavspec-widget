@@ -155,11 +155,12 @@ app.on('browser-window-created', (_e, win) => {
         await js(`window.api.setTheme('tandem')`); await wait(500);
         check('tandem applied', (await js(`document.documentElement.dataset.theme`)) === 'tandem' && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#F26A1F');
         check('logo visible', await js(`getComputedStyle(document.querySelector('.brand-logo')).display !== 'none'`));
-        await click('#btn-view'); await wait(150);
-        await click('[data-act="set-font"][data-v="montserrat"]'); await wait(300);
+        // 4.58.1: the theme font lives in «Настройки» → «Внешний вид» (the «Окно» menu is short now)
+        await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'view'; document.body.append(b); b.click(); b.remove(); })()`); await wait(300);
+        await click('.settings-modal [data-act="set-font"][data-v="montserrat"]'); await wait(300);
         check('montserrat font', /Montserrat/.test(await js(`getComputedStyle(document.body).fontFamily`)) && await js(`document.fonts.check('14px Montserrat')`));
         await shot('31-04-tandem-menu');
-        await click('#btn-view'); await wait(100);
+        await js(`document.querySelector('.settings-modal [data-m="close"]')?.click()`); await wait(200);
         await shot('31-05-tandem-overview');
         await js(`document.querySelector('[data-act="tab"][data-id="projects"]').click()`); await wait(300);
         await js(`document.querySelector('#app [data-act="open-project"][data-id="demo-p1"]').click()`); await wait(400);
