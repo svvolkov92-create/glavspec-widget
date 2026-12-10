@@ -37,3 +37,19 @@
 .mcp-fresh{border:1px solid var(--accent, #F26A1F);border-radius:8px;padding:8px 10px;margin:8px 0}
 .mcp-fresh textarea{width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical}
 .day-row.ai-prop .day-t{white-space:normal}
+
+/* 4.54: rates with the date they act from */
+.rate-now { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; min-height: 22px }
+.rates-t { width: 100%; min-width: 0; margin: 8px 0 }
+.rates-t td { padding: 3px 6px 3px 0; vertical-align: middle }
+.rates-t input { width: 100% }
+.rates-t td:last-child { width: 32px }
+
+/* 4.54: handing a person's cards over before deleting him */
+.modal.wide-m { width: min(860px, calc(100vw - 32px)) }
+.ho-all { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 }
+.ho-all select { flex: 1 1 220px; max-width: 320px }
+.ho-list { max-height: min(48vh, 420px); overflow: auto; border: 1px solid var(--line); border-radius: 6px; margin: 6px 0 10px }
+.ho-t { width: 100%; min-width: 0 }
+.ho-t td, .ho-t th { padding: 5px 8px; vertical-align: middle }
+.ho-t select { width: 100%; min-width: 180px }

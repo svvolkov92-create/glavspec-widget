@@ -168,10 +168,9 @@ function askDelete() {
   } else if (kind === 'org') {
     if ((state.orgs.get(id)?.contacts || []).some(k => k.cabinetId && cabCustomer(k.cabinetId) && !cabCustomer(k.cabinetId).disabled)) { blocked = true; text = 'У контактных лиц организации открыт вход в кабинет заказчика. Сначала закройте вход (в карточке, «Кабинет заказчика»).'; }
   } else if (kind === 'user') {
-    const n = [...state.tasks.values()].filter(t => hasOwner(t, id)).length;
-    const subs = usersByRole('specialist').filter(u => u.chiefId === id).length;
-    if (n || subs) { blocked = true; text = n ? `На сотруднике карточек: ${n}. Сначала передайте их другому ответственному.` : `У главспеца специалистов: ${subs}. Сначала переведите их к другому главспецу.`; }
-    else text = 'Удалить сотрудника из команды?';
+    // 4.54: the person's current cards and specialists are handed on in one window, then the person goes.
+    if (userLeftovers(id).count) return handOverAndDelete(id);
+    text = 'Удалить сотрудника из команды?';
   } else {
     const n = [...state.tasks.values()].filter(t => t.contractorId === id).length;
     if (n) { blocked = true; text = `На подрядчике карточек: ${n}. Сначала переназначьте их или снимите исполнителя.`; }
@@ -182,6 +181,72 @@ function askDelete() {
   if (!blocked) return doDelete();
   $('#confirm-slot').innerHTML = `<div class="drawer-f"><div class="confirm">${esc(text)}
     <span class="confirm-acts"><button class="btn sm" data-act="cancel-delete" type="button">Понятно</button></span></div></div>`;
+}
+// 4.54: what a person leaves behind: open cards where he is the responsible, the executor or a co-executor (one row
+// per role), and the specialists of a chief. Accepted cards stay with him — they are the history of who did them.
+function userLeftovers(id) {
+  const rows = [];
+  for (const t of state.tasks.values()) {
+    if (t.deletedAt || t.status === 'done') continue;
+    if (t.ownerId === id) rows.push({ t, role: 'owner' });
+    if (t.execUserId === id) rows.push({ t, role: 'exec' });
+    if ((t.coOwnerIds || []).includes(id)) rows.push({ t, role: 'co' });
+  }
+  rows.sort((a, b) => (projectOf(a.t)?.name || '').localeCompare(projectOf(b.t)?.name || '', 'ru') || marksText(a.t).localeCompare(marksText(b.t), 'ru'));
+  const subs = usersByRole('specialist').filter(u => u.chiefId === id);
+  return { rows, subs, count: rows.length + subs.length };
+}
+const HAND_ROLE = { owner: 'ответственный', exec: 'исполнитель', co: 'соисполнитель' };
+function handOverAndDelete(id) {
+  const who = state.users.get(id);
+  const { rows, subs } = userLeftovers(id);
+  const people = A.assignableOwners(state.me, liveUsers()).filter(u => u.id !== id && !u.deletedAt).sort(byName);
+  const chiefs = usersByRole('chief').filter(u => u.id !== id).sort(byName);
+  const opts = (t, role) => `${role === 'owner' ? '<option value="">— выберите —</option>' : `<option value="">— ${role === 'exec' ? 'снять исполнителя' : 'убрать'} —</option>`}${people.map(u => `<option value="${esc(u.id)}">${esc(u.name)}${A.profileGaps(u, t).length ? ' — не по специальности' : ''}</option>`).join('')}`;
+  const { root, q, close } = openModal(`<form class="modal wide-m" role="dialog" aria-modal="true" aria-labelledby="ho-t" novalidate><h2 id="ho-t">Перераспределите задачи · ${esc(who?.name || '')}</h2>
+    <p class="hint">Прежде чем удалить сотрудника, передайте его текущие карточки другим — чтобы ничего не потерялось. Принятые карточки остаются за ним в истории.</p>
+    ${rows.length ? `<div class="ho-all"><label for="ho-all">Всем сразу</label><select id="ho-all"><option value="">— выберите —</option>${people.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><button class="btn sm" type="button" data-all>Подставить во все строки</button></div>
+    <div class="ho-list"><table class="ho-t"><thead><tr><th>Карточка</th><th>Он в ней</th><th>Кому передать</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr><td><b>${esc(marksText(r.t))}</b> <span class="hint">${esc(projectOf(r.t)?.name || '')} · ${esc(STATUSES[r.t.status]?.label || '')}${r.t.finish ? ` · до ${fmtDate(r.t.finish)}` : ''}</span></td><td>${HAND_ROLE[r.role]}</td>
+        <td><select data-i="${i}" aria-label="Кому передать">${opts(r.t, r.role)}</select></td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${subs.length ? `<div class="f"><label class="req" for="ho-chief">Его специалистов (${subs.length}: ${esc(subs.map(u => u.name).join(', '))}) перевести к главспецу</label><select id="ho-chief"><option value="">— выберите —</option><option value="-">без главспеца — назначить позже</option>${chiefs.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></div>` : ''}
+    <label class="chk" id="ho-force-row" hidden><input type="checkbox" id="ho-force"> Всё равно назначить тех, кто не подходит по специальности</label>
+    <div class="err" id="ho-err" hidden></div>
+    <div class="modal-f"><button class="btn danger" type="submit">Передать и удалить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
+  const sels = [...root.querySelectorAll('select[data-i]')];
+  const misfit = () => sels.some(s => s.value && A.profileGaps(state.users.get(s.value), rows[Number(s.dataset.i)].t).length);
+  const sync = () => { q('#ho-force-row').hidden = !misfit(); };
+  root.addEventListener('change', sync);
+  q('[data-all]')?.addEventListener('click', () => { const v = q('#ho-all').value; if (!v) return modalErr(root, '#ho-err', 'Выберите, кому передать всё.', '#ho-all'); for (const s of sels) s.value = v; q('#ho-err').hidden = true; sync(); });
+  (sels[0] ? q('#ho-all') : q('#ho-chief'))?.focus();
+  q('form').addEventListener('submit', async e => {
+    e.preventDefault(); e.stopPropagation();
+    const miss = sels.find(s => !s.value && rows[Number(s.dataset.i)].role === 'owner');
+    if (miss) return modalErr(root, '#ho-err', 'У каждой карточки должен быть ответственный — выберите, кому её передать.', `select[data-i="${miss.dataset.i}"]`);
+    if (subs.length && !q('#ho-chief').value) return modalErr(root, '#ho-err', 'Выберите главспеца для его специалистов.', '#ho-chief');
+    if (misfit() && !q('#ho-force').checked) return modalErr(root, '#ho-err', 'Кто-то из выбранных не подходит по специальности — отметьте «Всё равно назначить» или выберите другого.', '#ho-force');
+    // One update per card, all its rows together.
+    const byTask = new Map();
+    rows.forEach((r, i) => { const v = sels[i].value; const x = byTask.get(r.t.id) || { t: r.t, owner: null, exec: null, co: null }; x[r.role] = v; byTask.set(r.t.id, x); });
+    const ops = [];
+    for (const { t, owner, exec, co } of byTask.values()) {
+      const data = {};
+      const ownerId = owner !== null ? owner : t.ownerId;
+      if (owner !== null) data.ownerId = owner;
+      if (exec !== null) data.execUserId = exec;
+      if (co !== null || owner !== null) data.coOwnerIds = (t.coOwnerIds || []).map(x => (x === id ? co : x)).filter((x, k, a) => x && x !== ownerId && a.indexOf(x) === k);
+      if ([ownerId, ...(data.coOwnerIds || t.coOwnerIds || [])].some(u => A.profileGaps(state.users.get(u), t).length)) data.profileOk = true;
+      ops.push(op.update('tasks', t.id, data));
+    }
+    const to = subs.length && q('#ho-chief').value !== '-' ? q('#ho-chief').value : '';
+    for (const u of subs) ops.push(op.update('users', u.id, { chiefId: to }));
+    ops.push(op.update('users', id, { deletedAt: new Date().toISOString() }));
+    close();
+    if (await write(ops, null, { undoLabel: 'Сотрудник — в корзину' })) {
+      closeDrawer();
+      toast(`${who?.name || 'Сотрудник'} удалён из команды${byTask.size ? `, карточек передано: ${byTask.size}` : ''}`, false, { label: 'Отменить', run: () => undoLast() });
+    }
+  });
 }
 async function doDelete() {
   const { kind, id } = state.drawer;

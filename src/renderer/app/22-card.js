@@ -236,7 +236,8 @@ function openTask(id, preset = {}, tab = 'main') {
   state.draft = { milestones: clone(t.milestones || []), plan: clone(t.plan || []), dependsOn: [...L.depsOf(t)], revisions: clone(t.revisions || []) };
   // 4.47: «Часы» — the plan of hours, the time logged and (with the budget) the payback of the section.
   const hoursTab = !isNew && t.kind !== 'assign';
-  const tabsDef = [['main', 'Основное'], ['time', 'Сроки и проверка'], ...(hoursTab ? [['hours', canMoney() ? 'Часы и окупаемость' : 'Часы']] : []), ...(canMoney() ? [['money', 'Оплата и документы']] : []), ...(isNew ? [] : [['talk', 'Обсуждение'], ['log', 'Журнал']])];
+  const moneyOn = taskMoneyOn(t), cost = costOn(projectOf(t));
+  const tabsDef = [['main', 'Основное'], ['time', 'Сроки и проверка'], ...(hoursTab ? [['hours', cost ? 'Часы и окупаемость' : 'Часы']] : []), ...(moneyOn ? [['money', 'Оплата и документы']] : []), ...(isNew ? [] : [['talk', 'Обсуждение'], ['log', 'Журнал']])];
   const sh = isNew ? null : L.shiftsOf(t);
   const badge = k => {
     if (isNew) return '';
@@ -254,7 +255,7 @@ function openTask(id, preset = {}, tab = 'main') {
       <div class="dpanel" data-panel="main" ${tab === 'main' ? '' : 'hidden'}>${taskMainPanel(t, isNew)}</div>
       <div class="dpanel" data-panel="time" ${tab === 'time' ? '' : 'hidden'}>${taskTimePanel(t, isNew)}</div>
       ${hoursTab ? `<div class="dpanel" data-panel="hours" ${tab === 'hours' ? '' : 'hidden'}>${taskHoursPanel(t)}</div>` : ''}
-      ${canMoney() ? `<div class="dpanel" data-panel="money" ${tab === 'money' ? '' : 'hidden'}>${taskMoneyPanel(t, isNew)}</div>` : ''}
+      ${moneyOn ? `<div class="dpanel" data-panel="money" ${tab === 'money' ? '' : 'hidden'}>${taskMoneyPanel(t, isNew)}</div>` : ''}
       ${isNew ? '' : `<div class="dpanel" data-panel="talk" data-transient ${tab === 'talk' ? '' : 'hidden'}><div id="talk-box"></div>
         <details class="msg-details"${tab === 'msg' ? ' open' : ''}><summary>Написать подрядчику — готовые тексты для почты и мессенджеров</summary><div id="msg-box"></div></details></div>
       <div class="dpanel" data-panel="log" data-transient ${tab === 'log' ? '' : 'hidden'}><div id="tlog-box"><div class="hint">Загружаем…</div></div></div>`}
@@ -407,6 +408,7 @@ async function submitTask(quick = null, { stay = false } = {}) {
   if (!data.projectId) return formError('Выберите проект.', 'main', 'projectId');
   if (!sections.length && !data.title) return formError('Выберите раздел или, для задачи без раздела, напишите уточнение в «Дополнительно».', 'main');
   if (old?.kind === 'assign' || $('#dform input[name="official"]')) Object.assign(data, { official: checked('official'), officialNo: val('officialNo'), officialBy: val('officialBy') });
+  if (!$('#dform [name="budget"]')) delete data.budget; // 4.54: no budget field on the card — nothing to save
   if (Number.isNaN(data.budget)) return formError('Бюджет — неотрицательное число, например 150000 или 150 000,50.', 'main');
   // 4.47: saved only when the field is on the card (no budget — no share; a disabled field is not the person's to change).
   const fieldOn = name => { const el = $(`#dform [name="${name}"]`); return !!el && !el.disabled; };
@@ -465,7 +467,7 @@ async function submitTask(quick = null, { stay = false } = {}) {
     const misfit = formGaps();
     data.profileOk = misfit.length ? checked('profileOk') : false;
     if (misfit.length && !data.profileOk) return formError(`${misfit.join(' ')} Отметьте «Всё равно назначить», если это осознанно.`, 'main', 't-profile-ok');
-    if (!canMoney()) for (const k of A.MONEY_FIELDS) delete data[k];
+    if (!taskMoneyOn(old || data)) for (const k of A.MONEY_FIELDS) delete data[k];
   }
 
   const tab = state.drawer.tab, savedId = old ? id : newId();

@@ -311,3 +311,7 @@ tbody tr.row:hover td.more-c .card-more, tbody tr.row td.more-c .card-more:focus
 .dtabs .dtab { flex: none; min-width: 0; height: auto; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; display: inline-flex; gap: 4px }
 .dtabs .dtab:hover { background: none; color: var(--ink) }
 .dtabs .dtab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent) }
+/* 4.54: the tabs of a card never shrink. The card body is a grid that scrolls; when its panels are taller than the
+   window there is no free space, and a row whose item is a scroll container (the strip scrolls sideways) keeps only its
+   minimum — a few pixels: the tabs vanished on long panels («Основное»). */
+.drawer-b { grid-auto-rows: max-content }

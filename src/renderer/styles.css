@@ -2124,6 +2124,10 @@ tbody tr.row:hover td.more-c .card-more, tbody tr.row td.more-c .card-more:focus
 .dtabs .dtab { flex: none; min-width: 0; height: auto; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; display: inline-flex; gap: 4px }
 .dtabs .dtab:hover { background: none; color: var(--ink) }
 .dtabs .dtab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent) }
+/* 4.54: the tabs of a card never shrink. The card body is a grid that scrolls; when its panels are taller than the
+   window there is no free space, and a row whose item is a scroll container (the strip scrolls sideways) keeps only its
+   minimum — a few pixels: the tabs vanished on long panels («Основное»). */
+.drawer-b { grid-auto-rows: max-content }
 /* 4.35: the big messages window — compact, moved by its title, resized by its edges; no dimming behind it */
 .msg-panel.full { transform: none; border-radius: 10px; font-size: 13px }
 .msg-panel.full .mp-head { padding: 6px 8px 6px 12px; cursor: move; user-select: none }
@@ -2428,6 +2432,22 @@ mark.mc-hit.cur { background: #ffb300; color: #1a1200; box-shadow: 0 0 0 2px col
 .mcp-fresh{border:1px solid var(--accent, #F26A1F);border-radius:8px;padding:8px 10px;margin:8px 0}
 .mcp-fresh textarea{width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical}
 .day-row.ai-prop .day-t{white-space:normal}
+
+/* 4.54: rates with the date they act from */
+.rate-now { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; min-height: 22px }
+.rates-t { width: 100%; min-width: 0; margin: 8px 0 }
+.rates-t td { padding: 3px 6px 3px 0; vertical-align: middle }
+.rates-t input { width: 100% }
+.rates-t td:last-child { width: 32px }
+
+/* 4.54: handing a person's cards over before deleting him */
+.modal.wide-m { width: min(860px, calc(100vw - 32px)) }
+.ho-all { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 }
+.ho-all select { flex: 1 1 220px; max-width: 320px }
+.ho-list { max-height: min(48vh, 420px); overflow: auto; border: 1px solid var(--line); border-radius: 6px; margin: 6px 0 10px }
+.ho-t { width: 100%; min-width: 0 }
+.ho-t td, .ho-t th { padding: 5px 8px; vertical-align: middle }
+.ho-t select { width: 100%; min-width: 180px }
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }

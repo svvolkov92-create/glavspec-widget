@@ -510,11 +510,29 @@
   const MARGIN_MIN = 25; // %: a section with a forecast margin below it is flagged
   const FORECAST_FROM = 0.25; // under this readiness the forecast follows the plan of hours, not the pace
   const logMinutes = x => { const m = Math.round((Date.parse(x && x.to) - Date.parse(x && x.from)) / 60000); return Number.isFinite(m) && m > 0 ? m : 0; };
-  // The time logged on a card («Фокус» and hours added by hand) by person, priced by each one's rate (₽ per hour).
+  // 4.54: a person's rate on a day. `rates` is the history [{ from: 'ГГГГ-ММ-ДД' | '' (since always), rate }]: the rate
+  // whose date is the latest not after the day. Without a history — the single `rate` of 4.47. Before the first dated
+  // rate (and with no «since always» one) there is no rate: 0.
+  function rateAt(u, day) {
+    const list = Array.isArray(u && u.rates) ? u.rates.filter(x => x && Number.isFinite(Number(x.rate))) : [];
+    if (!list.length) return Math.max(0, Number(u && u.rate) || 0);
+    let hit = null;
+    for (const x of [...list].sort((a, b) => String(a.from || '').localeCompare(String(b.from || '')))) if (!x.from || (day && x.from <= day)) hit = x;
+    return hit ? Math.max(0, Number(hit.rate) || 0) : 0;
+  }
+  // The time logged on a card («Фокус» and hours added by hand) by person, each entry priced by the person's rate on the
+  // day of the work (₽ per hour): a new rate does not reprice the past. `rateOf(userId, day)`.
   function laborOf(t, rateOf = () => 0) {
     const by = new Map();
-    for (const x of Array.isArray(t && t.timeLog) ? t.timeLog : []) { const m = logMinutes(x); if (m) by.set(x.userId || '', (by.get(x.userId || '') || 0) + m); }
-    const rows = [...by].map(([userId, min]) => { const rate = Math.max(0, Number(rateOf(userId)) || 0); return { userId, min, hours: min / 60, rate, cost: Math.round((min / 60) * rate) }; });
+    for (const x of Array.isArray(t && t.timeLog) ? t.timeLog : []) {
+      const m = logMinutes(x);
+      if (!m) continue;
+      const day = todayStr(new Date(x.from)), rate = Math.max(0, Number(rateOf(x.userId || '', day)) || 0);
+      const r = by.get(x.userId || '') || { min: 0, cost: 0, rates: new Set() };
+      r.min += m; r.cost += (m / 60) * rate; r.rates.add(rate);
+      by.set(x.userId || '', r);
+    }
+    const rows = [...by].map(([userId, r]) => { const rates = [...r.rates].sort((a, b) => a - b); return { userId, min: r.min, hours: r.min / 60, rate: rates.length === 1 ? rates[0] : Math.round(r.cost / (r.min / 60)), rates, cost: Math.round(r.cost) }; });
     return { rows, min: rows.reduce((a, r) => a + r.min, 0), cost: rows.reduce((a, r) => a + r.cost, 0) };
   }
   // A section's economics: the plan of hours, what should be spent by its readiness, the fact, the forecast; the cost
@@ -707,7 +725,7 @@
   }
 
   return {
-    STATUSES, ACTIVE, PROJECT_STATUSES, PHASES, phaseLabel, defaultPhases, phaseState, projectNow, phaseDays, planPhases, criticalPath, shiftFollowers, BASELINE_MAX, baselineItems, baselineCompare, movesSince, MARGIN_MIN, laborOf, economics, fmtHours, DOC_KINDS, docRule, docUntil, docKindOf, TRANSITIONS, firstTime, projectGoal, thanksFor, MARK_GROUPS, SHIFT_REASONS, PAY_TRIGGERS, progress, readiness, readinessManual, READY_MIN, READY_MAX,
+    STATUSES, ACTIVE, PROJECT_STATUSES, PHASES, phaseLabel, defaultPhases, phaseState, projectNow, phaseDays, planPhases, criticalPath, shiftFollowers, BASELINE_MAX, baselineItems, baselineCompare, movesSince, MARGIN_MIN, rateAt, laborOf, economics, fmtHours, DOC_KINDS, docRule, docUntil, docKindOf, TRANSITIONS, firstTime, projectGoal, thanksFor, MARK_GROUPS, SHIFT_REASONS, PAY_TRIGGERS, progress, readiness, readinessManual, READY_MIN, READY_MAX,
     normalizeMarks, splitMarks, sectionsOf, todayStr, isDate, dayNum, addDays, fmtDate, parseMoney, cents,
     budgetOf, paidOf, restOf, timing, totals, sortByDeadline,
     visible, historyOf, shiftsOf, depsOf, dependencyIssues, wouldCycle, Cal, reviewStats, lateness, reliability, paymentPlan, milestonesOf, matchCount, attention, digestText, innError, orgKey,

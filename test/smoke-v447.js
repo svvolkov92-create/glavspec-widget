@@ -34,8 +34,11 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('a rate in the person\'s form', async () => {
         await act('open-user', { id: chief.id }); await wait(400);
-        check('the field «Ставка, ₽ в час» for the GIP', await js(`!!document.getElementById('u-rate')`));
-        await type('#u-rate', '1 200');
+        // 4.54: the rate lives in «Ставки…» (with the date it acts from); «с самого начала» here.
+        check('the field «Ставка, ₽ в час» for the GIP', await js(`!!document.getElementById('u-rates') && !!document.querySelector('[data-act="rates-edit"]')`));
+        await click('[data-act="rates-edit"]'); await wait(300);
+        await js(`(() => { const i = document.querySelector('.modal-back .rates-t [name="rate"]'); i.value = '1 200'; })()`);
+        await click('.modal-back form button[type="submit"]'); await wait(300);
         await click('#dform button[type="submit"]'); await wait(700);
         check('the rate is saved', data().users[chief.id].rate === 1200, String(data().users[chief.id].rate));
       });

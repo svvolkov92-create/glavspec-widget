@@ -132,6 +132,8 @@ function openUser(id, role = 'specialist', chiefId = '') {
   const u = id ? state.users.get(id) : { role: A.ROLES[role] ? role : 'specialist', chiefId: chief ? chiefId : '', directions: chief ? [...(chief.directions || [])] : [] };
   if (!u) return toast('Сотрудник не найден.', true);
   state.drawer = { kind: 'user', id };
+  // 4.54: the history of rates is edited in its own window («Ставки…») and saved with the person (the draft).
+  state.draft = A.canSeeCost(state.me) ? { rates: ratesOfUser(u) } : null;
   const chiefs = usersByRole('chief');
   const owned = id ? [...state.tasks.values()].filter(t => hasOwner(t, id)).length : 0;
   drawerShell({
@@ -154,7 +156,7 @@ function openUser(id, role = 'specialist', chiefId = '') {
       <div class="f"><label for="u-email">Почта</label><input id="u-email" name="email" type="email" value="${esc(u.email || '')}" maxlength="120"></div>
       <div class="f"><label for="u-msg">Мессенджер</label><input id="u-msg" name="messenger" value="${esc(u.messenger || '')}" maxlength="120"></div>
       <div class="f"><label for="u-pos">Должность</label><input id="u-pos" name="position" value="${esc(u.position || '')}" maxlength="120" placeholder="Ведущий инженер"></div>
-      ${canMoney() ? `<div class="f"><label for="u-rate">Ставка, ₽ в час</label><input id="u-rate" name="rate" inputmode="decimal" value="${u.rate ? esc(String(u.rate)) : ''}" placeholder="1 200"><span class="hint">Для себестоимости разделов: часы × ставка. Видят те, кому открыт бюджет.</span></div>` : ''}
+      ${A.canSeeCost(state.me) ? `<div class="f"><span class="lbl">Ставка, ₽ в час</span><div class="rate-now" id="u-rates">${ratesSummary(state.draft?.rates)}</div><button class="btn sm" type="button" data-act="rates-edit">Ставки…</button><span class="hint">Для себестоимости разделов: часы × ставка дня работы. Видят директор и ГИПы с доступом к деньгам.</span></div>` : ''}
       <div class="f"><label for="u-hire">Дата приёма</label><input id="u-hire" name="hireDate" type="date" value="${esc(u.hireDate || '')}"></div>
       <div class="f"><label for="u-bday">День рождения</label><input id="u-bday" name="birthday" type="date" value="${esc(u.birthday || '')}"><span class="hint">Сотрудник указывает его сам один раз; исправить можно здесь. Год не показывается.</span></div>
     </div>
@@ -170,6 +172,55 @@ function openUser(id, role = 'specialist', chiefId = '') {
   syncUserForm();
   markClean();
   if (!id) $('#u-name').focus();
+}
+// 4.54: rates with the date they act from. A person without a history but with the single rate of 4.47 starts with
+// it «since always»; the hours of a day are priced by the rate of that day, so a new rate does not change the past.
+const ratesOfUser = u => (Array.isArray(u?.rates) ? u.rates.map(x => ({ from: x.from || '', rate: Number(x.rate) || 0 }))
+  : Number(u?.rate) > 0 ? [{ from: '', rate: Number(u.rate) }] : []).sort((a, b) => a.from.localeCompare(b.from));
+function ratesSummary(list) {
+  if (!list?.length) return '<span class="hint">не указана</span>';
+  const now = L.rateAt({ rates: list }, todayStr()), cur = [...list].reverse().find(x => !x.from || x.from <= todayStr());
+  const next = list.find(x => x.from > todayStr());
+  return `<b>${now ? `${rub(now)}/ч` : '—'}</b> <span class="hint">${cur?.from ? `с ${fmtDate(cur.from)}` : cur ? 'с самого начала' : 'ещё не действует'}${list.length > 1 ? ` · ставок в истории: ${list.length}` : ''}${next ? ` · с ${fmtDate(next.from)} — ${rub(next.rate)}/ч` : ''}</span>`;
+}
+function ratesDialog() {
+  const draft = state.draft;
+  if (!draft) return;
+  const rows = draft.rates.length ? draft.rates.map(x => ({ ...x })) : [{ from: '', rate: 0 }];
+  const rowHtml = (x, i) => `<tr data-i="${i}"><td>${x.from === '' && i === 0 ? '<span class="hint">с самого начала</span><input type="hidden" name="from" value="">' : `<input type="date" name="from" value="${esc(x.from)}" aria-label="С даты">`}</td>
+    <td><input name="rate" inputmode="decimal" value="${x.rate ? esc(String(x.rate)) : ''}" placeholder="1 200" aria-label="Ставка, ₽ в час"></td>
+    <td><button class="icon" type="button" data-rm="${i}" title="Убрать эту ставку" aria-label="Убрать эту ставку">✕</button></td></tr>`;
+  const { root, q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="rt-t" novalidate><h2 id="rt-t">Ставки · ${esc(val('name') || 'сотрудник')}</h2>
+    <p class="hint">Часы считаются по ставке, которая действовала в день работы. Новая ставка с новой даты не пересчитывает прошлое.</p>
+    <table class="rates-t"><thead><tr><th>Действует с</th><th>₽ в час</th><th></th></tr></thead><tbody></tbody></table>
+    <button class="btn sm" type="button" data-add>+ Новая ставка</button>
+    <div class="err" id="rt-err" hidden></div>
+    <div class="modal-f"><button class="btn primary" type="submit">Готово</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
+  const body = q('tbody');
+  const read = () => [...body.querySelectorAll('tr')].map(tr => ({ from: tr.querySelector('[name="from"]').value, rate: tr.querySelector('[name="rate"]').value }));
+  const draw = list => { body.innerHTML = list.map(rowHtml).join(''); };
+  draw(rows);
+  root.addEventListener('click', e => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm) { const list = read(); list.splice(Number(rm.dataset.rm), 1); draw(list); }
+    if (e.target.closest('[data-add]')) { const list = read(); list.push({ from: todayStr(), rate: '' }); draw(list); body.querySelector('tr:last-child [name="rate"]').focus(); }
+  });
+  q('form').addEventListener('submit', e => {
+    e.preventDefault(); e.stopPropagation();
+    const list = [];
+    for (const x of read()) {
+      if (x.from === '' && x.rate === '') continue; // an empty «since always» row: no rate before the first date
+      if (x.from !== '' && !isDate(x.from)) return modalErr(root, '#rt-err', 'Укажите дату, с которой действует ставка.');
+      const r = x.rate === '' ? NaN : parseMoney(x.rate);
+      if (Number.isNaN(r) || r < 0 || r > 100000) return modalErr(root, '#rt-err', 'Ставка — число от 0 до 100 000 ₽ в час.');
+      list.push({ from: x.from, rate: r });
+    }
+    if (new Set(list.map(x => x.from)).size !== list.length) return modalErr(root, '#rt-err', 'Две ставки с одной датой — оставьте одну.');
+    draft.rates = list.sort((a, b) => a.from.localeCompare(b.from));
+    const box = $('#u-rates');
+    if (box) box.innerHTML = ratesSummary(draft.rates);
+    close();
+  });
 }
 // 4.26: a role of the table («Зам ГИПа») is «r:<id>» in the list; the person gets its base as `role` and its id as `roleId`.
 const roleChoice = v => (String(v || '').startsWith('r:') ? { role: state.roles.get(v.slice(2))?.base || '', roleId: v.slice(2) } : { role: v || '', roleId: '' });
@@ -188,10 +239,9 @@ async function submitUser() {
   if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return formError('Проверьте адрес почты.', '', 'email');
   if (!A.ROLES[role]) return formError('Выберите роль.', '', 'role');
   data.chiefId = role === 'specialist' ? val('chiefId') : '';
-  if ($('#u-rate')) {
-    const r = val('rate') ? parseMoney(val('rate')) : 0;
-    if (Number.isNaN(r) || r > 100000) return formError('Ставка — число от 0 до 100 000 ₽ в час.', '', 'rate');
-    data.rate = r;
+  if ($('#u-rates') && state.draft?.rates) {
+    data.rates = state.draft.rates.map(x => ({ from: x.from, rate: x.rate }));
+    data.rate = L.rateAt({ rates: data.rates }, todayStr()); // today's rate — for older Пульты on the same server
   }
   data.canSeeBudget = role === 'chief' && checked('canSeeBudget');
   data.canSeeContacts = role === 'chief' && checked('canSeeContacts');
@@ -211,6 +261,7 @@ onAct({
   'switch-user': ({ id }) => { switchUser(id); },
   'server': () => { setUserMenu(false); setFileMenu(false); serverDialog(); },
   'open-user': ({ id }) => { openUser(id); },
+  'rates-edit': () => { ratesDialog(); },
   'new-user': ({ el }) => { setCreateMenu(false); openUser(null, el.dataset.role, el.dataset.chief); },
   'team-toggle': ({ id }) => { toggleTeamNode(id); },
 });

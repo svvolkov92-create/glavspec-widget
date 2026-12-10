@@ -204,6 +204,10 @@ const isArchived = t => !!projectOf(t)?.archived;
 // Working set: cards of archived projects are hidden from every working view.
 // Role helpers for the current user.
 const canMoney = () => A.canSeeMoney(state.me);
+// 4.54: the money of this card (budget, payments) — not for a GIP invited into another GIP's project (its money is
+// hidden from him); the cost (hours × rates, the share of the contract, the margin) — the director and the project's GIP.
+const taskMoneyOn = t => canMoney() && !t?.moneyHidden && A.canSeeTaskMoney(state.me, t || {}, state.projects);
+const costOn = p => A.seesProjectCost(state.me, p || null);
 const isSpec = () => A.isSpecialist(state.me);
 const canEditFields = () => A.canEditTaskFields(state.me);
 const ownerOf = t => state.users?.get(t.ownerId);

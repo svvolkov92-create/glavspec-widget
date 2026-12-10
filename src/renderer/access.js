@@ -147,6 +147,12 @@
   }
   const seesProjectMoney = (user, p) => isGip(user) && can(user, 'customerMoney') && (!p || projectRole(user, p) === 'own');
   const canSeeTaskMoney = (user, task, projects) => canSeeMoney(user) && taskProjectRole(user, task, projects) === 'own';
+  // 4.54: the cost of sections (hours × rates, the share of the customer's contract, the margin) and the people's rates
+  // are for the director and the GIP of the project with «Бюджет и оплаты карточек» — not for chiefs (even with «видит
+  // бюджет») or specialists, and not for a GIP invited into another GIP's project.
+  const canSeeCost = u => isGip(u) && can(u, 'money');
+  const seesProjectCost = (u, p) => canSeeCost(u) && (!p || projectRole(u, p) === 'own');
+  const COST_FIELDS = ['contractShare'];
   const isChief = u => roleOf(u) === 'chief';
   const isSpecialist = u => roleOf(u) === 'specialist';
   const titleFor = u => (customRole(u) ? `Пульт · ${customRole(u).label}` : roleOf(u) ? ROLES[u.role].title : 'Пульт');
@@ -283,7 +289,8 @@
     const money = canSeeMoney(user);
     const team = teamIds(user, users); // once, not per card
     const all = snapshot.projects || [];
-    const tasks = (snapshot.tasks || []).filter(t => canSeeTask(user, t, users, team, all)).map(t => (money && canSeeTaskMoney(user, t, all) ? t : redactTask(t)));
+    const tasks = (snapshot.tasks || []).filter(t => canSeeTask(user, t, users, team, all)).map(t => (money && canSeeTaskMoney(user, t, all) ? t : redactTask(t)))
+      .map(t => { if (seesProjectCost(user, findProject(all, t.projectId)) || !COST_FIELDS.some(f => f in t)) return t; const out = { ...t }; for (const f of COST_FIELDS) delete out[f]; return out; });
     let projects = isGipOnly(user) ? all.filter(p => projectRole(user, p)) : all;
     let contractors = snapshot.contractors || [];
     if (isSpecialist(user)) {
@@ -303,8 +310,8 @@
     const remarks = (snapshot.remarks || []).filter(r => seen.has(r.projectId));
     const letters = (snapshot.letters || []).filter(l => seen.has(l.projectId));
     const roles = (snapshot.roles || []).filter(r => !r.deletedAt);
-    // 4.47: a person's rate (₽ per hour) is money: only for those who see the budget.
-    const people = money ? users : users.map(u => { if (u.rate === undefined) return u; const { rate, ...rest } = u; return rest; });
+    // 4.47: a person's rate (₽ per hour) and (4.54) its history are the cost: only for the director and GIPs with money.
+    const people = canSeeCost(user) ? users : users.map(u => { if (u.rate === undefined && u.rates === undefined) return u; const { rate, rates, ...rest } = u; return rest; });
     return { projects, contractors, tasks, users: people, chats, depts, orgs, remarks, letters, roles };
   }
   // A non-GIP saves the plan without the hidden «Договор» row: keep the stored one.
@@ -427,6 +434,12 @@
     if (!isDay(u.birthday) || !isDay(u.hireDate)) return 'Проверьте даты в анкете.';
     // 4.47: the rate, ₽ per hour — prices the hours logged on cards.
     if (u.rate !== undefined && u.rate !== null && u.rate !== '' && !(Number.isFinite(Number(u.rate)) && Number(u.rate) >= 0 && Number(u.rate) <= 100000)) return 'Ставка — число от 0 до 100 000 ₽ в час.';
+    // 4.54: the history of rates: from a date (or '' — since always), each date once.
+    if (u.rates !== undefined && u.rates !== null) {
+      const r = u.rates;
+      if (!Array.isArray(r) || r.length > 60 || r.some(x => !x || typeof x !== 'object' || !(x.from === '' || (typeof x.from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.from))) || !(Number.isFinite(Number(x.rate)) && Number(x.rate) >= 0 && Number(x.rate) <= 100000))) return 'Ставки: дата и число от 0 до 100 000 ₽ в час.';
+      if (new Set(r.map(x => x.from)).size !== r.length) return 'Две ставки с одной датой — оставьте одну.';
+    }
     return null;
   }
   const photoOf = u => (typeof u?.photo === 'string' && u.photo.length <= PHOTO_MAX && PHOTO_RE.test(u.photo) ? u.photo : '');
@@ -448,7 +461,10 @@
       const director = liveUsers(users).some(u => isDirector(u) && u.id !== id);
       if ((before?.role === 'director' || after?.role === 'director') && before?.role !== after?.role && !isDirector(user) && director) return 'Роль «Директор» назначает директор.';
       if (after?.roleId && !customRole({ ...after })) return 'Роль не найдена или не подходит — выберите роль заново.';
-      if (canManageUsers(user)) return userDataError(after);
+      if (canManageUsers(user)) {
+        if (after && ['rate', 'rates'].some(k => changedKeys(before, after).includes(k)) && !canSeeCost(user)) return 'Ставки людей ведёт ГИП с доступом к деньгам.';
+        return userDataError(after);
+      }
       const target = before && { ...before, id }, keys = before && after ? changedKeys(before, after).filter(k => k !== 'updatedAt') : [];
       if (before && after && keys.every(k => k === 'absences') && canEditAbsences(user, target)) return null;
       // 4.19: the person keeps their own profile — photo, «о себе», contacts, programs; the birthday only the first time.
@@ -502,6 +518,7 @@
     // only by those who edit the cards (a specialist logs his own time).
     if (after && changedKeys(before, after).includes('planHours') && after.planHours !== '' && after.planHours !== null && !(Number(after.planHours) >= 0 && Number(after.planHours) <= 100000)) return 'План часов — число от 0 до 100 000.';
     if (after && changedKeys(before, after).includes('contractShare') && after.contractShare !== '' && after.contractShare !== null && !(Number(after.contractShare) >= 0)) return 'Доля в договоре — неотрицательная сумма.';
+    if (after && changedKeys(before, after).includes('contractShare') && !seesProjectCost(user, findProject(projects, (after || before)?.projectId))) return 'Долю раздела в договоре ведёт ГИП проекта.';
     // 4.50: the issues of a section («Выпуск №N»: date, what changed, the files frozen in it, shown to the customer or not).
     if (after && changedKeys(before, after).includes('issues')) {
       const list = after.issues;
@@ -596,6 +613,7 @@
     ROLES, ABSENCE_KINDS, absencesOf, absenceHits, absenceText, isUnread, lastActivity, reviewersOf, canEditAbsences, DIRECTIONS, MONEY_FIELDS, SPECIALIST_FIELDS,
     roleOf, isGip, isDirector, isGipOnly, projectRole, seesProjectMoney, canSeeTaskMoney, isChief, isSpecialist, titleFor, directionLabels,
     PERMS, ROLE_BASES, setRoleSource, roleTable, can, rolePerms, roleLabel, customRole, canEditRoles, roleDataError, canUseCabinet,
+    canSeeCost, seesProjectCost, COST_FIELDS,
     SELF_FIELDS, userDataError, photoOf,
     teamIds, canSeeMoney, canCreateTasks, canManageCatalog, canManageUsers, canUseDataTools, canEditTaskFields,
     ORG_ROLES, orgRoles, isCustomerOrg, canSeeContacts, canSeeOrgs, orgCard, canSeeOrgContracts, orgView,

@@ -1,6 +1,7 @@
 /* ---------- 4.47: hours, rates and the cost of a section (card «Часы и окупаемость», project «Себестоимость») ---------- */
 // A person's rate, ₽ per hour (set by the GIP in «Люди»; seen only with the budget).
-const rateOf = userId => Number(state.users.get(userId)?.rate) || 0;
+// 4.54: the rate on the day of the work (the history of rates); without a day — today's.
+const rateOf = (userId, day) => L.rateAt(state.users.get(userId), day || state.today);
 // The planned hours are priced by the executor's rate (staff), else the responsible's.
 const planRateOf = t => rateOf(t.execUserId) || rateOf(t.ownerId) || 0;
 const econOf = t => L.economics(t, rateOf, planRateOf(t));
@@ -14,7 +15,7 @@ function taskHoursPanel(t) {
   return `<div class="sub0"><h3 class="h3">План</h3>
     <div class="fgrid">
       <div class="f"><label for="t-plan-h">План, часов</label><input id="t-plan-h" name="planHours" inputmode="decimal" value="${t.planHours ? esc(String(t.planHours).replace('.', ',')) : ''}" placeholder="240"${edit ? '' : ' disabled'}></div>
-      ${canMoney() ? `<div class="f"><label for="t-share">Доля в договоре с заказчиком, ₽</label><input id="t-share" name="contractShare" inputmode="decimal" value="${t.contractShare ? esc(String(t.contractShare)) : ''}" placeholder="420 000"${edit ? '' : ' disabled'}>
+      ${costOn(projectOf(t)) ? `<div class="f"><label for="t-share">Доля в договоре с заказчиком, ₽</label><input id="t-share" name="contractShare" inputmode="decimal" value="${t.contractShare ? esc(String(t.contractShare)) : ''}" placeholder="420 000"${edit ? '' : ' disabled'}>
         <span class="hint">Сколько из суммы договора приходится на этот раздел — для окупаемости.</span></div>` : ''}
     </div></div>
     <div class="sub" id="econ" data-transient></div>`;
@@ -25,7 +26,7 @@ function renderEcon() {
   const box = $('#econ');
   const t = state.tasks.get(state.drawer?.id);
   if (!box || !t) return;
-  const e = econOf(t), m = canMoney();
+  const e = econOf(t), m = costOn(projectOf(t));
   const name = id => state.users.get(id)?.name || 'кто-то';
   const over = e.planH && e.overH > 0.05 ? ` <span class="neg">+${hrs(e.overH)}</span>` : e.planH && e.overH < -0.05 ? ` <span class="pos">−${hrs(-e.overH)}</span>` : '';
   const pay = m && (e.share || e.now) ? `<div class="econ-pay ${e.loss ? 'loss' : e.low ? 'low' : ''}"><h3>Окупаемость раздела</h3>
@@ -36,7 +37,7 @@ function renderEcon() {
         <div><span class="k">Маржа (прогноз)</span><b class="${e.loss ? 'neg' : e.low ? 'warn' : 'pos'}">${e.margin === null ? '—' : `${rub(e.margin)} · ${pctTxt(e.pct)}`}</b>${e.loss ? '<span class="neg">убыток</span>' : e.low ? `<span class="warn">ниже ${L.MARGIN_MIN}%</span>` : ''}</div>
       </div>
       ${e.share ? '' : '<p class="hint">Укажите долю раздела в договоре с заказчиком — появится маржа.</p>'}
-      ${e.lab.rows.some(r => !r.rate) && e.lab.min ? '<p class="hint">У части людей не указана ставка — их часы пока не стоят ничего («Люди» → «Изменить» → «Ставка»).</p>' : ''}</div>` : '';
+      ${e.lab.rows.some(r => !r.rate) && e.lab.min ? '<p class="hint">У части людей не указана ставка — их часы пока не стоят ничего («Люди» → «Изменить» → «Ставки…»; часы до первой ставки тоже не стоят ничего).</p>' : ''}</div>` : '';
   box.innerHTML = `${pay}<h3>Трудозатраты</h3>
     <div class="econ-kpis">
       <div><span class="k">План</span><b>${e.planH ? hrs(e.planH) : '—'}</b></div>
@@ -45,7 +46,7 @@ function renderEcon() {
       <div><span class="k">Прогноз</span><b>${e.planH || e.factH ? hrs(e.fcH) : '—'}</b>${e.byPlan ? '<span class="hint">по плану</span>' : ''}</div>
     </div>
     ${e.lab.rows.length ? `<table class="econ-t"><thead><tr><th>Кто</th><th class="num">Часы</th>${m ? '<th class="num">Ставка</th><th class="num">Сумма</th>' : ''}</tr></thead><tbody>
-      ${e.lab.rows.sort((a, b) => b.min - a.min).map(r => `<tr><td>${esc(name(r.userId))}</td><td class="num">${hrs(r.hours)}</td>${m ? `<td class="num">${r.rate ? `${rub(r.rate)}/ч` : '<span class="hint">нет ставки</span>'}</td><td class="num">${rub(r.cost)}</td>` : ''}</tr>`).join('')}
+      ${e.lab.rows.sort((a, b) => b.min - a.min).map(r => `<tr><td>${esc(name(r.userId))}</td><td class="num">${hrs(r.hours)}</td>${m ? `<td class="num">${r.rates?.length > 1 ? `<span title="Часы разных дней — по ставкам этих дней: ${esc(r.rates.map(x => rub(x)).join(', '))}">${rub(r.rates[0])}–${rub(r.rates[r.rates.length - 1])}/ч</span>` : r.rate ? `${rub(r.rate)}/ч` : '<span class="hint">нет ставки</span>'}</td><td class="num">${rub(r.cost)}</td>` : ''}</tr>`).join('')}
       <tr class="tot"><td>Итого</td><td class="num">${hrs(e.factH)}</td>${m ? `<td></td><td class="num">${rub(e.lab.cost)}</td>` : ''}</tr></tbody></table>`
       : '<p class="hint">Часов пока нет. Они копятся по таймеру «Фокус» в карточке, или добавьте их вручную.</p>'}
     <div class="row-in"><button class="btn sm" type="button" data-act="hours-add" data-id="${esc(t.id)}">+ часы вручную</button><span class="hint">Часы сохраняются сразу.</span></div>`;

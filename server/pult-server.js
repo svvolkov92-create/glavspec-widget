@@ -14,7 +14,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
-const VERSION = '1.25.1';
+const VERSION = '1.26.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -348,7 +348,10 @@ function createServer(cfgIn = {}) {
       if (o?.type !== 'set' || !o.data) continue;
       const cur = store.data[o.col]?.[o.id];
       if (!cur) continue;
-      if (o.col === 'tasks' && !A.canSeeTaskMoney(me, cur, store.data.projects)) for (const f of ['budget', 'payments', 'plan', 'invoiceReceived', 'invoiceDate', 'actSigned', 'actDate', 'contractNo', 'contractDate']) if (f in cur && !(f in o.data)) o.data[f] = cur[f];
+      if (o.col === 'tasks' && !A.canSeeTaskMoney(me, cur, store.data.projects)) for (const f of A.MONEY_FIELDS) if (f in cur && !(f in o.data)) o.data[f] = cur[f];
+      // 4.54: the share of the customer's contract is the project GIP's; the rates and their history are the cost.
+      if (o.col === 'tasks' && !A.seesProjectCost(me, cur.projectId && store.data.projects[cur.projectId] && { ...store.data.projects[cur.projectId], id: cur.projectId })) for (const f of A.COST_FIELDS) if (f in cur && !(f in o.data)) o.data[f] = cur[f];
+      if (o.col === 'users' && !A.canSeeCost(me)) for (const f of ['rate', 'rates']) if (f in cur && !(f in o.data)) o.data[f] = cur[f];
       if (o.col === 'projects' && !A.seesProjectMoney(me, cur)) for (const f of ['contract', 'payments', 'bills']) if (f in cur && !(f in o.data)) o.data[f] = cur[f];
       if (o.col === 'contractors') for (const f of ['requisites']) if (f in cur && !(f in o.data)) o.data[f] = cur[f];
       if (o.col === 'orgs' && !A.isGip(me)) for (const f of Object.keys(cur)) if (!(f in o.data)) o.data[f] = cur[f]; // a non-GIP sees a part of a counterparty

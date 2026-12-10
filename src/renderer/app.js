@@ -207,6 +207,10 @@ const isArchived = t => !!projectOf(t)?.archived;
 // Working set: cards of archived projects are hidden from every working view.
 // Role helpers for the current user.
 const canMoney = () => A.canSeeMoney(state.me);
+// 4.54: the money of this card (budget, payments) — not for a GIP invited into another GIP's project (its money is
+// hidden from him); the cost (hours × rates, the share of the contract, the margin) — the director and the project's GIP.
+const taskMoneyOn = t => canMoney() && !t?.moneyHidden && A.canSeeTaskMoney(state.me, t || {}, state.projects);
+const costOn = p => A.seesProjectCost(state.me, p || null);
 const isSpec = () => A.isSpecialist(state.me);
 const canEditFields = () => A.canEditTaskFields(state.me);
 const ownerOf = t => state.users?.get(t.ownerId);
@@ -2526,7 +2530,7 @@ function viewProjectPage(p) {
     ${canEdit ? `<button class="btn sm" type="button" data-act="project-timeline" data-id="${esc(p.id)}">Сроки</button><button class="btn sm" type="button" data-act="assign-board" data-id="${esc(p.id)}">Назначить исполнителей</button><button class="btn sm" type="button" data-act="ask-customer" data-id="${esc(p.id)}" title="ТУ, письма, согласования, решения — заказчик увидит в «Нужно от вас»">Запросить у заказчика</button>${A.canChat(state.me, p) ? (() => { const c = chatById(projectChatId(p.id)), n = c ? msgUnread(c).length : 0; return `<button class="btn sm" type="button" data-act="msg-project" data-id="${esc(p.id)}">Чат проекта${n ? ` <span class="cnt bad">${n}</span>` : ''}</button>`; })() : ''}<button class="btn sm" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="comp">Состав проекта</button><button class="btn sm" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="cust">Для заказчика</button><button class="btn sm" type="button" data-act="open-project" data-id="${esc(p.id)}">Изменить</button>` : ''}</div>`;
   const noComp = !comp ? `<section class="panel"><div class="empty-in"><p>Состав проекта ещё не сформирован. Генератор предложит разделы по ПП РФ № 87 и рабочую документацию к ним; каждый раздел станет задачей.</p>${canEdit ? `<button class="btn primary" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="comp">Открыть генератор состава</button>` : ''}</div></section>` : '';
   // 4.47: «Себестоимость» — for those who see the budget.
-  const top = blocksHtml('pt', ['sum', 'people', ...(canMoney() ? ['cost'] : [])], k => (k === 'sum' ? summary : k === 'cost' ? costBlock(p) : people), { wide: () => true });
+  const top = blocksHtml('pt', ['sum', 'people', ...(costOn(p) ? ['cost'] : [])], k => (k === 'sum' ? summary : k === 'cost' ? costBlock(p) : people), { wide: () => true });
   return `<div class="pt-page">${head}${top}${noComp}${pdHtml}${rdHtml}${otherHtml}${irdBlock(p)}${surveysBlock(p)}${assignmentsBlock(p)}${expertiseBlock(p)}${lettersBlock(p)}</div>`;
 }
 
@@ -6864,7 +6868,8 @@ function openTask(id, preset = {}, tab = 'main') {
   state.draft = { milestones: clone(t.milestones || []), plan: clone(t.plan || []), dependsOn: [...L.depsOf(t)], revisions: clone(t.revisions || []) };
   // 4.47: «Часы» — the plan of hours, the time logged and (with the budget) the payback of the section.
   const hoursTab = !isNew && t.kind !== 'assign';
-  const tabsDef = [['main', 'Основное'], ['time', 'Сроки и проверка'], ...(hoursTab ? [['hours', canMoney() ? 'Часы и окупаемость' : 'Часы']] : []), ...(canMoney() ? [['money', 'Оплата и документы']] : []), ...(isNew ? [] : [['talk', 'Обсуждение'], ['log', 'Журнал']])];
+  const moneyOn = taskMoneyOn(t), cost = costOn(projectOf(t));
+  const tabsDef = [['main', 'Основное'], ['time', 'Сроки и проверка'], ...(hoursTab ? [['hours', cost ? 'Часы и окупаемость' : 'Часы']] : []), ...(moneyOn ? [['money', 'Оплата и документы']] : []), ...(isNew ? [] : [['talk', 'Обсуждение'], ['log', 'Журнал']])];
   const sh = isNew ? null : L.shiftsOf(t);
   const badge = k => {
     if (isNew) return '';
@@ -6882,7 +6887,7 @@ function openTask(id, preset = {}, tab = 'main') {
       <div class="dpanel" data-panel="main" ${tab === 'main' ? '' : 'hidden'}>${taskMainPanel(t, isNew)}</div>
       <div class="dpanel" data-panel="time" ${tab === 'time' ? '' : 'hidden'}>${taskTimePanel(t, isNew)}</div>
       ${hoursTab ? `<div class="dpanel" data-panel="hours" ${tab === 'hours' ? '' : 'hidden'}>${taskHoursPanel(t)}</div>` : ''}
-      ${canMoney() ? `<div class="dpanel" data-panel="money" ${tab === 'money' ? '' : 'hidden'}>${taskMoneyPanel(t, isNew)}</div>` : ''}
+      ${moneyOn ? `<div class="dpanel" data-panel="money" ${tab === 'money' ? '' : 'hidden'}>${taskMoneyPanel(t, isNew)}</div>` : ''}
       ${isNew ? '' : `<div class="dpanel" data-panel="talk" data-transient ${tab === 'talk' ? '' : 'hidden'}><div id="talk-box"></div>
         <details class="msg-details"${tab === 'msg' ? ' open' : ''}><summary>Написать подрядчику — готовые тексты для почты и мессенджеров</summary><div id="msg-box"></div></details></div>
       <div class="dpanel" data-panel="log" data-transient ${tab === 'log' ? '' : 'hidden'}><div id="tlog-box"><div class="hint">Загружаем…</div></div></div>`}
@@ -7035,6 +7040,7 @@ async function submitTask(quick = null, { stay = false } = {}) {
   if (!data.projectId) return formError('Выберите проект.', 'main', 'projectId');
   if (!sections.length && !data.title) return formError('Выберите раздел или, для задачи без раздела, напишите уточнение в «Дополнительно».', 'main');
   if (old?.kind === 'assign' || $('#dform input[name="official"]')) Object.assign(data, { official: checked('official'), officialNo: val('officialNo'), officialBy: val('officialBy') });
+  if (!$('#dform [name="budget"]')) delete data.budget; // 4.54: no budget field on the card — nothing to save
   if (Number.isNaN(data.budget)) return formError('Бюджет — неотрицательное число, например 150000 или 150 000,50.', 'main');
   // 4.47: saved only when the field is on the card (no budget — no share; a disabled field is not the person's to change).
   const fieldOn = name => { const el = $(`#dform [name="${name}"]`); return !!el && !el.disabled; };
@@ -7093,7 +7099,7 @@ async function submitTask(quick = null, { stay = false } = {}) {
     const misfit = formGaps();
     data.profileOk = misfit.length ? checked('profileOk') : false;
     if (misfit.length && !data.profileOk) return formError(`${misfit.join(' ')} Отметьте «Всё равно назначить», если это осознанно.`, 'main', 't-profile-ok');
-    if (!canMoney()) for (const k of A.MONEY_FIELDS) delete data[k];
+    if (!taskMoneyOn(old || data)) for (const k of A.MONEY_FIELDS) delete data[k];
   }
 
   const tab = state.drawer.tab, savedId = old ? id : newId();
@@ -7519,7 +7525,7 @@ function taskMainPanel(t, isNew) {
         <div class="ready-in"><input type="range" id="t-ready-r" min="${L.READY_MIN}" max="${L.READY_MAX}" step="5" value="${L.readinessManual(t.status) ? L.readiness(t) : L.READY_MIN}" data-transient aria-label="Готовность, ползунок">
           <input id="t-ready" name="readiness" type="number" min="${L.READY_MIN}" max="${L.READY_MAX}" step="1" value="${L.readinessManual(t.status) ? L.readiness(t) : ''}"></div>
         <span class="hint" id="ready-hint"></span></div>
-      ${canMoney() ? `<div class="f"><label for="t-budget">Бюджет, ₽</label><input id="t-budget" name="budget" inputmode="decimal" value="${t.budget ? esc(String(t.budget).replace('.', ',')) : ''}" placeholder="150 000"></div>` : ''}
+      ${taskMoneyOn(t) ? `<div class="f"><label for="t-budget">Бюджет, ₽</label><input id="t-budget" name="budget" inputmode="decimal" value="${t.budget ? esc(String(t.budget).replace('.', ',')) : ''}" placeholder="150 000"></div>` : ''}
       <details class="f wide more"${t.title || t.note || t.folder ? ' open' : ''}><summary>Дополнительно: уточнение, папка раздела, примечание</summary><div class="fgrid">
         <div class="f wide"><label for="t-title">Уточнение</label><input id="t-title" name="title" value="${esc(t.title || '')}" placeholder="Корпус 2, стадия Р" maxlength="120"></div>
         <div class="f wide"><label for="t-folder">Папка раздела</label>
@@ -7906,7 +7912,8 @@ onAct({
 });
 /* ---------- 4.47: hours, rates and the cost of a section (card «Часы и окупаемость», project «Себестоимость») ---------- */
 // A person's rate, ₽ per hour (set by the GIP in «Люди»; seen only with the budget).
-const rateOf = userId => Number(state.users.get(userId)?.rate) || 0;
+// 4.54: the rate on the day of the work (the history of rates); without a day — today's.
+const rateOf = (userId, day) => L.rateAt(state.users.get(userId), day || state.today);
 // The planned hours are priced by the executor's rate (staff), else the responsible's.
 const planRateOf = t => rateOf(t.execUserId) || rateOf(t.ownerId) || 0;
 const econOf = t => L.economics(t, rateOf, planRateOf(t));
@@ -7920,7 +7927,7 @@ function taskHoursPanel(t) {
   return `<div class="sub0"><h3 class="h3">План</h3>
     <div class="fgrid">
       <div class="f"><label for="t-plan-h">План, часов</label><input id="t-plan-h" name="planHours" inputmode="decimal" value="${t.planHours ? esc(String(t.planHours).replace('.', ',')) : ''}" placeholder="240"${edit ? '' : ' disabled'}></div>
-      ${canMoney() ? `<div class="f"><label for="t-share">Доля в договоре с заказчиком, ₽</label><input id="t-share" name="contractShare" inputmode="decimal" value="${t.contractShare ? esc(String(t.contractShare)) : ''}" placeholder="420 000"${edit ? '' : ' disabled'}>
+      ${costOn(projectOf(t)) ? `<div class="f"><label for="t-share">Доля в договоре с заказчиком, ₽</label><input id="t-share" name="contractShare" inputmode="decimal" value="${t.contractShare ? esc(String(t.contractShare)) : ''}" placeholder="420 000"${edit ? '' : ' disabled'}>
         <span class="hint">Сколько из суммы договора приходится на этот раздел — для окупаемости.</span></div>` : ''}
     </div></div>
     <div class="sub" id="econ" data-transient></div>`;
@@ -7931,7 +7938,7 @@ function renderEcon() {
   const box = $('#econ');
   const t = state.tasks.get(state.drawer?.id);
   if (!box || !t) return;
-  const e = econOf(t), m = canMoney();
+  const e = econOf(t), m = costOn(projectOf(t));
   const name = id => state.users.get(id)?.name || 'кто-то';
   const over = e.planH && e.overH > 0.05 ? ` <span class="neg">+${hrs(e.overH)}</span>` : e.planH && e.overH < -0.05 ? ` <span class="pos">−${hrs(-e.overH)}</span>` : '';
   const pay = m && (e.share || e.now) ? `<div class="econ-pay ${e.loss ? 'loss' : e.low ? 'low' : ''}"><h3>Окупаемость раздела</h3>
@@ -7942,7 +7949,7 @@ function renderEcon() {
         <div><span class="k">Маржа (прогноз)</span><b class="${e.loss ? 'neg' : e.low ? 'warn' : 'pos'}">${e.margin === null ? '—' : `${rub(e.margin)} · ${pctTxt(e.pct)}`}</b>${e.loss ? '<span class="neg">убыток</span>' : e.low ? `<span class="warn">ниже ${L.MARGIN_MIN}%</span>` : ''}</div>
       </div>
       ${e.share ? '' : '<p class="hint">Укажите долю раздела в договоре с заказчиком — появится маржа.</p>'}
-      ${e.lab.rows.some(r => !r.rate) && e.lab.min ? '<p class="hint">У части людей не указана ставка — их часы пока не стоят ничего («Люди» → «Изменить» → «Ставка»).</p>' : ''}</div>` : '';
+      ${e.lab.rows.some(r => !r.rate) && e.lab.min ? '<p class="hint">У части людей не указана ставка — их часы пока не стоят ничего («Люди» → «Изменить» → «Ставки…»; часы до первой ставки тоже не стоят ничего).</p>' : ''}</div>` : '';
   box.innerHTML = `${pay}<h3>Трудозатраты</h3>
     <div class="econ-kpis">
       <div><span class="k">План</span><b>${e.planH ? hrs(e.planH) : '—'}</b></div>
@@ -7951,7 +7958,7 @@ function renderEcon() {
       <div><span class="k">Прогноз</span><b>${e.planH || e.factH ? hrs(e.fcH) : '—'}</b>${e.byPlan ? '<span class="hint">по плану</span>' : ''}</div>
     </div>
     ${e.lab.rows.length ? `<table class="econ-t"><thead><tr><th>Кто</th><th class="num">Часы</th>${m ? '<th class="num">Ставка</th><th class="num">Сумма</th>' : ''}</tr></thead><tbody>
-      ${e.lab.rows.sort((a, b) => b.min - a.min).map(r => `<tr><td>${esc(name(r.userId))}</td><td class="num">${hrs(r.hours)}</td>${m ? `<td class="num">${r.rate ? `${rub(r.rate)}/ч` : '<span class="hint">нет ставки</span>'}</td><td class="num">${rub(r.cost)}</td>` : ''}</tr>`).join('')}
+      ${e.lab.rows.sort((a, b) => b.min - a.min).map(r => `<tr><td>${esc(name(r.userId))}</td><td class="num">${hrs(r.hours)}</td>${m ? `<td class="num">${r.rates?.length > 1 ? `<span title="Часы разных дней — по ставкам этих дней: ${esc(r.rates.map(x => rub(x)).join(', '))}">${rub(r.rates[0])}–${rub(r.rates[r.rates.length - 1])}/ч</span>` : r.rate ? `${rub(r.rate)}/ч` : '<span class="hint">нет ставки</span>'}</td><td class="num">${rub(r.cost)}</td>` : ''}</tr>`).join('')}
       <tr class="tot"><td>Итого</td><td class="num">${hrs(e.factH)}</td>${m ? `<td></td><td class="num">${rub(e.lab.cost)}</td>` : ''}</tr></tbody></table>`
       : '<p class="hint">Часов пока нет. Они копятся по таймеру «Фокус» в карточке, или добавьте их вручную.</p>'}
     <div class="row-in"><button class="btn sm" type="button" data-act="hours-add" data-id="${esc(t.id)}">+ часы вручную</button><span class="hint">Часы сохраняются сразу.</span></div>`;
@@ -8536,6 +8543,8 @@ function openUser(id, role = 'specialist', chiefId = '') {
   const u = id ? state.users.get(id) : { role: A.ROLES[role] ? role : 'specialist', chiefId: chief ? chiefId : '', directions: chief ? [...(chief.directions || [])] : [] };
   if (!u) return toast('Сотрудник не найден.', true);
   state.drawer = { kind: 'user', id };
+  // 4.54: the history of rates is edited in its own window («Ставки…») and saved with the person (the draft).
+  state.draft = A.canSeeCost(state.me) ? { rates: ratesOfUser(u) } : null;
   const chiefs = usersByRole('chief');
   const owned = id ? [...state.tasks.values()].filter(t => hasOwner(t, id)).length : 0;
   drawerShell({
@@ -8558,7 +8567,7 @@ function openUser(id, role = 'specialist', chiefId = '') {
       <div class="f"><label for="u-email">Почта</label><input id="u-email" name="email" type="email" value="${esc(u.email || '')}" maxlength="120"></div>
       <div class="f"><label for="u-msg">Мессенджер</label><input id="u-msg" name="messenger" value="${esc(u.messenger || '')}" maxlength="120"></div>
       <div class="f"><label for="u-pos">Должность</label><input id="u-pos" name="position" value="${esc(u.position || '')}" maxlength="120" placeholder="Ведущий инженер"></div>
-      ${canMoney() ? `<div class="f"><label for="u-rate">Ставка, ₽ в час</label><input id="u-rate" name="rate" inputmode="decimal" value="${u.rate ? esc(String(u.rate)) : ''}" placeholder="1 200"><span class="hint">Для себестоимости разделов: часы × ставка. Видят те, кому открыт бюджет.</span></div>` : ''}
+      ${A.canSeeCost(state.me) ? `<div class="f"><span class="lbl">Ставка, ₽ в час</span><div class="rate-now" id="u-rates">${ratesSummary(state.draft?.rates)}</div><button class="btn sm" type="button" data-act="rates-edit">Ставки…</button><span class="hint">Для себестоимости разделов: часы × ставка дня работы. Видят директор и ГИПы с доступом к деньгам.</span></div>` : ''}
       <div class="f"><label for="u-hire">Дата приёма</label><input id="u-hire" name="hireDate" type="date" value="${esc(u.hireDate || '')}"></div>
       <div class="f"><label for="u-bday">День рождения</label><input id="u-bday" name="birthday" type="date" value="${esc(u.birthday || '')}"><span class="hint">Сотрудник указывает его сам один раз; исправить можно здесь. Год не показывается.</span></div>
     </div>
@@ -8574,6 +8583,55 @@ function openUser(id, role = 'specialist', chiefId = '') {
   syncUserForm();
   markClean();
   if (!id) $('#u-name').focus();
+}
+// 4.54: rates with the date they act from. A person without a history but with the single rate of 4.47 starts with
+// it «since always»; the hours of a day are priced by the rate of that day, so a new rate does not change the past.
+const ratesOfUser = u => (Array.isArray(u?.rates) ? u.rates.map(x => ({ from: x.from || '', rate: Number(x.rate) || 0 }))
+  : Number(u?.rate) > 0 ? [{ from: '', rate: Number(u.rate) }] : []).sort((a, b) => a.from.localeCompare(b.from));
+function ratesSummary(list) {
+  if (!list?.length) return '<span class="hint">не указана</span>';
+  const now = L.rateAt({ rates: list }, todayStr()), cur = [...list].reverse().find(x => !x.from || x.from <= todayStr());
+  const next = list.find(x => x.from > todayStr());
+  return `<b>${now ? `${rub(now)}/ч` : '—'}</b> <span class="hint">${cur?.from ? `с ${fmtDate(cur.from)}` : cur ? 'с самого начала' : 'ещё не действует'}${list.length > 1 ? ` · ставок в истории: ${list.length}` : ''}${next ? ` · с ${fmtDate(next.from)} — ${rub(next.rate)}/ч` : ''}</span>`;
+}
+function ratesDialog() {
+  const draft = state.draft;
+  if (!draft) return;
+  const rows = draft.rates.length ? draft.rates.map(x => ({ ...x })) : [{ from: '', rate: 0 }];
+  const rowHtml = (x, i) => `<tr data-i="${i}"><td>${x.from === '' && i === 0 ? '<span class="hint">с самого начала</span><input type="hidden" name="from" value="">' : `<input type="date" name="from" value="${esc(x.from)}" aria-label="С даты">`}</td>
+    <td><input name="rate" inputmode="decimal" value="${x.rate ? esc(String(x.rate)) : ''}" placeholder="1 200" aria-label="Ставка, ₽ в час"></td>
+    <td><button class="icon" type="button" data-rm="${i}" title="Убрать эту ставку" aria-label="Убрать эту ставку">✕</button></td></tr>`;
+  const { root, q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="rt-t" novalidate><h2 id="rt-t">Ставки · ${esc(val('name') || 'сотрудник')}</h2>
+    <p class="hint">Часы считаются по ставке, которая действовала в день работы. Новая ставка с новой даты не пересчитывает прошлое.</p>
+    <table class="rates-t"><thead><tr><th>Действует с</th><th>₽ в час</th><th></th></tr></thead><tbody></tbody></table>
+    <button class="btn sm" type="button" data-add>+ Новая ставка</button>
+    <div class="err" id="rt-err" hidden></div>
+    <div class="modal-f"><button class="btn primary" type="submit">Готово</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
+  const body = q('tbody');
+  const read = () => [...body.querySelectorAll('tr')].map(tr => ({ from: tr.querySelector('[name="from"]').value, rate: tr.querySelector('[name="rate"]').value }));
+  const draw = list => { body.innerHTML = list.map(rowHtml).join(''); };
+  draw(rows);
+  root.addEventListener('click', e => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm) { const list = read(); list.splice(Number(rm.dataset.rm), 1); draw(list); }
+    if (e.target.closest('[data-add]')) { const list = read(); list.push({ from: todayStr(), rate: '' }); draw(list); body.querySelector('tr:last-child [name="rate"]').focus(); }
+  });
+  q('form').addEventListener('submit', e => {
+    e.preventDefault(); e.stopPropagation();
+    const list = [];
+    for (const x of read()) {
+      if (x.from === '' && x.rate === '') continue; // an empty «since always» row: no rate before the first date
+      if (x.from !== '' && !isDate(x.from)) return modalErr(root, '#rt-err', 'Укажите дату, с которой действует ставка.');
+      const r = x.rate === '' ? NaN : parseMoney(x.rate);
+      if (Number.isNaN(r) || r < 0 || r > 100000) return modalErr(root, '#rt-err', 'Ставка — число от 0 до 100 000 ₽ в час.');
+      list.push({ from: x.from, rate: r });
+    }
+    if (new Set(list.map(x => x.from)).size !== list.length) return modalErr(root, '#rt-err', 'Две ставки с одной датой — оставьте одну.');
+    draft.rates = list.sort((a, b) => a.from.localeCompare(b.from));
+    const box = $('#u-rates');
+    if (box) box.innerHTML = ratesSummary(draft.rates);
+    close();
+  });
 }
 // 4.26: a role of the table («Зам ГИПа») is «r:<id>» in the list; the person gets its base as `role` and its id as `roleId`.
 const roleChoice = v => (String(v || '').startsWith('r:') ? { role: state.roles.get(v.slice(2))?.base || '', roleId: v.slice(2) } : { role: v || '', roleId: '' });
@@ -8592,10 +8650,9 @@ async function submitUser() {
   if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return formError('Проверьте адрес почты.', '', 'email');
   if (!A.ROLES[role]) return formError('Выберите роль.', '', 'role');
   data.chiefId = role === 'specialist' ? val('chiefId') : '';
-  if ($('#u-rate')) {
-    const r = val('rate') ? parseMoney(val('rate')) : 0;
-    if (Number.isNaN(r) || r > 100000) return formError('Ставка — число от 0 до 100 000 ₽ в час.', '', 'rate');
-    data.rate = r;
+  if ($('#u-rates') && state.draft?.rates) {
+    data.rates = state.draft.rates.map(x => ({ from: x.from, rate: x.rate }));
+    data.rate = L.rateAt({ rates: data.rates }, todayStr()); // today's rate — for older Пульты on the same server
   }
   data.canSeeBudget = role === 'chief' && checked('canSeeBudget');
   data.canSeeContacts = role === 'chief' && checked('canSeeContacts');
@@ -8615,6 +8672,7 @@ onAct({
   'switch-user': ({ id }) => { switchUser(id); },
   'server': () => { setUserMenu(false); setFileMenu(false); serverDialog(); },
   'open-user': ({ id }) => { openUser(id); },
+  'rates-edit': () => { ratesDialog(); },
   'new-user': ({ el }) => { setCreateMenu(false); openUser(null, el.dataset.role, el.dataset.chief); },
   'team-toggle': ({ id }) => { toggleTeamNode(id); },
 });
@@ -9787,10 +9845,9 @@ function askDelete() {
   } else if (kind === 'org') {
     if ((state.orgs.get(id)?.contacts || []).some(k => k.cabinetId && cabCustomer(k.cabinetId) && !cabCustomer(k.cabinetId).disabled)) { blocked = true; text = 'У контактных лиц организации открыт вход в кабинет заказчика. Сначала закройте вход (в карточке, «Кабинет заказчика»).'; }
   } else if (kind === 'user') {
-    const n = [...state.tasks.values()].filter(t => hasOwner(t, id)).length;
-    const subs = usersByRole('specialist').filter(u => u.chiefId === id).length;
-    if (n || subs) { blocked = true; text = n ? `На сотруднике карточек: ${n}. Сначала передайте их другому ответственному.` : `У главспеца специалистов: ${subs}. Сначала переведите их к другому главспецу.`; }
-    else text = 'Удалить сотрудника из команды?';
+    // 4.54: the person's current cards and specialists are handed on in one window, then the person goes.
+    if (userLeftovers(id).count) return handOverAndDelete(id);
+    text = 'Удалить сотрудника из команды?';
   } else {
     const n = [...state.tasks.values()].filter(t => t.contractorId === id).length;
     if (n) { blocked = true; text = `На подрядчике карточек: ${n}. Сначала переназначьте их или снимите исполнителя.`; }
@@ -9801,6 +9858,72 @@ function askDelete() {
   if (!blocked) return doDelete();
   $('#confirm-slot').innerHTML = `<div class="drawer-f"><div class="confirm">${esc(text)}
     <span class="confirm-acts"><button class="btn sm" data-act="cancel-delete" type="button">Понятно</button></span></div></div>`;
+}
+// 4.54: what a person leaves behind: open cards where he is the responsible, the executor or a co-executor (one row
+// per role), and the specialists of a chief. Accepted cards stay with him — they are the history of who did them.
+function userLeftovers(id) {
+  const rows = [];
+  for (const t of state.tasks.values()) {
+    if (t.deletedAt || t.status === 'done') continue;
+    if (t.ownerId === id) rows.push({ t, role: 'owner' });
+    if (t.execUserId === id) rows.push({ t, role: 'exec' });
+    if ((t.coOwnerIds || []).includes(id)) rows.push({ t, role: 'co' });
+  }
+  rows.sort((a, b) => (projectOf(a.t)?.name || '').localeCompare(projectOf(b.t)?.name || '', 'ru') || marksText(a.t).localeCompare(marksText(b.t), 'ru'));
+  const subs = usersByRole('specialist').filter(u => u.chiefId === id);
+  return { rows, subs, count: rows.length + subs.length };
+}
+const HAND_ROLE = { owner: 'ответственный', exec: 'исполнитель', co: 'соисполнитель' };
+function handOverAndDelete(id) {
+  const who = state.users.get(id);
+  const { rows, subs } = userLeftovers(id);
+  const people = A.assignableOwners(state.me, liveUsers()).filter(u => u.id !== id && !u.deletedAt).sort(byName);
+  const chiefs = usersByRole('chief').filter(u => u.id !== id).sort(byName);
+  const opts = (t, role) => `${role === 'owner' ? '<option value="">— выберите —</option>' : `<option value="">— ${role === 'exec' ? 'снять исполнителя' : 'убрать'} —</option>`}${people.map(u => `<option value="${esc(u.id)}">${esc(u.name)}${A.profileGaps(u, t).length ? ' — не по специальности' : ''}</option>`).join('')}`;
+  const { root, q, close } = openModal(`<form class="modal wide-m" role="dialog" aria-modal="true" aria-labelledby="ho-t" novalidate><h2 id="ho-t">Перераспределите задачи · ${esc(who?.name || '')}</h2>
+    <p class="hint">Прежде чем удалить сотрудника, передайте его текущие карточки другим — чтобы ничего не потерялось. Принятые карточки остаются за ним в истории.</p>
+    ${rows.length ? `<div class="ho-all"><label for="ho-all">Всем сразу</label><select id="ho-all"><option value="">— выберите —</option>${people.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><button class="btn sm" type="button" data-all>Подставить во все строки</button></div>
+    <div class="ho-list"><table class="ho-t"><thead><tr><th>Карточка</th><th>Он в ней</th><th>Кому передать</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr><td><b>${esc(marksText(r.t))}</b> <span class="hint">${esc(projectOf(r.t)?.name || '')} · ${esc(STATUSES[r.t.status]?.label || '')}${r.t.finish ? ` · до ${fmtDate(r.t.finish)}` : ''}</span></td><td>${HAND_ROLE[r.role]}</td>
+        <td><select data-i="${i}" aria-label="Кому передать">${opts(r.t, r.role)}</select></td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${subs.length ? `<div class="f"><label class="req" for="ho-chief">Его специалистов (${subs.length}: ${esc(subs.map(u => u.name).join(', '))}) перевести к главспецу</label><select id="ho-chief"><option value="">— выберите —</option><option value="-">без главспеца — назначить позже</option>${chiefs.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></div>` : ''}
+    <label class="chk" id="ho-force-row" hidden><input type="checkbox" id="ho-force"> Всё равно назначить тех, кто не подходит по специальности</label>
+    <div class="err" id="ho-err" hidden></div>
+    <div class="modal-f"><button class="btn danger" type="submit">Передать и удалить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
+  const sels = [...root.querySelectorAll('select[data-i]')];
+  const misfit = () => sels.some(s => s.value && A.profileGaps(state.users.get(s.value), rows[Number(s.dataset.i)].t).length);
+  const sync = () => { q('#ho-force-row').hidden = !misfit(); };
+  root.addEventListener('change', sync);
+  q('[data-all]')?.addEventListener('click', () => { const v = q('#ho-all').value; if (!v) return modalErr(root, '#ho-err', 'Выберите, кому передать всё.', '#ho-all'); for (const s of sels) s.value = v; q('#ho-err').hidden = true; sync(); });
+  (sels[0] ? q('#ho-all') : q('#ho-chief'))?.focus();
+  q('form').addEventListener('submit', async e => {
+    e.preventDefault(); e.stopPropagation();
+    const miss = sels.find(s => !s.value && rows[Number(s.dataset.i)].role === 'owner');
+    if (miss) return modalErr(root, '#ho-err', 'У каждой карточки должен быть ответственный — выберите, кому её передать.', `select[data-i="${miss.dataset.i}"]`);
+    if (subs.length && !q('#ho-chief').value) return modalErr(root, '#ho-err', 'Выберите главспеца для его специалистов.', '#ho-chief');
+    if (misfit() && !q('#ho-force').checked) return modalErr(root, '#ho-err', 'Кто-то из выбранных не подходит по специальности — отметьте «Всё равно назначить» или выберите другого.', '#ho-force');
+    // One update per card, all its rows together.
+    const byTask = new Map();
+    rows.forEach((r, i) => { const v = sels[i].value; const x = byTask.get(r.t.id) || { t: r.t, owner: null, exec: null, co: null }; x[r.role] = v; byTask.set(r.t.id, x); });
+    const ops = [];
+    for (const { t, owner, exec, co } of byTask.values()) {
+      const data = {};
+      const ownerId = owner !== null ? owner : t.ownerId;
+      if (owner !== null) data.ownerId = owner;
+      if (exec !== null) data.execUserId = exec;
+      if (co !== null || owner !== null) data.coOwnerIds = (t.coOwnerIds || []).map(x => (x === id ? co : x)).filter((x, k, a) => x && x !== ownerId && a.indexOf(x) === k);
+      if ([ownerId, ...(data.coOwnerIds || t.coOwnerIds || [])].some(u => A.profileGaps(state.users.get(u), t).length)) data.profileOk = true;
+      ops.push(op.update('tasks', t.id, data));
+    }
+    const to = subs.length && q('#ho-chief').value !== '-' ? q('#ho-chief').value : '';
+    for (const u of subs) ops.push(op.update('users', u.id, { chiefId: to }));
+    ops.push(op.update('users', id, { deletedAt: new Date().toISOString() }));
+    close();
+    if (await write(ops, null, { undoLabel: 'Сотрудник — в корзину' })) {
+      closeDrawer();
+      toast(`${who?.name || 'Сотрудник'} удалён из команды${byTask.size ? `, карточек передано: ${byTask.size}` : ''}`, false, { label: 'Отменить', run: () => undoLast() });
+    }
+  });
 }
 async function doDelete() {
   const { kind, id } = state.drawer;
