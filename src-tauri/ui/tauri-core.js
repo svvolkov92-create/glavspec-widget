@@ -328,12 +328,12 @@
       write: (ops, meta) => remote.call('write', ops, meta),
       switchUser: () => ({ ok: false, message: 'На сервере каждый входит своим логином — переключать пользователей не нужно.' }),
       taskSeen: id => remote.call('taskSeen', id), taskComment: (id, t) => remote.call('addComment', id, t),
-      taskCommentEdit: (id, c, t) => remote.call('editComment', id, c, t), taskThank: (id, c) => remote.call('thankComment', id, c),
+      taskCommentEdit: (id, c, t) => remote.call('editComment', id, c, t), taskThank: (id, c) => remote.call('thankComment', id, c), taskReact: (id, c, k) => remote.call('reactComment', id, c, k),
       demoClear: () => remote.call('clearDemo'), journalGet: ({ since } = {}) => remote.call('getJournal', since || ''),
       migrateUsers() {}, purgeTrash() {},
     };
     const chats = {
-      send: (a, b, c, d) => remote.call('chatSend', a, b, c, d), edit: (a, b, c) => remote.call('chatEdit', a, b, c), seen: a => remote.call('chatSeen', a),
+      send: (a, b, c, d) => remote.call('chatSend', a, b, c, d), edit: (a, b, c) => remote.call('chatEdit', a, b, c), react: (a, b, c) => remote.call('chatReact', a, b, c), seen: a => remote.call('chatSeen', a),
       direct: a => remote.call('chatDirect', a), create: a => remote.call('chatCreate', a), update: (a, b) => remote.call('chatUpdate', a, b),
       leave: a => remote.call('chatLeave', a), seedDemo: () => remote.call('chatSeedDemo'), migrateProjectChats() {},
     };
@@ -452,7 +452,7 @@
     };
     return ctx;
   }
-  const APP_VERSION = '4.56.0';
+  const APP_VERSION = '4.57.0';
   // Sign in / join / move the base (no ctx yet, or switching from the local file).
   const server = {
     async signIn({ url, login, password, code }) {

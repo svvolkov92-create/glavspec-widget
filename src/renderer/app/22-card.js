@@ -4,6 +4,7 @@ function closeDrawer() {
   const root = $('#drawer-root');
   leaveAnimated(root.querySelector('.scrim'), root.querySelector('.drawer'));
   root.innerHTML = '';
+  presenceStop();
   navNote();
 }
 function formSnapshot() {
@@ -279,6 +280,7 @@ function openTask(id, preset = {}, tab = 'main') {
   offerTaskDraft();
   if (isNew) $('#t-project')?.focus();
   navNote(); // 4.56: the card is a step of «Назад»
+  if (!isNew) presenceStart(); // 4.57: «Сейчас открыто у …»
 }
 
 // A specialist works with own cards: status (quick actions), milestones done, note. Everything else is read-only.

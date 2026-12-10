@@ -90,6 +90,8 @@ function renderNow() {
   if (state.tab === 'kanban') fitKanban();
   if (state.drawer?.kind === 'task' && state.drawer.id) { renderPayments(); renderEcon(); renderPlanPreview(); renderTalk(); if (state.drawer.tab === 'log') loadTaskLog(state.drawer.id); }
   navNote();
+  kbMark(false); // 4.57: the keyboard highlight survives a re-render
+  lassoMark();
 }
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */

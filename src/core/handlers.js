@@ -232,6 +232,21 @@
     return { ok: true, on };
   }
 
+  // 4.57: reactions under a comment — 'ok' 👍 принято, 'seen' 👀 видел, 'done' ✅ сделано; the same press takes it back.
+  function taskReact(id, commentId, kind) {
+    const me = currentUser(), t = typeof id === 'string' ? store.data.tasks[id] : null;
+    if (!me || !t || !A.canSeeTask(me, t, store.snapshot().users, null, store.data.projects)) return { ok: false, message: 'Карточка не найдена.' };
+    if (!A.REACTIONS.includes(kind)) return { ok: false, message: 'Такой отметки нет.' };
+    const comments = (t.comments || []).map(c => ({ ...c }));
+    const c = comments.find(x => x.id === commentId);
+    if (!c) return { ok: false, message: 'Комментарий не найден.' };
+    const r = A.toggleReaction(c.reactions, kind, me.id);
+    c.reactions = r.reactions;
+    store.apply({ type: 'update', col: 'tasks', id, data: { comments } });
+    changed();
+    return { ok: true, on: r.on };
+  }
+
   function demoClear() {
     if (!A.canCreateTasks(currentUser())) return { ok: false, message: 'Примеры удаляют ГИП или главспец.' };
     const ops = [];
@@ -279,5 +294,5 @@
       .filter(e => !e.changes || e.changes.length || e.kind !== 'update');
   }
 
-  return { currentUser, userView, migrateUsers, migrateDocs, purgeTrash, switchUser, write, taskSeen, taskComment, taskCommentEdit, taskThank, demoClear, journalGet };
+  return { currentUser, userView, migrateUsers, migrateDocs, purgeTrash, switchUser, write, taskSeen, taskComment, taskCommentEdit, taskThank, taskReact, demoClear, journalGet };
 });

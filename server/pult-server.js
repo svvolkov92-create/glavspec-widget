@@ -14,7 +14,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
-const VERSION = '1.26.2';
+const VERSION = '1.27.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -358,8 +358,25 @@ function createServer(cfgIn = {}) {
     }
   }
 
+  // 4.57: who has which card open right now — kept in memory only; a mark lives 45 s unless renewed.
+  const presence = new Map(); // userId → { taskId, editing, ts }
+  const PRESENCE_TTL = 45 * 1000;
+  function presenceNote(me, taskId, editing) {
+    const now = Date.now();
+    for (const [k, v] of presence) if (now - v.ts > PRESENCE_TTL) presence.delete(k);
+    const id = typeof taskId === 'string' ? taskId.slice(0, 80) : '';
+    const t = id ? store.data.tasks[id] : null;
+    if (!t || t.deletedAt || !A.canSeeTask(me.user, t, store.snapshot().users, null, store.data.projects)) { presence.delete(me.user.id); return { ok: true, others: [] }; }
+    presence.set(me.user.id, { taskId: id, editing: !!editing, ts: now });
+    const others = [...presence].filter(([uid, v]) => uid !== me.user.id && v.taskId === id)
+      .map(([uid, v]) => ({ userId: uid, name: store.data.users[uid]?.name || '', editing: v.editing, ts: new Date(v.ts).toISOString() }))
+      .filter(x => x.name);
+    return { ok: true, others };
+  }
+
   /* ----- what a Пульт may call (POST /api/rpc { fn, args }) ----- */
   const RPC = {
+    presence: (me, taskId, editing) => presenceNote(me, taskId, editing),
     write: (me, ops, meta, prev) => {
       const list = Array.isArray(ops) ? ops : [ops];
       if (list.length > 500) return { ok: false, message: 'Слишком много изменений за раз.' };
@@ -375,11 +392,13 @@ function createServer(cfgIn = {}) {
     addComment: (me, id, text) => core.taskComment(id, text),
     editComment: (me, id, cid, text) => core.taskCommentEdit(id, cid, text),
     thankComment: (me, id, cid) => core.taskThank(id, cid),
+    reactComment: (me, id, cid, kind) => core.taskReact(id, cid, kind),
     clearDemo: me => core.demoClear(),
     getJournal: (me, since) => core.journalGet({ since }),
     chatSend: (me, chatId, text, projectId, files) => chats.send(chatId, text, projectId, files),
     chatEdit: (me, chatId, msgId, text) => chats.edit(chatId, msgId, text),
     chatSeen: (me, chatId) => chats.seen(chatId),
+    chatReact: (me, chatId, msgId, kind) => chats.react(chatId, msgId, kind),
     chatDirect: (me, uid) => chats.direct(uid),
     chatCreate: (me, input) => chats.create(input),
     chatUpdate: (me, chatId, input) => chats.update(chatId, input),

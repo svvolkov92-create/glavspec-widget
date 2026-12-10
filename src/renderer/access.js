@@ -574,6 +574,20 @@
   const absencesOf = u => (Array.isArray(u?.absences) ? u.absences : []).filter(a => a && a.from && a.to && a.from <= a.to);
   // Absences of the card's people that overlap its work period (start…finish, or just finish).
   // `onFinish`: the deadline itself falls into the absence.
+  // 4.57: reactions under comments and chat messages: { ok: [userIds], seen: [...], done: [...] }.
+  const REACTIONS = ['ok', 'seen', 'done'];
+  const REACTION_LABEL = { ok: '👍 принято', seen: '👀 видел', done: '✅ сделано' };
+  function toggleReaction(reactions, kind, userId) {
+    const out = {};
+    for (const k of REACTIONS) {
+      const list = Array.isArray(reactions?.[k]) ? reactions[k].filter(x => typeof x === 'string') : [];
+      if (list.length) out[k] = [...new Set(list)];
+    }
+    const has = (out[kind] || []).includes(userId);
+    out[kind] = has ? out[kind].filter(x => x !== userId) : [...(out[kind] || []), userId];
+    if (!out[kind].length) delete out[kind];
+    return { reactions: out, on: !has };
+  }
   function absenceHits(task, users) {
     const end = task?.finish;
     if (!end || task.status === 'done') return [];
@@ -610,7 +624,7 @@
   }
 
   return {
-    ROLES, ABSENCE_KINDS, absencesOf, absenceHits, absenceText, isUnread, lastActivity, reviewersOf, canEditAbsences, DIRECTIONS, MONEY_FIELDS, SPECIALIST_FIELDS,
+    ROLES, ABSENCE_KINDS, REACTIONS, REACTION_LABEL, toggleReaction, absencesOf, absenceHits, absenceText, isUnread, lastActivity, reviewersOf, canEditAbsences, DIRECTIONS, MONEY_FIELDS, SPECIALIST_FIELDS,
     roleOf, isGip, isDirector, isGipOnly, projectRole, seesProjectMoney, canSeeTaskMoney, isChief, isSpecialist, titleFor, directionLabels,
     PERMS, ROLE_BASES, setRoleSource, roleTable, can, rolePerms, roleLabel, customRole, canEditRoles, roleDataError, canUseCabinet,
     canSeeCost, seesProjectCost, COST_FIELDS,

@@ -306,7 +306,7 @@
     serverCall: async (fn, ...args) => {
       const c = await ready();
       if (!c.remote) return { ok: false, message: 'Пульт работает со своим файлом, а не с сервером.' };
-      if (!['accounts', 'inviteCreate', 'accountDisable', 'accountReset', 'passwordChange', 'signOutOthers', 'partyKeySet', 'updStatus', 'updToken', 'updCheck', 'updAuto', 'updRelease', 'updRollback', 'updServerNow'].includes(fn)) return { ok: false, message: 'Неизвестная команда.' };
+      if (!['accounts', 'inviteCreate', 'accountDisable', 'accountReset', 'passwordChange', 'signOutOthers', 'partyKeySet', 'updStatus', 'updToken', 'updCheck', 'updAuto', 'updRelease', 'updRollback', 'updServerNow', 'presence'].includes(fn)) return { ok: false, message: 'Неизвестная команда.' };
       return c.remote.call(fn, ...args);
     },
     // 65 «Обновление Пульта». Compares versions as numbers: 4.10.0 is newer than 4.9.3.
@@ -372,6 +372,7 @@
     taskSeen: async id => { const c = await ready(); return saved(c.core.taskSeen(id)); },
     addComment: async (id, text) => { const c = await ready(); return saved(c.core.taskComment(id, text)); },
     thankComment: async (id, commentId) => { const c = await ready(); return saved(c.core.taskThank(id, commentId)); },
+    reactComment: async (id, commentId, kind) => { const c = await ready(); return saved(c.core.taskReact(id, commentId, kind)); },
     editComment: async (id, commentId, text) => { const c = await ready(); return saved(c.core.taskCommentEdit(id, commentId, text)); },
     clearDemo: async () => { const c = await ready(); return saved(c.core.demoClear()); },
     getJournal: async since => { const c = await ready(); return c.core.journalGet({ since }); },
@@ -381,6 +382,7 @@
     chatSend: async (chatId, text, projectId, files) => { const c = await ready(); return saved(c.chats.send(chatId, text, projectId, files)); },
     chatEdit: async (chatId, msgId, text) => { const c = await ready(); return saved(c.chats.edit(chatId, msgId, text)); },
     chatSeen: async chatId => { const c = await ready(); return saved(c.chats.seen(chatId)); },
+    chatReact: async (chatId, msgId, kind) => { const c = await ready(); return saved(c.chats.react(chatId, msgId, kind)); },
     chatDirect: async uid => { const c = await ready(); return saved(c.chats.direct(uid)); },
     chatCreate: async input => { const c = await ready(); return saved(c.chats.create(input)); },
     chatUpdate: async (chatId, input) => { const c = await ready(); return saved(c.chats.update(chatId, input)); },

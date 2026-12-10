@@ -477,3 +477,44 @@ test('4.44: the nightly copy keeps the journal and the logins too', async () => 
     assert.ok(!fs.existsSync(old) && !fs.existsSync(path.join(s.dir, 'backups', 'accounts-2020-01-01.json')), 'old copies are removed by the same rule');
   } finally { await s.stop(); }
 });
+
+// 4.57: «Сейчас открыто у …» (in memory, only those who may see the card) and reactions under comments and messages.
+test('pult server: presence on a card, reactions 👍 👀 ✅', async () => {
+  const s = await start();
+  try {
+    const gip = (await s.call('POST', '/api/setup', { code: s.app.acc.setupCode, login: 'volkov', password: 'secret123', userId: 'u-gip', data: DATA })).body.token;
+    const join = async uid => { const inv = await s.rpc(gip, 'inviteCreate', uid); return (await s.call('POST', '/api/join', { code: inv.code, login: 'l-' + uid, password: 'password-' + uid })).body.token; };
+    const chief = await join('u-chief'), other = await join('u-other');
+
+    assert.deepEqual((await s.rpc(gip, 'presence', 't1', false)).others, [], 'nobody else yet');
+    const seen = await s.rpc(chief, 'presence', 't1', true);
+    assert.equal(seen.others.length, 1);
+    assert.equal(seen.others[0].userId, 'u-gip');
+    const back = await s.rpc(gip, 'presence', 't1', false);
+    assert.deepEqual(back.others.map(x => [x.userId, x.editing]), [['u-chief', true]], 'the GIP sees the chief editing');
+    assert.deepEqual((await s.rpc(other, 'presence', 't1', false)).others, [], 'a card he may not see — nothing, and he is not noted');
+    assert.equal((await s.rpc(gip, 'presence', 't1', false)).others.length, 1, 'the stranger did not appear');
+    await s.rpc(chief, 'presence', '', false);
+    assert.deepEqual((await s.rpc(gip, 'presence', 't1', false)).others, [], 'closed the card — gone');
+
+    // Reactions under a comment: one per person and kind; the same press takes it back; unknown kinds refused.
+    assert.ok((await s.rpc(chief, 'addComment', 't1', 'Готово, смотрите')).ok);
+    const cid = (await s.call('GET', '/api/view', null, gip)).body.data.tasks.find(t => t.id === 't1').comments.at(-1).id;
+    assert.equal((await s.rpc(gip, 'reactComment', 't1', cid, 'ok')).on, true);
+    assert.equal((await s.rpc(chief, 'reactComment', 't1', cid, 'ok')).on, true);
+    assert.equal((await s.rpc(gip, 'reactComment', 't1', cid, 'seen')).on, true);
+    assert.equal((await s.rpc(gip, 'reactComment', 't1', cid, 'seen')).on, false, 'pressed again — taken back');
+    assert.equal((await s.rpc(gip, 'reactComment', 't1', cid, 'love')).ok, false);
+    assert.equal((await s.rpc(other, 'reactComment', 't1', cid, 'ok')).ok, false, 'not his card');
+    const c = (await s.call('GET', '/api/view', null, gip)).body.data.tasks.find(t => t.id === 't1').comments.at(-1);
+    assert.deepEqual(c.reactions, { ok: ['u-gip', 'u-chief'] });
+
+    // Reactions under a chat message.
+    const dm = await s.rpc(gip, 'chatDirect', 'u-chief');
+    assert.ok((await s.rpc(gip, 'chatSend', dm.id, 'Привет')).ok);
+    const mid = (await s.call('GET', '/api/view', null, chief)).body.data.chats.find(x => x.id === dm.id).messages.at(-1).id;
+    assert.equal((await s.rpc(chief, 'chatReact', dm.id, mid, 'done')).on, true);
+    assert.equal((await s.rpc(other, 'chatReact', dm.id, mid, 'done')).ok, false, 'not his chat');
+    assert.deepEqual((await s.call('GET', '/api/view', null, gip)).body.data.chats.find(x => x.id === dm.id).messages.at(-1).reactions, { done: ['u-chief'] });
+  } finally { await s.stop(); }
+});

@@ -2510,6 +2510,33 @@ button.kpi:focus-visible, button.pt-kpi:focus-visible { outline: 2px solid var(-
 .launch-list li.done { color: var(--muted) }
 .launch-ic { width: 16px; text-align: center; font-weight: 700 }
 .launch-list li.done .launch-ic { color: #1E7A45 }
+/* 4.57: reactions 👍 👀 ✅ */
+.rx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px }
+.rx, .rx-add, .rx-opt { appearance: none; font: 600 11.5px/1 var(--f-ui, inherit); color: var(--ink); border: 1px solid var(--line); background: var(--glass, transparent); border-radius: 11px; height: 22px; padding: 0 7px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px }
+.rx.on { border-color: var(--accent); background: var(--accent-soft) }
+.rx-add { opacity: 0; transition: opacity .12s; color: var(--muted) }
+.chat-msg:hover .rx-add, .msg-item:hover .rx-add, .rx-add:focus-visible, .rx-row:has(.rx-pick:not([hidden])) .rx-add, .rx-row:has(.rx) .rx-add { opacity: 1 }
+.rx-pick { display: inline-flex; gap: 4px }
+.rx-pick[hidden] { display: none }
+.rx-opt .rx-l { font-weight: 500; color: var(--muted) }
+/* 4.57: «Сейчас открыто у …» */
+.presence { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 16px; border-bottom: 1px solid var(--line); background: var(--warn-soft, #fff7e6); font-size: 12.5px }
+.presence[hidden] { display: none }
+.pr-l { color: var(--muted) }
+.pr-who { display: inline-flex; align-items: center; gap: 5px }
+.pr-av { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; font: 700 9.5px/1 var(--f-ui, inherit); font-style: normal }
+.pr-who.editing .pr-av { background: #C2410C }
+.pr-warn { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+/* 4.57: the row picked from the keyboard */
+#app tr.row.kb-cur > td { background: var(--accent-soft) }
+#app tr.row.kb-cur > td:first-child { box-shadow: inset 3px 0 0 var(--accent) }
+/* 4.57: the frame and the picked cards */
+.lasso { position: fixed; z-index: 60; border: 1.5px dashed var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); pointer-events: none; border-radius: 3px }
+.kb-card.lasso-hit, .tl-bar.lasso-hit { outline: 2px dashed var(--accent); outline-offset: 1px }
+.kb-card.picked, .tl-bar.picked { outline: 2px solid var(--accent); outline-offset: 1px }
+.bulk-float { position: sticky; bottom: 8px; z-index: 30; margin: 8px auto 0; max-width: 1100px; box-shadow: 0 6px 24px rgba(0,0,0,.18); border-radius: 10px; background: var(--surface) }
+.bulk-float .bulk-bar { margin: 0 }
+body:has(.lasso) { user-select: none }
 /* ===== 4.23: Пульт on a phone (37-phone.js) — the language of the «Мой Тандем» prototype: white header,
    square buttons, Montserrat, thin lines, orange accents, a menu of five at the bottom ===== */
 html.phone .shell, html.phone .msg-fab, html.phone #focus-bar .fb-hint { display: none !important }

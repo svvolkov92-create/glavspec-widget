@@ -517,6 +517,8 @@ function renderNow() {
   if (state.tab === 'kanban') fitKanban();
   if (state.drawer?.kind === 'task' && state.drawer.id) { renderPayments(); renderEcon(); renderPlanPreview(); renderTalk(); if (state.drawer.tab === 'log') loadTaskLog(state.drawer.id); }
   navNote();
+  kbMark(false); // 4.57: the keyboard highlight survives a re-render
+  lassoMark();
 }
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
@@ -1374,6 +1376,30 @@ onAct({
   'cm-chat': ({ el, act }) => { const t = state.tasks.get(el.dataset.id); if (t) cardMenuAct(act, t, el); },
   'cm-copy': ({ el, act }) => { const t = state.tasks.get(el.dataset.id); if (t) cardMenuAct(act, t, el); },
   'cm-window': ({ el, act }) => { const t = state.tasks.get(el.dataset.id); if (t) cardMenuAct(act, t, el); },
+});
+/* ---------- 4.57: reactions under card comments and chat messages — 👍 принято, 👀 видел, ✅ сделано ----------
+   One press puts yours, the same press takes it back; hover shows who. «＋» opens the three to choose from. */
+const RX_IC = { ok: '👍', seen: '👀', done: '✅' };
+function reactRow(scope, id, mid, reactions, pending = false) {
+  if (pending || !mid) return '';
+  const me = state.me?.id, r = reactions || {};
+  const who = ids => ids.map(x => state.users.get(x)?.name || 'кто-то').join(', ');
+  const chips = A.REACTIONS.filter(k => (r[k] || []).length).map(k => { const ids = r[k], mine = ids.includes(me);
+    return `<button class="rx${mine ? ' on' : ''}" type="button" data-act="rx" data-scope="${scope}" data-id="${esc(id)}" data-mid="${esc(mid)}" data-kind="${k}" aria-pressed="${mine}" title="${esc(`${A.REACTION_LABEL[k]}: ${who(ids)}${mine ? ' · нажмите, чтобы убрать' : ''}`)}">${RX_IC[k]} <span class="num">${ids.length}</span></button>`; }).join('');
+  const pick = A.REACTIONS.map(k => `<button class="rx-opt" type="button" data-act="rx" data-scope="${scope}" data-id="${esc(id)}" data-mid="${esc(mid)}" data-kind="${k}" title="${esc(A.REACTION_LABEL[k])}">${RX_IC[k]}<span class="rx-l">${esc(A.REACTION_LABEL[k].split(' ')[1])}</span></button>`).join('');
+  return `<div class="rx-row">${chips}<button class="rx-add" type="button" data-act="rx-more" title="Отметить: принято, видел, сделано" aria-label="Добавить отметку">＋</button><span class="rx-pick" hidden>${pick}</span></div>`;
+}
+async function react(el) {
+  const { scope, id, mid, kind } = el.dataset;
+  const res = scope === 'chat' ? await api.chatReact(id, mid, kind) : await api.reactComment(id, mid, kind);
+  if (!res?.ok) return toast(res?.message || 'Не удалось отметить.', true);
+  await refresh();
+  if (scope === 'task') renderTalk();
+  renderMsg();
+}
+onAct({
+  'rx': ({ el }) => { react(el); },
+  'rx-more': ({ el }) => { const p = el.nextElementSibling; if (p) p.hidden = !p.hidden; },
 });
 /* ---------- 4.55: hints for the words of the Пульт (a dotted line, the explanation on hover) ---------- */
 // Off in «Настройки → Вид и окно → Подсказки к терминам» (remembered on this computer).
@@ -3272,7 +3298,7 @@ function msgChatHtml(c) {
     const editing = out && msg.edit?.mid === m.id;
     return `${sep}<div class="chat-msg ${out ? 'out' : 'in'}${tome ? ' tome' : ''}${fresh ? ' fresh' : ''}${m.pending ? ' pending' : ''}"><div class="chat-meta"><b>${out ? 'Вы' : esc(m.user)}</b> <span class="hint">${lt.slice(11, 16)}${m.editedAt ? ' · изменено' : ''}</span>${tome ? ' <span class="chip tone-work">вас упомянули</span>' : ''}${m.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : out && !editing ? `<button class="edit-msg" type="button" data-act="mc-edit" data-id="${esc(m.id)}" title="Исправить сообщение">✎</button>` : ''}</div>${editing
       ? `<div class="msg-edit"><textarea id="mc-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(msg.edit.text)}</textarea><div class="row-in"><button class="btn primary sm" type="button" data-act="mc-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="mc-edit-cancel">Отмена</button></div></div>`
-      : `${m.text ? `<div class="chat-text">${msgText(m.text, c)}</div>` : ''}${msgfFilesHtml(c, m)}${msgfLinksHtml(m.text)}`}</div>`;
+      : `${m.text ? `<div class="chat-text">${msgText(m.text, c)}</div>` : ''}${msgfFilesHtml(c, m)}${msgfLinksHtml(m.text)}`}${editing ? '' : reactRow('chat', c.id, m.id, m.reactions, m.pending)}</div>`;
   }).join('');
   const subT = c.kind === 'topic' ? `чат в проекте «${esc(state.projects.get(c.projectId)?.name || '')}» · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}` : c.kind === 'project' ? `чат проекта · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}` : c.kind === 'direct' ? 'личный чат' : `группа · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}`;
   const canEdit = c.kind === 'group' && (c.createdBy === me || A.isGip(state.me));
@@ -3295,7 +3321,7 @@ function msgTaskHtml(t) {
     const out = c.userId === me, editing = out && msg.edit?.mid === c.id;
     return `${sep}<div class="chat-msg ${out ? 'out' : 'in'}${c.kind === 'submit' ? ' submit' : ''}${c.pending ? ' pending' : ''}"><div class="chat-meta"><b>${out ? 'Вы' : esc(c.user || '—')}</b> <span class="hint">${lt.slice(11, 16)}${c.editedAt ? ' · изменено' : ''}</span>${c.kind === 'submit' ? ' <span class="chip tone-review">сдал на проверку</span>' : ''}${c.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : out && !editing ? `<button class="edit-msg" type="button" data-act="mc-edit" data-id="${esc(c.id)}" title="Исправить сообщение">✎</button>` : ''}</div>${editing
       ? `<div class="msg-edit"><textarea id="mc-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(msg.edit.text)}</textarea><div class="row-in"><button class="btn primary sm" type="button" data-act="mc-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="mc-edit-cancel">Отмена</button></div></div>`
-      : `<div class="chat-text">${cardLinks(msgLinkify(String(c.text || ''), esc))}</div>`}${thankBtn(t, c)}</div>`;
+      : `<div class="chat-text">${cardLinks(msgLinkify(String(c.text || ''), esc))}</div>`}${thankBtn(t, c)}${editing ? '' : reactRow('task', t.id, c.id, c.reactions, c.pending)}</div>`;
   }).join('');
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку">←</button>' : ''}<span class="mc-ic task">✎</span><span class="mc-ht"><b>${esc(marksText(t) || t.title || 'Карточка')}</b><span class="hint">обсуждение карточки · ${esc(projectOf(t)?.name || '')}</span></span>
       ${msgFindBtn('t:' + t.id)}${msgPinBtn('t:' + t.id)}${winBtn('chat', 't:' + t.id)}<button class="btn ghostbtn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку</button></div>${msgFindBar('t:' + t.id)}
@@ -6647,7 +6673,10 @@ const HOTKEYS = [
     ['Alt+← / Alt+→, боковые кнопки мыши', 'назад / вперёд по экранам: проект, Гант проекта, карточка (4.56)'],
     ['Ctrl + = / − / 0', 'масштаб интерфейса'], ['F1 или ?', 'эта подсказка']]],
   ['Таблицы и списки', [['Двойной щелчок по ячейке или «✎»', 'правка прямо в таблице: статус, ответственный, исполнитель, даты, готовность, бюджет; Enter — сохранить, Esc — отменить'], ['Щелчок по заголовку столбца', 'сортировка'],
-    ['Любая цифра «Сводки» и страницы проекта («сорвано 2», «на проверке»…)', 'открыть эти карточки списком']]],
+    ['Любая цифра «Сводки» и страницы проекта («сорвано 2», «на проверке»…)', 'открыть эти карточки списком'],
+    ['↑ ↓ или J K', 'по строкам таблицы карточек (4.57)'], ['Enter', 'открыть выделенную карточку'], ['S / D / A', 'сменить статус / финиш / исполнителя прямо в строке'],
+    ['X', 'отметить строку для массовых действий'], ['Esc', 'снять выделение строки']]],
+  ['Канбан и Гант', [['Обвести мышью пустое место Канбана, в Ганте — с Shift', 'выделить несколько карточек; снизу — панель массовых действий (4.57)']]],
   ['Открытая карточка', [['Alt+↑ / Alt+↓', 'предыдущая / следующая карточка списка'], ['Ctrl+Enter в обсуждении', 'отправить сообщение'], ['Esc', 'закрыть (спросит про несохранённое)']]],
   ['Диаграмма Ганта и Канбан', [['Shift + колесо', 'прокрутка вбок'], ['Тянуть фон', 'прокрутка по датам (Гант)'], ['Ctrl + колесо', 'масштаб (Гант)'], ['Тянуть полоску / её край', 'сдвинуть работу / изменить старт или финиш']]],
 ];
@@ -6759,12 +6788,116 @@ onAct({
   'counter': ({ el }) => { attOpen = false; openCounter(el.dataset.f); },
   'kpi-go': ({ el }) => { openCounter(el.dataset.f || '', el.dataset.p || ''); },
 });
+/* ---------- 4.57: card tables from the keyboard ----------
+   ↑ ↓ or J K — along the rows, Enter — open, S — status, D — finish, A — executor, X — tick for bulk actions,
+   Esc — drop the highlight. Keys by their place on the keyboard, so the Russian layout works too. */
+let kbRow = '';
+const kbRows = () => $$('#app tr.row[data-act="open-task"][data-id]').filter(r => r.offsetParent);
+function kbMark(scroll = true) {
+  $$('#app tr.kb-cur').forEach(r => r.classList.remove('kb-cur'));
+  if (!kbRow) return;
+  const r = kbRows().find(x => x.dataset.id === kbRow);
+  if (!r) { kbRow = ''; return; }
+  r.classList.add('kb-cur');
+  if (scroll) r.scrollIntoView({ block: 'nearest' });
+}
+function kbMove(d) {
+  const rows = kbRows();
+  if (!rows.length) return false;
+  const i = rows.findIndex(r => r.dataset.id === kbRow);
+  const j = i < 0 ? (d > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, i + d));
+  kbRow = rows[j].dataset.id;
+  kbMark();
+  if (document.activeElement?.matches?.('button, a')) document.activeElement.blur(); // Enter now opens the row, not the last pressed button
+  return true;
+}
+function kbCell(field) {
+  const td = kbRows().find(x => x.dataset.id === kbRow)?.querySelector(`td[data-edit="${field}"]`);
+  if (!td) { toast(field === 'status' ? 'Статус этой карточки здесь не меняется.' : 'Этот столбец скрыт или вам его не изменить. «⚙ Столбцы» — показать.', true); return; }
+  startCellEdit(td);
+}
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+  if (e.target.matches?.('input, textarea, select, [contenteditable]')) return;
+  if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && e.target.matches?.('button, a, [role="button"]')) return; // the focused button keeps its Enter
+  if (state.drawer || SOLO || state.win.compact || phoneOn() || document.querySelector('.modal-back, .palette-back, .help-modal') || e.target.closest?.('.msg-panel, .mc-chat')) return;
+  const code = e.code;
+  if (code === 'ArrowDown' || code === 'KeyJ' || code === 'ArrowUp' || code === 'KeyK') {
+    if ((code === 'ArrowDown' || code === 'ArrowUp') && !kbRow && !kbRows().length) return;
+    if (kbMove(code === 'ArrowDown' || code === 'KeyJ' ? 1 : -1)) e.preventDefault();
+    return;
+  }
+  if (!kbRow || !kbRows().some(r => r.dataset.id === kbRow)) return;
+  if (code === 'Enter' || code === 'NumpadEnter') { e.preventDefault(); openTask(kbRow); return; }
+  if (code === 'Escape') { kbRow = ''; kbMark(false); return; }
+  if (code === 'KeyS') { e.preventDefault(); kbCell('status'); return; }
+  if (code === 'KeyD') { e.preventDefault(); kbCell('finish'); return; }
+  if (code === 'KeyA') { e.preventDefault(); kbCell('contractor'); return; }
+  if (code === 'KeyX' && canEditFields()) {
+    e.preventDefault();
+    if (!state.bulk) state.bulk = new Set();
+    if (state.bulk.has(kbRow)) state.bulk.delete(kbRow); else state.bulk.add(kbRow);
+    renderNow();
+  }
+});
+// A click on a row moves the highlight there, so the keys go on from it.
+document.addEventListener('pointerdown', e => { const r = e.target.closest?.('#app tr.row[data-act="open-task"][data-id]'); if (r) { kbRow = r.dataset.id; kbMark(false); } }, true);
+/* ---------- 4.57: picking several cards with a frame ----------
+   Kanban: press on an empty place of a column and draw a frame. Gantt: the same with Shift (a plain drag scrolls the
+   dates). The cards inside become picked (Ctrl — add to the picked), a bar of bulk actions comes up at the bottom. */
+let lasso = null, bulkFromLasso = false;
+const lassoItems = zone => (zone === 'kanban' ? $$('#app .kb-card[data-id]') : $$('#gantt .tl-bar[data-bar]'));
+const lassoId = el => el.dataset.id || el.dataset.bar;
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !canEditFields() || state.drawer || phoneOn()) return;
+  const kb = e.target.closest?.('#app .kb-col');
+  const gt = e.target.closest?.('#gantt [data-gantt-track]');
+  const zone = kb && !e.target.closest('.kb-card, button, a, input, select, summary, .kb-col-h, details') ? 'kanban'
+    : gt && e.shiftKey && !e.target.closest('.tl-bar, button') ? 'gantt' : '';
+  if (!zone) return;
+  e.preventDefault(); e.stopPropagation();
+  const box = document.createElement('div');
+  box.className = 'lasso';
+  document.body.append(box);
+  lasso = { zone, x: e.clientX, y: e.clientY, add: e.ctrlKey || e.metaKey, box, hits: [] };
+}, true);
+document.addEventListener('pointermove', e => {
+  if (!lasso) return;
+  const l = Math.min(lasso.x, e.clientX), t = Math.min(lasso.y, e.clientY), r = Math.max(lasso.x, e.clientX), b = Math.max(lasso.y, e.clientY);
+  Object.assign(lasso.box.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: b - t + 'px' });
+  lasso.hits = lassoItems(lasso.zone).filter(el => { const x = el.getBoundingClientRect(); return x.right >= l && x.left <= r && x.bottom >= t && x.top <= b; });
+  for (const el of lassoItems(lasso.zone)) el.classList.toggle('lasso-hit', lasso.hits.includes(el));
+});
+document.addEventListener('pointerup', e => {
+  if (!lasso) return;
+  const { box, hits, add, x, y } = lasso;
+  lasso = null; box.remove();
+  $$('.lasso-hit').forEach(el => el.classList.remove('lasso-hit'));
+  if (Math.abs(e.clientX - x) < 6 && Math.abs(e.clientY - y) < 6) { if (state.bulk && bulkFromLasso) lassoClear(); return; } // a click on the empty place
+  const ids = hits.map(lassoId).filter(id => state.tasks.has(id));
+  state.bulk = new Set([...(add && state.bulk ? state.bulk : []), ...ids]);
+  bulkFromLasso = true;
+  renderNow();
+  if (ids.length) toast(`Выделено: ${state.bulk.size}. Снизу — что с ними сделать.`);
+});
+function lassoClear() { state.bulk = null; bulkFromLasso = false; renderNow(); }
+// After a render of the Kanban or the Gantt: the picked cards and the bar of actions.
+function lassoMark() {
+  if (state.tab !== 'kanban' && state.tab !== 'gantt') return;
+  if (state.bulk && !state.bulk.size && bulkFromLasso) { state.bulk = null; bulkFromLasso = false; }
+  if (!state.bulk?.size) return;
+  for (const el of lassoItems(state.tab)) el.classList.toggle('picked', state.bulk.has(lassoId(el)));
+  $('#app').insertAdjacentHTML('beforeend', `<div class="bulk-float">${bulkBar().replace('data-act="bulk-clear"', 'data-act="lasso-clear"')}</div>`);
+}
+onAct({ 'lasso-clear': () => { lassoClear(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.bulk && bulkFromLasso && !state.drawer && !document.querySelector('.modal-back')) lassoClear(); });
 /* ---------- drawer shell ---------- */
 function closeDrawer() {
   state.drawer = null; state.draft = null; state.dirtyBase = null; state.importData = null;
   const root = $('#drawer-root');
   leaveAnimated(root.querySelector('.scrim'), root.querySelector('.drawer'));
   root.innerHTML = '';
+  presenceStop();
   navNote();
 }
 function formSnapshot() {
@@ -7040,6 +7173,7 @@ function openTask(id, preset = {}, tab = 'main') {
   offerTaskDraft();
   if (isNew) $('#t-project')?.focus();
   navNote(); // 4.56: the card is a step of «Назад»
+  if (!isNew) presenceStart(); // 4.57: «Сейчас открыто у …»
 }
 
 // A specialist works with own cards: status (quick actions), milestones done, note. Everything else is read-only.
@@ -7317,6 +7451,46 @@ onAct({
   'cancel-delete': () => { $('#confirm-slot').innerHTML = ''; },
   'quick': ({ el }) => { el.disabled = true; submitTask(el.dataset.q).finally(() => { el.disabled = false; }); },
 });
+/* ---------- 4.57: «Сейчас открыто у …» — who else has this card open (with the Сервер Пульта) ----------
+   Every 15 s while a card is open the Пульт tells the server «I am here» (and whether the card has unsaved edits)
+   and shows the others in a line under the card's title. Closing the card says «gone». */
+let presTimer = 0, presTask = '', presOthers = [];
+const presOn = () => !!state.remote?.url && !SOLO?.kind?.startsWith?.('tray');
+const presEditing = () => !!(state.dirtyBase && formSnapshot() !== state.dirtyBase);
+async function presencePing() {
+  const id = state.drawer?.kind === 'task' ? state.drawer.id : '';
+  if (!presOn()) return;
+  if (id !== presTask) { presTask = id; presOthers = []; }
+  if (!id) return;
+  const r = await api.serverCall('presence', id, presEditing()).catch(() => null);
+  if (!r?.ok || state.drawer?.id !== id) return;
+  presOthers = Array.isArray(r.others) ? r.others : [];
+  renderPresence();
+}
+function presenceStart() {
+  clearInterval(presTimer);
+  if (!presOn() || state.drawer?.kind !== 'task' || !state.drawer.id) return;
+  presencePing();
+  presTimer = setInterval(() => { if (document.visibilityState === 'visible') presencePing(); }, 15000);
+}
+function presenceStop() {
+  clearInterval(presTimer); presTimer = 0;
+  if (presTask && presOn()) api.serverCall('presence', '', false).catch(() => null);
+  presTask = ''; presOthers = [];
+}
+function renderPresence() {
+  const head = $('#dform .drawer-h');
+  if (!head) return;
+  let box = $('#presence');
+  if (!box) { box = document.createElement('div'); box.id = 'presence'; box.className = 'presence'; head.after(box); }
+  const list = presOthers;
+  box.hidden = !list.length;
+  if (!list.length) { box.innerHTML = ''; return; }
+  const edit = list.filter(x => x.editing);
+  box.innerHTML = `<span class="pr-l">Сейчас открыто у</span>${list.map(x => `<span class="pr-who${x.editing ? ' editing' : ''}" title="${esc(x.editing ? `${x.name} меняет эту карточку и ещё не сохранил` : `${x.name} смотрит эту карточку`)}"><i class="pr-av" aria-hidden="true">${esc(initials(x.name))}</i>${esc(x.name)}${x.editing ? ' — <b>редактирует</b>' : ''}</span>`).join('')}
+    ${edit.length ? `<div class="pr-warn">${esc(edit.map(x => x.name).join(', '))} ${edit.length > 1 ? 'сейчас меняют' : 'сейчас меняет'} эту карточку. Ваши правки сохранятся, но могут пересечься — Пульт спросит, чьё оставить.
+      <button class="btn xs" type="button" data-act="msg-direct" data-id="${esc(edit[0].userId)}">Написать ${edit.length > 1 ? esc(edit[0].name) : 'ему'}</button></div>` : ''}`;
+}
 // Warns in the card when the chosen person has no direction for some of the marks.
 /* ---------- 4.1: «Кто делает» — responsible in the team, executor (staff or outside), one optional co-executor ----------
    Stored: ownerId; contractorId (an outside executor) or execUserId (a staff one); coExecRef 'u:<id>' | 'c:<id>'.
@@ -7563,7 +7737,7 @@ function renderTalk() {
       <div class="msg-h"><b>${esc(c.user || '—')}</b>${c.kind === 'submit' ? '<span class="chip tone-review">сдал на проверку</span>' : ''}<span class="hint">${when(c.ts)}${c.editedAt ? ' · изменено' : ''}</span>${c.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : c.userId === state.me?.id && talkEdit?.cid !== c.id ? `<button class="edit-msg" type="button" data-act="talk-edit" data-cid="${esc(c.id)}" title="Исправить сообщение">✎</button>` : ''}</div>
       ${talkEdit?.cid === c.id ? `<div class="msg-edit"><textarea id="talk-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(talkEdit.text)}</textarea>
         <div class="row-in"><button class="btn primary sm" type="button" data-act="talk-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="talk-edit-cancel">Отмена</button><span class="hint">Ctrl+Enter — сохранить, Esc — отмена</span></div></div>`
-        : `<div class="msg-t">${esc(c.text)}</div>`}${thankBtn(t, c)}</div>`).join('') : '<div class="hint">Обсуждения пока нет. Здесь видят друг друга ответственные по карточке и их руководители.</div>'}</div>
+        : `<div class="msg-t">${esc(c.text)}</div>`}${thankBtn(t, c)}${talkEdit?.cid === c.id ? '' : reactRow('task', t.id, c.id, c.reactions, c.pending)}</div>`).join('') : '<div class="hint">Обсуждения пока нет. Здесь видят друг друга ответственные по карточке и их руководители.</div>'}</div>
     <div class="talk-new"><textarea id="talk-text" rows="2" maxlength="2000" placeholder="Написать… (Ctrl+Enter — отправить)">${esc(draft)}</textarea>
       <button class="btn primary" type="button" data-act="talk-send">Отправить</button></div>`;
   const tl = box.querySelector('.talk'); tl.scrollTop = tl.scrollHeight;

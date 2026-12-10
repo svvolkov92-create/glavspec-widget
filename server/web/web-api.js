@@ -95,7 +95,7 @@
     onData: cb => { dataListeners.push(cb); return () => dataListeners.splice(dataListeners.indexOf(cb), 1); },
     write: (ops, meta) => C('write', ops, meta),
     switchUser: async () => ({ ok: false, message: 'На сервере каждый входит своим логином.' }),
-    taskSeen: id => C('taskSeen', id), addComment: (id, t) => C('addComment', id, t), thankComment: (id, c) => C('thankComment', id, c),
+    taskSeen: id => C('taskSeen', id), addComment: (id, t) => C('addComment', id, t), thankComment: (id, c) => C('thankComment', id, c), reactComment: (id, c, k) => C('reactComment', id, c, k), chatReact: (a, b, c) => C('chatReact', a, b, c),
     editComment: (id, c, t) => C('editComment', id, c, t), clearDemo: () => C('clearDemo'), getJournal: since => C('getJournal', since || ''),
     linkPreview: url => C('linkPreview', url).catch(() => null), chatSend: (a, b, c, d) => C('chatSend', a, b, c, d), chatEdit: (a, b, c) => C('chatEdit', a, b, c), chatSeen: a => C('chatSeen', a), chatDirect: a => C('chatDirect', a),
     chatCreate: a => C('chatCreate', a), chatUpdate: (a, b) => C('chatUpdate', a, b), chatLeave: a => C('chatLeave', a), chatSeedDemo: () => C('chatSeedDemo'),
@@ -135,7 +135,7 @@
     aiTest: async text => { await readyP; return remote.aiTest(text); },
     aiDraft: async (pid, text, customer) => { await readyP; return remote.aiDraft(pid, text, customer); },
     aiBrief: async facts => { await readyP; return remote.aiBrief(facts); },
-    serverCall: async (fn, ...args) => (['accounts', 'inviteCreate', 'accountDisable', 'accountReset', 'passwordChange', 'signOutOthers', 'partyKeySet'].includes(fn) ? C(fn, ...args) : { ok: false, message: 'Неизвестная команда.' }),
+    serverCall: async (fn, ...args) => (['accounts', 'inviteCreate', 'accountDisable', 'accountReset', 'passwordChange', 'signOutOthers', 'partyKeySet', 'presence'].includes(fn) ? C(fn, ...args) : { ok: false, message: 'Неизвестная команда.' }),
     serverResolve: (i, keep) => readyP.then(() => remote.resolve(i, keep)),
     serverDisconnect: async () => { LS.set('token', null); LS.set('cache', null); location.reload(); return { ok: true }; },
     // The window

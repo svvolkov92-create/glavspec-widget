@@ -131,10 +131,10 @@ function createRemote(deps) {
 
   /* ---------- calls ---------- */
   // Changes that may wait for the connection (in this order); everything else needs the server now.
-  const QUEUEABLE = new Set(['write', 'taskSeen', 'addComment', 'editComment', 'thankComment', 'chatSend', 'chatEdit', 'chatSeen']);
+  const QUEUEABLE = new Set(['write', 'taskSeen', 'addComment', 'editComment', 'thankComment', 'reactComment', 'chatSend', 'chatEdit', 'chatReact', 'chatSeen']);
   // After a change the answer waits for the fresh part of the base, so the window draws the result at once.
   const READ = new Set(['getJournal', 'accounts', 'backupGet']);
-  const WAIT_L = { taskSeen: 'отметка «прочитано»', addComment: 'комментарий', editComment: 'правка комментария', thankComment: 'спасибо', chatSend: 'сообщение', chatEdit: 'правка сообщения', chatSeen: 'отметка «прочитано»' };
+  const WAIT_L = { taskSeen: 'отметка «прочитано»', addComment: 'комментарий', editComment: 'правка комментария', thankComment: 'спасибо', reactComment: 'отметка под комментарием', chatReact: 'отметка под сообщением', chatSend: 'сообщение', chatEdit: 'правка сообщения', chatSeen: 'отметка «прочитано»' };
   async function rpc(fn, ...args) {
     const r = await request('POST', '/api/rpc', { fn, args });
     goneOnline();

@@ -103,6 +103,21 @@
     return { ok: true };
   }
 
+  // 4.57: 👍 / 👀 / ✅ under a message (A.REACTIONS); pressed again — taken back.
+  function react(chatId, msgId, kind) {
+    const me = currentUser(), chat = typeof chatId === 'string' ? store.data.chats[chatId] : null;
+    if (!me || !chat || !A.canSeeChat(me, chat, store.snapshot().projects)) return { ok: false, message: 'Этот чат вам недоступен.' };
+    if (!A.REACTIONS.includes(kind)) return { ok: false, message: 'Такой отметки нет.' };
+    const messages = (chat.messages || []).map(m => ({ ...m }));
+    const m = messages.find(x => x.id === msgId);
+    if (!m) return { ok: false, message: 'Сообщение не найдено.' };
+    const r = A.toggleReaction(m.reactions, kind, me.id);
+    m.reactions = r.reactions;
+    store.apply({ type: 'update', col: 'chats', id: chatId, data: { messages } });
+    changed();
+    return { ok: true, on: r.on };
+  }
+
   function seen(chatId) {
     const me = currentUser(), chat = store.data.chats[chatId];
     if (!me || !chat || !A.canSeeChat(me, chat, store.snapshot().projects)) return { ok: true };
@@ -207,5 +222,5 @@
     return { ok: true };
   }
 
-  return { projectChatId, surname, chatMembers, mentionsIn, migrateProjectChats, send, edit, seen, direct, create, update, leave, seedDemo, fileOf, canAttach, CHAT_FILE_MAX };
+  return { projectChatId, surname, chatMembers, mentionsIn, migrateProjectChats, send, edit, react, seen, direct, create, update, leave, seedDemo, fileOf, canAttach, CHAT_FILE_MAX };
 });
