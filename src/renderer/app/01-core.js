@@ -336,6 +336,7 @@ function setData(snap) {
   state.remarks = new Map((snap.remarks || []).map(r => [r.id, r]));
   state.letters = new Map((snap.letters || []).map(l => [l.id, l]));
   state.roles = new Map((snap.roles || []).map(r => [r.id, r]));
+  state.checklists = new Map((snap.checklists || []).filter(c => !c.deletedAt).map(c => [c.id, c]));
   const first = !state.loaded;
   state.loaded = true;
   if (prevMe !== state.me?.id) { mentionSeenTs = null; msg.chatId = SOLO?.kind === 'chat' ? SOLO.id : ''; } // a chat window stays on its chat

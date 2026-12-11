@@ -587,6 +587,170 @@
     return r.dates;
   }
 
+  /* ---------- 4.60: norms from history, the autoplan, load by direction, project risk ---------- */
+  const OBJ_TYPES = [['house', 'Жилой дом'], ['public', 'Общественное здание'], ['school', 'Школа, детский сад'], ['warehouse', 'Склад, логистика'],
+    ['industry', 'Производство'], ['energy', 'Котельная, энергетика'], ['linear', 'Линейный объект'], ['recon', 'Реконструкция'], ['other', 'Другое']];
+  const objTypeLabel = k => (OBJ_TYPES.find(x => x[0] === k) || [])[1] || '';
+  // «18 450 м²», «0,86 га», «1940» → square metres (0 when there is no number).
+  function parseArea(s) {
+    const m = String(s || '').replace(/\s|\u00a0/g, '').replace(',', '.').match(/(\d+(?:\.\d+)?)(га)?/i);
+    if (!m) return 0;
+    const v = Number(m[1]);
+    return Number.isFinite(v) ? Math.round(m[2] ? v * 10000 : v) : 0;
+  }
+  const projectArea = p => parseArea(p && p.passport && (p.passport.total || p.passport.built));
+  function quantile(sorted, q) {
+    if (!sorted.length) return 0;
+    const i = (sorted.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+  }
+  // The day a card was accepted: the last move to «принят» in its history (its finish if none is recorded).
+  function acceptedOn(t) {
+    const h = (Array.isArray(t && t.history) ? t.history : []).filter(x => x && x.type === 'status' && x.to === 'done' && isDate(x.date));
+    return h.length ? h[h.length - 1].date : (isDate(t && t.finish) ? t.finish : '');
+  }
+  const NORM_MIN = 3; // fewer accepted cards than this — no norm (a guess, not a history)
+  /* Per object type and section key: how long a section took (working days from start to acceptance) and how many
+     hours it took per 1 000 m² of the object, over accepted cards of projects whose type is set. keyOf(t) → the section
+     key of a card ('' — skip). Returns Map type → Map key → { days, lo, hi, n, hours, nh } (days: median, lo–hi: the
+     middle half; hours: median per 1 000 m², nh — cards with logged hours). */
+  function norms(tasks, projects, keyOf) {
+    const byP = new Map((projects || []).map(p => [p.id, p]));
+    const acc = new Map();
+    for (const t of tasks || []) {
+      if (!t || t.deletedAt || t.status !== 'done' || t.kind === 'assign' || !isDate(t.start)) continue;
+      const p = byP.get(t.projectId), type = p && p.objType;
+      const key = type && keyOf(t);
+      if (!key) continue;
+      const end = acceptedOn(t);
+      if (!isDate(end) || end < t.start) continue;
+      const days = workLen(t.start, end);
+      if (!days) continue;
+      if (!acc.has(type)) acc.set(type, new Map());
+      const m = acc.get(type);
+      if (!m.has(key)) m.set(key, { days: [], hours: [] });
+      const r = m.get(key);
+      r.days.push(days);
+      const area = projectArea(p), mins = (Array.isArray(t.timeLog) ? t.timeLog : []).reduce((a, x) => a + logMinutes(x), 0);
+      if (area >= 50 && mins > 0) r.hours.push((mins / 60) * 1000 / area);
+    }
+    const out = new Map();
+    for (const [type, m] of acc) {
+      const o = new Map();
+      for (const [key, r] of m) {
+        if (r.days.length < NORM_MIN) continue;
+        const d = [...r.days].sort((a, b) => a - b), h = [...r.hours].sort((a, b) => a - b);
+        o.set(key, { days: Math.round(quantile(d, 0.5)), lo: Math.round(quantile(d, 0.25)), hi: Math.round(quantile(d, 0.75)), n: d.length,
+          hours: h.length >= NORM_MIN ? Math.round(quantile(h, 0.5)) : null, nh: h.length });
+      }
+      if (o.size) out.set(type, o);
+    }
+    return out;
+  }
+  const normOf = (nm, type, key) => (nm && nm.get(type) && nm.get(type).get(key)) || null;
+
+  /* The autoplan: preliminary dates and links for the sections of a project.
+     cards: [{ id, key, status, start, finish, dependsOn, depOpts }] — the project's section cards (key — tech card key,
+     ИОС1…); tc — the tech card module (waveOf, pairs). Lengths: the norm of the object type, else the card's own length,
+     else `fallbackDays`. Links: for each tech-card assignment forward to a later wave, «начало → начало» with a shift of
+     half the source's length (the assignment comes mid-way); sections of the last wave (ПЗ…) finish after the sections
+     of the wave before («конец → конец» +2). Existing links stay; a link that would close a loop is not added.
+     Not-started cards start on `start` and are pushed by their links; started and accepted cards keep their dates.
+     Returns { cards: [...cards with dates and links], dates: Map id → {start, finish}, added: [{from, to, opts}], lens: Map id → days }. */
+  function autoplan(cards, { start, objType = '', norms: nm = null, tc, fallbackDays = 15, today = todayStr() } = {}) {
+    const list = cards.map(c => ({ ...c, dependsOn: [...depsOf(c)], depOpts: { ...(c.depOpts || {}) } }));
+    const byId = new Map(list.map(c => [c.id, c])), byKey = new Map();
+    const tk = c => c.tkey || c.key; // the tech-card key (АР, КР, ИОС4…); `key` is the key of the norms
+    for (const c of list) if (tk(c)) { if (!byKey.has(tk(c))) byKey.set(tk(c), []); byKey.get(tk(c)).push(c); }
+    const lens = new Map();
+    for (const c of list) {
+      const n = normOf(nm, objType, c.key);
+      lens.set(c.id, n ? n.days : (workLen(c.start, c.finish) || fallbackDays));
+    }
+    const added = [];
+    const link = (from, to, opts) => {
+      if (from.id === to.id || to.dependsOn.includes(from.id) || from.dependsOn.includes(to.id)) return;
+      if (to.status && to.status !== 'not_started') return; // a section under way: a new link would only show as broken
+      if (wouldCycle(to.id, from.id, byId)) return;
+      to.dependsOn.push(from.id);
+      to.depOpts[from.id] = opts;
+      added.push({ from: from.id, to: to.id, opts });
+    };
+    const keys = [...byKey.keys()];
+    for (const pr of tc && tc.pairs ? tc.pairs(keys) : []) {
+      if (!pr.forward) continue;
+      const src = byKey.get(pr.from)[0];
+      for (const dst of byKey.get(pr.to)) link(src, dst, { type: 'SS', lag: Math.max(1, Math.round(lens.get(src.id) / 2)), unit: 'w', soft: false });
+    }
+    if (tc && tc.waveOf) {
+      const wave = c => tc.waveOf(tk(c)) || 0, top = Math.max(0, ...list.map(wave));
+      const last = list.filter(c => wave(c) === top && top > 1);
+      const prevWave = Math.max(0, ...list.map(wave).filter(w => w < top));
+      for (const dst of last) for (const src of list.filter(c => wave(c) === prevWave)) link(src, dst, { type: 'FF', lag: 2, unit: 'w', soft: false });
+    }
+    // not-started cards: from the stage start, their own length; then pushed by the links
+    const placed = list.map(c => {
+      if (c.status && c.status !== 'not_started') return c;
+      const s = isDate(start) ? (Cal.isWorkday(start) ? start : shiftWork(start, 1)) : c.start;
+      return isDate(s) ? { ...c, start: s, finish: shiftWork(s, lens.get(c.id) - 1) } : c;
+    });
+    const r = schedule(placed, { mode: 'push', keepStarted: true, today });
+    const done = placed.map(c => ({ ...c, ...(r.dates.get(c.id) || {}) }));
+    const dates = new Map();
+    for (const c of done) { const o = byId.get(c.id); if (c.start !== o.start || c.finish !== o.finish) dates.set(c.id, { start: c.start, finish: c.finish }); }
+    return { cards: done, dates, added, lens };
+  }
+
+  /* Load by direction and month: working days of active cards in the month (each card — its executor full-time) over
+     the working days of the direction's people. cards: [{ dir, start, finish }]; people: Map dir → count (or a function
+     (dir, monthIndex) → count); months: ['2027-01', …]. Returns Map dir → [percent per month] (null — nobody there). */
+  function monthBounds(ym) {
+    const [y, m] = ym.split('-').map(Number);
+    const a = `${ym}-01`, b = todayStr(new Date(y, m, 0));
+    return { a, b, work: workLen(a, b) };
+  }
+  function loadByDirection(cards, people, months) {
+    const mb = months.map(monthBounds);
+    const busy = new Map();
+    for (const c of cards || []) {
+      if (!c || !c.dir || !isDate(c.start) || !isDate(c.finish) || c.finish < c.start) continue;
+      if (!busy.has(c.dir)) busy.set(c.dir, months.map(() => 0));
+      const row = busy.get(c.dir);
+      mb.forEach((m, i) => { const a = c.start > m.a ? c.start : m.a, b = c.finish < m.b ? c.finish : m.b; if (a <= b) row[i] += workLen(a, b); });
+    }
+    const dirs = new Set([...busy.keys(), ...(people instanceof Map ? people.keys() : [])]);
+    const out = new Map();
+    for (const d of dirs) {
+      out.set(d, mb.map((m, i) => {
+        const n = typeof people === 'function' ? people(d, i) : (people.get(d) || 0);
+        const b = (busy.get(d) || [])[i] || 0;
+        return n > 0 && m.work ? Math.round((b / (n * m.work)) * 100) : (b ? null : 0);
+      }));
+    }
+    return out;
+  }
+
+  /* 4.60: how much a project is at risk, from signals counted by the caller:
+     { custWait: days the customer has not answered an open request, shifts: finish moves in 30 days, broken: broken
+       links, overdue: late cards, overload: overloaded executors this week, ird: source documents expiring in 14 days,
+       deadline: { days: to the stage finish, lag: plan readiness minus actual, percentage points } }.
+     Returns { score 0–100, reasons: [{ key, w, text }] by weight }. */
+  const pl = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
+  function riskScore(sg = {}) {
+    const r = [];
+    const add = (key, w, text) => { if (w > 0) r.push({ key, w: Math.round(w), text }); };
+    if (sg.custWait >= 7) add('customer', 15 + Math.min(10, sg.custWait - 7), `заказчик не отвечает ${sg.custWait} ${pl(sg.custWait, 'день', 'дня', 'дней')}`);
+    if (sg.overdue > 0) add('overdue', Math.min(20, 6 * sg.overdue), `сорвано карточек: ${sg.overdue}`);
+    if (sg.overload > 0) add('load', Math.min(20, 10 * sg.overload), sg.overload === 1 ? 'исполнитель перегружен' : `перегружены исполнители: ${sg.overload}`);
+    if (sg.shifts >= 2) add('shifts', Math.min(15, 5 * sg.shifts), `${sg.shifts} ${pl(sg.shifts, 'перенос', 'переноса', 'переносов')} за месяц`);
+    if (sg.broken > 0) add('links', Math.min(10, 5 * sg.broken), `нарушено связей: ${sg.broken}`);
+    if (sg.ird > 0) add('ird', Math.min(10, 5 * sg.ird), sg.ird === 1 ? 'истекает исходный документ' : `истекают исходные документы: ${sg.ird}`);
+    const d = sg.deadline;
+    if (d && d.days >= 0 && d.days <= 21 && d.lag >= 15) add('deadline', 20, `сдача через ${d.days} ${pl(d.days, 'день', 'дня', 'дней')}, отставание ${d.lag} п.п.`);
+    r.sort((a, b) => b.w - a.w);
+    return { score: Math.min(100, r.reduce((a, x) => a + x.w, 0)), reasons: r };
+  }
+
   /* ---------- 4.46: the project's baseline — a saved snapshot of its schedule ---------- */
   const BASELINE_MAX = 20;
   // The dates of the project's cards, keyed by card id: what «Зафиксировать как базовый» saves.
@@ -847,7 +1011,7 @@
     STATUSES, ACTIVE, PROJECT_STATUSES, PHASES, phaseLabel, defaultPhases, phaseState, projectNow, phaseDays, planPhases, criticalPath, shiftFollowers, BASELINE_MAX, baselineItems, baselineCompare, movesSince, MARGIN_MIN, rateAt, laborOf, economics, fmtHours, DOC_KINDS, docRule, docUntil, docKindOf, TRANSITIONS, firstTime, projectGoal, thanksFor, MARK_GROUPS, SHIFT_REASONS, PAY_TRIGGERS, progress, readiness, readinessManual, READY_MIN, READY_MAX,
     normalizeMarks, splitMarks, sectionsOf, todayStr, isDate, dayNum, addDays, fmtDate, parseMoney, cents,
     budgetOf, paidOf, restOf, timing, totals, sortByDeadline,
-    visible, historyOf, shiftsOf, depsOf, dependencyIssues, wouldCycle, LINK_TYPES, linkOpts, linkLabel, lagText, linkNeed, linkViolation, shiftWork, schedule, followersOf, Cal, reviewStats, lateness, reliability, paymentPlan, milestonesOf, matchCount, attention, digestText, innError, orgKey,
+    visible, historyOf, shiftsOf, depsOf, dependencyIssues, wouldCycle, LINK_TYPES, linkOpts, linkLabel, lagText, OBJ_TYPES, objTypeLabel, parseArea, projectArea, acceptedOn, norms, normOf, NORM_MIN, autoplan, loadByDirection, monthBounds, riskScore, linkNeed, linkViolation, shiftWork, schedule, followersOf, Cal, reviewStats, lateness, reliability, paymentPlan, milestonesOf, matchCount, attention, digestText, innError, orgKey,
     markSet, irdSuggestFor, irdForList, irdWaiting, IRD_RECEIVED,
   };
 });

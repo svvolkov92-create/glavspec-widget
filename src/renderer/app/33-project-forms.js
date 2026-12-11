@@ -22,6 +22,8 @@ function openProject(id, tab = 'main') {
       <div class="f"><label for="pr-code">Шифр</label><input id="pr-code" name="code" value="${esc(p.code || '')}" placeholder="0425-24" maxlength="40"></div>
       ${customerField(p)}
       <div class="f"><label for="pr-gip">ГИП</label><select id="pr-gip" name="gipId">${gipOptions(id ? p.gipId : (A.isGip(state.me) ? state.me.id : ''))}</select></div>
+      <div class="f"><label for="pr-objtype">Тип объекта</label><select id="pr-objtype" name="objType"><option value="">— не указан —</option>${L.OBJ_TYPES.map(([k, l]) => `<option value="${k}"${p.objType === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <span class="hint">По типу Пульт считает нормы сроков из закрытых проектов. Площадь — в «Паспорте объекта».</span></div>
       <div class="f wide"><span class="lbl-t">Инженерные изыскания</span><div class="seg sv-choice">
         <label class="chk"><input type="radio" name="surveys" value="customer"${p.surveys === 'ours' ? '' : ' checked'}> даёт заказчик — отчёты в «Сборе ИРД»</label>
         <label class="chk"><input type="radio" name="surveys" value="ours"${p.surveys === 'ours' ? ' checked' : ''}> делаем мы — отдельный блок «Инженерные изыскания»</label></div></div>
@@ -117,7 +119,7 @@ async function submitSimple(keepOpen = false) {
   const created = { createdAt: new Date().toISOString() };
   let ok = false;
   if (kind === 'project') {
-    const data = { name: val('name'), code: val('code'), ...customerOf(id && state.projects.get(id), val('client')), gipId: state.users.has(val('gipId')) ? val('gipId') : '', status: L.PROJECT_STATUSES[val('status')] ? val('status') : '', folder: val('folder'), note: val('note'), icon: ICON_OK(val('icon')) ? val('icon') : '', surveys: $('#dform [name="surveys"]:checked')?.value === 'ours' ? 'ours' : 'customer' };
+    const data = { name: val('name'), code: val('code'), ...customerOf(id && state.projects.get(id), val('client')), gipId: state.users.has(val('gipId')) ? val('gipId') : '', status: L.PROJECT_STATUSES[val('status')] ? val('status') : '', folder: val('folder'), note: val('note'), icon: ICON_OK(val('icon')) ? val('icon') : '', surveys: $('#dform [name="surveys"]:checked')?.value === 'ours' ? 'ours' : 'customer', objType: L.OBJ_TYPES.some(x => x[0] === val('objType')) ? val('objType') : '' };
     if (!data.name) return formError('Укажите название объекта.', 'main', 'name');
     if (id) {
       if (projectDraftData().error) { const e = projectDraftData(); return formError(e.error, e.tab); }

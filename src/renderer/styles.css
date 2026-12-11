@@ -3032,3 +3032,79 @@ body.print-gantt .tl-lchip { border-color: transparent }
 .links-modal .pl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
 .links-modal .pl-foot .spacer { flex: 1 }
 @media (max-width: 640px) { .lt-grid { grid-template-columns: 1fr } }
+/* ---------- 4.60: norms, preliminary schedule, «Что если», self-check, risk radar ---------- */
+.modal.norms-modal { width: min(820px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto }
+.nm-bar, .ap-bar { display: flex; gap: 16px; align-items: center; flex-wrap: wrap }
+.nm-bar label, .ap-bar label { display: flex; gap: 8px; align-items: center }
+#nm-area { width: 100px }
+.nm-tbl, .pl-tbl { width: 100%; border-collapse: collapse; font-size: 13px }
+.nm-tbl th, .nm-tbl td { padding: 6px 8px; border-bottom: 1px solid var(--line) }
+.nm-tbl th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600 }
+.nm-tbl .r, .pl-tbl .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+.nm-total td { background: var(--accent-soft) }
+.plan-modal .pl-tbl td { white-space: normal }
+
+/* «Что если» */
+.wi-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; min-height: 0; flex: 1 1 auto; overflow: auto }
+.wi-main { display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+.wi-side { display: flex; flex-direction: column; gap: 12px }
+.wi-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--surface) }
+.wi-card h3 { margin: 0 0 8px; font-size: 13px }
+.wi-card p { margin: 0 0 6px; font-size: 13px }
+.wi-ch { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--line) }
+.wi-add { margin-top: 8px }
+.wi-add > summary { list-style: none; display: inline-flex; cursor: pointer }
+.wi-add > summary::-webkit-details-marker { display: none }
+.wi-form { display: grid; gap: 6px; padding: 8px 0 0 }
+.wi-form label { display: flex; gap: 6px; align-items: center }
+.wi-form input[type=number] { width: 72px }
+.wi-spans { padding: 8px }
+.wi-gh { display: grid; grid-template-columns: 180px minmax(0, 1fr); font-size: 12px }
+.wi-months { display: grid; grid-template-columns: repeat(6, 1fr); color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line) }
+.wi-months span { padding: 2px 4px }
+.wi-name { padding: 6px 8px 6px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line) }
+.wi-trk { position: relative; border-bottom: 1px solid var(--line); height: 28px; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / 6 - 1px), var(--line) calc(100% / 6 - 1px), var(--line) calc(100% / 6)) }
+.wi-bar { position: absolute; top: 7px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 35%, var(--surface)); border: 1px solid var(--accent) }
+.wi-bar.old { background: none; border: 1px dashed var(--muted); top: 7px }
+.wi-bar.late { background: var(--bad-soft); border-color: var(--bad) }
+.wi-bar.virt { background: repeating-linear-gradient(45deg, var(--accent-soft) 0 5px, var(--surface) 5px 10px); border-style: dashed }
+.wi-tbl td.wi-over { background: var(--bad-soft); color: var(--bad); font-weight: 700 }
+.wi-tbl td.wi-high { background: var(--warn-soft) }
+.wi-tbl td.wi-na { color: var(--muted) }
+.wi-d { font-size: 11px; opacity: .8 }
+@media (max-width: 860px) { .wi-grid { grid-template-columns: 1fr } }
+.wi-tbl td:first-child { white-space: normal; min-width: 160px }
+.wi-tbl th, .wi-tbl td { padding: 6px }
+
+/* self-check */
+.sc-box { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface) }
+.sc-box.sc-done { background: color-mix(in srgb, var(--accent) 4%, var(--surface)) }
+.sc-h { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px }
+.sc-h .sc-n { font-weight: 700; color: var(--accent) }
+.sc-h .linkbtn { margin-left: auto; font-size: 12px }
+.sc-prog { height: 5px; border-radius: 3px; background: var(--line); margin: 6px 0 8px; overflow: hidden }
+.sc-prog i { display: block; height: 100%; background: var(--accent); transition: width .2s }
+.sc-items { display: grid; gap: 4px; font-size: 13px }
+.sc-items .chk { align-items: flex-start }
+.sc-skip { margin-top: 8px }
+.sc-skip input { width: 100% }
+.sc-miss { font-size: 12.5px; margin-top: 4px }
+.sc-none { margin-top: 6px; font-size: 12px }
+.modal.sc-modal { width: min(560px, calc(100vw - 32px)) }
+.sc-modal textarea { width: 100%; font: inherit }
+.sc-list { display: grid; gap: 4px; margin: 8px 0 }
+.sc-row { display: flex; gap: 12px; align-items: center }
+.sc-row .btn { margin-left: auto }
+
+/* risk radar */
+.radar .rd-row { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line) }
+.radar .rd-row:last-child { border-bottom: 0 }
+.rd-ring { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--rd-c) var(--v), var(--line) 0) }
+.rd-ring.tone-bad { --rd-c: var(--bad) }
+.rd-ring.tone-warn { --rd-c: #D99A00 }
+.rd-ring b { width: 34px; height: 34px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-size: 13px }
+.rd-main { flex: 1; min-width: 0 }
+.rd-name { font-weight: 700; font-size: 14px }
+.rd-why { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px }
+.rd-acts { display: flex; gap: 8px; flex-wrap: wrap }
+.rd-note { margin: 8px 0 0; font-size: 11.5px }

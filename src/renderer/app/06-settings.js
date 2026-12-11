@@ -71,6 +71,7 @@ function renderSettings() {
         : '<button class="btn primary sm" type="button" data-act="cab-local-start">Запустить на этом компьютере</button><button class="btn ghostbtn sm" type="button" data-act="cab-settings">Подключить к отдельному серверу…</button>'}
       ${cab.configured ? '<div class="cab-row"><button class="btn ghostbtn sm" type="button" data-act="cab-legal">Согласие и политика…</button><span class="hint">галки «согласие на обработку данных» и «политика» при входе заказчика</span></div>' : ''}</section>` : ''}
     ${rolesSectionHtml()}
+    ${checksSectionHtml()}
     ${aiSectionHtml()}
     ${mcpSectionHtml()}
     ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}

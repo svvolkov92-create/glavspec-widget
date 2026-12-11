@@ -257,10 +257,10 @@ function openProjectLinks(pid) {
 
 // The preview inside «Связи проекта»: each card's bar where it will be, the old place dashed, the links drawn.
 function linksPreviewSvg(all, res) {
-  const rows = all.filter(t => isDate(t.start) && isDate(t.finish)).map(t => ({ t, x: { ...t, ...(res.dates.get(t.id) || {}) } }))
+  const rows = all.map(t => ({ t, x: { ...t, ...(res.dates.get(t.id) || {}) } })).filter(r => isDate(r.x.start) && isDate(r.x.finish))
     .sort((a, b) => String(a.x.start).localeCompare(String(b.x.start)) || String(a.x.finish).localeCompare(String(b.x.finish)));
   if (!rows.length) return '<p class="hint">У карточек проекта нет дат — показать график нечего.</p>';
-  const dates = rows.flatMap(r => [r.t.start, r.t.finish, r.x.start, r.x.finish]);
+  const dates = rows.flatMap(r => [r.t.start, r.t.finish, r.x.start, r.x.finish]).filter(isDate);
   const from = addDays(dates.reduce((m, d) => (d < m ? d : m)), -2), to = addDays(dates.reduce((m, d) => (d > m ? d : m)), 3);
   const days = dayNum(to) - dayNum(from) + 1;
   const W = 960, NW = 170, TW = W - NW - 16, RH = 26, HH = 22, H = HH + rows.length * RH + 6;
@@ -277,7 +277,7 @@ function linksPreviewSvg(all, res) {
   rows.forEach((r, i) => {
     const y = HH + i * RH + 6, moved = res.dates.has(r.t.id);
     bars += `<text class="pv-n" x="8" y="${y + 11}">${esc(marksText(r.t).slice(0, 22))}</text>`;
-    if (moved) bars += `<rect class="pv-old" x="${X(r.t.start)}" y="${y}" width="${Math.max(2, X2(r.t.finish) - X(r.t.start))}" height="14" rx="3"><title>Было: ${fmtDate(r.t.start)}–${fmtDate(r.t.finish)}</title></rect>`;
+    if (moved && isDate(r.t.start) && isDate(r.t.finish)) bars += `<rect class="pv-old" x="${X(r.t.start)}" y="${y}" width="${Math.max(2, X2(r.t.finish) - X(r.t.start))}" height="14" rx="3"><title>Было: ${fmtDate(r.t.start)}–${fmtDate(r.t.finish)}</title></rect>`;
     bars += `<rect class="pv-bar${moved ? ' moved' : ''}${r.t.status === 'done' ? ' done' : ''}" x="${X(r.x.start)}" y="${y}" width="${Math.max(2, X2(r.x.finish) - X(r.x.start))}" height="14" rx="3"><title>${esc(marksText(r.t))}: ${fmtDate(r.x.start)}–${fmtDate(r.x.finish)}${moved ? ` (было ${fmtDate(r.t.start)}–${fmtDate(r.t.finish)})` : ''}</title></rect>`;
   });
   for (const r of rows) for (const f of L.depsOf(r.t)) {

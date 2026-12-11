@@ -9,7 +9,7 @@ type TunableBase = 'gip' | 'chief' | 'specialist';
 type PermKey = 'allProjects' | 'customerMoney' | 'money' | 'contacts' | 'createTasks' | 'editTasks' | 'deleteTasks'
   | 'catalog' | 'cabinet' | 'users' | 'orgStructure' | 'dataTools';
 /** A collection of the base (store-core.js COLLECTIONS). */
-type Collection = 'projects' | 'contractors' | 'tasks' | 'users' | 'chats' | 'depts' | 'orgs' | 'remarks' | 'letters' | 'roles';
+type Collection = 'projects' | 'contractors' | 'tasks' | 'users' | 'chats' | 'depts' | 'orgs' | 'remarks' | 'letters' | 'roles' | 'checklists';
 
 interface Perm {
   key: PermKey;

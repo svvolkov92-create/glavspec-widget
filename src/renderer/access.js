@@ -55,7 +55,7 @@
   // Fields that reveal money. Hidden from users without budget access and never writable by them.
   const MONEY_FIELDS = ['budget', 'payments', 'plan', 'invoiceReceived', 'invoiceDate', 'actSigned', 'actDate', 'contractNo', 'contractDate', 'contractShare'];
   // What a specialist may change on own cards.
-  const SPECIALIST_FIELDS = ['status', 'history', 'milestones', 'note', 'timeLog', 'files'];
+  const SPECIALIST_FIELDS = ['status', 'history', 'milestones', 'note', 'timeLog', 'files', 'selfCheck']; // selfCheck — 4.60
 
   /** @type {(u: User | null | undefined) => RoleBase | null} */
   const roleOf = u => (u && ROLES[u.role] ? /** @type {RoleBase} */ (u.role) : null);
@@ -114,6 +114,13 @@
   const roleLabel = u => customRole(u)?.label || ROLES[u?.role]?.label || '';
   // The table is kept by the director; while there is none — by a GIP with «Люди и входы» (as the director's role is given).
   const canEditRoles = (user, users) => isDirector(user) || (isGipOnly(user) && can(user, 'users') && !liveUsers(users || []).some(isDirector));
+  // 4.60: a list of the self-check: the section key, its points (one line each).
+  function checklistDataError(c) {
+    if (!c) return null;
+    if (typeof c.key !== 'string' || !c.key.trim() || c.key.length > 20) return 'Укажите раздел списка самопроверки.';
+    if (!Array.isArray(c.items) || !c.items.length || c.items.length > 40 || c.items.some(x => typeof x !== 'string' || !x.trim() || x.length > 200)) return 'В списке самопроверки — от 1 до 40 пунктов, каждый до 200 знаков.';
+    return null;
+  }
   function roleDataError(id, r, users) {
     if (!r) {
       if (ROLES[id]) return null; // a built-in role back to its defaults
@@ -310,9 +317,10 @@
     const remarks = (snapshot.remarks || []).filter(r => seen.has(r.projectId));
     const letters = (snapshot.letters || []).filter(l => seen.has(l.projectId));
     const roles = (snapshot.roles || []).filter(r => !r.deletedAt);
+    const checklists = (snapshot.checklists || []).filter(c => !c.deletedAt); // 4.60: lists of the self-check, for everyone
     // 4.47: a person's rate (₽ per hour) and (4.54) its history are the cost: only for the director and GIPs with money.
     const people = canSeeCost(user) ? users : users.map(u => { if (u.rate === undefined && u.rates === undefined) return u; const { rate, rates, ...rest } = u; return rest; });
-    return { projects, contractors, tasks, users: people, chats, depts, orgs, remarks, letters, roles };
+    return { projects, contractors, tasks, users: people, chats, depts, orgs, remarks, letters, roles, checklists };
   }
   // A non-GIP saves the plan without the hidden «Договор» row: keep the stored one.
   function keepHiddenPhases(user, before, data) {
@@ -478,6 +486,7 @@
     if (col === 'depts') return can(user, 'orgStructure') ? null : 'Оргструктуру ведёт ГИП.';
     if (col === 'roles') return !canEditRoles(user, users) ? 'Права ролей настраивает директор (пока директора нет — ГИП).' : roleDataError(id, after, users);
     if (col === 'remarks' || col === 'letters') return docWriteError(user, col, before, after, projects);
+    if (col === 'checklists') return !canManageCatalog(user) ? 'Списки самопроверки ведут ГИП и главспецы.' : checklistDataError(after);
     if (col === 'orgs') {
       if (fullOrgs(user)) return orgDataError(after);
       if (!canSeeOrgs(user)) return 'Контрагентов ведёт ГИП и те, кому открыты заказчики или бюджет.';
@@ -525,6 +534,12 @@
       if (list !== undefined && (!Array.isArray(list) || list.length > 50 || list.some(x => !x || typeof x !== 'object' || typeof x.id !== 'string' || x.id.length > 40 || !Number.isInteger(Number(x.n)) || Number(x.n) < 1
         || !isDateStr(x.date) || String(x.note ?? '').length > 500 || !Array.isArray(x.files) || x.files.length > 100
         || x.files.some(f => !f || typeof f.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(f.id) || typeof f.name !== 'string' || f.name.length > 200)))) return 'Выпуски раздела повреждены.';
+    }
+    // 4.60: the self-check of a section handed in: what was ticked and why something was skipped.
+    if (after && changedKeys(before, after).includes('selfCheck') && after.selfCheck !== undefined && after.selfCheck !== null) {
+      const sc = after.selfCheck, items = sc && sc.items;
+      if (typeof sc !== 'object' || !Array.isArray(items) || items.length > 60 || items.some(x => !x || typeof x.text !== 'string' || x.text.length > 300 || typeof x.ok !== 'boolean')
+        || String(sc.skip ?? '').length > 1000 || String(sc.by ?? '').length > 64 || String(sc.at ?? '').length > 40) return 'Самопроверка раздела повреждена.';
     }
     if (after && changedKeys(before, after).includes('timeLog')) {
       const log = after.timeLog;

@@ -292,7 +292,9 @@ function ovOrder(keys) {
 }
 function setOvPrefs(patch) { ovPrefs = { ...ovPrefs, ...patch }; saveLocal('overview', ovPrefs); renderNow(); }
 function ovMenu() {
-  return `<button class="btn ghostbtn sm" type="button" data-act="settings" data-sec="ov" title="Какие панели показывать и в каком порядке">${icon('gear')} Панели</button>`;
+  // 4.60: the norms of the workshop and the «what if» draft of the schedule
+  const plan = canEditFields() ? `<button class="btn ghostbtn sm" type="button" data-act="whatif" title="Черновик поверх графика всех проектов: новый объект, перенос, ещё человек — и что будет с загрузкой и сдачами">Что если…</button><button class="btn ghostbtn sm" type="button" data-act="norms" title="Сколько обычно занимает раздел — по закрытым проектам">Нормы…</button>` : '';
+  return `${plan}<button class="btn ghostbtn sm" type="button" data-act="settings" data-sec="ov" title="Какие панели показывать и в каком порядке">${icon('gear')} Панели</button>`;
 }
 const ovKeys = () => Object.keys(OV_TITLES).filter(k => !['projects', 'progress'].includes(k) && (canMoney() || !['pay', 'noact'].includes(k)));
 // 4.30: all the blocks in one order (the old order of the page: «Выполнение» first, the customers' and «Проекты» last).
@@ -377,7 +379,7 @@ function setDayPrefs(patch) { dayPrefs = { ...dayPrefs, ...patch }; saveLocal('d
 let projBlkPrefs = { order: [], hidden: [], wide: {}, ...loadLocal('projBlocks', {}) };
 function setProjBlkPrefs(patch) { projBlkPrefs = { ...projBlkPrefs, ...patch }; saveLocal('projBlocks', projBlkPrefs); renderNow(); }
 const PROJ_BLK_TITLES = { sum: 'Сводка проекта', people: 'Участники', cost: 'Себестоимость' };
-const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', first: 'Сначала это', mine: 'Мои карточки' };
+const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', radar: 'Радар рисков', first: 'Сначала это', mine: 'Мои карточки' };
 const BLK = {
   ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {}, layout: {} }), where: 'сводки', defW: 4 },
   day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [], wide: {}, layout: {} }), where: '«Моего дня»', defW: 6 },

@@ -339,6 +339,7 @@ function setData(snap) {
   state.remarks = new Map((snap.remarks || []).map(r => [r.id, r]));
   state.letters = new Map((snap.letters || []).map(l => [l.id, l]));
   state.roles = new Map((snap.roles || []).map(r => [r.id, r]));
+  state.checklists = new Map((snap.checklists || []).filter(c => !c.deletedAt).map(c => [c.id, c]));
   const first = !state.loaded;
   state.loaded = true;
   if (prevMe !== state.me?.id) { mentionSeenTs = null; msg.chatId = SOLO?.kind === 'chat' ? SOLO.id : ''; } // a chat window stays on its chat
@@ -1639,6 +1640,7 @@ function renderSettings() {
         : '<button class="btn primary sm" type="button" data-act="cab-local-start">Запустить на этом компьютере</button><button class="btn ghostbtn sm" type="button" data-act="cab-settings">Подключить к отдельному серверу…</button>'}
       ${cab.configured ? '<div class="cab-row"><button class="btn ghostbtn sm" type="button" data-act="cab-legal">Согласие и политика…</button><span class="hint">галки «согласие на обработку данных» и «политика» при входе заказчика</span></div>' : ''}</section>` : ''}
     ${rolesSectionHtml()}
+    ${checksSectionHtml()}
     ${aiSectionHtml()}
     ${mcpSectionHtml()}
     ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}
@@ -1871,6 +1873,7 @@ function viewDay() {
   const html = {
     kpis: () => `<div class="day-kpis">${kpis}</div>`,
     ai: () => aiBriefHtml(),
+    ...(spec ? {} : { radar: () => radarHtml() }), // 4.60
     first: () => `<section class="panel"><div class="panel-h"><h3>Сначала это</h3></div><div class="day-list">${first.join('') || '<p class="hint day-empty">Ничего срочного — всё по плану.</p>'}</div></section>`,
     mine: () => `<section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('') || `<p class="hint day-empty">${spec ? 'Карточек пока нет — их выдаёт главспец или ГИП.' : 'Лично на вас карточек нет.'}</p>`}</div></section>`,
   };
@@ -1939,6 +1942,7 @@ function renderReviewQueue() {
     <div class="rq-body"><div><div class="rq-title">${marksHtml(t)} <b>${esc(p?.name || '')}</b>${t.title ? ` · ${esc(t.title)}` : ''}</div>
       <div class="hint">${esc(executorOf(t)?.name || 'нет исполнителя')} · сдано ${sub ? fmtDate(sub.date || sub.ts.slice(0, 10)) : '—'} · срок ${fmtDate(t.finish)}${timing(t).overdue ? ' · <span class="neg">срок сорван</span>' : ''}</div>
       <div class="lbl">Что сделано</div><div class="rq-note">${sub?.note ? esc(sub.note) : '<span class="hint">Без описания.</span>'}</div>
+      ${t.selfCheck ? `<div class="sc-box sc-done">${scSummary(t.selfCheck)}</div>` : ''}
       ${files.length ? `<div class="lbl">Файлы</div><div class="hint">${files.map(f => esc(f.name || f)).join(' · ')}</div>` : ''}
       <button class="linkbtn" type="button" data-rq="open">Открыть карточку целиком</button></div>
       <div><label class="lbl" for="rq-note">Замечания (обязательно, если вернуть)</label><textarea id="rq-note" rows="7" maxlength="1500" placeholder="Что исправить…"></textarea></div></div>
@@ -2021,6 +2025,88 @@ function aiBriefHtml() {
     ${aiBrief.error ? `<p class="hint">${esc(aiBrief.error)} Обзор появится, когда компьютер с нейросетью будет на связи («Настройки → ИИ»).</p>` : ''}</div></section>`;
 }
 onAct({ 'ai-brief': () => { loadAiBrief(true); renderNow(); } });
+/* ---------- 4.60: «Радар рисков» in «Мой день» (idea 15) ---------- */
+// Every morning (each time the day is drawn) the projects the user leads get a risk score from signals of the base:
+// the customer silent on a request, late cards, overloaded executors, moved deadlines, broken links, documents
+// expiring, a stage finishing while readiness lags. The top projects are shown with their reasons and a next step.
+// «Не важно» mutes the main reason of a project for two weeks (per person, in this browser).
+const RADAR_MIN = 20, RADAR_MUTE_DAYS = 14;
+let radarMute = loadLocal('radarMute', {});
+// Projects the user answers for: a GIP — his own (a director — all), a chief — those with cards of his group.
+function radarProjectsOf(me) {
+  if (!me || isSpec()) return [];
+  const live = liveProjects().filter(p => !p.archived && p.status !== 'done');
+  if (A.isDirector?.(me)) return live;
+  if (A.isGip(me)) return live.filter(p => !p.gipId || p.gipId === me.id);
+  return live.filter(p => tasksArr().some(t => t.projectId === p.id && ACTIVE.has(t.status) && (hasOwner(t, me.id) || ownerOf(t)?.chiefId === me.id)));
+}
+function radarSignals(p) {
+  const today = state.today, cards = tasksArr().filter(t => t.projectId === p.id && t.kind !== 'assign');
+  const live = cards.filter(t => t.status !== 'done');
+  const month = addDays(today, -30), weekEnd = addDays(today, 6);
+  const openReq = (p.requests || []).filter(r => !r.done && isDate(r.due) && r.due < today);
+  const custWait = openReq.length ? Math.max(...openReq.map(r => dayNum(today) - dayNum(r.due))) : 0;
+  const shifts = cards.reduce((n, t) => n + (t.history || []).filter(h => h.type === 'finish' && isDate(h.date) && h.date >= month).length, 0);
+  const broken = L.schedule(cards, { mode: 'off', today }).broken.length;
+  const overdue = live.filter(t => timing(t).overdue).length;
+  // an executor with five and more cards running this week (the people load's «много»)
+  const people = new Set(live.filter(t => ACTIVE.has(t.status)).map(t => t.execUserId || t.ownerId).filter(Boolean));
+  const overload = [...people].filter(id => tasksArr().filter(t => ACTIVE.has(t.status) && t.kind !== 'assign' && (t.execUserId === id || (!t.execUserId && hasOwner(t, id))) && (t.start || t.finish) <= weekEnd && (t.finish || t.start) >= today).length >= 5).length;
+  const ird = (p.docs || []).filter(d => isDate(d.until) && dayNum(d.until) - dayNum(today) <= 14).length;
+  const ph = (p.phases || []).filter(x => isDate(x.finish) && x.finish >= today && !x.done).sort((a, b) => a.finish.localeCompare(b.finish))[0];
+  const deadline = ph ? { days: dayNum(ph.finish) - dayNum(today), lag: Math.round(L.progress(cards, today, 'count').lag) } : null;
+  return { custWait, shifts, broken, overdue, overload, ird, deadline };
+}
+// The next step by the main reason.
+const RADAR_STEP = {
+  customer: ['Что ждём от заказчика', 'radar-cust'],
+  overdue: ['Гант проекта', 'project-gantt'],
+  load: ['Загрузка людей', 'radar-load'],
+  shifts: ['Гант проекта', 'project-gantt'],
+  links: ['Связи проекта', 'radar-links'],
+  ird: ['Сроки документов', 'radar-docs'],
+  deadline: ['Страница проекта', 'project-page'],
+};
+function radarList() {
+  const until = radarMute;
+  return radarProjectsOf(state.me).map(p => {
+    const muted = until[p.id] || {};
+    const r = L.riskScore(radarSignals(p));
+    const reasons = r.reasons.filter(x => !(muted[x.key] && muted[x.key] >= state.today));
+    return { p, reasons, score: Math.min(100, reasons.reduce((a, x) => a + x.w, 0)) };
+  }).filter(x => x.score >= RADAR_MIN).sort((a, b) => b.score - a.score);
+}
+function radarHtml() {
+  const list = radarList();
+  const body = list.slice(0, 4).map(({ p, reasons, score }) => {
+    const [label, act] = RADAR_STEP[reasons[0].key] || ['Страница проекта', 'project-page'];
+    const tone = score >= 60 ? 'bad' : 'warn';
+    return `<div class="rd-row"><span class="rd-ring tone-${tone}" style="--v:${score}%" title="Риск ${score} из 100"><b>${score}</b></span>
+      <div class="rd-main"><button class="linkbtn rd-name" type="button" data-act="project-page" data-id="${esc(p.id)}">${esc(p.name)}</button>
+        <div class="rd-why">${reasons.map(x => `<span class="chip tone-${tone}" title="+${x.w}">${esc(x.text)}</span>`).join('')}</div>
+        <div class="rd-acts"><button class="btn sm primary" type="button" data-act="${act}" data-id="${esc(p.id)}">${label}</button>
+          <button class="btn ghostbtn sm" type="button" data-act="radar-mute" data-id="${esc(p.id)}" data-key="${esc(reasons[0].key)}" title="Не показывать «${esc(reasons[0].text)}» две недели">Не важно</button></div></div></div>`;
+  }).join('');
+  return `<section class="panel radar"><div class="panel-h"><h3>Радар рисков</h3><span class="meta">${list.length ? `${list.length} ${plural(list.length, 'проект', 'проекта', 'проектов')} под угрозой` : 'проекты в порядке'}</span></div>
+    <div class="day-list">${body || '<p class="hint day-empty">Сигналов риска нет: заказчики отвечают, сроки держатся, связи не нарушены.</p>'}</div>
+    <p class="hint rd-note">Оценка из сигналов базы: молчание заказчика, сорванные карточки, перегруз исполнителей, переносы за месяц, нарушенные связи, истекающие документы, близкая сдача при отставании.</p></section>`;
+}
+
+onAct({
+  'radar-mute': ({ el, id }) => {
+    const until = addDays(state.today, RADAR_MUTE_DAYS);
+    radarMute = { ...radarMute, [id]: { ...(radarMute[id] || {}), [el.dataset.key]: until } };
+    // forget what has expired
+    for (const [pid, m] of Object.entries(radarMute)) { for (const [k, d] of Object.entries(m)) if (d < state.today) delete m[k]; if (!Object.keys(m).length) delete radarMute[pid]; }
+    saveLocal('radarMute', radarMute);
+    toast(`Этот сигнал не покажется до ${fmtDate(until)}.`);
+    renderNow();
+  },
+  'radar-cust': ({ id }) => { custSec = 'req'; saveLocal('custSec', 'req'); openProject(id, 'cust'); },
+  'radar-docs': ({ id }) => { custSec = 'docs'; saveLocal('custSec', 'docs'); openProject(id, 'cust'); },
+  'radar-links': ({ id }) => openProjectLinks(id),
+  'radar-load': () => { peopleMode = 'load'; saveLocal('peopleMode', 'load'); ACTIONS.get('tab')?.({ e: {}, el: { dataset: { id: 'people' } }, id: 'people' }); },
+});
 /* ---------- views ---------- */
 // 54: an empty list says what to do next — reset the filters, or create the first card.
 function tasksEmpty() {
@@ -2315,7 +2401,9 @@ function ovOrder(keys) {
 }
 function setOvPrefs(patch) { ovPrefs = { ...ovPrefs, ...patch }; saveLocal('overview', ovPrefs); renderNow(); }
 function ovMenu() {
-  return `<button class="btn ghostbtn sm" type="button" data-act="settings" data-sec="ov" title="Какие панели показывать и в каком порядке">${icon('gear')} Панели</button>`;
+  // 4.60: the norms of the workshop and the «what if» draft of the schedule
+  const plan = canEditFields() ? `<button class="btn ghostbtn sm" type="button" data-act="whatif" title="Черновик поверх графика всех проектов: новый объект, перенос, ещё человек — и что будет с загрузкой и сдачами">Что если…</button><button class="btn ghostbtn sm" type="button" data-act="norms" title="Сколько обычно занимает раздел — по закрытым проектам">Нормы…</button>` : '';
+  return `${plan}<button class="btn ghostbtn sm" type="button" data-act="settings" data-sec="ov" title="Какие панели показывать и в каком порядке">${icon('gear')} Панели</button>`;
 }
 const ovKeys = () => Object.keys(OV_TITLES).filter(k => !['projects', 'progress'].includes(k) && (canMoney() || !['pay', 'noact'].includes(k)));
 // 4.30: all the blocks in one order (the old order of the page: «Выполнение» first, the customers' and «Проекты» last).
@@ -2400,7 +2488,7 @@ function setDayPrefs(patch) { dayPrefs = { ...dayPrefs, ...patch }; saveLocal('d
 let projBlkPrefs = { order: [], hidden: [], wide: {}, ...loadLocal('projBlocks', {}) };
 function setProjBlkPrefs(patch) { projBlkPrefs = { ...projBlkPrefs, ...patch }; saveLocal('projBlocks', projBlkPrefs); renderNow(); }
 const PROJ_BLK_TITLES = { sum: 'Сводка проекта', people: 'Участники', cost: 'Себестоимость' };
-const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', first: 'Сначала это', mine: 'Мои карточки' };
+const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', radar: 'Радар рисков', first: 'Сначала это', mine: 'Мои карточки' };
 const BLK = {
   ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {}, layout: {} }), where: 'сводки', defW: 4 },
   day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [], wide: {}, layout: {} }), where: '«Моего дня»', defW: 6 },
@@ -2875,7 +2963,7 @@ function viewProjectPage(p) {
     ${p.folder ? `<button class="btn ghostbtn sm" data-act="open-folder" data-id="${esc(p.id)}" type="button" title="${esc(p.folder)}">Папка проекта</button>` : ''}
     <button class="btn ghostbtn sm" type="button" data-act="techcard" title="Этапы, волны, задания смежникам">Техкарта</button>
     ${SOLO ? '' : `<button class="btn ghostbtn sm" type="button" data-act="project-gantt" data-id="${esc(p.id)}" title="Диаграмма Ганта только этого проекта: сроки разделов, критический путь, базовый план">${icon('gantt')} Гант проекта</button>`}
-    ${canEdit ? `<button class="btn sm" type="button" data-act="project-timeline" data-id="${esc(p.id)}">Сроки</button><button class="btn sm" type="button" data-act="assign-board" data-id="${esc(p.id)}">Назначить исполнителей</button><button class="btn sm" type="button" data-act="ask-customer" data-id="${esc(p.id)}" title="ТУ, письма, согласования, решения — заказчик увидит в «Нужно от вас»">Запросить у заказчика</button>${A.canChat(state.me, p) ? (() => { const c = chatById(projectChatId(p.id)), n = c ? msgUnread(c).length : 0; return `<button class="btn sm" type="button" data-act="msg-project" data-id="${esc(p.id)}">Чат проекта${n ? ` <span class="cnt bad">${n}</span>` : ''}</button>`; })() : ''}<button class="btn sm" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="comp">Состав проекта</button><button class="btn sm" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="cust">Для заказчика</button><button class="btn sm" type="button" data-act="open-project" data-id="${esc(p.id)}">Изменить</button>` : ''}</div>`;
+    ${canEdit ? `<button class="btn sm" type="button" data-act="project-timeline" data-id="${esc(p.id)}">Сроки</button>${comp ? `<button class="btn sm" type="button" data-act="autoplan" data-id="${esc(p.id)}" title="Сроки разделов по нормам мастерской, связи по техкарте, исполнители по загрузке — с предпросмотром">Предварительный график…</button>` : ''}<button class="btn sm" type="button" data-act="assign-board" data-id="${esc(p.id)}">Назначить исполнителей</button><button class="btn sm" type="button" data-act="ask-customer" data-id="${esc(p.id)}" title="ТУ, письма, согласования, решения — заказчик увидит в «Нужно от вас»">Запросить у заказчика</button>${A.canChat(state.me, p) ? (() => { const c = chatById(projectChatId(p.id)), n = c ? msgUnread(c).length : 0; return `<button class="btn sm" type="button" data-act="msg-project" data-id="${esc(p.id)}">Чат проекта${n ? ` <span class="cnt bad">${n}</span>` : ''}</button>`; })() : ''}<button class="btn sm" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="comp">Состав проекта</button><button class="btn sm" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="cust">Для заказчика</button><button class="btn sm" type="button" data-act="open-project" data-id="${esc(p.id)}">Изменить</button>` : ''}</div>`;
   const noComp = !comp ? `<section class="panel"><div class="empty-in"><p>Состав проекта ещё не сформирован. Генератор предложит разделы по ПП РФ № 87 и рабочую документацию к ним; каждый раздел станет задачей.</p>${canEdit ? `<button class="btn primary" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="comp">Открыть генератор состава</button>` : ''}</div></section>` : '';
   // 4.47: «Себестоимость» — for those who see the budget.
   const top = blocksHtml('pt', ['sum', 'people', ...(costOn(p) ? ['cost'] : [])], k => (k === 'sum' ? summary : k === 'cost' ? costBlock(p) : people), { wide: () => true });
@@ -6024,6 +6112,161 @@ onAct({
   'person-open': ({ id }) => { personPopup(id); },
   'my-profile': () => { setUserMenu(false); openProfile(); },
 });
+/* ---------- 4.60: norms from history (2) and the autoplan of a project (3) ---------- */
+// The section key of a card for the norms: a ПД volume — its tech-card key (АР, КР, ИОС4…), a РД set — its mark (ОВ, КЖ…),
+// a card outside the composition — its first mark (ИОС 4.1 → ИОС4, ЭОМ1 → ЭОМ).
+const compKeyIndex = memoData(() => {
+  const m = new Map();
+  for (const p of state.projects.values()) {
+    const comp = p.composition;
+    if (!comp) continue;
+    try {
+      for (const v of Composition.volumes(comp, p.code || '')) if (v.node?.taskId && v.key) m.set(v.node.taskId, v.key);
+      for (const r of Composition.rdRows(comp, p.code || '')) if (r.item?.taskId && r.mark) m.set(r.item.taskId, markKey(r.mark));
+    } catch { /* a damaged composition gives no keys */ }
+  }
+  return m;
+});
+function markKey(m) {
+  const s = String(m || '').trim().toUpperCase();
+  const ios = s.match(/^ИОС\s*(\d)/);
+  return ios ? 'ИОС' + ios[1] : (s.match(/^[A-ZА-ЯЁ]+/) || [''])[0];
+}
+const normKeyOf = t => (t.kind === 'assign' ? '' : compKeyIndex().get(t.id) || markKey(sectionsOf(t)[0]));
+const KEY_TITLE = { ИОС1: 'ИОС1 · электроснабжение', ИОС2: 'ИОС2 · водоснабжение', ИОС3: 'ИОС3 · водоотведение', ИОС4: 'ИОС4 · ОВ и тепловые сети', ИОС5: 'ИОС5 · сети связи', ИОС6: 'ИОС6 · газоснабжение' };
+const keyTitle = k => KEY_TITLE[k] || k;
+// Accepted cards are not in liveTasks' working set for every view — take all live cards, accepted included.
+const normsNow = memoData(() => L.norms([...state.tasks.values()].filter(t => !t.deletedAt), [...state.projects.values()], normKeyOf));
+const daysWord = n => plural(n, 'рабочий день', 'рабочих дня', 'рабочих дней');
+
+/* ---------- «Нормы мастерской» ---------- */
+function openNorms(type0) {
+  const nm = normsNow();
+  let type = type0 || [...nm.keys()][0] || 'warehouse', area = 5000;
+  const { root, q } = openModal(`<div class="modal norms-modal" role="dialog" aria-modal="true" aria-labelledby="nm-t">
+    <h2 id="nm-t">Нормы мастерской</h2>
+    <p class="hint">По принятым карточкам закрытых проектов: сколько рабочих дней раздел шёл от старта до приёмки и сколько часов ушло на 1 000 м². Норма появляется, когда принято не меньше ${L.NORM_MIN} карточек раздела у объектов одного типа.</p>
+    <div class="row nm-bar"><label>Тип объекта <select id="nm-type">${L.OBJ_TYPES.map(([k, l]) => `<option value="${k}"${k === type ? ' selected' : ''}>${l}${nm.has(k) ? ` · ${nm.get(k).size}` : ''}</option>`).join('')}</select></label>
+      <label>Площадь нового объекта, м² <input id="nm-area" type="number" min="0" step="100" value="${area}"></label></div>
+    <div id="nm-body"></div>
+    <div class="modal-f"><span class="hint">Тип объекта задаётся в карточке проекта, площадь — в «Паспорте объекта».</span><span class="spacer"></span><button class="btn" type="button" data-m="close">Закрыть</button></div></div>`);
+  const draw = () => {
+    const m = nm.get(type);
+    if (!m) {
+      const typed = liveProjects().filter(p => p.objType === type).length;
+      q('#nm-body').innerHTML = `<div class="empty-mini"><p>Для типа «${esc(L.objTypeLabel(type))}» норм пока нет.</p><p class="hint">${typed ? `Проектов этого типа: ${typed}; принятых карточек одного раздела пока меньше ${L.NORM_MIN}.` : 'Укажите тип объекта у проектов: «Проект → Основное → Тип объекта».'}</p></div>`;
+      return;
+    }
+    const rows = [...m].sort((a, b) => a[0].localeCompare(b[0], 'ru'));
+    const total = rows.reduce((s, [, r]) => s + (r.hours ? r.hours * area / 1000 : 0), 0);
+    q('#nm-body').innerHTML = `<div class="tablewrap"><table class="tbl nm-tbl"><thead><tr><th>Раздел</th><th class="r">Срок, р.д.</th><th class="r">Обычно</th><th class="r">Часы на 1 000 м²</th><th class="r">Для ${esc(String(area))} м²</th><th class="r">Карточек</th></tr></thead><tbody>
+      ${rows.map(([k, r]) => `<tr><td><b>${esc(keyTitle(k))}</b></td><td class="r">${r.days}</td><td class="r hint">${r.lo}–${r.hi}</td><td class="r">${r.hours ?? '—'}</td><td class="r">${r.hours ? `${Math.round(r.hours * area / 1000)} ч` : '—'}</td><td class="r hint">${r.n}</td></tr>`).join('')}
+      ${total ? `<tr class="nm-total"><td><b>Итого часов</b></td><td></td><td></td><td></td><td class="r"><b>${Math.round(total)} ч</b></td><td></td></tr>` : ''}</tbody></table></div>`;
+  };
+  draw();
+  q('#nm-type').addEventListener('change', e => { type = e.target.value; draw(); });
+  q('#nm-area').addEventListener('input', e => { area = Math.max(0, Math.round(Number(e.target.value) || 0)); draw(); });
+}
+
+// A hint in a new card: how long this section usually takes on objects of this type.
+function normHint(p, key) {
+  const n = p?.objType && key ? L.normOf(normsNow(), p.objType, key) : null;
+  return n ? `Обычно «${keyTitle(key)}» у объектов «${L.objTypeLabel(p.objType).toLowerCase()}» — ${n.days} ${daysWord(n.days)} (по ${n.n} ${plural(n.n, 'карточке', 'карточкам', 'карточкам')}).` : '';
+}
+
+/* ---------- «Предварительный график» ---------- */
+// The project's section cards in the order of the composition, with their tech-card key.
+// A card outside the composition gets the tech-card key of its mark's direction (ОВ → ИОС4, КЖ → КР…).
+const DIR_TKEY = { kr: 'КР', el: 'ИОС1', ss: 'ИОС5', vk: 'ИОС2', ov: 'ИОС4', pos: 'ПОС' };
+function techKeyOf(key, mark) {
+  if (Techcard.WAVES[key]) return key;
+  const d = A.directionOfMark(mark || key)?.id;
+  return d === 'ar' ? (Techcard.WAVES[markKey(mark)] ? markKey(mark) : 'АР') : DIR_TKEY[d] || '';
+}
+function planCards(pid) {
+  const keys = compKeyIndex();
+  return tasksArr().filter(t => t.projectId === pid && t.kind !== 'assign' && !t.deletedAt)
+    .map(t => { const key = keys.get(t.id) || normKeyOf(t); return { ...t, key, tkey: techKeyOf(key, sectionsOf(t)[0]) }; });
+}
+// A staff member for a card without an executor: own direction first, the least busy over the new dates.
+function planExecFor(t, start, finish) {
+  const dir = A.directionOfMark(sectionsOf(t)[0] || '')?.id || ({ ИОС1: 'el', ИОС2: 'vk', ИОС3: 'vk', ИОС4: 'ov', ИОС5: 'ss' })[t.key];
+  if (!dir) return null;
+  const can = new Set(A.assignableOwners(state.me, liveUsers()).map(u => u.id));
+  const busy = u => tasksArr().filter(x => ACTIVE.has(x.status) && (x.execUserId === u.id || hasOwner(x, u.id)) && x.start <= finish && x.finish >= start).length;
+  const cands = liveUsers().filter(u => can.has(u.id) && !A.isGip(u) && (u.directions || []).includes(dir) && !A.absencesOf(u).some(a => a.from <= finish && a.to >= start))
+    .map(u => ({ u, n: busy(u) })).sort((a, b) => a.n - b.n || a.u.name.localeCompare(b.u.name, 'ru'));
+  return cands[0] || null;
+}
+function openAutoplan(pid) {
+  const p = state.projects.get(pid);
+  if (!p) return;
+  if (!canEditFields()) return toast('Предварительный график строят ГИП и главспецы.', true);
+  const cards = planCards(pid);
+  if (!cards.length) return toast('В проекте нет разделов: сначала сформируйте состав.', true);
+  const ph = (p.phases || []).find(x => x.key === 'p');
+  let objType = p.objType || '', start = isDate(ph?.start) && ph.start > state.today ? ph.start : state.today, withExec = true;
+  const { root, q, close } = openModal(`<div class="modal links-modal plan-modal" role="dialog" aria-modal="true" aria-labelledby="ap-t">
+    <div class="pl-head"><h2 id="ap-t">Предварительный график · ${esc(p.name)}</h2></div>
+    <div class="row ap-bar"><label>Тип объекта <select id="ap-type"><option value="">— не указан —</option>${L.OBJ_TYPES.map(([k, l]) => `<option value="${k}"${k === objType ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Старт <input id="ap-start" type="date" value="${start}"></label>
+      <label class="chk"><input type="checkbox" id="ap-exec" checked> предложить исполнителей по загрузке</label>
+      <button class="btn ghostbtn sm" type="button" data-ap="norms">Нормы…</button></div>
+    <div class="pl-sum" id="ap-sum"></div>
+    <div class="pl-prev" id="ap-prev"></div>
+    <div class="pl-table" id="ap-table"></div>
+    <div class="modal-f"><span class="hint">Начатые и принятые разделы не двигаются. Связи, которые уже есть, остаются.</span><span class="spacer"></span>
+      <button class="btn" type="button" data-m="cancel">Отмена</button><button class="btn primary" type="button" data-ap="ok">Применить</button></div></div>`);
+  let res = null, execs = new Map();
+  const draw = () => {
+    res = L.autoplan(cards, { start, objType, norms: normsNow(), tc: Techcard, today: state.today });
+    const by = new Map(res.cards.map(c => [c.id, c]));
+    execs = new Map();
+    if (withExec) for (const c of res.cards) if (c.status === 'not_started' && !c.execUserId && !c.contractorId && isDate(c.start)) { const x = planExecFor(c, c.start, c.finish); if (x) execs.set(c.id, x); }
+    const sched = { dates: res.dates, broken: L.schedule(res.cards, { mode: 'off' }).broken };
+    // the cards with their new links but old dates: the preview draws where each was (dashed) and where it goes
+    const old = new Map(cards.map(c => [c.id, c]));
+    q('#ap-prev').innerHTML = linksPreviewSvg(res.cards.map(c => ({ ...c, start: old.get(c.id).start, finish: old.get(c.id).finish })), sched);
+    const end0 = linkEnd(cards), end1 = linkEnd(res.cards), nn = res.cards.filter(c => L.normOf(normsNow(), objType, c.key)).length;
+    q('#ap-sum').innerHTML = `${res.cards.length} ${plural(res.cards.length, 'раздел', 'раздела', 'разделов')} · сроки по нормам — ${nn ? `у ${nn}` : 'ни у одного (нет норм для этого типа)'} · ${res.added.length ? `<b>${res.added.length} ${plural(res.added.length, 'новая связь', 'новые связи', 'новых связей')}</b>` : 'новых связей нет'}`
+      + `${end1 ? ` · сдача ${end0 && end0 !== end1 ? `${fmtDate(end0)} → ` : ''}<b>${fmtDate(end1)}</b>` : ''}${execs.size ? ` · исполнителей: ${execs.size}` : ''}`;
+    const rows = [...res.cards].sort((a, b) => String(a.start).localeCompare(String(b.start)));
+    q('#ap-table').innerHTML = `<table class="tbl pl-tbl"><thead><tr><th>Раздел</th><th>Срок</th><th>Даты</th><th>Ждёт</th><th>Исполнитель</th></tr></thead><tbody>
+      ${rows.map(c => {
+        const n = L.normOf(normsNow(), objType, c.key), moved = res.dates.has(c.id), x = execs.get(c.id);
+        const waits = L.depsOf(c).filter(f => by.has(f)).map(f => `${esc(marksText(by.get(f)))} <span class="hint">${esc(L.linkLabel(L.linkOpts(c, f)))}</span>`).join(', ');
+        return `<tr><td><b>${esc(marksText(c))}</b> <span class="hint">${esc(c.key)}</span></td><td>${res.lens.get(c.id)} р.д. <span class="hint">${n ? `норма · ${n.n}` : c.status !== 'not_started' ? 'идёт' : 'своя'}</span></td>
+          <td>${moved ? `<span class="hint">${fmtDate(cards.find(o => o.id === c.id).start)} →</span> ` : ''}${fmtDate(c.start)}–${fmtDate(c.finish)}</td><td>${waits || '<span class="hint">—</span>'}</td>
+          <td>${x ? `${esc(x.u.name)} <span class="hint">· в работе ${x.n}</span>` : c.execUserId || c.contractorId ? `<span class="hint">${esc(executorOf(c)?.name || 'назначен')}</span>` : '<span class="hint">—</span>'}</td></tr>`;
+      }).join('')}</tbody></table>`;
+  };
+  draw();
+  q('#ap-type').addEventListener('change', e => { objType = e.target.value; draw(); });
+  q('#ap-start').addEventListener('change', e => { if (isDate(e.target.value)) { start = e.target.value; draw(); } });
+  q('#ap-exec').addEventListener('change', e => { withExec = e.target.checked; draw(); });
+  root.addEventListener('click', e => {
+    const k = e.target.closest('[data-ap]')?.dataset.ap;
+    if (k === 'norms') openNorms(objType);
+    if (k !== 'ok') return;
+    const draft = new Map();
+    for (const a of res.added) { const c = res.cards.find(x => x.id === a.to); draft.set(c.id, { dependsOn: c.dependsOn, depOpts: c.depOpts }); }
+    const ops = linkWriteOps(draft, res.dates, 'предварительный график по нормам');
+    for (const [id, x] of execs) {
+      const i = ops.findIndex(o => o.id === id);
+      if (i >= 0) ops[i] = op.update('tasks', id, { ...ops[i].data, execUserId: x.u.id, contractorId: '' });
+      else ops.push(op.update('tasks', id, { execUserId: x.u.id, contractorId: '' }));
+    }
+    if (objType !== (p.objType || '')) ops.push(op.update('projects', pid, { objType }));
+    close();
+    if (!ops.length) return toast('Менять нечего: график уже такой.');
+    write(ops, `«${p.name}»: предварительный график — ${res.dates.size} ${plural(res.dates.size, 'раздел', 'раздела', 'разделов')}, ${res.added.length} ${plural(res.added.length, 'связь', 'связи', 'связей')}`);
+  });
+}
+
+onAct({
+  'norms': () => openNorms(),
+  'autoplan': ({ id }) => openAutoplan(id),
+});
 /* ---------- 4.58: «Календарь» — a month as a grid: hand-overs of sections, project milestones, absences ----------
    A card opens by a click and moves by dragging to another day (the reason of the shift is asked as usual). */
 let calMonth = loadLocal('calMonth', '') || '';
@@ -7066,10 +7309,10 @@ function openProjectLinks(pid) {
 
 // The preview inside «Связи проекта»: each card's bar where it will be, the old place dashed, the links drawn.
 function linksPreviewSvg(all, res) {
-  const rows = all.filter(t => isDate(t.start) && isDate(t.finish)).map(t => ({ t, x: { ...t, ...(res.dates.get(t.id) || {}) } }))
+  const rows = all.map(t => ({ t, x: { ...t, ...(res.dates.get(t.id) || {}) } })).filter(r => isDate(r.x.start) && isDate(r.x.finish))
     .sort((a, b) => String(a.x.start).localeCompare(String(b.x.start)) || String(a.x.finish).localeCompare(String(b.x.finish)));
   if (!rows.length) return '<p class="hint">У карточек проекта нет дат — показать график нечего.</p>';
-  const dates = rows.flatMap(r => [r.t.start, r.t.finish, r.x.start, r.x.finish]);
+  const dates = rows.flatMap(r => [r.t.start, r.t.finish, r.x.start, r.x.finish]).filter(isDate);
   const from = addDays(dates.reduce((m, d) => (d < m ? d : m)), -2), to = addDays(dates.reduce((m, d) => (d > m ? d : m)), 3);
   const days = dayNum(to) - dayNum(from) + 1;
   const W = 960, NW = 170, TW = W - NW - 16, RH = 26, HH = 22, H = HH + rows.length * RH + 6;
@@ -7086,7 +7329,7 @@ function linksPreviewSvg(all, res) {
   rows.forEach((r, i) => {
     const y = HH + i * RH + 6, moved = res.dates.has(r.t.id);
     bars += `<text class="pv-n" x="8" y="${y + 11}">${esc(marksText(r.t).slice(0, 22))}</text>`;
-    if (moved) bars += `<rect class="pv-old" x="${X(r.t.start)}" y="${y}" width="${Math.max(2, X2(r.t.finish) - X(r.t.start))}" height="14" rx="3"><title>Было: ${fmtDate(r.t.start)}–${fmtDate(r.t.finish)}</title></rect>`;
+    if (moved && isDate(r.t.start) && isDate(r.t.finish)) bars += `<rect class="pv-old" x="${X(r.t.start)}" y="${y}" width="${Math.max(2, X2(r.t.finish) - X(r.t.start))}" height="14" rx="3"><title>Было: ${fmtDate(r.t.start)}–${fmtDate(r.t.finish)}</title></rect>`;
     bars += `<rect class="pv-bar${moved ? ' moved' : ''}${r.t.status === 'done' ? ' done' : ''}" x="${X(r.x.start)}" y="${y}" width="${Math.max(2, X2(r.x.finish) - X(r.x.start))}" height="14" rx="3"><title>${esc(marksText(r.t))}: ${fmtDate(r.x.start)}–${fmtDate(r.x.finish)}${moved ? ` (было ${fmtDate(r.t.start)}–${fmtDate(r.t.finish)})` : ''}</title></rect>`;
   });
   for (const r of rows) for (const f of L.depsOf(r.t)) {
@@ -7145,6 +7388,154 @@ function printGantt() {
   });
 }
 onAct({ 'g-print': () => { printGantt(); } });
+/* ---------- 4.60: «Что если» — a draft over the schedule of all projects (idea 1) ---------- */
+// Nothing here is written until «Применить сдвиги»: the window counts the load of directions by month before and after
+// the changes of the draft — a new object (laid out by the norms and the tech card), a project moved, one more person.
+const KEY_DIR = { ИОС1: 'el', ИОС2: 'vk', ИОС3: 'vk', ИОС4: 'ov', ИОС5: 'ss' };
+const dirOfCard = t => KEY_DIR[t.key] || A.directionOfMark(sectionsOf(t)[0] || t.key || '')?.id || '';
+const MONTH_FULL = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+const MONTH_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const MONTH_IN = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
+const ymOf = (iso, add = 0) => { const d = new Date(iso.slice(0, 7) + '-01T00:00:00'); d.setMonth(d.getMonth() + add); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const monthIdx = ym => Number(ym.slice(5, 7)) - 1;
+
+// The staff that carry the load: people of the directions (a person in two directions counts half in each).
+function staffByDir() {
+  const m = new Map(A.DIRECTIONS.map(d => [d.id, 0]));
+  for (const u of liveUsers()) {
+    if (A.isGip(u) || u.role === 'director') continue;
+    const dirs = (u.directions || []).filter(d => m.has(d));
+    for (const d of dirs) m.set(d, m.get(d) + 1 / dirs.length);
+  }
+  return m;
+}
+// Cards that take a staff member's time: active, with dates, not given to an outside executor, not assignments.
+function loadCards(list) {
+  return list.filter(t => ACTIVE.has(t.status) && t.kind !== 'assign' && !t.contractorId && isDate(t.start) && isDate(t.finish))
+    .map(t => ({ id: t.id, projectId: t.projectId, dir: t.dir || dirOfCard({ ...t, key: t.key || compKeyIndex().get(t.id) }), start: t.start, finish: t.finish }));
+}
+// A new object for the draft: the sections of a typical composition laid out by the norms from the start month.
+function virtualObject(ch) {
+  const base = ch.objType === 'linear' ? 'linear' : ['industry', 'energy'].includes(ch.objType) ? 'prod' : 'nonprod';
+  const vols = Composition.volumes(Composition.fromBase(base), '');
+  const cards = vols.map((v, i) => ({ id: `wi-${ch.id}-${i}`, key: v.key, sections: [v.key], projectId: 'wi-' + ch.id, status: 'not_started', start: '', finish: '', dependsOn: [] }));
+  const r = L.autoplan(cards, { start: `${ch.month}-01`, objType: ch.objType, norms: normsNow(), tc: Techcard, today: state.today });
+  return r.cards.map(c => ({ ...c, dir: dirOfCard(c) }));
+}
+function whatifModel(changes, months) {
+  const real = tasksArr().filter(t => t.status !== 'done');
+  const shifted = real.map(t => {
+    const ch = changes.find(c => c.kind === 'shift' && c.projectId === t.projectId);
+    if (!ch || !ch.days) return t;
+    if (t.status === 'not_started') return { ...t, start: isDate(t.start) ? addDays(t.start, ch.days) : t.start, finish: isDate(t.finish) ? addDays(t.finish, ch.days) : t.finish };
+    return isDate(t.finish) ? { ...t, finish: addDays(t.finish, ch.days) } : t; // started: only the finish moves
+  });
+  const extra = changes.filter(c => c.kind === 'object').flatMap(virtualObject);
+  const people = staffByDir();
+  const hires = changes.filter(c => c.kind === 'person');
+  const cap = (d, i) => (people.get(d) || 0) + hires.filter(h => h.dir === d && months[i] >= h.month).length;
+  return {
+    before: L.loadByDirection(loadCards(real), people, months),
+    after: L.loadByDirection(loadCards([...shifted, ...extra]), cap, months),
+    shifted, extra,
+  };
+}
+
+function openWhatif() {
+  if (!canEditFields()) return toast('Сценарии строят ГИП и главспецы.', true);
+  const months = Array.from({ length: 6 }, (_, i) => ymOf(state.today, i));
+  const projects = liveProjects().filter(p => !p.archived && tasksArr().some(t => t.projectId === p.id && t.status !== 'done'));
+  const changes = [];
+  const { root, q, close } = openModal(`<div class="modal links-modal wi-modal" role="dialog" aria-modal="true" aria-labelledby="wi-t">
+    <div class="pl-head"><h2 id="wi-t">Что если</h2><span class="hint">черновик поверх графика всех проектов · ничего не записано</span></div>
+    <div class="wi-grid">
+      <div class="wi-main"><div class="pl-prev wi-spans" id="wi-spans"></div><div class="pl-table" id="wi-load"></div></div>
+      <div class="wi-side">
+        <section class="wi-card"><h3>Что меняем</h3><div id="wi-list"></div>
+          <details class="wi-add"><summary class="btn sm">＋ Новый объект</summary><div class="wi-form">
+            <input id="wi-o-name" placeholder="Название" maxlength="80">
+            <select id="wi-o-type">${L.OBJ_TYPES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+            <label>старт <select id="wi-o-month">${months.map(m => `<option value="${m}">${MONTH_FULL[monthIdx(m)]} ${m.slice(0, 4)}</option>`).join('')}</select></label>
+            <button class="btn sm primary" type="button" data-wi="add-object">Добавить</button></div></details>
+          <details class="wi-add"><summary class="btn sm">⇄ Сдвинуть проект</summary><div class="wi-form">
+            <select id="wi-s-proj">${projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
+            <label>на <input id="wi-s-days" type="number" value="14" step="1"> дн.</label>
+            <button class="btn sm primary" type="button" data-wi="add-shift"${projects.length ? '' : ' disabled'}>Добавить</button></div></details>
+          <details class="wi-add"><summary class="btn sm">＋ Ещё человек</summary><div class="wi-form">
+            <select id="wi-p-dir">${A.DIRECTIONS.map(d => `<option value="${d.id}">${esc(d.label)}</option>`).join('')}</select>
+            <label>с <select id="wi-p-month">${months.map(m => `<option value="${m}">${MONTH_FULL[monthIdx(m)]}</option>`).join('')}</select></label>
+            <button class="btn sm primary" type="button" data-wi="add-person">Добавить</button></div></details></section>
+        <section class="wi-card"><h3>Что будет</h3><div id="wi-out"></div></section>
+      </div></div>
+    <div class="modal-f"><span class="hint">Загрузка — рабочие дни карточек штатных исполнителей над рабочими днями людей направления; внештатники не считаются.</span><span class="spacer"></span>
+      <button class="btn" type="button" data-m="cancel">Закрыть</button><button class="btn primary" type="button" data-wi="apply" id="wi-apply">Применить сдвиги</button></div></div>`);
+  const cell = (v, was) => {
+    const cls = v === null ? 'wi-na' : v > 100 ? 'wi-over' : v > 90 ? 'wi-high' : '';
+    const delta = was !== undefined && was !== null && v !== null && v !== was ? ` <span class="wi-d">${v > was ? '+' : '−'}${Math.abs(v - was)}</span>` : '';
+    return `<td class="r ${cls}" title="${was !== undefined && was !== null ? `было ${was}%` : ''}">${v === null ? '—' : v + '%'}${delta}</td>`;
+  };
+  const draw = () => {
+    const m = whatifModel(changes, months);
+    q('#wi-list').innerHTML = changes.length ? changes.map((c, i) => `<div class="wi-ch"><span>${c.kind === 'object' ? `＋ ${esc(c.name || 'Новый объект')} · ${esc(L.objTypeLabel(c.objType).toLowerCase())} · с ${MONTH_GEN[monthIdx(c.month)]}`
+      : c.kind === 'shift' ? `⇄ ${esc(state.projects.get(c.projectId)?.name || '')} ${c.days > 0 ? '+' : ''}${c.days} дн.` : `＋ ${esc(A.DIRECTIONS.find(d => d.id === c.dir)?.label || '')}: человек с ${MONTH_GEN[monthIdx(c.month)]}`}</span><button class="btn ghostbtn sm" type="button" data-wi="del" data-i="${i}" aria-label="Убрать">✕</button></div>`).join('')
+      : '<p class="hint">Пока ничего — добавьте объект, сдвиг или человека.</p>';
+    // portfolio: each project's span before (dashed) and after; a new object — hatched
+    const spanOf = list => { const d = list.filter(t => isDate(t.start) && isDate(t.finish)); return d.length ? [d.reduce((a, t) => (t.start < a ? t.start : a), d[0].start), d.reduce((a, t) => (t.finish > a ? t.finish : a), d[0].finish)] : null; };
+    const from = `${months[0]}-01`, to = L.monthBounds(months[5]).b, span = dayNum(to) - dayNum(from) + 1;
+    const pct = d => Math.max(0, Math.min(100, ((dayNum(d) - dayNum(from)) / span) * 100));
+    const rows = projects.map(p => ({ name: p.name, was: spanOf(tasksArr().filter(t => t.projectId === p.id && t.status !== 'done')), now: spanOf(m.shifted.filter(t => t.projectId === p.id)), virt: false }))
+      .concat(changes.filter(c => c.kind === 'object').map(c => ({ name: c.name || 'Новый объект', was: null, now: spanOf(m.extra.filter(t => t.projectId === 'wi-' + c.id)), virt: true })))
+      .filter(r => r.now && r.now[1] >= from && r.now[0] <= to);
+    const bar = (s, cls) => (s ? `<span class="wi-bar ${cls}" style="left:${pct(s[0])}%;width:${Math.max(0.8, pct(s[1]) - pct(s[0]))}%"></span>` : '');
+    q('#wi-spans').innerHTML = `<div class="wi-gh"><div></div><div class="wi-months">${months.map(x => `<span>${MONTH_FULL[monthIdx(x)].slice(0, 3)} ${x.slice(2, 4)}</span>`).join('')}</div>
+      ${rows.map(r => `<div class="wi-name" title="${esc(r.name)}">${r.virt ? '＋ ' : ''}${esc(r.name)}</div><div class="wi-trk">${r.was && (r.was[0] !== r.now[0] || r.was[1] !== r.now[1]) ? bar(r.was, 'old') : ''}${bar(r.now, r.virt ? 'virt' : r.was && r.now[1] > r.was[1] ? 'late' : '')}</div>`).join('') || '<p class="hint">В ближайшие полгода работ нет.</p>'}</div>`;
+    const dirs = A.DIRECTIONS.filter(d => m.after.has(d.id) || m.before.has(d.id));
+    q('#wi-load').innerHTML = `<table class="tbl pl-tbl wi-tbl"><thead><tr><th>Направление</th>${months.map(x => `<th class="r">${MONTH_FULL[monthIdx(x)].slice(0, 3)}</th>`).join('')}</tr></thead><tbody>
+      ${dirs.map(d => `<tr><td>${esc(d.label)} <span class="hint">${String(Math.round((staffByDir().get(d.id) || 0) * 10) / 10).replace('.', ',')} чел.</span></td>${months.map((_, i) => cell((m.after.get(d.id) || [])[i] ?? 0, changes.length ? (m.before.get(d.id) || [])[i] ?? 0 : undefined)).join('')}</tr>`).join('')}</tbody></table>`;
+    const over = dirs.flatMap(d => months.map((x, i) => ({ d, x, v: (m.after.get(d.id) || [])[i], was: (m.before.get(d.id) || [])[i] }))).filter(o => o.v > 100).sort((a, b) => b.v - a.v);
+    const ends = projects.map(p => {
+      const ch = changes.find(c => c.kind === 'shift' && c.projectId === p.id);
+      if (!ch) return null;
+      const a = spanOf(tasksArr().filter(t => t.projectId === p.id && t.status !== 'done')), b = spanOf(m.shifted.filter(t => t.projectId === p.id));
+      return a && b && a[1] !== b[1] ? `<p><span class="chip ${b[1] > a[1] ? 'bad' : 'ok'}">${b[1] > a[1] ? '+' : '−'}${Math.abs(dayNum(b[1]) - dayNum(a[1]))} дн.</span> ${esc(p.name)}: сдача ${fmtDate(a[1])} → ${fmtDate(b[1])}</p>` : null;
+    }).filter(Boolean);
+    const newEnds = changes.filter(c => c.kind === 'object').map(c => { const s = spanOf(m.extra.filter(t => t.projectId === 'wi-' + c.id)); return s ? `<p><span class="chip">＋</span> ${esc(c.name || 'Новый объект')}: стадия П ${fmtDate(s[0])} – ${fmtDate(s[1])}</p>` : ''; });
+    q('#wi-out').innerHTML = (over.length ? over.slice(0, 5).map(o => `<p><span class="chip bad">${o.v}%</span> ${esc(o.d.label)} в ${MONTH_IN[monthIdx(o.x)]}${o.was !== o.v ? ` <span class="hint">(было ${o.was ?? 0}%)</span>` : ''}</p>`).join('') : '<p><span class="chip ok">без перегруза</span></p>')
+      + ends.join('') + newEnds.join('');
+    const n = changes.filter(c => c.kind === 'shift').length;
+    q('#wi-apply').disabled = !n;
+    q('#wi-apply').textContent = n ? `Применить сдвиги (${n})` : 'Применить сдвиги';
+    q('#wi-apply').title = n ? 'Новый объект и человек остаются в черновике — их нечего записывать' : 'В черновике нет сдвигов проектов';
+  };
+  draw();
+  root.addEventListener('click', e => {
+    const k = e.target.closest('[data-wi]')?.dataset.wi;
+    if (!k) return;
+    if (k === 'del') changes.splice(Number(e.target.closest('[data-i]').dataset.i), 1);
+    if (k === 'add-object') changes.push({ id: newId(), kind: 'object', name: q('#wi-o-name').value.trim(), objType: q('#wi-o-type').value, month: q('#wi-o-month').value });
+    if (k === 'add-shift') {
+      const days = Math.round(Number(q('#wi-s-days').value) || 0), pid = q('#wi-s-proj').value;
+      if (!days) return toast('Укажите, на сколько дней сдвинуть.', true);
+      const was = changes.findIndex(c => c.kind === 'shift' && c.projectId === pid);
+      if (was >= 0) changes.splice(was, 1);
+      changes.push({ id: newId(), kind: 'shift', projectId: pid, days });
+    }
+    if (k === 'add-person') changes.push({ id: newId(), kind: 'person', dir: q('#wi-p-dir').value, month: q('#wi-p-month').value });
+    if (k === 'apply') {
+      const m = whatifModel(changes, months), byId = new Map(m.shifted.map(t => [t.id, t]));
+      const dates = new Map();
+      for (const t of tasksArr()) { const x = byId.get(t.id); if (x && (x.start !== t.start || x.finish !== t.finish)) dates.set(t.id, { start: x.start, finish: x.finish }); }
+      close();
+      if (!dates.size) return toast('Сдвигать нечего.');
+      write(linkWriteOps(new Map(), dates, 'сценарий «что если»'), `Сценарий применён: сдвинуто ${dates.size} ${plural(dates.size, 'карточка', 'карточки', 'карточек')}`);
+      return;
+    }
+    e.target.closest('details')?.removeAttribute('open');
+    draw();
+  });
+}
+
+onAct({ 'whatif': () => openWhatif() });
 /* ---------- Kanban ---------- */
 const KANBAN_COLS = ['not_started', 'in_progress', 'revision', 'review', 'paused', 'done'];
 const KANBAN_DONE_LIMIT = 15;
@@ -7259,6 +7650,7 @@ async function changeStatus(id, to, note = 'перенесено на канба
     return renderNow();
   }
   if (q === 'submit' && isSpec()) { toast('Чтобы сдать на проверку, откройте карточку и опишите, что сделано.', true); renderNow(); return openTask(id); }
+  if (q === 'submit' && selfCheckBlocks(t)) { toast('У раздела есть самопроверка — отметьте пункты в карточке и сдайте оттуда.', true); renderNow(); return openTask(id); }
   const now = new Date();
   const history = [...(Array.isArray(t.history) ? t.history : []), { ts: now.toISOString(), date: todayStr(now), type: 'status', from: t.status, to, note }];
   if (await write(op.update('tasks', id, { status: to, history }), `${marksText(t)}: ${STATUSES[to].label.toLowerCase()}`) && q === 'accept') { celebrateAccept(id); afterAccept(id); }
@@ -7968,6 +8360,7 @@ function taskStrip(t) {
       ${cell('Изм.', rev ? `<b class="num" title="от ${fmtDate(rev.date)}${rev.note ? ': ' + esc(rev.note) : ''}">${esc(rev.no)}</b><br><span class="hint num">${fmtDate(rev.date).slice(0, 5)}</span>` : '<span class="hint">—</span>', 'st-rev')}
     </div>
     ${(w => (w.length ? `<div class="st-wait"><span class="chip tone-bad">ждёт исходные данные</span> ${esc(irdWaitText(w))} <button class="linkbtn" type="button" data-act="goto-ird" data-id="${esc(t.projectId)}">к списку ИД</button></div>` : ''))(irdWaitOf(t))}
+    ${selfCheckBox(t)}
     <div class="st-acts" data-transient>
       ${keys.map(k => `<button class="btn sm ${k === 'accept' ? 'okbtn' : k === 'remarks' ? 'warnbtn' : k === 'submit' || k === 'start' ? 'primary' : ''}" data-act="quick" data-q="${k}" type="button">${QUICK[k].label}</button>`).join('')}
       ${keys.length ? `<input id="qa-note" class="qa-in" placeholder="${note}" maxlength="500" aria-label="Комментарий к действию">` : ''}
@@ -8219,6 +8612,10 @@ async function submitTask(quick = null, { stay = false } = {}) {
       history.push(entry({ type: 'finish', from: old.finish, to: data.finish, reason, note: val('shiftNote') }));
     }
     if (quick === 'submit' && isSpec() && !($('#qa-note')?.value || '').trim()) { $('#qa-note')?.focus(); return formError('Опишите, что сделано, — это увидит проверяющий.', 'main'); }
+    // 4.60: the self-check of the section — all points ticked, or a reason for the ones that are not
+    const sc = selfCheckOnSubmit(old, quick);
+    if (sc.error) { ($('#sc-skip') || $('#sc-box'))?.focus(); $('#sc-box')?.scrollIntoView({ block: 'nearest' }); return formError(sc.error, 'main'); }
+    if (sc.selfCheck) data.selfCheck = sc.selfCheck;
     if (old.status !== data.status) history.push(entry({ type: 'status', from: old.status, to: data.status, note: quick ? ($('#qa-note')?.value || '').trim() : '' }));
   }
   data.history = history;
@@ -8293,6 +8690,11 @@ function smartDefaults() {
     if (st.value !== start || fin.value !== finish) { st.value = start; fin.value = finish; updateShiftBox(); }
     notes.push(`Сроки — из этапа «${L.phaseLabel(key)}» проекта${isDate(ph.finish) ? ` (до ${fmtDate(ph.finish)})` : ''}.`);
   }
+  // 4.60: how long this section usually takes on objects of this type
+  const nkey = ref.startsWith('pd:') ? (() => { try { return Composition.volumes(p?.composition, p?.code || '').find(v => v.id === ref.slice(3))?.key || ''; } catch { return ''; } })()
+    : ref.startsWith('rd:') ? markKey((p?.composition?.rd || []).find(x => x.id === ref.slice(3))?.mark) : markKey(selectedMarks()[0]);
+  const nh = normHint(p, nkey);
+  if (nh) notes.push(nh);
   const execBox = $('#dform .exec-pick[data-pick="exec"]'), marks = selectedMarks();
   let pick = null;
   if (execBox && !execBox.querySelector('input[type="hidden"]').value && marks.length) {
@@ -9278,6 +9680,117 @@ onAct({
     applyCardFolds();
   },
 });
+/* ---------- 4.60: self-check of a section before review (idea 4) ---------- */
+// Lists live in the collection `checklists` ({ key, items[] }) — one per section key (ОВ, ИОС4, КЖ…), kept by the GIP
+// and chiefs. A card hands in with its ticks in `selfCheck` { items: [{ text, ok }], skip, by, at }; a point left
+// unticked needs a reason, which the reviewer sees.
+const checklistsArr = () => [...(state.checklists?.values() || [])].filter(c => !c.deletedAt);
+function checklistFor(t) {
+  if (!t) return null;
+  const keys = [normKeyOf(t), ...sectionsOf(t).map(markKey)].filter(Boolean);
+  for (const k of keys) { const c = checklistsArr().find(x => x.key === k); if (c) return c; }
+  return null;
+}
+// What is ticked now: the draft of the open card, else what the card has saved (by the text of the point).
+function scTicks(t) {
+  const src = state.drawer?.id === t.id && state.draft?.selfCheck ? state.draft.selfCheck : t.selfCheck;
+  return new Set((src?.items || []).filter(x => x.ok).map(x => x.text));
+}
+function scFrom(t, list, skip) {
+  const ticks = scTicks(t);
+  return { items: list.items.map(text => ({ text, ok: ticks.has(text) })), skip: String(skip || '').trim().slice(0, 1000), by: state.me?.id || '', at: new Date().toISOString() };
+}
+// In the card's title block: the list while the section is in work; the result for the one who checks it.
+function selfCheckBox(t) {
+  const list = checklistFor(t);
+  const manage = A.canManageCatalog?.(state.me) ?? canEditFields();
+  if (['review', 'done'].includes(t.status)) return t.selfCheck ? `<div class="sc-box sc-done">${scSummary(t.selfCheck)}</div>` : '';
+  if (!['in_progress', 'rework', 'not_started'].includes(t.status)) return '';
+  if (!list) {
+    const k = normKeyOf(t);
+    return manage && k ? `<div class="sc-none"><button class="linkbtn" type="button" data-act="sc-edit" data-key="${esc(k)}">＋ Список самопроверки для «${esc(k)}»</button></div>` : '';
+  }
+  const ticks = scTicks(t), done = list.items.filter(x => ticks.has(x)).length, all = done === list.items.length;
+  return `<div class="sc-box" id="sc-box" data-id="${esc(t.id)}"><div class="sc-h"><b>Самопроверка перед сдачей</b><span class="sc-n">${done} из ${list.items.length}</span>
+      ${manage ? `<button class="linkbtn" type="button" data-act="sc-edit" data-key="${esc(list.key)}">Изменить список</button>` : ''}</div>
+    <div class="sc-prog"><i style="width:${Math.round((done / list.items.length) * 100)}%"></i></div>
+    <div class="sc-items">${list.items.map((x, i) => `<label class="chk"><input type="checkbox" data-sc="${i}"${ticks.has(x) ? ' checked' : ''}> <span>${esc(x)}</span></label>`).join('')}</div>
+    <div class="sc-skip"${all ? ' hidden' : ''}><input id="sc-skip" maxlength="1000" placeholder="Сдаёте без отметки — напишите почему (увидит проверяющий)" value="${esc(state.draft?.scSkip || '')}"></div></div>`;
+}
+function scSummary(sc) {
+  const items = sc.items || [], ok = items.filter(x => x.ok).length, miss = items.filter(x => !x.ok);
+  return `<div class="sc-h"><b>Самопроверка</b> <span class="chip ${miss.length ? 'tone-warn' : 'tone-ok'}">${ok} из ${items.length}</span></div>
+    ${miss.length ? `<div class="sc-miss">Не отмечено: ${miss.map(x => `«${esc(x.text)}»`).join(', ')}${sc.skip ? `<br><span class="hint">Причина:</span> ${esc(sc.skip)}` : ''}</div>` : ''}`;
+}
+// For submitTask: the self-check to save, or an error that stops handing in.
+function selfCheckOnSubmit(t, quick) {
+  const list = checklistFor(t);
+  if (!list) return {};
+  const skip = $('#sc-skip')?.value || '';
+  const sc = scFrom(t, list, skip);
+  const changed = !!state.draft?.selfCheck;
+  if (quick === 'submit') {
+    if (sc.items.some(x => !x.ok) && !sc.skip) return { error: 'Отметьте все пункты самопроверки или напишите, почему какой-то пропущен.' };
+    return { selfCheck: sc };
+  }
+  return changed ? { selfCheck: { ...sc, skip: '' } } : {};
+}
+// From the Kanban or a menu: a section with a list goes in through its card, where the list is.
+function selfCheckBlocks(t) {
+  const list = checklistFor(t);
+  if (!list) return false;
+  const ticks = new Set((t.selfCheck?.items || []).filter(x => x.ok).map(x => x.text));
+  return list.items.some(x => !ticks.has(x));
+}
+
+document.addEventListener('change', e => {
+  const i = e.target.dataset?.sc;
+  if (i === undefined || !state.drawer?.id) return;
+  const t = state.tasks.get(state.drawer.id), list = checklistFor(t);
+  if (!t || !list) return;
+  const ticks = scTicks(t);
+  const text = list.items[Number(i)];
+  if (e.target.checked) ticks.add(text); else ticks.delete(text);
+  state.draft.selfCheck = { items: list.items.map(x => ({ text: x, ok: ticks.has(x) })) };
+  const box = $('#sc-box'), done = list.items.filter(x => ticks.has(x)).length;
+  box.querySelector('.sc-n').textContent = `${done} из ${list.items.length}`;
+  box.querySelector('.sc-prog i').style.width = `${Math.round((done / list.items.length) * 100)}%`;
+  box.querySelector('.sc-skip').hidden = done === list.items.length;
+  scheduleTaskDraft?.({ target: e.target });
+});
+
+/* ---------- editing the lists ---------- */
+function openCheckEditor(key) {
+  const cur = checklistsArr().find(c => c.key === key);
+  const { root, q, close } = openModal(`<form class="modal sc-modal" role="dialog" aria-modal="true" aria-labelledby="sc-t" novalidate>
+    <h2 id="sc-t">Самопроверка · ${esc(cur ? keyTitle(key) : 'новый список')}</h2>
+    <div class="f"><label for="sc-key">Раздел</label><input id="sc-key" value="${esc(key || '')}" maxlength="20" placeholder="ОВ, ИОС4, КЖ…"${cur ? ' readonly' : ''}>
+      <span class="hint">Ключ раздела: для ПД — как в составе (АР, КР, ИОС4…), для РД — марка (ОВ, КЖ…).</span></div>
+    <div class="f"><label for="sc-items">Пункты — по одному в строке</label><textarea id="sc-items" rows="10" placeholder="Расчёт теплопотерь приложен&#10;Спецификация сверена с планами&#10;Задание ЭОМ на нагрузки выдано">${esc((cur?.items || []).join('\n'))}</textarea></div>
+    <p class="modal-err" role="alert" hidden></p>
+    <div class="modal-f">${cur ? '<button class="btn ghostbtn danger" type="button" data-sc-del>Удалить список</button><span class="spacer"></span>' : ''}<button class="btn" type="button" data-m="cancel">Отмена</button><button class="btn primary" type="submit">Сохранить</button></div></form>`);
+  root.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const k = markKey(q('#sc-key').value) || q('#sc-key').value.trim().toUpperCase();
+    const items = q('#sc-items').value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 40);
+    const err = !k ? 'Укажите раздел.' : !items.length ? 'Добавьте хотя бы один пункт.' : !cur && checklistsArr().some(c => c.key === k) ? `Список для «${k}» уже есть.` : '';
+    if (err) return modalErr(root, '.modal-err', err);
+    close();
+    await write(op.set('checklists', cur?.id || newId(), { key: k, items: items.map(x => x.slice(0, 200)), updatedAt: new Date().toISOString(), updatedBy: state.me?.id || '' }), `Самопроверка «${k}»: ${items.length} ${plural(items.length, 'пункт', 'пункта', 'пунктов')}`);
+  });
+  root.querySelector('[data-sc-del]')?.addEventListener('click', async () => { close(); await write(op.del('checklists', cur.id), `Список самопроверки «${key}» удалён`); });
+}
+function checksSectionHtml() {
+  const manage = A.canManageCatalog?.(state.me) ?? canEditFields();
+  if (!manage) return '';
+  const list = checklistsArr().sort((a, b) => a.key.localeCompare(b.key, 'ru'));
+  return `<section class="set-sec" data-sec-id="checks" data-sec-label="Самопроверка"><h3>Самопроверка разделов</h3>
+    <p class="hint">Список пунктов, которые исполнитель отмечает перед «Сдать на проверку». Без отметок сдать можно только с причиной — её увидит проверяющий.</p>
+    ${list.length ? `<div class="sc-list">${list.map(c => `<div class="sc-row"><b>${esc(keyTitle(c.key))}</b><span class="hint">${c.items.length} ${plural(c.items.length, 'пункт', 'пункта', 'пунктов')}</span><button class="btn ghostbtn sm" type="button" data-act="sc-edit" data-key="${esc(c.key)}">Изменить</button></div>`).join('')}</div>` : '<p class="hint">Списков пока нет.</p>'}
+    <button class="btn sm" type="button" data-act="sc-edit" data-key="">＋ Список для раздела</button></section>`;
+}
+
+onAct({ 'sc-edit': ({ el }) => openCheckEditor(el.dataset.key || '') });
 /* ---------- 4.47: hours, rates and the cost of a section (card «Часы и окупаемость», project «Себестоимость») ---------- */
 // A person's rate, ₽ per hour (set by the GIP in «Люди»; seen only with the budget).
 // 4.54: the rate on the day of the work (the history of rates); without a day — today's.
@@ -11068,6 +11581,8 @@ function openProject(id, tab = 'main') {
       <div class="f"><label for="pr-code">Шифр</label><input id="pr-code" name="code" value="${esc(p.code || '')}" placeholder="0425-24" maxlength="40"></div>
       ${customerField(p)}
       <div class="f"><label for="pr-gip">ГИП</label><select id="pr-gip" name="gipId">${gipOptions(id ? p.gipId : (A.isGip(state.me) ? state.me.id : ''))}</select></div>
+      <div class="f"><label for="pr-objtype">Тип объекта</label><select id="pr-objtype" name="objType"><option value="">— не указан —</option>${L.OBJ_TYPES.map(([k, l]) => `<option value="${k}"${p.objType === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <span class="hint">По типу Пульт считает нормы сроков из закрытых проектов. Площадь — в «Паспорте объекта».</span></div>
       <div class="f wide"><span class="lbl-t">Инженерные изыскания</span><div class="seg sv-choice">
         <label class="chk"><input type="radio" name="surveys" value="customer"${p.surveys === 'ours' ? '' : ' checked'}> даёт заказчик — отчёты в «Сборе ИРД»</label>
         <label class="chk"><input type="radio" name="surveys" value="ours"${p.surveys === 'ours' ? ' checked' : ''}> делаем мы — отдельный блок «Инженерные изыскания»</label></div></div>
@@ -11163,7 +11678,7 @@ async function submitSimple(keepOpen = false) {
   const created = { createdAt: new Date().toISOString() };
   let ok = false;
   if (kind === 'project') {
-    const data = { name: val('name'), code: val('code'), ...customerOf(id && state.projects.get(id), val('client')), gipId: state.users.has(val('gipId')) ? val('gipId') : '', status: L.PROJECT_STATUSES[val('status')] ? val('status') : '', folder: val('folder'), note: val('note'), icon: ICON_OK(val('icon')) ? val('icon') : '', surveys: $('#dform [name="surveys"]:checked')?.value === 'ours' ? 'ours' : 'customer' };
+    const data = { name: val('name'), code: val('code'), ...customerOf(id && state.projects.get(id), val('client')), gipId: state.users.has(val('gipId')) ? val('gipId') : '', status: L.PROJECT_STATUSES[val('status')] ? val('status') : '', folder: val('folder'), note: val('note'), icon: ICON_OK(val('icon')) ? val('icon') : '', surveys: $('#dform [name="surveys"]:checked')?.value === 'ours' ? 'ours' : 'customer', objType: L.OBJ_TYPES.some(x => x[0] === val('objType')) ? val('objType') : '' };
     if (!data.name) return formError('Укажите название объекта.', 'main', 'name');
     if (id) {
       if (projectDraftData().error) { const e = projectDraftData(); return formError(e.error, e.tab); }

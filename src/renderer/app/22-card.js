@@ -215,6 +215,7 @@ function taskStrip(t) {
       ${cell('Изм.', rev ? `<b class="num" title="от ${fmtDate(rev.date)}${rev.note ? ': ' + esc(rev.note) : ''}">${esc(rev.no)}</b><br><span class="hint num">${fmtDate(rev.date).slice(0, 5)}</span>` : '<span class="hint">—</span>', 'st-rev')}
     </div>
     ${(w => (w.length ? `<div class="st-wait"><span class="chip tone-bad">ждёт исходные данные</span> ${esc(irdWaitText(w))} <button class="linkbtn" type="button" data-act="goto-ird" data-id="${esc(t.projectId)}">к списку ИД</button></div>` : ''))(irdWaitOf(t))}
+    ${selfCheckBox(t)}
     <div class="st-acts" data-transient>
       ${keys.map(k => `<button class="btn sm ${k === 'accept' ? 'okbtn' : k === 'remarks' ? 'warnbtn' : k === 'submit' || k === 'start' ? 'primary' : ''}" data-act="quick" data-q="${k}" type="button">${QUICK[k].label}</button>`).join('')}
       ${keys.length ? `<input id="qa-note" class="qa-in" placeholder="${note}" maxlength="500" aria-label="Комментарий к действию">` : ''}
@@ -466,6 +467,10 @@ async function submitTask(quick = null, { stay = false } = {}) {
       history.push(entry({ type: 'finish', from: old.finish, to: data.finish, reason, note: val('shiftNote') }));
     }
     if (quick === 'submit' && isSpec() && !($('#qa-note')?.value || '').trim()) { $('#qa-note')?.focus(); return formError('Опишите, что сделано, — это увидит проверяющий.', 'main'); }
+    // 4.60: the self-check of the section — all points ticked, or a reason for the ones that are not
+    const sc = selfCheckOnSubmit(old, quick);
+    if (sc.error) { ($('#sc-skip') || $('#sc-box'))?.focus(); $('#sc-box')?.scrollIntoView({ block: 'nearest' }); return formError(sc.error, 'main'); }
+    if (sc.selfCheck) data.selfCheck = sc.selfCheck;
     if (old.status !== data.status) history.push(entry({ type: 'status', from: old.status, to: data.status, note: quick ? ($('#qa-note')?.value || '').trim() : '' }));
   }
   data.history = history;
@@ -540,6 +545,11 @@ function smartDefaults() {
     if (st.value !== start || fin.value !== finish) { st.value = start; fin.value = finish; updateShiftBox(); }
     notes.push(`Сроки — из этапа «${L.phaseLabel(key)}» проекта${isDate(ph.finish) ? ` (до ${fmtDate(ph.finish)})` : ''}.`);
   }
+  // 4.60: how long this section usually takes on objects of this type
+  const nkey = ref.startsWith('pd:') ? (() => { try { return Composition.volumes(p?.composition, p?.code || '').find(v => v.id === ref.slice(3))?.key || ''; } catch { return ''; } })()
+    : ref.startsWith('rd:') ? markKey((p?.composition?.rd || []).find(x => x.id === ref.slice(3))?.mark) : markKey(selectedMarks()[0]);
+  const nh = normHint(p, nkey);
+  if (nh) notes.push(nh);
   const execBox = $('#dform .exec-pick[data-pick="exec"]'), marks = selectedMarks();
   let pick = null;
   if (execBox && !execBox.querySelector('input[type="hidden"]').value && marks.length) {

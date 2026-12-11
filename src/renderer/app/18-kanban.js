@@ -112,6 +112,7 @@ async function changeStatus(id, to, note = 'перенесено на канба
     return renderNow();
   }
   if (q === 'submit' && isSpec()) { toast('Чтобы сдать на проверку, откройте карточку и опишите, что сделано.', true); renderNow(); return openTask(id); }
+  if (q === 'submit' && selfCheckBlocks(t)) { toast('У раздела есть самопроверка — отметьте пункты в карточке и сдайте оттуда.', true); renderNow(); return openTask(id); }
   const now = new Date();
   const history = [...(Array.isArray(t.history) ? t.history : []), { ts: now.toISOString(), date: todayStr(now), type: 'status', from: t.status, to, note }];
   if (await write(op.update('tasks', id, { status: to, history }), `${marksText(t)}: ${STATUSES[to].label.toLowerCase()}`) && q === 'accept') { celebrateAccept(id); afterAccept(id); }

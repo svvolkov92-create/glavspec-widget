@@ -26,6 +26,7 @@ function titleOf(col, doc, ctx) {
     const what = col === 'remarks' ? `Замечание ${doc.n || ''}${doc.mark ? ' · ' + doc.mark : ''}` : `${doc.dir === 'in' ? 'Вх.' : 'Исх.'} ${doc.seq || ''} · ${doc.subject || ''}`;
     return `${what}${p ? ' · ' + p.name : ''}`;
   }
+  if (col === 'checklists') return `Самопроверка «${doc.key || ''}»`;
   if (col === 'roles') return `Роль «${doc.label || ({ gip: 'ГИП', chief: 'Главспец', specialist: 'Специалист' }[doc.base] || doc.base || '')}»`;
   return doc.name || '';
 }
@@ -52,11 +53,13 @@ const FIELDS = {
     plan: ['График платежей', v => (Array.isArray(v) && v.length ? `${v.length} платеж(а/ей)` : 'нет')],
     dependsOn: ['Зависимости', v => (Array.isArray(v) && v.length ? `${v.length}` : 'нет')],
     depOpts: ['Тип связей', () => 'изменено'], // 4.59
+    selfCheck: ['Самопроверка', v => (v && Array.isArray(v.items) ? `${v.items.filter(x => x.ok).length} из ${v.items.length}${v.skip ? ' · пропуск с причиной' : ''}` : '—')], // 4.60
   },
   projects: {
     name: ['Название', v => v || '—'], code: ['Шифр', v => v || '—'], client: ['Заказчик', v => v || '—'], customerId: ['Заказчик из каталога', (v, ctx) => (v ? ctx.orgs?.[v]?.name || 'выбран' : 'не выбран')],
     gipId: ['ГИП', (v, ctx) => ctx.users?.[v]?.name || '—'],
     folder: ['Папка', v => v || '—'], archived: ['В архиве', yesNo], note: ['Примечание', () => 'изменено'],
+    objType: ['Тип объекта', v => ({ house: 'жилой дом', public: 'общественное здание', school: 'школа, детский сад', warehouse: 'склад, логистика', industry: 'производство', energy: 'котельная, энергетика', linear: 'линейный объект', recon: 'реконструкция', other: 'другое' }[v] || '—')], // 4.60
     linkPlan: ['График по связям', v => ({ off: 'не трогать', push: 'только отодвигать', pull: 'отодвигать и подтягивать' }[v?.mode] || 'только отодвигать')], // 4.59
   },
   depts: {

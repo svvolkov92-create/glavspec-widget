@@ -89,7 +89,7 @@ app.on('browser-window-created', (_e, win) => {
         check('the right click offers fold, width, hide, «Как было»', await js(`['blk-fold', 'blk-wide', 'ov-hide', 'blk-reset'].every(a => !!document.querySelector('#ov-menu [data-act="' + a + '"]'))`));
         await click('#ov-menu [data-act="blk-reset"]'); await wait(300);
         const back = await js(`[...document.querySelectorAll('.day-grid .ov-blk')].map(b => b.dataset.ovKey + (b.classList.contains('wide') ? '*' : '') + (b.querySelector('.panel.folded') ? '_' : '')).join(',')`);
-        check('«Как было» brings the day back (order, width, folds)', /^kpis\*,(ai\*,)?first,mine$/.test(back), back); // the AI block shows only while the AI is there
+        check('«Как было» brings the day back (order, width, folds)', /^kpis\*,(ai\*,)?(radar,)?first,mine$/.test(back), back); // the AI block shows only while the AI is there; the radar (4.60) — for the GIP and chiefs
         await tab('overview'); await wait(400);
         check('«Сводка» has the same tools (▾, ⇔)', await js(`!!document.querySelector('.ov-grid .ov-blk [data-act="blk-fold"]') && !!document.querySelector('.ov-grid .ov-blk [data-act="blk-wide"]')`));
       });
@@ -112,6 +112,8 @@ app.on('browser-window-created', (_e, win) => {
       await step('4.36: blocks — free places, the others make room, sizes', async () => {
         await tab('day'); await wait(400);
         await js(`document.querySelector('[data-act="ov-show-all"][data-scope="day"]')?.click()`); await wait(300);
+        // 4.60: the layout is checked on the three blocks it was written for — the radar is put aside
+        await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="radar"] [data-act="ov-hide"]')?.click()`); await wait(300);
         const pos = () => js(`Object.fromEntries([...document.querySelectorAll('.day-grid .ov-blk')].map(b => [b.dataset.ovKey, { x: Math.round(b.offsetLeft), y: Math.round(b.offsetTop), w: Math.round(b.offsetWidth), h: Math.round(b.offsetHeight) }]))`);
         const drag = (sel, dx, dy) => js(`(async () => {
           const h = document.querySelector(${JSON.stringify(sel)}), r = h.closest('.ov-blk').getBoundingClientRect(), x0 = r.right - 20, y0 = r.top + 2;
