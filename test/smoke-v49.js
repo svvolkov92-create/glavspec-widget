@@ -51,12 +51,12 @@ app.on('browser-window-created', (_e, win) => {
         const ps = Object.entries(data().projects).filter(([, p]) => p.customerId === o?.[0]).map(([id, p]) => id + ':' + p.client);
         check('a customer made, both projects point to it, name unified', !!o && o[1].roles.includes('customer') && ps.length === 2 && ps.every(x => x.endsWith('ООО «Пример-Девелопмент»')), ps.join(' | '));
         check('the group is gone from the suggestions', !(await js(`[...document.querySelectorAll('.org-sug .grow')].some(r => r.textContent.includes('Пример-Девелопмент'))`)));
-        check('the table lists the customer with 2 projects', (await js(`[...document.querySelectorAll('.org-t tr.row')].find(r => r.textContent.includes('Пример-Девелопмент'))?.textContent || ''`)).includes('2'));
+        check('the table lists the customer with 2 projects', (await js(`[...document.querySelectorAll('#app :is(.org-t tr.row, .org-li)')].find(r => r.textContent.includes('Пример-Девелопмент'))?.textContent || ''`)).includes('2'));
       });
 
       await step('the card: INN checked, duplicates refused, contacts saved', async () => {
         const [oid] = orgByName('ООО «Пример-Девелопмент»');
-        await click(`.org-t [data-act="open-org"][data-id="${oid}"]`); await wait(500);
+        await click(`#app :is(.org-t, .org-list) [data-act="open-org"][data-id="${oid}"]`); await wait(300); await js(`document.querySelector('.org-dos [data-act="open-org"][data-edit]')?.click()`); await wait(500); // 4.67: a wide screen opens the dossier first
         await setVal('#o-inn', '7707083894'); await wait(100);
         check('INN hint on a typo', (await text('#o-inn-hint')).includes('контрольной'));
         await click('[data-act="org-contact-add"]'); await wait(150);
@@ -93,7 +93,7 @@ app.on('browser-window-created', (_e, win) => {
         await save();
         const o = orgByName('ООО «СтройПоставка»')?.[1];
         check('saved: role supplier, contract 1 250 000,50 on demo-p1', o && o.roles.join() === 'supplier' && o.contracts[0].sum === 1250000.5 && o.contracts[0].projectId === 'demo-p1', JSON.stringify(o));
-        check('filter «Поставщики» shows it', await js(`(() => { document.querySelector('[data-act="org-filter"][data-v="supplier"]').click(); return true; })()`) && (await wait(300), (await js(`[...document.querySelectorAll('.org-t tr.row')].map(r => r.textContent).join('|')`)).includes('СтройПоставка')));
+        check('filter «Поставщики» shows it', await js(`(() => { document.querySelector('[data-act="org-filter"][data-v="supplier"]').click(); return true; })()`) && (await wait(300), (await js(`[...document.querySelectorAll('#app :is(.org-t tr.row, .org-li)')].map(r => r.textContent).join('|')`)).includes('СтройПоставка')));
         await click('[data-act="org-filter"][data-v="all"]'); await wait(200);
       });
 
@@ -111,7 +111,7 @@ app.on('browser-window-created', (_e, win) => {
         check('saved with customerId and the catalogue name', p.customerId === oid && p.client === 'ООО «Пример-Девелопмент»', JSON.stringify({ c: p.client, id: p.customerId }));
         await js(`document.querySelector('[data-act="discard"]')?.click()`); await wait(200);
         await tab('orgs');
-        await click(`.org-t [data-act="open-org"][data-id="${oid}"]`); await wait(500);
+        await click(`#app :is(.org-t, .org-list) [data-act="open-org"][data-id="${oid}"]`); await wait(300); await js(`document.querySelector('.org-dos [data-act="open-org"][data-edit]')?.click()`); await wait(500); // 4.67: a wide screen opens the dossier first
         await setVal('#o-name', 'АО «Пример-Девелопмент»'); await save();
         const names = Object.values(data().projects).filter(x => x.customerId === oid).map(x => x.client);
         check('renamed: all 3 projects follow', names.length === 3 && names.every(n => n === 'АО «Пример-Девелопмент»'), names.join(' | '));
@@ -138,11 +138,11 @@ app.on('browser-window-created', (_e, win) => {
         check('chief with «видит заказчиков»: the tab', await hasTab('orgs'));
         await tab('orgs');
         const [cid] = orgByName('АО «Пример-Девелопмент»'), [sid] = orgByName('ООО «СтройПоставка»');
-        await click(`.org-t [data-act="open-org"][data-id="${cid}"]`); await wait(500);
+        await click(`#app :is(.org-t, .org-list) [data-act="open-org"][data-id="${cid}"]`); await wait(300); await js(`document.querySelector('.org-dos [data-act="open-org"][data-edit]')?.click()`); await wait(500); // 4.67: a wide screen opens the dossier first
         check('… customer contacts are open', (await js(`document.querySelector('[data-oc="0"][data-k="name"]')?.value`)) === 'Иванов Иван Иванович');
         check('… no contracts column', !(await js(`[...document.querySelectorAll('.org-t th')].some(t => t.textContent === 'Договоры')`)));
         await js(`document.querySelector('[data-act="discard"]').click()`); await wait(200);
-        await click(`.org-t [data-act="open-org"][data-id="${sid}"]`); await wait(500);
+        await click(`#app :is(.org-t, .org-list) [data-act="open-org"][data-id="${sid}"]`); await wait(300); await js(`document.querySelector('.org-dos [data-act="open-org"][data-edit]')?.click()`); await wait(500); // 4.67: a wide screen opens the dossier first
         check('… a supplier\'s card is closed', (await text('#dform')).includes('открыты ГИПу') && !(await js(`!!document.querySelector('#o-inn')`)));
         await shot('49-03-chief-closed');
         await js(`document.querySelector('[data-act="request-close"]').click()`); await wait(200);
@@ -160,7 +160,7 @@ app.on('browser-window-created', (_e, win) => {
       await step('trash and back', async () => {
         await tab('orgs');
         const [id] = orgByName('ООО «СтройПоставка»');
-        await click(`.org-t [data-act="open-org"][data-id="${id}"]`); await wait(400);
+        await click(`#app :is(.org-t, .org-list) [data-act="open-org"][data-id="${id}"]`); await wait(400); await js(`document.querySelector('.org-dos [data-act="open-org"][data-edit]')?.click()`); await wait(500);
         await click('[data-act="ask-delete"]'); await wait(500);
         check('in the trash', !!data().orgs[id].deletedAt && !(await js(`!!document.querySelector('.org-t [data-id="${id}"]')`)));
         await js(`window.api.write([{ type: 'update', col: 'orgs', id: '${id}', data: { deletedAt: null } }], { action: 'test' })`); await wait(500);
@@ -177,7 +177,7 @@ app.on('browser-window-created', (_e, win) => {
         check('project cabinet box points to the company card', (await text('#cab-box')).includes('карточке организации'));
         await js(`document.querySelector('[data-act="discard"]').click()`); await wait(200);
         await tab('orgs');
-        await click(`.org-t [data-act="open-org"][data-id="${oid}"]`); await wait(1200);
+        await click(`#app :is(.org-t, .org-list) [data-act="open-org"][data-id="${oid}"]`); await wait(1200); await js(`document.querySelector('.org-dos [data-act="open-org"][data-edit]')?.click()`); await wait(500);
         const kid = data().orgs[oid].contacts[0].id;
         await setVal(`#org-login-${kid}`, 'ivanov'); await click(`[data-act="org-cab-open"][data-id="${kid}"]`); await wait(1500);
         const cs = (await js(`window.api.cabinetCustomers()`)).customers || [];
@@ -203,7 +203,7 @@ app.on('browser-window-created', (_e, win) => {
       await step('4.11: payments under a supplier contract — paid and the balance', async () => {
         await tab('orgs');
         const [id] = orgByName('ООО «СтройПоставка»');
-        await click(`.org-t [data-act="open-org"][data-id="${id}"]`); await wait(500);
+        await click(`#app :is(.org-t, .org-list) [data-act="open-org"][data-id="${id}"]`); await wait(300); await js(`document.querySelector('.org-dos [data-act="open-org"][data-edit]')?.click()`); await wait(500); // 4.67: a wide screen opens the dossier first
         await setVal('#org-pay-s-0', '250 000'); await setVal('#org-pay-n-0', 'п/п 41');
         await click('[data-act="org-pay-add"][data-i="0"]'); await wait(200);
         check('the line shows paid and the balance', (await text('[data-pay="0"]')).replace(/\s/g, '').includes('остаток1000000,5'), (await text('[data-pay="0"]')).replace(/\s+/g, ' '));
@@ -213,7 +213,8 @@ app.on('browser-window-created', (_e, win) => {
         await save();
         const c = data().orgs[id].contracts[0];
         check('saved: one payment 250 000 with its note', c.payments?.length === 1 && c.payments[0].sum === 250000 && c.payments[0].note === 'п/п 41', JSON.stringify(c.payments));
-        check('the table shows the balance', (await js(`[...document.querySelectorAll('.org-t tr.row')].find(r => r.textContent.includes('СтройПоставка'))?.textContent || ''`)).replace(/\s/g, '').includes('1000000'));
+        await js(`document.querySelector('[data-act="org-close"]')?.click()`); await wait(300); // back from the dossier to the table
+        check('the table shows the balance', (await js(`[...document.querySelectorAll('#app :is(.org-t tr.row, .org-li)')].find(r => r.textContent.includes('СтройПоставка'))?.textContent || ''`)).replace(/\s/g, '').includes('1000000'));
       });
 
       await step('4.11: a freelancer linked to his firm; the firm card lists him', async () => {
@@ -225,7 +226,7 @@ app.on('browser-window-created', (_e, win) => {
         const c = Object.values(data().contractors).find(x => x.name === 'Сидоров Пётр');
         check('orgId saved', c?.orgId === id, JSON.stringify(c));
         await tab('orgs');
-        await click(`.org-t [data-act="open-org"][data-id="${id}"]`); await wait(500);
+        await click(`#app :is(.org-t, .org-list) [data-act="open-org"][data-id="${id}"]`); await wait(300); await js(`document.querySelector('.org-dos [data-act="open-org"][data-edit]')?.click()`); await wait(500); // 4.67: a wide screen opens the dossier first
         check('the firm card lists the person', (await text('#dform')).includes('Сидоров Пётр'));
         await js(`document.querySelector('[data-act="discard"]').click()`); await wait(200);
       });

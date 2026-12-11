@@ -3538,3 +3538,50 @@ tr.lc-gh:hover > td { background: color-mix(in srgb, var(--sunk) 70%, var(--line
 .lc-tree td.r > div { display: inline-block }
 .lc-tree td.r .pay { display: none }
 .lc-tree td.r .due { margin-left: 6px }
+/* ---------- 4.67: «Контрагенты» — the table about the work, «Навести порядок», the dossier beside the list ---------- */
+.org-t td { vertical-align: top }
+.org-t .org-inn { font-size: 11.5px; margin-top: 1px }
+.org-t .org-ct { max-width: 260px; white-space: normal }
+.org-t .org-ct .hint, .org-t td > .hint { font-size: 11.5px }
+.org-t .org-wk { font-size: 12.5px; white-space: nowrap }
+.org-t tr.picked > td { background: color-mix(in srgb, var(--accent) 9%, var(--surface)) }
+.th-sort { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer }
+.th-sort:hover, .th-sort.on { color: var(--text) }
+.org-bar { display: inline-block; width: 64px; height: 6px; margin-right: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; vertical-align: middle }
+.org-bar i { display: block; height: 100%; background: var(--ok) }
+.org-bar.over i { background: var(--bad) }
+
+.org-iss { margin-bottom: 12px }
+.org-iss.shut .panel-h { border-bottom: 0 }
+.org-is { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 5px 14px; border-top: 1px solid var(--line); font-size: 13px }
+.org-is .grow { flex: 1 1 320px; min-width: 0 }
+.org-is .grow .hint { display: block; font-size: 12px }
+.org-is-more { padding: 6px 14px; border-top: 1px solid var(--line); font-size: 12.5px }
+
+.org-split { display: grid; grid-template-columns: minmax(240px, 330px) minmax(0, 1fr); gap: 12px; align-items: start }
+.org-list { display: grid; max-height: calc(100vh - 230px); overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); position: sticky; top: 0 }
+.org-li { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer }
+.org-li:hover { background: var(--sunk) }
+.org-li.on { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent) }
+.org-li .grow { min-width: 0; display: grid }
+.org-li b, .org-li .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.org-li .hint { font-size: 11.5px }
+.org-av { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: color-mix(in srgb, var(--accent) 70%, var(--ink)); font-size: 11px; font-weight: 800 }
+.org-av.sm { width: 26px; height: 26px; font-size: 10px }
+.org-dos { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 12px 16px 16px }
+.org-dos .sub { margin: 0 }
+.org-dos .sub h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted) }
+.org-dh { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px }
+.org-dh .grow { flex: 1 1 260px; min-width: 0 }
+.org-dh h2 { margin: 4px 0 0; font-size: 19px; line-height: 1.25 }
+.org-kv { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 5px 12px; font-size: 13px }
+.org-kv > span { color: var(--muted) }
+.org-kv .pre { white-space: pre-wrap }
+.org-k { display: flex; align-items: center; gap: 8px; padding: 4px 0 }
+.org-k .grow { min-width: 0 }
+.org-k .hint { font-size: 12px }
+.org-p { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer }
+.org-p:hover { background: var(--sunk) }
+.org-c { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0; font-size: 13px; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent) }
+:root[data-theme="tandem"] :is(.org-list, .org-p) { border-radius: 0 }
+@media (max-width: 700px) { .org-kv { grid-template-columns: 110px minmax(0, 1fr) } }

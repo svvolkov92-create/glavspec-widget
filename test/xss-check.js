@@ -106,7 +106,8 @@ const X = n => `«${n}<b data-xss="${n}">B</b><img data-xss="${n}i" src="x"><svg
   await p.evaluate(() => document.querySelector('[data-act="journal"]')?.click()); await p.waitForTimeout(800); await scan('journal');
   // Toasts and confirm strips with names in them: delete the org (its name goes into a toast / undo strip).
   await p.evaluate(() => document.querySelector('[data-act="tab"][data-id="orgs"]')?.click()); await p.waitForTimeout(400);
-  await p.evaluate(() => document.querySelector('[data-act="open-org"]')?.click()); await p.waitForTimeout(500);
+  await p.evaluate(() => document.querySelector('[data-act="open-org"]')?.click()); await p.waitForTimeout(500); await scan('org dossier');
+  await p.evaluate(() => document.querySelector('.org-dos [data-act="open-org"][data-edit]')?.click()); await p.waitForTimeout(500);
   await p.evaluate(() => document.querySelector('[data-act="ask-delete"]')?.click()); await p.waitForTimeout(800); await scan('org to trash (toast)');
   await p.evaluate(() => document.querySelector('[data-act="trash"]')?.click()); await p.waitForTimeout(600); await scan('trash');
   await p.screenshot({ path: path.join(os.tmpdir(), 'xss-last.png') });

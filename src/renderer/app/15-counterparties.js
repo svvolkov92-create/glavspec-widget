@@ -25,18 +25,15 @@ function viewOrgs() {
   const words = norm(orgQ).split(/\s+/).filter(Boolean);
   const hay = o => norm([o.name, o.inn, o.address, o.phone, o.email, ...(o.contacts || []).flatMap(c => [c.name, c.position, c.phone, c.email])].join(' '));
   const list = all.filter(o => (orgFilter === 'all' || A.orgRoles(o).includes(orgFilter)) && words.every(w => hay(o).includes(w)));
+  orgCabLoad();
+  if (orgSel && !state.orgs.has(orgSel)) orgSel = '';
+  const split = !!orgSel && orgWide(); // 4.67: a wide screen opens the company beside the list
   const seg = `<span class="seg">${[['all', 'Все'], ['customer', 'Заказчики'], ['contractor', 'Подрядчики'], ['supplier', 'Поставщики']]
     .map(([k, l]) => `<button class="btn sm ${orgFilter === k ? 'on' : ''}" type="button" data-act="org-filter" data-v="${k}" aria-pressed="${orgFilter === k}">${l} <span class="cnt">${count(k)}</span></button>`).join('')}</span>`;
   return `<div class="people-h"><h2>Контрагенты</h2>${tip('orgs', 'Организации, с которыми работаем. Одна фирма может быть и заказчиком, и подрядчиком. У заказчика — контактные лица со своим входом в кабинет: каждый видит все проекты своей организации.', 'inline')}
       <span class="spacer"></span>${seg}<input id="org-q" class="org-q" type="search" placeholder="Название, ИНН, контакт" value="${esc(orgQ)}" aria-label="Поиск контрагента">${partyOn() && all.some(o => o.inn) ? '<button class="btn sm" type="button" data-act="orgcheck" title="Проверить по реестру всех, у кого записан ИНН">Сверить с ЕГРЮЛ</button>' : ''}<button class="btn sm" type="button" data-act="new-org">+ Контрагент</button></div>
-    ${orgMigration()}
-    ${list.length ? `<div class="tablewrap"><table class="staff-t org-t"><thead><tr><th>Организация</th><th>ИНН</th><th>Контакт</th><th class="r">Проектов</th>${showMoney ? '<th class="r">Договоры</th>' : ''}</tr></thead><tbody>
-      ${list.map(o => {
-        const n = orgProjects(o.id).length, k = (o.contacts || [])[0];
-        return `<tr class="row" data-act="open-org" data-id="${esc(o.id)}" title="Открыть карточку"><td><b>${esc(o.name)}</b> ${orgChips(o)}${o.regStatus ? ` <span class="chip tone-bad" title="По ЕГРЮЛ${o.regCheckedAt ? ' на ' + fmtDate(o.regCheckedAt) : ''}">${esc(o.regStatus)}</span>` : ''}</td><td class="num hint">${esc(o.inn || '')}</td>
-          <td class="hint">${k ? `${esc(k.name)}${k.position ? `, ${esc(k.position)}` : ''}${k.phone ? ` · ${esc(k.phone)}` : ''}${o.contacts.length > 1 ? ` <span class="cnt">+${o.contacts.length - 1}</span>` : ''}` : ''}</td>
-          <td class="r num">${n || '—'}</td>${showMoney ? `<td class="r num">${o.contracts?.length ? `${o.contracts.length} · ${money(contractSum(o))}${o.contracts.some(c => contractPaid(c)) ? ` <span class="hint">· остаток ${money(o.contracts.reduce((s, c) => s + contractLeft(c), 0))}</span>` : ''}` : '—'}</td>` : ''}</tr>`;
-      }).join('')}</tbody></table></div>`
+    ${orgMigration()}${orgIssuesHtml()}
+    ${list.length ? (split ? `<div class="org-split">${orgTableHtml(list, showMoney, true)}${orgDossierHtml(state.orgs.get(orgSel))}</div>` : orgTableHtml(list, showMoney, false))
       : `<p class="hint people-empty">${all.length ? 'Ничего не нашлось — смените фильтр или строку поиска.' : 'Каталог пока пуст. Добавьте заказчиков и подрядчиков кнопкой «+ Контрагент».'}</p>`}`;
 }
 
@@ -530,7 +527,12 @@ function orgPeopleHtml(id) {
 onAct({
   'org-filter': ({ el }) => { orgFilter = el.dataset.v; saveLocal('orgFilter', orgFilter); renderNow(); },
   'new-org': () => { setCreateMenu(false); openOrg(null); },
-  'open-org': ({ e, id }) => { e.preventDefault(); openOrg(id); },
+  // 4.67: on the «Контрагенты» tab of a wide screen a company opens beside the list; «Изменить» and other places — the card.
+  'open-org': ({ e, el, id }) => {
+    e.preventDefault();
+    if (state.tab === 'orgs' && !el.dataset.edit && el.closest('#app') && orgWide()) { orgSel = id; noteRecent('org', id); renderNow(); return; }
+    openOrg(id);
+  },
   'org-contact-add': () => { state.draft.contacts.push({ id: newId(), name: '', position: '', phone: '', email: '' }); renderOrgContacts(); $(`#org-contacts [data-oc="${state.draft.contacts.length - 1}"][data-k="name"]`)?.focus(); },
   'org-contact-del': ({ el }) => {
     const i = Number(el.dataset.i), k = state.draft.contacts[i];
