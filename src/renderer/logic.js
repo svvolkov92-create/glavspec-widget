@@ -454,6 +454,68 @@
   }
 
   // True if making `candidateId` a predecessor of `taskId` would create a loop.
+  /* ---------- 4.63: «Связи проекта» like MS Project — predecessors as a line of text, assignments out of the network ----------
+     A row's predecessors read «3; 5НН+2; 7ОО-1к»: the row number, the type (ОН is left out when there is no shift, as in
+     MS Project), the shift in working days, «к» — calendar days. Latin FS/SS/FF/SF are understood too. */
+  const PRED_TYPES = { 'ОН': 'FS', 'НН': 'SS', 'ОО': 'FF', 'НО': 'SF', FS: 'FS', SS: 'SS', FF: 'FF', SF: 'SF' };
+  function predText(t, numOf) {
+    return depsOf(t).map(p => {
+      const n = numOf(p);
+      if (!n) return '';
+      const o = linkOpts(t, p), lag = o.lag ? `${o.lag > 0 ? '+' : '-'}${Math.abs(o.lag)}${o.unit === 'c' ? 'к' : ''}` : '';
+      return o.type === 'FS' && !lag ? String(n) : `${n}${LINK_TYPES[o.type].short}${lag}`;
+    }).filter(Boolean).join('; ');
+  }
+  // → { deps, depOpts } or { error }. idOf(number) → card id or ''; prev — the card as it is (keeps «мягкая» and the unit).
+  function parsePred(text, idOf, prev = {}) {
+    const deps = [], depOpts = {};
+    const parts = String(text || '').split(/[;,]/).map(x => x.trim()).filter(Boolean);
+    for (const part of parts) {
+      const m = /^(\d+)\s*([a-zа-яё]{2})?\s*(?:([+\-−–])\s*(\d+)\s*(к|кд|кал|k|c|р|рд|р\.д|д|дн|d|w)?\.?)?$/i.exec(part);
+      if (!m) return { error: `Не понял «${part}». Пишите как в MS Project: 3, 5НН+2, 7ОО-1к.` };
+      const id = idOf(Number(m[1]));
+      if (!id) return { error: `Строки ${m[1]} нет.` };
+      const raw = (m[2] || 'ОН').toUpperCase(), type = PRED_TYPES[raw] || PRED_TYPES[raw.replace(/O/g, 'О').replace(/H/g, 'Н')];
+      if (!type) return { error: `«${m[2]}» — нет такого типа связи. Есть: ОН, НН, ОО, НО.` };
+      if (deps.includes(id)) return { error: `Строка ${m[1]} указана дважды.` };
+      const was = depsOf(prev).includes(id) ? linkOpts(prev, id) : null;
+      const lag = m[4] ? Math.min(365, Number(m[4])) * (m[3] === '+' ? 1 : -1) : 0;
+      const unit = m[4] ? (/^(к|кд|кал|k|c)$/i.test(m[5] || '') ? 'c' : 'w') : (was ? was.unit : 'w');
+      deps.push(id);
+      depOpts[id] = { type, lag, unit, soft: !!(was && was.soft) };
+    }
+    return { deps, depOpts };
+  }
+  // Links that ran «раздел → задание → раздел» become «раздел → раздел»: the receiver starts with the issuing section
+  // (НН), as many working days after its start as the assignment was due, plus one — the day after it comes.
+  // → { changes: Map id → { dependsOn, depOpts }, count: links through assignments that were replaced or dropped }.
+  function assignChains(tasks) {
+    const byId = new Map((tasks || []).filter(t => t && !t.deletedAt).map(t => [t.id, t]));
+    const changes = new Map();
+    let count = 0;
+    for (const t of byId.values()) {
+      if (t.kind === 'assign') continue;
+      const via = depsOf(t).filter(p => byId.get(p)?.kind === 'assign');
+      if (!via.length) continue;
+      const deps = depsOf(t).filter(p => !via.includes(p)), depOpts = { ...(t.depOpts || {}) };
+      for (const p of via) {
+        delete depOpts[p];
+        count++;
+        const a = byId.get(p), src = byId.get(a.parentId);
+        if (!src || src.kind === 'assign' || src.id === t.id || deps.includes(src.id)) continue;
+        byId.set(t.id, { ...t, dependsOn: deps });
+        if (wouldCycle(t.id, src.id, byId)) continue;
+        deps.push(src.id);
+        depOpts[src.id] = isDate(src.start) && isDate(a.finish) && a.finish >= src.start
+          ? { type: 'SS', lag: Math.min(365, Cal.workdaysBetween(src.start, a.finish) + 1), unit: 'w', soft: false }
+          : { type: 'FS', lag: 0, unit: 'w', soft: false };
+      }
+      const next = { dependsOn: deps, depOpts };
+      byId.set(t.id, { ...t, ...next });
+      changes.set(t.id, next);
+    }
+    return { changes, count };
+  }
   function wouldCycle(taskId, candidateId, byId) {
     const seen = new Set();
     const stack = [candidateId];
@@ -1063,7 +1125,7 @@
     STATUSES, ACTIVE, PROJECT_STATUSES, PHASES, phaseLabel, defaultPhases, phaseState, projectNow, phaseDays, planPhases, criticalPath, shiftFollowers, BASELINE_MAX, baselineItems, baselineCompare, movesSince, MARGIN_MIN, rateAt, laborOf, economics, fmtHours, DOC_KINDS, docRule, docUntil, docKindOf, TRANSITIONS, firstTime, projectGoal, thanksFor, MARK_GROUPS, SHIFT_REASONS, PAY_TRIGGERS, progress, readiness, readinessManual, READY_MIN, READY_MAX,
     normalizeMarks, splitMarks, sectionsOf, todayStr, isDate, dayNum, addDays, fmtDate, parseMoney, cents,
     budgetOf, paidOf, restOf, timing, totals, sortByDeadline,
-    visible, historyOf, shiftsOf, depsOf, dependencyIssues, wouldCycle, LINK_TYPES, linkOpts, linkLabel, lagText, OBJ_TYPES, objTypeLabel, parseArea, projectArea, acceptedOn, analytics, norms, normOf, NORM_MIN, autoplan, loadByDirection, monthBounds, riskScore, linkNeed, linkViolation, shiftWork, schedule, followersOf, Cal, reviewStats, lateness, reliability, paymentPlan, milestonesOf, matchCount, attention, digestText, innError, orgKey,
+    visible, historyOf, shiftsOf, depsOf, dependencyIssues, wouldCycle, LINK_TYPES, linkOpts, linkLabel, lagText, predText, parsePred, assignChains, OBJ_TYPES, objTypeLabel, parseArea, projectArea, acceptedOn, analytics, norms, normOf, NORM_MIN, autoplan, loadByDirection, monthBounds, riskScore, linkNeed, linkViolation, shiftWork, schedule, followersOf, Cal, reviewStats, lateness, reliability, paymentPlan, milestonesOf, matchCount, attention, digestText, innError, orgKey,
     markSet, irdSuggestFor, irdForList, irdWaiting, IRD_RECEIVED,
   };
 });

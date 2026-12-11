@@ -39,7 +39,9 @@ function compTaskOps(comp, projectId, code, phases = state.draft?.phases || stat
   // Assignments by the tech card, per stage: groups of tasks by tech-card key.
   const taskOf = id => fresh.get(id) || state.tasks.get(id);
   const haveKey = new Set(pTasks.filter(t => t.kind === 'assign' && !t.deletedAt).map(t => t.assignKey));
-  const deps = new Map(); // task id → assignment ids to wait for
+  // 4.63: task id → Map(section id → link). A forward assignment makes its receiver wait for the issuing section itself
+  // (НН, as many working days after its start as the assignment is due, +1), not for the assignment card.
+  const deps = new Map();
   const stageAssign = (stage, groups, labelOf) => {
     for (const pr of Techcard.pairs([...groups.keys()])) {
       const akey = `${stage}:${pr.from}>${pr.to}`;
@@ -54,7 +56,14 @@ function compTaskOps(comp, projectId, code, phases = state.draft?.phases || stat
         ownerId: parent.ownerId || state.me?.id || '', contractorId: parent.contractorId || '', execUserId: parent.execUserId || '', coOwnerIds: [], profileOk: true, milestones: [], plan: [], payments: [], dependsOn: [], official: false, officialNo: '', officialBy: '',
         history: [{ ts: now, date: today, type: 'status', from: null, to: 'not_started', note: 'задание по техкарте' }], createdAt: now }));
       assigns++;
-      if (pr.forward) for (const d of dst) { if (!deps.has(d)) deps.set(d, new Set()); deps.get(d).add(tid); }
+      if (pr.forward) for (const d of dst) {
+        if (d === src) continue;
+        if (!deps.has(d)) deps.set(d, new Map());
+        const lag = isDate(parent.start) && isDate(due?.finish) && due.finish >= parent.start ? Math.min(365, L.Cal.workdaysBetween(parent.start, due.finish) + 1) : null;
+        const o = lag === null ? { type: 'FS', lag: 0, unit: 'w', soft: false } : { type: 'SS', lag, unit: 'w', soft: false };
+        const was = deps.get(d).get(src);
+        if (!was || (o.type === 'SS' && (was.type !== 'SS' || o.lag < was.lag))) deps.get(d).set(src, o); // the earliest assignment decides
+      }
     }
   };
   const group = (list, keyOf, idOf) => { const m = new Map(); for (const x of list) { const k = keyOf(x), id = idOf(x); if (!k || !id) continue; if (!m.has(k)) m.set(k, []); m.get(k).push(id); } return m; };
@@ -70,9 +79,11 @@ function compTaskOps(comp, projectId, code, phases = state.draft?.phases || stat
   for (const [tid, add] of deps) {
     const t = taskOf(tid);
     if (!t) continue;
-    const next = [...new Set([...(t.dependsOn || []), ...add])];
-    if (fresh.has(tid)) fresh.get(tid).dependsOn = next;
-    else ops.push(op.update('tasks', tid, { dependsOn: next }));
+    const have = t.dependsOn || [], depOpts = { ...(t.depOpts || {}) };
+    for (const [src, o] of add) if (!have.includes(src)) depOpts[src] = o; // a link set by hand stays as it is
+    const patch = { dependsOn: [...new Set([...have, ...add.keys()])], depOpts };
+    if (fresh.has(tid)) Object.assign(fresh.get(tid), patch);
+    else ops.push(op.update('tasks', tid, patch));
   }
   return { ops, created, linked, assigns };
 }

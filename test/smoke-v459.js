@@ -44,20 +44,24 @@ app.on('browser-window-created', (_e, win) => {
       await step('«Связи проекта»: adding links shows the new schedule at once', async () => {
         await click('[data-act="g-links"]'); await wait(500);
         check('the window opens on the chosen project', await js(`document.querySelector('#pl-proj').value === 'demo-p2'`));
-        check('no links yet — said so', /пока нет связей/.test(await js(`document.querySelector('#pl-table').textContent`)));
-        const add = async (a, b, type, lag, unit) => { await set('#pl-a', a); await set('#pl-b', b); await set('#pl-at', type); await js(`document.querySelector('#pl-al').value = '${lag}'`); await set('#pl-au', unit); await click('[data-pl="add"]'); await wait(300); };
-        await add('demo-t6', 'demo-t7', 'FS', 2, 'w');
-        await add('demo-t8', 'demo-t9', 'SS', 5, 'w');
-        check('two rows in the table', (await js(`document.querySelectorAll('#pl-table tr[data-to]').length`)) === 2);
-        check('summary: one card will move', /сдвинется 1 карточка/.test(await sum()), await sum());
+        check('no links yet — the predecessor fields are empty', await js(`[...document.querySelectorAll('#pl-table .pl-pred')].every(i => !i.value)`));
+        // 4.63: predecessors are typed as in MS Project — the row number, the type, the shift
+        const rowNum = id => js(`+document.querySelector('#pl-table tr[data-row="${id}"] td.num').textContent`);
+        const n6 = await rowNum('demo-t6'), n8 = await rowNum('demo-t8');
+        await set('#pl-table input[data-pred="demo-t7"]', `${n6}+2`); await wait(300);
+        await set('#pl-table input[data-pred="demo-t9"]', `${n8}НН+5`); await wait(300);
+        check('two links', /2 связи/.test(await sum()), await sum());
+        check('the field reads back in MS Project style', await js(`document.querySelector('#pl-table input[data-pred="demo-t9"]').value`) === `${n8}НН+5`);
+        check('summary: one section will move', /сдвинется 1 раздел/.test(await sum()), await sum());
         check('the preview shows where it was (dashed) and the links', await js(`document.querySelectorAll('#pl-prev .pv-old').length === 1 && document.querySelectorAll('#pl-prev .pv-l').length === 2`));
         await shot('459-01-preview');
         await click('[data-pm="off"]'); await wait(200);
         check('«Не трогать»: nothing moves, the broken link is counted', /даты не меняются/.test(await sum()) && /нарушено: 1/.test(await sum()), await sum());
         await click('[data-pm="push"]'); await wait(200);
-        // a shift typed in a row changes the preview without rebuilding the table
-        await js(`(() => { const i = document.querySelector('#pl-table tr[data-to="demo-t7"] [data-f="lag"]'); i.value = '4'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`); await wait(200);
-        check('the row keeps its field while typing', await js(`document.querySelector('#pl-table tr[data-to="demo-t7"] [data-f="lag"]').value === '4'`));
+        // the shift changed in the row's details (▸ by the name)
+        await click('#pl-table tr[data-row="demo-t7"] [data-pl="open"]'); await wait(200);
+        await set('#pl-table .pl-sub tr[data-to="demo-t7"] [data-f="lag"]', '4'); await wait(300);
+        check('the details changed the line too', await js(`document.querySelector('#pl-table input[data-pred="demo-t7"]').value`) === `${n6}ОН+4`);
         await click('[data-pl="ok"]'); await wait(900);
         const t7 = (await data()).tasks['demo-t7'];
         check('«Подтвердить график»: the link saved with its kind', JSON.stringify(t7.depOpts) === JSON.stringify({ 'demo-t6': { type: 'FS', lag: 4, unit: 'w', soft: false } }) && (t7.dependsOn || []).includes('demo-t6'), JSON.stringify(t7.depOpts));

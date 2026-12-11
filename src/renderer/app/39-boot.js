@@ -26,6 +26,7 @@ api.onWindowMain?.(spec => {
   else if (spec?.kind === 'msgs') { msgDetached = false; msg.mode = 'full'; msg.enter = true; renderMsg(); } // back from its own window
   else if (spec?.kind === 'task' && state.tasks.has(spec.id)) openTask(spec.id); // from the tray panel
   else if (spec?.kind === 'main' && spec.id === 'day') { state.tab = 'day'; saveLocal('tab', 'day'); renderNow(); }
+  else if (spec?.kind === 'links' && state.projects.has(spec.id)) openProjectLinks(spec.id); // 4.63: «Связи проекта» back from its own window
 });
 api.onData(view => { setData(view); remoteStatus(); });
 api.onCabinet?.(setCab);

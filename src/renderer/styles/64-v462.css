@@ -42,3 +42,55 @@
   .an-lost, .an-story { grid-template-columns: 1fr }
   .an-tl { grid-template-columns: 70px minmax(0, 1fr) 60px } .an-tl > :nth-child(3) { display: none }
 }
+
+/* ---------- 4.63: «Связи проекта» — numbered sections, predecessors as in MS Project, resizable / own window ---------- */
+.modal.links-modal { resize: both; overflow: hidden; min-width: 640px; min-height: 420px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px) }
+.modal.links-modal.max { width: calc(100vw - 16px); height: calc(100vh - 16px); resize: none }
+.links-modal .pl-head .btn, .links-page .pl-head .btn { min-width: 32px }
+.pl-prev { resize: vertical; min-height: 80px }
+.links-page { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; padding: 12px 16px; box-sizing: border-box }
+body.solo-links #app { overflow: hidden }
+.links-page .pl-table { flex: 1 1 auto; min-height: 160px }
+.links-page .pl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line) }
+.pl-tbl td.num, .pl-tbl th.num { text-align: right; font-variant-numeric: tabular-nums }
+.pl-tbl tr.on > td { background: color-mix(in srgb, var(--accent) 7%, var(--surface)) }
+.pl-tbl tr.done > td { color: var(--muted) }
+.pl-tbl td.pl-moved { font-weight: 700; color: var(--accent) }
+.pl-tbl .pl-name { white-space: nowrap }
+.pl-pred { width: 100%; min-width: 150px; font-family: var(--f-mono); font-size: 13px }
+.pl-asgc { font-family: var(--f-mono) }
+.pl-tbl tr.pl-det > td { white-space: normal; background: var(--sunk); padding: 10px 12px }
+.pl-det-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px }
+.pl-det-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px 24px }
+.pl-det-in h4 { margin: 0 0 6px; font-size: 12px }
+.pl-det-side h4 + * { margin-top: 0 }
+.pl-sub { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--surface) }
+.pl-sub th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--line) }
+.pl-sub td { padding: 3px 6px; border-bottom: 1px solid var(--line); white-space: nowrap }
+.pl-sub tr.bad td { background: color-mix(in srgb, var(--bad) 7%, var(--surface)) }
+.pl-sub tr.add td { background: color-mix(in srgb, var(--accent) 5%, var(--surface)) }
+.pl-sub select { max-width: 220px }
+.pl-succ, .pl-asg { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; font-size: 13px }
+.pl-asg li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center }
+.pl-chain { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--warn-soft); font-size: 13px }
+.pl-err { margin: 4px 0 0; padding: 6px 10px; border-radius: 8px; background: var(--bad-soft); color: var(--bad); font-size: 13px }
+.pv-asg { fill: var(--surface); stroke: var(--review); stroke-width: 1.6 }
+.pv-asg.done { fill: var(--ok); stroke: var(--ok) }
+.pv-asg.late { stroke: var(--bad); fill: var(--bad-soft) }
+.pv-k.asg { width: 9px; height: 9px; transform: rotate(45deg); border: 1.6px solid var(--review); border-radius: 1px }
+:root[data-theme="tandem"] .pl-chain, :root[data-theme="tandem"] .pl-err { border-radius: 0 }
+@media (max-width: 900px) { .pl-det-side { grid-template-columns: 1fr } .modal.links-modal { min-width: 0 } }
+/* the assignments of a section — diamonds on its Gantt bar at their due dates */
+.tl-asg { position: absolute; width: 11px; height: 11px; margin-left: -5.5px; padding: 0; border: 1.8px solid var(--review); background: var(--surface); transform: rotate(45deg); border-radius: 1px; z-index: 3; cursor: pointer }
+.tl-asg.review { background: var(--review-soft) } .tl-asg.ok { background: var(--ok); border-color: var(--ok) } .tl-asg.bad { border-color: var(--bad); background: var(--bad-soft) }
+.tl-asg:hover, .tl-asg:focus-visible { transform: rotate(45deg) scale(1.25); outline: none }
+.tl-asg.legend { position: static; display: inline-block; margin: 0 4px 0 10px; vertical-align: -1px; cursor: default }
+/* the chips of «Связи проекта» look the same in its own window */
+.links-page .chip.bad { background: var(--bad-soft); color: var(--bad) }
+.links-page .chip.ok { background: var(--ok-soft); color: var(--ok) }
+.links-page .chip.soft { background: var(--warn-soft); color: var(--warn) }
+.links-page .chip::before { display: none }
+.pl-det-in > div { min-width: 0 }
+.pl-det-in > div:first-child { overflow-x: auto }
+.pl-sub select { max-width: 190px }
+.pl-sub .pl-lag input { width: 52px }

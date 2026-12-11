@@ -1,14 +1,15 @@
 // 4.20: one way to put up a modal. Esc, a click on the backdrop and a [data-m="cancel"] / [data-m="close"] button
 // close it; close(v) removes it and hands `v` to `onClose` (a promise dialog resolves with it), dismissing gives
 // `dismissed`. Returns { root, q, close }; the dialog's own buttons and submit stay in the dialog.
-function openModal(html, { onClose = null, dismissed = null } = {}) {
+// backdrop: false — a click beside the window does not close it (a resizable window: the corner is let go outside).
+function openModal(html, { onClose = null, dismissed = null, backdrop = true } = {}) {
   const root = document.createElement('div');
   root.className = 'modal-back';
   root.innerHTML = html;
   document.body.append(root);
   let open = true;
   const close = (v = dismissed) => { if (!open) return; open = false; root.remove(); onClose?.(v); };
-  root.addEventListener('click', e => { if (e.target === root || ['cancel', 'close'].includes(e.target.dataset?.m)) close(); });
+  root.addEventListener('click', e => { if ((backdrop && e.target === root) || ['cancel', 'close'].includes(e.target.dataset?.m)) close(); });
   root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
   return { root, q: s => root.querySelector(s), close };
 }

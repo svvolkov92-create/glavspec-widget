@@ -64,7 +64,7 @@ function renderNow() {
   $('#phone')?.remove();
   $('#att-wrap').innerHTML = counters();
   const overdueCount = state.loaded ? attention().overdue.length : 0;
-  const title = !SOLO ? A.titleFor(state.me) : SOLO.kind === 'project' ? (state.projects.get(SOLO.id)?.name || 'Проект') : threadTitle(SOLO.id);
+  const title = !SOLO ? A.titleFor(state.me) : SOLO.kind === 'project' ? (state.projects.get(SOLO.id)?.name || 'Проект') : SOLO.kind === 'links' ? `Связи · ${state.projects.get(linksPage?.pid || SOLO.id)?.name || 'проект'}` : threadTitle(SOLO.id);
   $('#app-title').textContent = title;
   document.title = title;
   $('#user-name').textContent = state.me ? `${state.me.name}${A.directionLabels(state.me).length ? ' · ' + A.directionLabels(state.me).join(', ') : ''}` : '—';
@@ -77,6 +77,7 @@ function renderNow() {
   if (!state.loaded) { app.innerHTML = SKELETON; return; } // 4.58 (37): the frame of the screen while the data comes
   const active = document.activeElement?.id, caret = document.activeElement?.selectionStart;
   if (SOLO?.kind === 'tray') { app.innerHTML = viewTrayPanel(); return; }
+  if (SOLO?.kind === 'links') { renderLinksPage(); return; } // 4.63: «Связи проекта» in its own window
   if (!SOLO && state.me) api.setBadge?.(badgeCount()); // 4.1.1 (34): the number over the taskbar icon
   if (!SOLO && state.me) { needsMeNotify(); chatToastNotify(); }
   if (!SOLO && state.me && !tour) maybeStartTour();

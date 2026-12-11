@@ -10,9 +10,9 @@
   const LABEL = win.label || 'main';
   const emit = (name, payload) => T.event.emit(name, payload);
   const listen = (name, f) => T.event.listen(name, e => f(e.payload || {}));
-  const SIZES = { project: { width: 1040, height: 760 }, chat: { width: 480, height: 680 }, tray: { width: 380, height: 520 }, msgs: { width: 980, height: 700 } };
-  const KINDS = ['project', 'chat', 'tray', 'msgs']; // 4.36: msgs — the whole messenger in its own window
-  const MAIN_KINDS = ['project', 'chat', 'task', 'main', 'msgs']; // what a separate window may hand to the main one
+  const SIZES = { project: { width: 1040, height: 760 }, chat: { width: 480, height: 680 }, tray: { width: 380, height: 520 }, msgs: { width: 980, height: 700 }, links: { width: 1240, height: 820 } };
+  const KINDS = ['project', 'chat', 'tray', 'msgs', 'links']; // 4.36: msgs — the whole messenger in its own window; 4.63: links — «Связи проекта»
+  const MAIN_KINDS = ['project', 'chat', 'task', 'main', 'msgs', 'links']; // what a separate window may hand to the main one
 
   /* ---------- the look, same in every window ---------- */
   // Electron switches prefers-color-scheme for the page (nativeTheme.themeSource); here the stylesheet's dark
@@ -113,7 +113,7 @@
       }
       const opts = {
         url: `index.html?w=${encodeURIComponent(`${spec.kind}:${spec.id}`)}`,
-        title: `${String(spec.title || '').slice(0, 80) || (spec.kind === 'project' ? 'Проект' : spec.kind === 'msgs' ? 'Сообщения' : 'Чат')} — Пульт`,
+        title: `${String(spec.title || '').slice(0, 80) || (spec.kind === 'project' ? 'Проект' : spec.kind === 'msgs' ? 'Сообщения' : spec.kind === 'links' ? 'Связи проекта' : 'Чат')} — Пульт`,
         width: size.width, height: size.height, minWidth: 360, minHeight: 280,
         decorations: false, transparent: true, resizable: true, focus: true,
         dragDropEnabled: false, // HTML drag and drop in the page (tabs, kanban) needs this off on Windows

@@ -80,9 +80,11 @@ app.on('browser-window-created', (_e, win) => {
         const ar = asg.find(a => a.assignKey === 'pd:АР>КР'), tx = asg.find(a => a.assignKey === 'pd:ТХ>АР');
         check('АР → КР and ТХ → АР present', !!ar && !!tx);
         const kr = ar && sec.find(t => t.id === ar.toTaskIds[0]);
-        check('forward assignment holds the recipient (dependsOn)', kr && (kr.dependsOn || []).includes(ar.id), kr && JSON.stringify(kr.dependsOn));
+        // 4.63: the recipient waits for the issuing section itself (НН with the assignment's offset), not for the assignment card
+        check('forward assignment holds the recipient: a direct НН link to the issuing section', kr && (kr.dependsOn || []).includes(ar.parentId) && !(kr.dependsOn || []).includes(ar.id) && kr.depOpts?.[ar.parentId]?.type === 'SS' && kr.depOpts[ar.parentId].lag > 0, kr && JSON.stringify([kr.dependsOn, kr.depOpts]));
+        check('no section waits for an assignment card', sec.every(t => !(t.dependsOn || []).some(id => asg.some(a => a.id === id))));
         const back = asg.find(a => a.assignKey === 'pd:КР>АР'), arTask = back && sec.find(t => t.id === back.toTaskIds[0]);
-        check('back assignment does not', arTask && !(arTask.dependsOn || []).includes(back.id));
+        check('back assignment does not', arTask && !(arTask.dependsOn || []).includes(back.parentId));
         const arSec = sec.find(t => t.id === ar.parentId), krSec = kr;
         check('wave dates: АР (wave 1) starts at П start, КР (wave 2) later', arSec.start === '2026-01-12' && krSec.start > arSec.start && krSec.finish <= '2026-04-30', `${arSec.start}–${arSec.finish} / ${krSec.start}–${krSec.finish}`);
         check('forward assignment due before the recipient wave', ar.finish < krSec.start, `${ar.finish} < ${krSec.start}`);

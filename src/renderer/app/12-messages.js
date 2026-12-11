@@ -352,7 +352,7 @@ function msgNewHtml() {
 function renderMsg() {
   let root = document.getElementById('msg-root');
   if (!root) { root = document.createElement('div'); root.id = 'msg-root'; document.body.append(root); }
-  if (!state.loaded || !state.me || state.win.compact || SOLO?.kind === 'project') { root.innerHTML = ''; return; }
+  if (!state.loaded || !state.me || state.win.compact || SOLO?.kind === 'project' || SOLO?.kind === 'links') { root.innerHTML = ''; return; }
   if (SOLO?.kind === 'msgs') msg.mode = 'full'; // its own window: always the whole messenger
   // 4.36: the messenger is in its own window — here only the button, which brings that window forward.
   if (!SOLO && msgDetached && msg.mode !== 'pill') msg.mode = 'pill';

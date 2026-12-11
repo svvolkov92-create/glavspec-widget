@@ -73,7 +73,8 @@ const ganttModeSeg = () => { const m = ['vac', 'cal'].includes(state.gantt.mode)
 // 4.1: a card without an executor — a red person with a question mark (Gantt bars and the legend).
 const NOEXEC_ICON = '<svg class="noexec-ic" viewBox="0 0 16 16" aria-label="нет исполнителя" role="img"><circle cx="6" cy="4.6" r="2.6" fill="currentColor"/><path d="M1.2 14.5c.3-3.3 2.2-5.2 4.8-5.2s4.5 1.9 4.8 5.2z" fill="currentColor"/><text x="12.6" y="8.6" font-size="8.5" font-weight="800" text-anchor="middle" fill="currentColor" font-family="Arial,sans-serif">?</text></svg>';
 // «Межраздельные задания» — shown or hidden in one view; remembered per view.
-const assignChk = view => `<label class="chk sm-chk" title="Задания смежным разделам (кто кому что выдаёт)"><input type="checkbox" data-act="show-assign" data-v="${view}"${state.showAssign[view] ? ' checked' : ''}> Межраздельные задания</label>`;
+// 4.63: on the Gantt assignments are not bars of their own — the switch shows them as marks on the issuing section's bar.
+const assignChk = view => `<label class="chk sm-chk" title="${view === 'gantt' ? 'Задания смежникам — ромбики на полосе раздела, который их выдаёт, в день срока' : 'Задания смежным разделам (кто кому что выдаёт)'}"><input type="checkbox" data-act="show-assign" data-v="${view}"${state.showAssign[view] ? ' checked' : ''}> ${view === 'gantt' ? 'Задания на полосах' : 'Межраздельные задания'}</label>`;
 /* ---------- 4.1.1: critical path (58) and the effect of a move (57) ---------- */
 let cpCache = null;
 function cpOf(pid) {
@@ -195,7 +196,9 @@ function viewGantt() {
   const inRange = d => d >= from && d <= to;
   const dayW = 100 / span;
   const gq = state.ganttFilter || (state.ganttFilter = { project: '', mark: '' });
-  const active = tasksArr().filter(t => t.status !== 'done' && (state.showAssign.gantt || t.kind !== 'assign') && (!gq.project || t.projectId === gq.project) && (!gq.mark || sectionsOf(t).includes(gq.mark)));
+  const active = tasksArr().filter(t => t.status !== 'done' && t.kind !== 'assign' && (!gq.project || t.projectId === gq.project) && (!gq.mark || sectionsOf(t).includes(gq.mark)));
+  const asgBy = new Map(); // issuing section → its assignments (the marks on its bar)
+  if (state.showAssign.gantt) for (const a of tasksArr()) if (a.kind === 'assign' && a.parentId && !a.deletedAt) { if (!asgBy.has(a.parentId)) asgBy.set(a.parentId, []); asgBy.get(a.parentId).push(a); }
   const byProject = g.group === 'project', byOwner = g.group === 'owner' && !isSpec();
   const crit = !!g.crit;
   const linkOn = canEditFields(); // 4.58: a link «waits for data» is drawn from a bar's end to another bar
@@ -297,7 +300,11 @@ function viewGantt() {
         const edge = Math.max(pos(planEnd), pos(br.f)) + dayW;
         if (br.shift && edge > 0 && edge < 100) base += `<button class="tl-bshift ${br.shift > 0 ? 'later' : 'earlier'}" type="button" data-act="bl-pop" data-id="${esc(t.id)}" style="left:calc(${edge}% + 4px);top:${lane * LH + 3}px" title="Финиш ${br.shift > 0 ? 'позже' : 'раньше'} базового на ${Math.abs(br.shift)} дн. — подробнее">${shiftText(br.shift)}</button>`;
       }
-      return bar + ext + ms + base;
+      const am = (asgBy.get(t.id) || []).filter(a => isDate(a.finish) && inRange(a.finish)).map(a => {
+        const [tone, l] = ASG_STATE[a.status] || ['idle', ''], to = asgTo(a).map(x => marksText(x)).join(', ');
+        return `<button class="tl-asg ${a.status === 'done' ? 'ok' : asgLate(a) ? 'bad' : tone}" type="button" data-act="open-task" data-id="${esc(a.id)}" data-asg="${esc(a.id)}" style="left:${pos(a.finish) + dayW / 2}%;top:${lane * LH + 5}px" title="${esc(`Задание${to ? ' → ' + to : ''}: ${a.note || a.title}\nдо ${fmtDate(a.finish)} · ${l}`)}" aria-label="${esc(`Задание ${to}: ${l}`)}"></button>`;
+      }).join('');
+      return bar + ext + ms + base + am;
     }).join('');
     // Staff rows: vacation / sick leave as a hatched band over the row.
     const away = grp.user ? A.absencesOf(grp.user).filter(a => a.to >= from && a.from <= to).map(a => {
@@ -343,7 +350,7 @@ function viewGantt() {
     <div class="tablewrap"><div class="tl" id="gantt" style="--tl-name:${g.nameW}px">${head}${rows || `<div class="none">${gq.project || gq.mark ? 'Под выбранный проект и раздел незавершённых карточек нет — сбросьте фильтр над диаграммой.' : 'Нет незавершённых карточек. Когда у карточек появятся старт и финиш, здесь будет видно, кто чем занят и где пересекаются сроки.'}</div>`}</div></div>
     <div class="tl-legend hint"><span class="tl-key tone-work"></span>в работе <span class="tl-key tone-idle"></span>не начат <span class="tl-key tone-review"></span>на проверке
       <span class="tl-key tone-warn"></span>на доработке <span class="tl-key tone-bad"></span>срок сорван <span class="tq-ms"></span>контрольная точка
-      <span class="tl-arrow"></span>зависимость${showBase ? ' <span class="tl-key tl-key-base"></span>базовый план' : ''} <span class="tl-key tl-key-hol"></span>выходные и праздники ${NOEXEC_ICON}нет исполнителя
+      <span class="tl-arrow"></span>зависимость${state.showAssign.gantt ? ' <span class="tl-asg legend"></span>задание' : ''}${showBase ? ' <span class="tl-key tl-key-base"></span>базовый план' : ''} <span class="tl-key tl-key-hol"></span>выходные и праздники ${NOEXEC_ICON}нет исполнителя
       ${unofficial.length ? `<span class="cal-note">Календарь на ${unofficial.join(', ')} г. — по общему правилу (постановления о переносах нет в программе).</span>` : ''}</div>
   </section>`;
 }

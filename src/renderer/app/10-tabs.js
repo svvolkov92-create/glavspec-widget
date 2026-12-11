@@ -4,7 +4,7 @@
 const SOLO = (() => {
   try {
     const v = new URLSearchParams(location.search).get('w') || '', i = v.indexOf(':');
-    return i > 0 && ['project', 'chat', 'tray', 'msgs'].includes(v.slice(0, i)) && v.length > i + 1 ? { kind: v.slice(0, i), id: v.slice(i + 1) } : null;
+    return i > 0 && ['project', 'chat', 'tray', 'msgs', 'links'].includes(v.slice(0, i)) && v.length > i + 1 ? { kind: v.slice(0, i), id: v.slice(i + 1) } : null;
   } catch { return null; }
 })();
 // Only where the app can open windows (the Tauri version); the Electron preload has no windowOpen.

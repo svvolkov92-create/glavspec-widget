@@ -452,7 +452,7 @@
     };
     return ctx;
   }
-  const APP_VERSION = '4.62.0';
+  const APP_VERSION = '4.63.0';
   // Sign in / join / move the base (no ctx yet, or switching from the local file).
   const server = {
     async signIn({ url, login, password, code }) {

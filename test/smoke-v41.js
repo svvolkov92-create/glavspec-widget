@@ -203,9 +203,10 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('7, 8: Gantt — assignments hidden by default, no-executor icon', async () => {
         await click('[data-act="tab"][data-id="gantt"]'); await wait(400);
-        check('assignment hidden', !(await js(`!!document.querySelector('[data-bar="v41-as"]')`)));
+        check('assignment hidden', !(await js(`!!document.querySelector('[data-bar="v41-as"], [data-asg="v41-as"]')`)));
         await click('[data-act="show-assign"][data-v="gantt"]'); await wait(300);
-        check('checkbox shows it', await js(`!!document.querySelector('[data-bar="v41-as"]')`));
+        // 4.63: never a bar of its own — a mark on the bar of the section that issues it
+        check('checkbox shows it as a mark on the section bar, not as a bar', await js(`!!document.querySelector('[data-asg="v41-as"]') && !document.querySelector('[data-bar="v41-as"]')`));
         check('no-executor icon on a bar and in the legend', await js(`!!document.querySelector('.tl-bar.noexec .noexec-ic') && !!document.querySelector('.tl-legend .noexec-ic')`));
         await shot('41-02-gantt');
         await click('[data-act="show-assign"][data-v="gantt"]'); await wait(200);

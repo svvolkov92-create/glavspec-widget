@@ -143,120 +143,228 @@ function openLinkDialog(fromId, toId, { isNew = false, draft = false } = {}) {
   setTimeout(() => root.querySelector('.lt.on')?.focus(), 30);
 }
 
-/* ---------- «Связи проекта»: every link in one table, the schedule previewed live, «Подтвердить график» ---------- */
-function openProjectLinks(pid) {
+/* ---------- «Связи проекта» (4.63): sections only, numbered rows as in MS Project ---------- */
+// Assignments between sections are not links of their own: they live inside their section (the marks on its bar,
+// «↗ выдаёт / ↘ получает» in its row) and move with it. A row's predecessors are a line to type («3; 5НН+2») or a table
+// under the row; the schedule is previewed live, «Подтвердить график» saves. The window is resizable, can fill the
+// main window, and can go to a separate one (?w=links:<project>) — e.g. on the second monitor.
+const isSection = t => !!t && t.kind !== 'assign';
+const LINK_TYPE_OPTS = () => Object.entries(L.LINK_TYPES).map(([k, v]) => [k, `${v.short} · ${v.label}`]);
+let linksPage = null; // the editor shown as the page of a separate window
+
+function openProjectLinks(pid, mount = null) {
   const projects = liveProjects();
-  // without a project chosen over the chart: the first one that has links
-  if (!pid || !state.projects.has(pid)) pid = projects.find(p => linkTasksOf(p.id).some(t => L.depsOf(t).length))?.id || projects[0]?.id;
+  if (!pid || !state.projects.has(pid)) pid = projects.find(p => linkTasksOf(p.id).some(t => isSection(t) && L.depsOf(t).length))?.id || projects[0]?.id;
   if (!pid) return toast('Нет проектов.', true);
-  const may = canEditFields();
+  const page = !!mount, may = canEditFields();
   const p = state.projects.get(pid);
   let plan = linkPlanOf(p);
   const draft = new Map(); // id → { dependsOn, depOpts } — only the cards whose links were touched
+  let touched = false, openId = '', err = '';
+  // Links through assignments («ЭОМ → задание → СС») become direct ones in the draft; saved with «Подтвердить график».
+  let chains = L.assignChains(linkTasksOf(pid));
+  for (const [id, d] of chains.changes) draft.set(id, d);
   const cur = t => ({ ...t, ...(draft.get(t.id) || {}) });
-  const list = () => linkTasksOf(pid).map(cur);
-  const links = () => list().flatMap(t => L.depsOf(t).filter(f => state.tasks.has(f)).map(f => ({ from: f, to: t.id, o: L.linkOpts(t, f) })));
-  const edit = (to, fn) => { const t = cur(state.tasks.get(to)); const d = { dependsOn: [...L.depsOf(t)], depOpts: { ...(t.depOpts || {}) } }; fn(d); draft.set(to, d); };
-  const { root, q, close } = openModal(`<div class="modal links-modal" role="dialog" aria-modal="true" aria-labelledby="pl-t">
-    <div class="pl-head"><h2 id="pl-t">Связи проекта</h2>
-      <select id="pl-proj" aria-label="Проект">${(projects.some(x => x.id === pid) ? projects : [state.projects.get(pid), ...projects]).map(x => `<option value="${esc(x.id)}"${x.id === pid ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
-    <div class="pl-sum" id="pl-sum"></div>
-    <div class="pl-prev" id="pl-prev"></div>
-    <div class="pl-table" id="pl-table"></div>
-    <div class="modal-f pl-foot"><span class="vm-h">График сам</span>
+  const all = () => linkTasksOf(pid).map(cur);
+  const sections = () => all().filter(isSection);
+  const asgs = () => linkTasksOf(pid).filter(t => t.kind === 'assign');
+  // Row numbers stay put while the window is open (like task IDs in MS Project): by the start, then the finish.
+  const byDates = (a, b) => String(a.start || '9').localeCompare(String(b.start || '9')) || String(a.finish || '9').localeCompare(String(b.finish || '9')) || marksText(a).localeCompare(marksText(b), 'ru');
+  const order = linkTasksOf(pid).filter(isSection).sort(byDates).map(t => t.id);
+  const numbers = () => { for (const t of linkTasksOf(pid).filter(isSection).sort(byDates)) if (!order.includes(t.id)) order.push(t.id); return new Map(order.map((id, i) => [id, i + 1])); };
+  let numOf = numbers();
+  const idOfNum = n => (state.tasks.has(order[n - 1]) ? order[n - 1] : '');
+  const edit = (to, fn) => { const t = cur(state.tasks.get(to)); const d = { dependsOn: [...L.depsOf(t)], depOpts: { ...(t.depOpts || {}) } }; fn(d); draft.set(to, d); touched = true; };
+
+  const head = `<div class="pl-head"><h2 id="pl-t">Связи проекта</h2>
+      <select id="pl-proj" aria-label="Проект">${(projects.some(x => x.id === pid) ? projects : [p, ...projects]).map(x => `<option value="${esc(x.id)}"${x.id === pid ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      <span class="spacer"></span>
+      ${page ? '<button class="btn ghostbtn sm" type="button" data-pl="dock" title="Закрыть это окно и открыть связи в главном">В главное окно</button>'
+        : `<button class="btn ghostbtn sm" type="button" data-pl="max" title="Развернуть на всё окно программы / вернуть размер">⤢</button>${canDetach() ? '<button class="btn ghostbtn sm" type="button" data-pl="detach" title="Открыть в отдельном окне — например, на втором мониторе">⧉</button>' : ''}`}</div>`;
+  const body = `${head}<div class="pl-sum" id="pl-sum"></div><div id="pl-note"></div>
+    <div class="pl-prev" id="pl-prev"></div><div class="pl-table" id="pl-table"></div>
+    <div class="pl-foot"><span class="vm-h">График сам</span>
       <div class="seg" role="group" aria-label="Как график следует связям">${LINK_MODES.map(([k, l]) => `<button class="btn sm" type="button" data-pm="${k}"${may ? '' : ' disabled'}>${l}</button>`).join('')}</div>
       <label class="chk"><input type="checkbox" id="pl-keep"${may ? '' : ' disabled'}> не двигать карточки «в работе»</label>
-      <span class="spacer"></span><button class="btn" type="button" data-m="cancel">${may ? 'Отмена' : 'Закрыть'}</button>${may ? '<button class="btn primary" type="button" data-pl="ok">Подтвердить график</button>' : ''}</div></div>`);
-  let res = null;
-  const recompute = () => { res = L.schedule(list(), { ...plan, today: state.today }); };
+      <span class="spacer"></span><button class="btn" type="button" data-pl="cancel">${may ? 'Отмена' : 'Закрыть'}</button>${may ? '<button class="btn primary" type="button" data-pl="ok">Подтвердить график</button>' : ''}</div>`;
+  let root, q, close;
+  if (page) {
+    mount.innerHTML = `<section class="links-page" aria-labelledby="pl-t">${body}</section>`;
+    root = mount; q = sel => mount.querySelector(sel); close = () => { linksPage = null; api.hide?.(); };
+  } else {
+    const size = loadLocal('linksSize', null), max = loadLocal('linksMax', false);
+    const st = size && !max ? ` style="width:${Math.min(size.w, innerWidth - 16)}px;height:${Math.min(size.h, innerHeight - 16)}px"` : '';
+    ({ root, q, close } = openModal(`<div class="modal links-modal${max ? ' max' : ''}" role="dialog" aria-modal="true" aria-labelledby="pl-t"${st}>${body}</div>`, { backdrop: false }));
+    const box = q('.links-modal');
+    let t0 = 0;
+    // only a size the person set by the corner (CSS resize writes it inline) is remembered
+    new ResizeObserver(() => { clearTimeout(t0); t0 = setTimeout(() => { if (!box.classList.contains('max') && box.isConnected && box.style.width) saveLocal('linksSize', { w: box.offsetWidth, h: box.offsetHeight }); }, 300); }).observe(box);
+  }
+  const prevH = loadLocal('linksPrevH', 0);
+  if (prevH) q('#pl-prev').style.height = `${prevH}px`;
+  new ResizeObserver(() => { const el = q('#pl-prev'); if (el?.style.height && root.isConnected) saveLocal('linksPrevH', el.offsetHeight); }).observe(q('#pl-prev'));
+
+  let res = null, asgDates = new Map();
+  const recompute = () => {
+    res = L.schedule(sections(), { ...plan, today: state.today });
+    // Assignments move with their section by the same number of working days (not the accepted ones).
+    asgDates = new Map();
+    for (const a of asgs()) {
+      const to = res.dates.get(a.parentId), from = state.tasks.get(a.parentId);
+      if (!to || !from || a.status === 'done' || !isDate(from.start) || !isDate(to.start)) continue;
+      const n = L.Cal.workdaysBetween(from.start, to.start);
+      if (n) asgDates.set(a.id, { start: isDate(a.start) ? L.shiftWork(a.start, n) : a.start, finish: isDate(a.finish) ? L.shiftWork(a.finish, n) : a.finish });
+    }
+  };
   const after = id => { const t = cur(state.tasks.get(id)); return { ...t, ...(res.dates.get(id) || {}) }; };
   const brokenOf = (f, t) => res.broken.find(x => x.from === f && x.to === t);
   const sel = (opts, v, attrs) => `<select ${attrs}${may ? '' : ' disabled'}>${opts.map(([k, l]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  const cardOpts = () => list().filter(t => t.status !== 'done').sort((x, y) => String(x.start).localeCompare(String(y.start)));
-  const state1 = (f, t) => { const b = brokenOf(f, t); return b ? `<span class="chip bad">нарушена на ${b.days} ${b.unit === 'w' ? 'р.д.' : 'дн.'}</span>` : '<span class="chip ok">в норме</span>'; };
+  const dur = t => (isDate(t.start) && isDate(t.finish) && t.finish >= t.start ? L.Cal.workdaysBetween(addDays(t.start, -1), t.finish) : '');
+  const succOf = id => sections().filter(t => L.depsOf(t).includes(id));
+  const succText = id => succOf(id).map(t => { const o = L.linkOpts(t, id), n = numOf.get(t.id); return o.type === 'FS' && !o.lag ? String(n) : `${n}${L.LINK_TYPES[o.type].short}${o.lag ? `${o.lag > 0 ? '+' : '-'}${Math.abs(o.lag)}${o.unit === 'c' ? 'к' : ''}` : ''}`; }).join('; ');
+  const dateCell = (t, k) => { const x = after(t.id), moved = res.dates.has(t.id) && x[k] !== t[k]; return `<td class="num${moved ? ' pl-moved' : ''}"${moved ? ` title="было ${fmtDate(t[k])}"` : ''}>${isDate(x[k]) ? fmtDate(x[k]) : '—'}</td>`; };
+  const asgLine = (a, dir) => {
+    const [tone, l] = ASG_STATE[a.status] || ['idle', ''], due = (asgDates.get(a.id) || a).finish;
+    const who = dir === 'out' ? asgTo(a).map(x => marksText(x)).join(', ') : (asgFrom(a) ? marksText(asgFrom(a)) : '—');
+    return `<li><span>${dir === 'out' ? '→' : '←'} <b>${esc(who || '—')}</b> <span class="hint">${esc(a.note || a.title || '')}</span></span><span class="num">${isDate(due) ? fmtDate(due) : '—'}</span><span class="chip tone-${tone}">${esc(l)}</span></li>`;
+  };
+  const details = t => {
+    const id = t.id, deps = L.depsOf(t).filter(f => numOf.has(f));
+    const may2 = may && t.status !== 'done';
+    const free = sections().filter(x => x.id !== id && !deps.includes(x.id)).sort((a, b) => numOf.get(a.id) - numOf.get(b.id));
+    const out = asgs().filter(a => a.parentId === id), inc = asgs().filter(a => (a.toTaskIds || []).includes(id));
+    return `<tr class="pl-det"><td colspan="9"><div class="pl-det-in">
+      <div><h4>Предшественники строки ${numOf.get(id)} · ${esc(marksText(t))}</h4>
+        <table class="pl-sub"><thead><tr><th>№</th><th>Раздел</th><th>Тип связи</th><th>Сдвиг</th><th>Если он сдвинется</th><th>Состояние</th><th></th></tr></thead><tbody>
+        ${deps.map(f => { const a = after(f), o = L.linkOpts(t, f), b = brokenOf(f, id); return `<tr data-from="${esc(f)}" data-to="${esc(id)}"${b ? ' class="bad"' : ''}><td class="num">${numOf.get(f)}</td><td><b>${esc(marksText(a))}</b> <span class="hint">${fmtDate(a.start)}–${fmtDate(a.finish)}</span></td>
+          <td>${sel(LINK_TYPE_OPTS(), o.type, 'data-f="type" aria-label="Тип связи"')}</td>
+          <td class="pl-lag"><div><input type="number" step="1" min="-365" max="365" value="${o.lag}" data-f="lag" aria-label="Сдвиг"${may ? '' : ' disabled'}>${sel([['w', 'р.д.'], ['c', 'дн.']], o.unit, 'data-f="unit" aria-label="Какие дни"')}</div></td>
+          <td>${sel([['0', 'двигать эту строку'], ['1', 'только предупреждать']], o.soft ? '1' : '0', 'data-f="soft" aria-label="Если он сдвинется"')}</td>
+          <td>${b ? `<span class="chip bad">нарушена на ${b.days} ${b.unit === 'w' ? 'р.д.' : 'дн.'}</span>` : '<span class="chip ok">в норме</span>'}</td>
+          <td>${may ? '<button class="btn ghostbtn sm" type="button" data-pl="del" title="Удалить связь" aria-label="Удалить связь">✕</button>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="hint">Предшественников нет — строка начинается когда задано.</td></tr>'}
+        ${may ? `<tr class="add"><td></td><td>${sel([['', '— добавить предшественника —'], ...free.map(x => [x.id, `${numOf.get(x.id)} · ${marksText(x)}`])], '', 'id="pl-a" aria-label="Предшественник"')}</td>
+          <td>${sel(LINK_TYPE_OPTS(), 'FS', 'id="pl-at" aria-label="Тип связи"')}</td>
+          <td class="pl-lag"><div><input type="number" id="pl-al" value="0" step="1" aria-label="Сдвиг">${sel([['w', 'р.д.'], ['c', 'дн.']], 'w', 'id="pl-au" aria-label="Какие дни"')}</div></td>
+          <td>${sel([['0', 'двигать эту строку'], ['1', 'только предупреждать']], '0', 'id="pl-as" aria-label="Если он сдвинется"')}</td>
+          <td colspan="2"><button class="btn sm" type="button" data-pl="add">+ Добавить</button></td></tr>` : ''}</tbody></table>
+        ${may2 ? '' : t.status === 'done' ? '<p class="hint">Раздел принят — его даты не двигаются.</p>' : ''}</div>
+      <div class="pl-det-side"><div><h4>Последователи</h4>${succOf(id).length ? `<ul class="pl-succ">${succOf(id).sort((a, b) => numOf.get(a.id) - numOf.get(b.id)).map(x => `<li><button class="linkbtn" type="button" data-pl="open" data-id="${esc(x.id)}">${numOf.get(x.id)} · ${esc(marksText(x))}</button> <span class="hint">${esc(L.linkLabel(L.linkOpts(x, id)))}</span></li>`).join('')}</ul>` : '<p class="hint">Никто не ждёт эту строку.</p>'}</div>
+        <div><h4>Задания</h4>${out.length || inc.length ? `<ul class="pl-asg">${out.map(a => asgLine(a, 'out')).join('')}${inc.map(a => asgLine(a, 'in')).join('')}</ul><p class="hint">Задания идут внутри срока раздела и сдвигаются вместе с ним. Выдать и принять — на странице проекта.</p>` : '<p class="hint">Заданий нет.</p>'}</div></div>
+    </div></td></tr>`;
+  };
   const drawTable = () => {
-    const L1 = links().sort((x, y) => String(after(x.from).start).localeCompare(String(after(y.from).start)));
-    const name = id => { const t = after(id); return `<b>${esc(marksText(t))}</b> <span class="hint">${fmtDate(t.start)}–${fmtDate(t.finish)}</span>`; };
-    q('#pl-table').innerHTML = `<table class="tbl pl-tbl"><thead><tr><th>Предшественник</th><th>Тип</th><th>Сдвиг</th><th>Последователь</th><th>При сдвиге</th><th>Состояние</th><th></th></tr></thead><tbody>
-      ${L1.map(({ from, to, o }) => `<tr data-from="${esc(from)}" data-to="${esc(to)}" class="${brokenOf(from, to) ? 'bad' : ''}"><td data-n="from">${name(from)}</td>
-        <td>${sel(Object.entries(L.LINK_TYPES).map(([k, v]) => [k, v.label]), o.type, 'data-f="type" aria-label="Тип"')}</td>
-        <td class="pl-lag"><div><input type="number" step="1" min="-365" max="365" value="${o.lag}" data-f="lag" aria-label="Сдвиг"${may ? '' : ' disabled'}>${sel([['w', 'р.д.'], ['c', 'дн.']], o.unit, 'data-f="unit" aria-label="Дни"')}</div></td>
-        <td data-n="to">${name(to)}</td>
-        <td>${sel([['0', 'двигать'], ['1', 'только предупреждать']], o.soft ? '1' : '0', 'data-f="soft" aria-label="При сдвиге"')}</td>
-        <td data-n="st">${state1(from, to)}</td><td>${may ? `<button class="btn ghostbtn sm" type="button" data-pl="del" title="Удалить связь" aria-label="Удалить связь">✕</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="hint">В проекте пока нет связей — добавьте первую строкой ниже или протяните точку на конце полосы к другой полосе.</td></tr>'}
-      ${may ? `<tr class="add"><td>${sel([['', '— кто —'], ...cardOpts().map(t => [t.id, marksText(t)])], '', 'id="pl-a" aria-label="Предшественник"')}</td>
-        <td>${sel(Object.entries(L.LINK_TYPES).map(([k, v]) => [k, v.label]), 'FS', 'id="pl-at" aria-label="Тип"')}</td>
-        <td class="pl-lag"><div><input type="number" id="pl-al" value="0" step="1" aria-label="Сдвиг">${sel([['w', 'р.д.'], ['c', 'дн.']], 'w', 'id="pl-au" aria-label="Дни"')}</div></td>
-        <td>${sel([['', '— кто ждёт —'], ...cardOpts().map(t => [t.id, marksText(t)])], '', 'id="pl-b" aria-label="Последователь"')}</td>
-        <td>${sel([['0', 'двигать'], ['1', 'только предупреждать']], '0', 'id="pl-as" aria-label="При сдвиге"')}</td>
-        <td colspan="2"><button class="btn sm" type="button" data-pl="add">+ Добавить</button></td></tr>` : ''}</tbody></table>`;
+    const rows = order.map(id => state.tasks.get(id)).filter(t => t && !t.deletedAt && isSection(t)).map(cur);
+    const brokenTo = id => res.broken.filter(b => b.to === id).length;
+    q('#pl-table').innerHTML = `<table class="tbl pl-tbl"><thead><tr><th class="num">№</th><th>Раздел</th><th>Начало</th><th>Окончание</th><th class="num" title="Рабочих дней">Длит.</th>
+        <th title="Как в MS Project: номер строки, тип связи (ОН — обычный, его можно не писать; НН, ОО, НО), сдвиг в рабочих днях (+2, -1), «к» — календарных. Через точку с запятой.">Предшественники <span class="hint">3; 5НН+2</span></th><th>Последователи</th><th>Задания</th><th></th></tr></thead><tbody>
+      ${rows.map(t => { const id = t.id, out = asgs().filter(a => a.parentId === id).length, inc = asgs().filter(a => (a.toTaskIds || []).includes(id)).length, nb = brokenTo(id), on = openId === id;
+        return `<tr data-row="${esc(id)}" class="${nb ? 'bad' : ''}${on ? ' on' : ''}${t.status === 'done' ? ' done' : ''}"><td class="num">${numOf.get(id)}</td>
+          <td><button class="linkbtn pl-name" type="button" data-pl="open" data-id="${esc(id)}" aria-expanded="${on}" title="Предшественники, последователи, задания">${on ? '▾' : '▸'} <b>${esc(marksText(t))}</b></button>${t.status === 'done' ? ' <span class="chip ok">принят</span>' : ''}</td>
+          ${dateCell(t, 'start')}${dateCell(t, 'finish')}<td class="num">${dur(after(id))}</td>
+          <td><input class="pl-pred" data-pred="${esc(id)}" value="${esc(L.predText(t, x => numOf.get(x) || 0))}" placeholder="—" aria-label="Предшественники строки ${numOf.get(id)}"${may ? '' : ' disabled'} spellcheck="false" autocomplete="off"></td>
+          <td class="hint">${esc(succText(id))}</td>
+          <td>${out || inc ? `<button class="linkbtn pl-asgc" type="button" data-pl="open" data-id="${esc(id)}" title="Выдаёт заданий: ${out} · получает: ${inc}">${out ? `↗${out}` : ''}${out && inc ? ' ' : ''}${inc ? `↘${inc}` : ''}</button>` : ''}</td>
+          <td>${nb ? `<span class="chip bad">нарушено: ${nb}</span>` : res.dates.has(id) ? '<span class="chip soft">сдвинется</span>' : ''}</td></tr>${on ? details(t) : ''}`; }).join('')
+      || '<tr><td colspan="9" class="hint">В проекте нет разделов.</td></tr>'}</tbody></table>`;
   };
-  const drawState = () => {
-    root.querySelectorAll('#pl-table tr[data-to]').forEach(tr => {
-      const f = tr.dataset.from, t = tr.dataset.to;
-      tr.classList.toggle('bad', !!brokenOf(f, t));
-      tr.querySelector('[data-n="st"]').innerHTML = state1(f, t);
-      for (const [n, id] of [['from', f], ['to', t]]) { const x = after(id); tr.querySelector(`[data-n="${n}"] .hint`).textContent = `${fmtDate(x.start)}–${fmtDate(x.finish)}`; }
-    });
-  };
-  const drawAll = (table = false) => {
+  const drawAll = () => {
+    numOf = numbers();
     recompute();
     root.querySelectorAll('[data-pm]').forEach(x => x.classList.toggle('on', x.dataset.pm === plan.mode));
     q('#pl-keep').checked = plan.keepStarted;
-    const all = list(), end0 = linkEnd(linkTasksOf(pid)), end1 = linkEnd(all.map(t => after(t.id)));
-    const n = res.dates.size, nb = res.broken.length, nl = links().length;
-    q('#pl-sum').innerHTML = `${nl} ${plural(nl, 'связь', 'связи', 'связей')} · ${n ? `<b>сдвинется ${n} ${plural(n, 'карточка', 'карточки', 'карточек')}</b>` : 'даты не меняются'}`
+    const list = sections(), end0 = linkEnd(linkTasksOf(pid).filter(isSection)), end1 = linkEnd(list.map(t => after(t.id)));
+    const n = res.dates.size, nb = res.broken.length, nl = list.reduce((k, t) => k + L.depsOf(t).filter(f => numOf.has(f)).length, 0);
+    q('#pl-sum').innerHTML = `${list.length} ${plural(list.length, 'раздел', 'раздела', 'разделов')} · ${nl} ${plural(nl, 'связь', 'связи', 'связей')} · ${n ? `<b>сдвинется ${n} ${plural(n, 'раздел', 'раздела', 'разделов')}</b>${asgDates.size ? ` и ${asgDates.size} ${plural(asgDates.size, 'задание', 'задания', 'заданий')} с ними` : ''}` : 'даты не меняются'}`
       + `${end0 && end1 && end0 !== end1 ? ` · сдача проекта ${fmtDate(end0)} → <b>${fmtDate(end1)}</b>` : end1 ? ` · сдача проекта ${fmtDate(end1)}` : ''}`
       + ` · ${nb ? `<span class="chip bad">нарушено: ${nb}</span>` : '<span class="chip ok">нарушений нет</span>'}`;
-    q('#pl-prev').innerHTML = linksPreviewSvg(all, res);
-    if (table) drawTable(); else drawState();
+    q('#pl-note').innerHTML = (chains.count ? `<p class="pl-chain">${chains.count} ${plural(chains.count, 'связь шла', 'связи шли', 'связей шли')} через задания — теперь это прямые связи разделов (НН со сдвигом до срока задания). Сохранится по «Подтвердить график».</p>` : '')
+      + (err ? `<p class="pl-err" role="alert">${esc(err)}</p>` : '');
+    const marks = new Map();
+    for (const a of asgs()) { const due = (asgDates.get(a.id) || a).finish; if (!isDate(due)) continue; if (!marks.has(a.parentId)) marks.set(a.parentId, []); marks.get(a.parentId).push({ date: due, done: a.status === 'done', late: asgLate(a), title: `${a.title || 'Задание'}${a.note ? ` · ${a.note}` : ''}` }); }
+    q('#pl-prev').innerHTML = linksPreviewSvg(list, res, { num: id => numOf.get(id), marks });
+    drawTable();
   };
-  drawAll(true);
+  drawAll();
+
+  const setPred = (id, text) => {
+    const t = cur(state.tasks.get(id)), n = numOf.get(id);
+    const r = L.parsePred(text, idOfNum, t);
+    if (r.error) { err = `Строка ${n}: ${r.error}`; drawAll(); return; }
+    if (r.deps.includes(id)) { err = `Строка ${n} не может ждать саму себя.`; drawAll(); return; }
+    const hidden = L.depsOf(t).filter(x => !numOf.has(x)); // links outside the window's rows stay as they are
+    const byId = new Map(all().map(x => [x.id, x]));
+    let mine = { ...t, dependsOn: [...hidden] };
+    for (const d of r.deps) {
+      byId.set(id, mine);
+      if (L.wouldCycle(id, d, byId)) { err = `Строка ${n}: так получится круг — строка ${numOf.get(d)} уже ждёт эту через другие.`; drawAll(); return; }
+      mine = { ...mine, dependsOn: [...mine.dependsOn, d] };
+    }
+    edit(id, d => { d.dependsOn = [...hidden, ...r.deps]; d.depOpts = { ...Object.fromEntries(hidden.filter(h => d.depOpts[h]).map(h => [h, d.depOpts[h]])), ...r.depOpts }; });
+    err = ''; drawAll();
+  };
   const fieldOf = (tr, f) => tr.querySelector(`[data-f="${f}"]`);
   const fromRow = tr => ({ type: fieldOf(tr, 'type').value, lag: Math.max(-365, Math.min(365, Math.round(Number(fieldOf(tr, 'lag').value) || 0))), unit: fieldOf(tr, 'unit').value === 'c' ? 'c' : 'w', soft: fieldOf(tr, 'soft').value === '1' });
-  const onRow = e => {
-    const tr = e.target.closest('#pl-table tr[data-to]');
-    if (!tr || !e.target.dataset.f) return;
-    edit(tr.dataset.to, d => { d.depOpts[tr.dataset.from] = fromRow(tr); });
-    drawAll(false);
-  };
-  root.addEventListener('input', onRow);
+  const finish = () => { if (page) { draft.clear(); touched = false; chains = { changes: new Map(), count: 0 }; err = ''; } else close(); };
+  root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('.pl-pred, .pl-sub input')) { e.preventDefault(); e.target.blur(); } });
   root.addEventListener('change', e => {
-    if (e.target.id === 'pl-proj') { close(); openProjectLinks(e.target.value); return; }
-    if (e.target.id === 'pl-keep') { plan = { ...plan, keepStarted: e.target.checked }; drawAll(false); return; }
-    onRow(e);
+    if (e.target.id === 'pl-proj') {
+      if (touched) { e.target.value = pid; return toast('Сначала подтвердите или отмените изменения в этом проекте.', true); }
+      if (page) { linksPage = openProjectLinks(e.target.value, mount); return; }
+      close(); openProjectLinks(e.target.value); return;
+    }
+    if (e.target.id === 'pl-keep') { plan = { ...plan, keepStarted: e.target.checked }; touched = true; drawAll(); return; }
+    if (e.target.dataset.pred) { setPred(e.target.dataset.pred, e.target.value); return; }
+    const tr = e.target.closest('.pl-sub tr[data-to]');
+    if (tr && e.target.dataset.f) { edit(tr.dataset.to, d => { d.depOpts[tr.dataset.from] = fromRow(tr); }); drawAll(); }
   });
-  root.addEventListener('click', e => {
+  root.addEventListener('click', async e => {
     const pm = e.target.closest('[data-pm]');
-    if (pm && !pm.disabled) { plan = { ...plan, mode: pm.dataset.pm }; drawAll(false); return; }
-    const k = e.target.closest('[data-pl]')?.dataset.pl;
-    if (k === 'del') {
-      const tr = e.target.closest('tr[data-to]');
-      edit(tr.dataset.to, d => { d.dependsOn = d.dependsOn.filter(x => x !== tr.dataset.from); delete d.depOpts[tr.dataset.from]; });
-      drawAll(true);
-    } else if (k === 'add') {
-      const a = q('#pl-a').value, b = q('#pl-b').value;
-      if (!a || !b) return toast('Выберите обе карточки: кто и кто его ждёт.', true);
-      if (a === b) return toast('Карточка не может ждать саму себя.', true);
-      const byId = new Map(list().map(t => [t.id, t]));
-      if (L.depsOf(byId.get(b)).includes(a)) return toast('Такая связь уже есть — поправьте её в строке выше.', true);
-      if (L.wouldCycle(b, a, byId)) return toast('Так получится круг: эти работы уже ждут друг друга через другие.', true);
-      edit(b, d => { d.dependsOn.push(a); d.depOpts[a] = { type: q('#pl-at').value, lag: Math.round(Number(q('#pl-al').value) || 0), unit: q('#pl-au').value === 'c' ? 'c' : 'w', soft: q('#pl-as').value === '1' }; });
-      drawAll(true);
-    } else if (k === 'ok') {
-      const ops = linkWriteOps(draft, res.dates, 'перестроено по связям проекта');
+    if (pm && !pm.disabled) { plan = { ...plan, mode: pm.dataset.pm }; touched = true; drawAll(); return; }
+    const btn = e.target.closest('[data-pl]'), k = btn?.dataset.pl;
+    if (!k) return;
+    if (k === 'open') { openId = openId === btn.dataset.id ? '' : btn.dataset.id; drawTable(); return; }
+    if (k === 'del') { const tr = btn.closest('tr[data-to]'); edit(tr.dataset.to, d => { d.dependsOn = d.dependsOn.filter(x => x !== tr.dataset.from); delete d.depOpts[tr.dataset.from]; }); drawAll(); return; }
+    if (k === 'add') {
+      const a = q('#pl-a').value, b = openId;
+      if (!a || !b) return toast('Выберите предшественника.', true);
+      const byId = new Map(all().map(t => [t.id, t]));
+      if (L.wouldCycle(b, a, byId)) return toast('Так получится круг: эти разделы уже ждут друг друга через другие.', true);
+      edit(b, d => { d.dependsOn.push(a); d.depOpts[a] = { type: q('#pl-at').value, lag: Math.max(-365, Math.min(365, Math.round(Number(q('#pl-al').value) || 0))), unit: q('#pl-au').value === 'c' ? 'c' : 'w', soft: q('#pl-as').value === '1' }; });
+      drawAll(); return;
+    }
+    if (k === 'max') { const box = q('.links-modal'), on = !box.classList.contains('max'); box.classList.toggle('max', on); saveLocal('linksMax', on); if (!on) { const sz = loadLocal('linksSize', null); box.style.width = sz ? `${sz.w}px` : ''; box.style.height = sz ? `${sz.h}px` : ''; } else { box.style.width = ''; box.style.height = ''; } return; }
+    if (k === 'detach') {
+      if (touched) return toast('Сначала подтвердите или отмените изменения — потом откройте окно отдельно.', true);
+      close(); const r = await api.windowOpen?.({ kind: 'links', id: pid, title: `Связи · ${p.name}` });
+      if (r && r.ok === false) { toast(r.message || 'Окно не открылось.', true); openProjectLinks(pid); }
+      return;
+    }
+    if (k === 'dock') { linksPage = null; api.windowDock?.({ kind: 'links', id: pid }); return; }
+    if (k === 'cancel') { close(); return; } // a separate window closes too; nothing is saved
+    if (k === 'ok') {
+      const ops = linkWriteOps(draft, new Map([...res.dates, ...asgDates]), 'перестроено по связям проекта');
       const old = linkPlanOf(p);
       if (old.mode !== plan.mode || old.keepStarted !== plan.keepStarted) ops.push(op.update('projects', pid, { linkPlan: { ...plan } }));
-      close();
-      if (!ops.length) return toast('Ничего не изменилось.');
       const n = res.dates.size;
-      write(ops, `График «${p.name}» перестроен по связям${n ? `: сдвинуто ${n} ${plural(n, 'карточка', 'карточки', 'карточек')}` : ''}`);
+      finish();
+      if (!ops.length) { toast('Ничего не изменилось.'); if (page) drawAll(); return; }
+      await write(ops, `График «${p.name}» перестроен по связям${n ? `: сдвинуто ${n} ${plural(n, 'раздел', 'раздела', 'разделов')}` : ''}`);
+      if (page) drawAll();
     }
   });
+  if (!page) setTimeout(() => q('.pl-pred:not([disabled])')?.focus(), 40);
+  // In a separate window the data comes again after every change: the draft stays, the rest is drawn anew.
+  return { pid, refresh: () => { if (root.isConnected) drawAll(); } };
+}
+// The page of a «Связи проекта» window (?w=links:<project>).
+function renderLinksPage() {
+  const app = $('#app');
+  if (!linksPage || !app.querySelector('.links-page')) linksPage = openProjectLinks(SOLO.id, app) || null;
+  else linksPage.refresh();
 }
 
 // The preview inside «Связи проекта»: each card's bar where it will be, the old place dashed, the links drawn.
-function linksPreviewSvg(all, res) {
+function linksPreviewSvg(all, res, { num = null, marks = null } = {}) {
   const rows = all.map(t => ({ t, x: { ...t, ...(res.dates.get(t.id) || {}) } })).filter(r => isDate(r.x.start) && isDate(r.x.finish))
     .sort((a, b) => String(a.x.start).localeCompare(String(b.x.start)) || String(a.x.finish).localeCompare(String(b.x.finish)));
   if (!rows.length) return '<p class="hint">У карточек проекта нет дат — показать график нечего.</p>';
@@ -276,10 +384,13 @@ function linksPreviewSvg(all, res) {
   let bars = '', lines = '';
   rows.forEach((r, i) => {
     const y = HH + i * RH + 6, moved = res.dates.has(r.t.id);
-    bars += `<text class="pv-n" x="8" y="${y + 11}">${esc(marksText(r.t).slice(0, 22))}</text>`;
+    bars += `<text class="pv-n" x="8" y="${y + 11}">${num && num(r.t.id) ? `${num(r.t.id)} · ` : ''}${esc(marksText(r.t).slice(0, 22))}</text>`;
     if (moved && isDate(r.t.start) && isDate(r.t.finish)) bars += `<rect class="pv-old" x="${X(r.t.start)}" y="${y}" width="${Math.max(2, X2(r.t.finish) - X(r.t.start))}" height="14" rx="3"><title>Было: ${fmtDate(r.t.start)}–${fmtDate(r.t.finish)}</title></rect>`;
     bars += `<rect class="pv-bar${moved ? ' moved' : ''}${r.t.status === 'done' ? ' done' : ''}" x="${X(r.x.start)}" y="${y}" width="${Math.max(2, X2(r.x.finish) - X(r.x.start))}" height="14" rx="3"><title>${esc(marksText(r.t))}: ${fmtDate(r.x.start)}–${fmtDate(r.x.finish)}${moved ? ` (было ${fmtDate(r.t.start)}–${fmtDate(r.t.finish)})` : ''}</title></rect>`;
   });
+  // 4.63: the section's assignments — small diamonds on its bar at their due dates.
+  if (marks) rows.forEach((r, i) => { for (const m of marks.get(r.t.id) || []) { if (m.date < from || m.date > to) continue; const cx = (X(m.date) + X2(m.date)) / 2, cy = HH + i * RH + 13;
+    bars += `<path class="pv-asg${m.done ? ' done' : m.late ? ' late' : ''}" d="M${cx} ${cy - 5}L${cx + 5} ${cy}L${cx} ${cy + 5}L${cx - 5} ${cy}Z"><title>${esc(m.title)} — до ${fmtDate(m.date)}</title></path>`; } });
   for (const r of rows) for (const f of L.depsOf(r.t)) {
     if (!idx.has(f)) continue;
     const a = rows[idx.get(f)].x, b = r.x, o = L.linkOpts(r.t, f), y1 = Y(idx.get(f)), y2 = Y(idx.get(r.t.id));
@@ -289,7 +400,7 @@ function linksPreviewSvg(all, res) {
   return `<svg class="pv" viewBox="0 0 ${W} ${H}" role="img" aria-label="Предпросмотр графика проекта">
     <defs><marker id="pv-ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" class="pv-head"/></marker>
     <marker id="pv-bad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" class="pv-head bad"/></marker></defs>
-    ${grid}${bars}${lines}</svg><div class="pv-key hint"><span class="pv-k old"></span>было <span class="pv-k moved"></span>станет <span class="pv-k bad"></span>нарушенная связь</div>`;
+    ${grid}${bars}${lines}</svg><div class="pv-key hint"><span class="pv-k old"></span>было <span class="pv-k moved"></span>станет <span class="pv-k bad"></span>нарушенная связь${marks ? ' <span class="pv-k asg"></span>задание в разделе' : ''}</div>`;
 }
 // The route of a link line between two bars (x — left/right edges), by its type.
 function linkPath(type, aL, aR, y1, bL, bR, y2) {
