@@ -139,9 +139,6 @@ app.on('browser-window-created', (_e, win) => {
         await shot('436-01-day-grid');
         await act('blk-reset', { scope: 'day' }); await wait(300);
         await tab('overview'); await wait(400);
-        await click('.pg-t tr.grp [data-act="fold"]'); await wait(300);
-        check('«Выполнение»: a subgroup folds by its triangle', await js(`!!document.querySelector('.pg-t tr.grp.folded') && /▸/.test(document.querySelector('.pg-t tr.grp.folded .tree-tg')?.textContent || '')`));
-        await click('.pg-t tr.grp.folded [data-act="fold"]'); await wait(200);
       });
 
       await step('4.36: assignments — grouped by the recipients\' direction, follow the head card', async () => {

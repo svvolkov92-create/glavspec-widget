@@ -2159,45 +2159,86 @@ function progBar(p) {
 }
 const lagCls = p => (p.lag >= 15 ? 'neg' : p.lag >= 5 ? 'warnv' : 'okv');
 const lagText = p => (p.lag > 0 ? `отставание ${String(p.lag).replace('.', ',')} п.п.` : p.lag < 0 ? `опережение ${String(-p.lag).replace('.', ',')} п.п.` : 'по плану');
-function progRow(label, p, act = '', id = '') {
-  return `<tr${act ? ` class="row" data-act="${act}" data-id="${esc(id)}"` : ''}><td><b>${esc(label)}</b><div class="hint">${p.count} карт.${p.late ? ` · ${act === 'goto-project' ? `<button class="linkbtn neg" type="button" data-act="kpi-go" data-f="overdue" data-p="${esc(id)}" title="Открыть сорванные карточки проекта">сорвано ${p.late}</button>` : `<span class="neg">сорвано ${p.late}</span>`}` : ''}</div></td>
-    <td class="pg-cell">${progBar(p)}</td><td class="r num"><b>${String(p.readyPct).replace('.', ',')}%</b></td><td class="r num">${String(p.fact).replace('.', ',')}%</td><td class="r num hint">${String(p.plan).replace('.', ',')}%</td>
-    <td class="r ${lagCls(p)}">${lagText(p)}</td></tr>`;
+// 4.61: «Выполнение» in four views — readiness against plan, who is behind (centred on the plan), tiles with a ring,
+// a matrix of statuses — by projects, directions or chiefs' groups; both choices are remembered per computer.
+let pgView = loadLocal('pgView', 'plan'), pgBy = loadLocal('pgBy', 'proj');
+const PG_VIEWS = [['plan', 'План и факт'], ['lag', 'Кто отстаёт'], ['tiles', 'Плитки'], ['matrix', 'Статусы']];
+const pgNum = v => String(v).replace('.', ',');
+const lagChip = p => `<span class="pg-lag ${lagCls(p)}">${lagText(p)}</span>`;
+// «сорвано N»: for a project — a link to its overdue cards; otherwise plain text.
+const pgLate = (x, cls = 'neg') => !x.p.late ? '' : x.act ? `<button class="linkbtn ${cls}" type="button" data-act="kpi-go" data-f="overdue" data-p="${esc(x.id)}" title="Открыть сорванные карточки проекта">сорвано ${x.p.late}</button>` : `<span class="${cls}">сорвано ${x.p.late}</span>`;
+const pgRowAttrs = x => (x.act ? ` data-act="${x.act}" data-id="${esc(x.id)}" title="Открыть проект"` : '');
+function pgViewPlan(items) {
+  return `<div class="tablewrap"><table class="pg-t pg-v-plan"><thead><tr><th>Объект</th><th>Готовность <span class="pg-legend"><b class="pg-plan-l"></b>план к сегодня</span></th><th class="r">Готовность</th><th class="r">План</th><th>Разница</th></tr></thead><tbody>
+    ${items.map(x => `<tr${x.act ? ' class="row"' : ''}${pgRowAttrs(x)}><td><b>${esc(x.label)}</b><div class="hint">${x.c.count} карт. · принято ${x.c.done} · на проверке ${x.c.review} · в работе ${x.c.work}${x.p.late ? ' · ' + pgLate(x) : ''}</div></td>
+      <td class="pg-cell"><div class="pgb" title="Готовность ${pgNum(x.p.readyPct)}% · план к сегодня ${pgNum(x.p.plan)}%"><i class="${lagCls(x.p)}" style="width:${Math.min(100, x.p.readyPct)}%"></i>${x.p.plan > 0 ? `<b class="pg-plan" style="left:${Math.min(100, x.p.plan)}%"></b>` : ''}</div></td>
+      <td class="r num"><b>${pgNum(x.p.readyPct)}%</b></td><td class="r num hint">${pgNum(x.p.plan)}%</td><td>${lagChip(x.p)}</td></tr>`).join('')}
+  </tbody></table></div>`;
 }
-// 4.36: the subgroups of «Выполнение» fold (▸/▾ left of the title; the shared «folded» set, o:pg-<key>).
-function pgGroup(key, title, extra, n, rows) {
-  const k = 'o:pg-' + key, f = isFolded(k);
-  return `<tr class="grp${f ? ' folded' : ''}"><td colspan="6">${foldBtn(k, f)}<b>${title}</b> ${extra}${f ? ` <span class="hint">· ${n}</span>` : ''}</td></tr>${f ? '' : rows()}`;
+function pgViewLag(items) {
+  const max = Math.max(10, ...items.map(x => Math.abs(x.p.lag)));
+  const half = (x, side) => {
+    const l = x.p.lag, w = Math.round((Math.abs(l) / max) * 900) / 10;
+    if (side === 'l') return l > 0 ? `<i style="width:${w}%"></i><span class="num" style="right:calc(${w}% + 6px)">−${pgNum(l)}</span>` : '';
+    return l < 0 ? `<i style="width:${w}%"></i><span class="num" style="left:calc(${w}% + 6px)">+${pgNum(-l)}</span>` : l === 0 ? '<span class="num" style="left:6px">0</span>' : '';
+  };
+  return `<div class="pgd"><div class="pgd-row pgd-h"><span>Объект</span><span class="r">← отставание, п.п.</span><span>опережение →</span><span class="r">Готовность</span></div>
+    ${items.map(x => `<div class="pgd-row${x.act ? ' row' : ''}"${pgRowAttrs(x)}><span class="pgd-nm"><b>${esc(x.label)}</b>${x.p.late ? ' ' + pgLate(x) : ''}</span><span class="pgd-l">${half(x, 'l')}</span><span class="pgd-r">${half(x, 'r')}</span><span class="r num">${pgNum(x.p.readyPct)}%</span></div>`).join('')}
+  </div>`;
 }
+function pgRing(p) {
+  const R = 34, C = 2 * Math.PI * R, a = (Math.min(100, p.plan) / 100) * 2 * Math.PI - Math.PI / 2;
+  const at = r => [(43 + r * Math.cos(a)).toFixed(1), (43 + r * Math.sin(a)).toFixed(1)], [x1, y1] = at(R - 8), [x2, y2] = at(R + 8);
+  return `<svg class="pgr" width="86" height="86" viewBox="0 0 86 86" aria-hidden="true"><circle class="pgr-bg" cx="43" cy="43" r="${R}"/>
+    <circle class="pgr-fg ${lagCls(p)}" cx="43" cy="43" r="${R}" stroke-dasharray="${((Math.min(100, p.readyPct) / 100) * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 43 43)"/>
+    ${p.plan > 0 ? `<line class="pgr-plan" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>` : ''}<text x="43" y="48" text-anchor="middle">${Math.round(p.readyPct)}%</text></svg>`;
+}
+function pgViewTiles(items) {
+  const n = (k, v, label) => `<span><span><i class="pg-${k}"></i>${label}</span><b class="num">${v}</b></span>`;
+  return `<div class="pg-tiles">${items.map(x => `<div class="pg-tile${x.p.lag >= 15 ? ' late' : ''}${x.act ? ' row' : ''}"${pgRowAttrs(x)} title="Готовность ${pgNum(x.p.readyPct)}% · план к сегодня ${pgNum(x.p.plan)}%">${pgRing(x.p)}
+    <div><h4>${esc(x.label)}</h4><div class="pg-tile-lag">${lagChip(x.p)}</div>
+    <div class="pg-counts">${n('done', x.c.done, 'принято')}${n('review', x.c.review, 'проверка')}${n('work', x.c.work, 'в работе')}${n('idle', x.c.idle, 'не начато')}</div>
+    ${x.p.late ? `<div class="pg-tile-late">${pgLate(x)}</div>` : ''}</div></div>`).join('')}</div>`;
+}
+function pgViewMatrix(items) {
+  const cols = [['idle', 'Не начато', x => x.c.idle], ['work', 'В работе', x => x.c.work], ['review', 'На проверке', x => x.c.review], ['done', 'Принято', x => x.c.done], ['late', 'Сорвано', x => x.p.late]];
+  const max = Math.max(1, ...items.flatMap(x => cols.map(c => c[2](x))));
+  const cell = (k, v) => { if (!v) return '<td class="num z">0</td>'; const a = Math.round(15 + 85 * (v / max)); return `<td class="num pgm-${k}${a > 55 ? ' strong' : ''}" style="--a:${a}%">${v}</td>`; };
+  return `<div class="tablewrap"><table class="pg-hm"><thead><tr><th>Объект</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}<th>Всего</th></tr></thead><tbody>
+    ${items.map(x => `<tr${x.act ? ' class="row"' : ''}${pgRowAttrs(x)}><td class="nm">${esc(x.label)}</td>${cols.map(c => cell(c[0], c[2](x))).join('')}<td class="num hint">${x.c.count}</td></tr>`).join('')}
+  </tbody></table></div><p class="hint pg-note">Число карточек по статусам; чем гуще цвет, тем больше.</p>`;
+}
+const PG_RENDER = { plan: pgViewPlan, lag: pgViewLag, tiles: pgViewTiles, matrix: pgViewMatrix };
 function progressDashboard(list) {
   const today = state.today, wgt = canMoney() ? progWeight : 'count';
   const P = l => L.progress(l, today, wgt);
+  const item = (id, label, l, act = '') => { const p = P(l); return { id, label, act, p, c: wgt === 'count' ? p : L.progress(l, today, 'count') }; };
   const all = P(list);
-  const projects = liveProjects().map(pr => ({ pr, p: P(list.filter(t => t.projectId === pr.id)) })).filter(x => x.p.count).sort((a, b) => b.p.lag - a.p.lag);
+  const projects = liveProjects().map(pr => item(pr.id, pr.name, list.filter(t => t.projectId === pr.id), 'goto-project')).filter(x => x.p.count);
   const dirOf = t => A.directionOfMark(sectionsOf(t)[0])?.id || '';
   const dirs = [...A.DIRECTIONS.map(d => ({ id: d.id, label: d.label })), { id: '', label: 'Прочие' }]
-    .map(d => ({ d, p: P(list.filter(t => dirOf(t) === d.id)) })).filter(x => x.p.count);
+    .map(d => item(d.id, d.label, list.filter(t => dirOf(t) === d.id))).filter(x => x.p.count);
   const chiefOf = t => { const o = ownerOf(t); return !o ? '' : o.role === 'specialist' ? o.chiefId || '' : o.role === 'chief' ? o.id : ''; };
   const groups = [...usersByRole('chief').map(c => ({ id: c.id, label: `Группа: ${c.name}` })), { id: '', label: 'ГИП / без группы' }]
-    .map(g => ({ g, p: P(list.filter(t => chiefOf(t) === g.id)) })).filter(x => x.p.count);
+    .map(g => item(g.id, g.label, list.filter(t => chiefOf(t) === g.id))).filter(x => x.p.count);
   const behind = projects.filter(x => x.p.lag >= 15).length;
-  const head = `<thead><tr><th></th><th>Структура выполнения <span class="pg-legend"><i class="pg-done"></i>принято <i class="pg-review"></i>на проверке <i class="pg-work"></i>в работе <i class="pg-idle"></i>не начато <b class="pg-plan-l"></b>план к сегодня <i class="pg-ready-l"></i>готовность</span></th><th class="r">Готовность</th><th class="r">Принято</th><th class="r">План</th><th></th></tr></thead>`;
+  const BY = [['proj', 'По проектам', projects], ['dir', 'По направлениям', dirs], ...(groups.length > 1 ? [['chief', 'По группам главспецов', groups]] : [])];
+  const by = BY.find(b => b[0] === pgBy) || BY[0], view = PG_RENDER[pgView] ? pgView : 'plan';
+  const items = [...by[2]].sort((a, b) => b.p.lag - a.p.lag);
+  const seg = (act, cur, opts) => `<span class="seg">${opts.map(([v, label]) => `<button class="btn sm ${v === cur ? 'on' : ''}" type="button" data-act="${act}" data-v="${v}" aria-pressed="${v === cur}">${label}</button>`).join('')}</span>`;
   const f = isFolded('o:progress');
   return `<section class="panel pg${f ? ' folded' : ''}" data-ov="progress"><div class="panel-h">${foldBtn('o:progress', f)}<h3>Выполнение</h3>
       <span class="meta">${canMoney() ? (wgt === 'budget' ? 'по бюджету' : 'по количеству карточек') : 'по количеству карточек'}</span><span class="spacer"></span>
       ${canMoney() ? `<span class="seg"><button class="btn sm ${wgt === 'count' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="count">По карточкам</button><button class="btn sm ${wgt === 'budget' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="budget">По бюджету</button></span>` : ''}</div>
     ${f ? '' : `<div class="pg-top">
-      <div class="pg-big"><span class="k">${term('ready', 'Готовность')}</span><b>${String(all.readyPct).replace('.', ',')}%</b><span class="hint">принято ${String(all.fact).replace('.', ',')}% · ${wgt === 'budget' ? `${money(all.done)} из ${money(all.total)}` : `${all.done} из ${all.total} карточек`}</span></div>
-      <div class="pg-big"><span class="k">${term('planToday', 'По плану к сегодня')}</span><b>${String(all.plan).replace('.', ',')}%</b><span class="hint">срок финиша уже наступил</span></div>
-      <div class="pg-big"><span class="k">Разница</span><b class="${lagCls(all)}">${all.lag > 0 ? '−' : all.lag < 0 ? '+' : ''}${String(Math.abs(all.lag)).replace('.', ',')} п.п.</b><span class="hint">${lagText(all)}</span></div>
+      <div class="pg-big"><span class="k">${term('ready', 'Готовность')}</span><b>${pgNum(all.readyPct)}%</b><span class="hint">принято ${pgNum(all.fact)}% · ${wgt === 'budget' ? `${money(all.done)} из ${money(all.total)}` : `${all.done} из ${all.total} карточек`}</span></div>
+      <div class="pg-big"><span class="k">${term('planToday', 'По плану к сегодня')}</span><b>${pgNum(all.plan)}%</b><span class="hint">срок финиша уже наступил</span></div>
+      <div class="pg-big"><span class="k">Разница</span><b class="${lagCls(all)}">${all.lag > 0 ? '−' : all.lag < 0 ? '+' : ''}${pgNum(Math.abs(all.lag))} п.п.</b><span class="hint">${lagText(all)}</span></div>
       <div class="pg-big"><span class="k">Проектов отстают</span><b class="${behind ? 'neg' : 'okv'}">${behind}</b><span class="hint">отставание ≥ 15 п.п.</span></div>
       <div class="pg-wide">${progBar(all)}</div></div>
     ${trendStrip(list)}
-    <div class="tablewrap"><table class="pg-t">${head}<tbody>
-      ${pgGroup('proj', 'По проектам', '<span class="hint">сначала отстающие</span>', projects.length, () => projects.map(x => progRow(x.pr.name, x.p, 'goto-project', x.pr.id)).join(''))}
-      ${pgGroup('dir', 'По направлениям', '', dirs.length, () => dirs.map(x => progRow(x.d.label, x.p)).join(''))}
-      ${groups.length > 1 ? pgGroup('chief', 'По группам главспецов', '', groups.length, () => groups.map(x => progRow(x.g.label, x.p)).join('')) : ''}
-    </tbody></table></div>`}</section>`;
+    <div class="pg-tools">${seg('pg-by', by[0], BY)}${seg('pg-view', view, PG_VIEWS)}<span class="hint">сначала отстающие</span></div>
+    ${items.length ? PG_RENDER[view](items) : '<p class="hint pg-note">Нет карточек.</p>'}`}</section>`;
 }
 
 // 4.58 (35): mini-charts for 8 weeks — accepted (share of the cards that existed), overdue at the week's end, shifts in the week.
@@ -2471,6 +2512,8 @@ function forecastTile(tasks, tile) {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'prog-weight': ({ el }) => { progWeight = el.dataset.v; saveLocal('progWeight', progWeight); renderNow(); },
+  'pg-view': ({ el }) => { pgView = el.dataset.v; saveLocal('pgView', pgView); renderNow(); },
+  'pg-by': ({ el }) => { pgBy = el.dataset.v; saveLocal('pgBy', pgBy); renderNow(); },
   'show-more': ({ el }) => { shownLimits.set(el.dataset.key, Number(el.dataset.shown) + Number(el.dataset.step)); renderNow(); },
   'ov-move': ({ el }) => { moveOv(el.dataset.id, Number(el.dataset.dir)); },
   'ov-show': ({ el }) => { const b = BLK[blkScope(el)]; b.set({ hidden: b.prefs().hidden.filter(k => k !== el.dataset.id) }); },
@@ -7890,7 +7933,7 @@ const FEATURES = [
   ['act:weekly', 'Сводка за неделю'], ['act:export', 'Отчёт Excel / Word'], ['act:import', 'Импорт из Excel / CSV'], ['act:open-journal', 'Журнал действий'],
   ['act:open-search', 'Поиск (кнопка)'], ['key:search', 'Поиск (Ctrl+K)'], ['key:undo', 'Отменить (Ctrl+Z)'], ['act:open-trash', 'Корзина'],
   ['act:g-group', 'Ганта: группировка'], ['act:g-scale', 'Ганта: масштаб'], ['drag:gantt', 'Ганта: перетаскивание полосок'], ['act:kb-lanes', 'Канбан: дорожки по ответственным'],
-  ['drop:kanban', 'Канбан: перетаскивание'], ['act:fold', 'Свернуть / развернуть блок'], ['act:fold-all', 'Свернуть / развернуть все'], ['act:prog-weight', 'Дашборд: по карточкам / по бюджету'],
+  ['drop:kanban', 'Канбан: перетаскивание'], ['act:fold', 'Свернуть / развернуть блок'], ['act:fold-all', 'Свернуть / развернуть все'], ['act:prog-weight', 'Дашборд: по карточкам / по бюджету'], ['act:pg-view', 'Выполнение: вид'], ['act:pg-by', 'Выполнение: по проектам / направлениям / группам'],
   ['act:toggle-compact', 'Компактный режим'], ['act:ghost-on', 'Сквозные клики'], ['act:toggle-max', 'На весь экран'], ['act:settings', 'Окно «Настройки»'], ['key:help', 'Справка F1'],
 ];
 function openUsage() {
@@ -8466,20 +8509,58 @@ function setDrawerTab(k) {
 
 // «Журнал» of one card: its entries from the action journal (who changed what and when), newest first.
 // The journal is already filtered for the user (money hidden from those without access).
+// 4.61: the card's own history (status changes and deadline moves) joins it — a «Статус» / «Финиш» line gets the reason
+// and the comment written with it; history events with no journal entry (older than the journal) stand on their own.
+const HIST_MATCH_MS = 3 * 60e3;
+function cardTimeline(t, journal) {
+  const hist = L.historyOf(t).map(h => ({ h, used: false, ms: Date.parse(h.ts || `${h.date}T12:00:00`) || 0 }));
+  const pick = (type, ms) => {
+    let best = null;
+    for (const x of hist) if (!x.used && x.h.type === type && Math.abs(x.ms - ms) <= HIST_MATCH_MS && (!best || Math.abs(x.ms - ms) < Math.abs(best.ms - ms))) best = x;
+    if (best) best.used = true;
+    return best?.h || null;
+  };
+  const items = journal.map(e => {
+    const ms = Date.parse(e.ts) || 0;
+    const changes = (e.changes || []).map(c => {
+      const h = c.label === 'Финиш' ? pick('finish', ms) : c.label === 'Статус' ? pick('status', ms) : null;
+      return { ...c, h };
+    });
+    return { kind: 'journal', ms, e: { ...e, changes } };
+  });
+  for (const x of hist) if (!x.used) items.push({ kind: 'history', ms: x.ms, h: x.h });
+  return items.sort((a, b) => b.ms - a.ms);
+}
+// What the history adds to a journal line: the reason of a deadline move, the comment of a status change.
+function histExtra(h) {
+  if (!h) return '';
+  if (h.type === 'finish') {
+    const d = dayNum(h.to) - dayNum(h.from);
+    return ` <span class="hint">(${d >= 0 ? '+' : ''}${d} дн.)</span> · ${esc(SHIFT_REASONS[h.reason] || SHIFT_REASONS.other)}${h.note ? ` · «${esc(h.note)}»` : ''}`;
+  }
+  return h.note ? ` · «${esc(h.note)}»` : '';
+}
 async function loadTaskLog(id) {
   let list = [];
   try { list = (await api.getJournal('')).filter(e => e.col === 'tasks' && e.id === id); } catch { /* shown as empty */ }
-  const box = $('#tlog-box');
-  if (!box || state.drawer?.id !== id) return;
+  const box = $('#tlog-box'), t = state.tasks.get(id);
+  if (!box || state.drawer?.id !== id || !t) return;
   const when = ts => { const d = new Date(ts); return d.toLocaleString('ru-RU', { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' }); };
-  box.innerHTML = list.length ? `<div class="tlog">${list.map(e => `<div class="jr-item">
+  const items = cardTimeline(t, list);
+  box.innerHTML = items.length ? `<div class="tlog">${items.map(x => {
+    if (x.kind === 'history') return `<div class="jr-item tlog-hist">
+      <span class="num hint jr-time tlog-time">${x.h.ts ? when(x.h.ts) : fmtDate(x.h.date)}</span>
+      <div class="jr-main"><div class="jr-line"><span class="chip tone-idle">${x.h.type === 'finish' ? 'срок' : 'статус'}</span><span>${historyLine(x.h)}</span></div></div></div>`;
+    const e = x.e;
+    return `<div class="jr-item">
       <span class="num hint jr-time tlog-time">${when(e.ts)}</span>
       <div class="jr-main">
         <div class="jr-line"><span class="chip tone-${e.kind === 'trash' || e.kind === 'delete' ? 'bad' : e.kind === 'create' ? 'ok' : e.undo ? 'warn' : 'idle'}">${esc(e.undo ? 'отмена' : KIND_LABEL[e.kind] || e.kind)}</span>
           ${e.action ? `<span>${esc(e.action)}</span>` : ''}${e.user ? `<span class="hint jr-user">· ${esc(e.user)}</span>` : ''}</div>
-        ${(e.changes || []).length ? `<ul class="jr-ch">${e.changes.map(c => `<li><span class="hint">${esc(c.label)}:</span> ${c.from !== undefined ? `${esc(c.from)} → ` : ''}<b>${esc(c.to ?? '')}</b></li>`).join('')}</ul>` : ''}
-      </div></div>`).join('')}</div>`
-    : '<div class="hint">По этой карточке изменений в журнале пока нет. В журнал попадают правки карточки: сроки, статусы, исполнители, поля, оплаты.</div>';
+        ${e.changes.length ? `<ul class="jr-ch">${e.changes.map(c => `<li><span class="hint">${esc(c.label)}:</span> ${c.from !== undefined ? `${esc(c.from)} → ` : ''}<b>${esc(c.to ?? '')}</b>${histExtra(c.h)}</li>`).join('')}</ul>` : ''}
+      </div></div>`;
+  }).join('')}</div>`
+    : '<div class="hint">По этой карточке изменений пока нет. Здесь видны правки карточки: сроки с причинами переносов, статусы с комментариями, исполнители, поля, оплаты.</div>';
 }
 
 // Readiness field: editable (1…90) only while the card is in work or paused and only by the chief/GIP.
@@ -9438,11 +9519,6 @@ function taskTimePanel(t, isNew) {
     return `<div class="sub0"><div class="kv">${cells.map(([k, v]) => `<div><span class="k">${k}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
       ${lt && lt.late ? `<div class="err">${lt.final ? `Сдано на ${days(lt.late)} позже контрольного срока.` : `Просрочка от контрольного срока: ${days(lt.late)}.`}</div>` : ''}</div>`;
   })();
-  const hist = isNew ? '' : (() => {
-    const list = L.historyOf(t).slice().reverse();
-    return `<div class="sub"><h3>История</h3>${list.length ? `<ol class="hist">${list.map(h => `<li><span class="num hint">${fmtDate(h.date)}</span><span>${historyLine(h)}</span></li>`).join('')}</ol>`
-      : '<div class="hint">История пишется с момента обновления программы: переносы сроков и смены статусов.</div>'}</div>`;
-  })();
   const issues = isNew ? [] : L.dependencyIssues(t, state.tasks, state.today);
   return `${summary}
     <div class="sub"><h3>Зависит от (смежные разделы)</h3>
@@ -9455,7 +9531,7 @@ function taskTimePanel(t, isNew) {
     <div class="sub"><h3>Изменения (ревизии)</h3><div id="rev-box"></div>
       <button class="btn sm" data-act="rev-add" type="button">+ Изменение</button>
       <span class="hint">Учёт выпусков: «Изм. 1 — по замечаниям экспертизы». Последнее изменение видно в штампе карточки и на странице для заказчика.</span></div>
-    ${hist}`;
+    <p class="hint">Переносы сроков с причинами, сдачи и возвраты с комментариями — во вкладке «Журнал».</p>`;
 }
 // Candidates: other cards of the same project that would not create a loop.
 function renderDeps() {

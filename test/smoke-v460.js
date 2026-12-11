@@ -120,6 +120,20 @@ app.on('browser-window-created', (_e, win) => {
         await js(`[...document.querySelectorAll('.radar [data-act="radar-mute"]')].find(b => b.dataset.key === 'customer')?.click()`); await wait(500);
         check('muted: the reason is gone', !/заказчик не отвечает/.test(await js(`document.querySelector('.radar')?.textContent || ''`)));
       });
+      await step('4.61: the card history lives in «Журнал» with reasons and comments; «Сроки и проверка» has no copy', async () => {
+        const t = data().tasks['demo-t8'], now = new Date().toISOString(), nf = d(20);
+        const hist = [...(t.history || []), { ts: '2026-01-15T03:00:00.000Z', date: '2026-01-15', type: 'status', from: 'not_started', to: 'in_progress', note: 'старое событие до журнала' },
+          { ts: now, date: d(0), type: 'finish', from: t.finish, to: nf, reason: 'input', note: 'нет ТУ на тепло' }];
+        await W([{ type: 'update', col: 'tasks', id: 'demo-t8', data: { finish: nf, history: hist } }]); await wait(700);
+        await act('open-task', { id: 'demo-t8' }); await wait(800);
+        check('no «История» block in «Сроки и проверка»', await js(`!document.querySelector('#dform ol.hist') && ![...document.querySelectorAll('#dform .sub h3')].some(h => h.textContent.trim() === 'История')`));
+        await click('.dtab[data-id="log"]'); await wait(800);
+        const log = await js(`document.querySelector('#tlog-box')?.textContent || ''`);
+        check('the «Финиш» line carries the reason and the comment', /Финиш:[^]*Задержка исходных данных[^]*нет ТУ на тепло/i.test(log), log.slice(0, 400));
+        check('an older history event without a journal entry is there too', /старое событие до журнала/.test(log));
+        await shot('460-06-card-log');
+        await js(`document.querySelector('[data-act="discard"], [data-act="close-drawer"]')?.click()`); await wait(300);
+      });
     } catch (e) { log.push('[smoke error] ' + (e.stack || e)); }
     fs.writeFileSync(path.join(outDir, 'log.txt'), log.join('\n'));
     app.exit(0);

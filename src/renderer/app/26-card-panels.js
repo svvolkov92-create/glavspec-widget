@@ -77,11 +77,6 @@ function taskTimePanel(t, isNew) {
     return `<div class="sub0"><div class="kv">${cells.map(([k, v]) => `<div><span class="k">${k}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
       ${lt && lt.late ? `<div class="err">${lt.final ? `Сдано на ${days(lt.late)} позже контрольного срока.` : `Просрочка от контрольного срока: ${days(lt.late)}.`}</div>` : ''}</div>`;
   })();
-  const hist = isNew ? '' : (() => {
-    const list = L.historyOf(t).slice().reverse();
-    return `<div class="sub"><h3>История</h3>${list.length ? `<ol class="hist">${list.map(h => `<li><span class="num hint">${fmtDate(h.date)}</span><span>${historyLine(h)}</span></li>`).join('')}</ol>`
-      : '<div class="hint">История пишется с момента обновления программы: переносы сроков и смены статусов.</div>'}</div>`;
-  })();
   const issues = isNew ? [] : L.dependencyIssues(t, state.tasks, state.today);
   return `${summary}
     <div class="sub"><h3>Зависит от (смежные разделы)</h3>
@@ -94,7 +89,7 @@ function taskTimePanel(t, isNew) {
     <div class="sub"><h3>Изменения (ревизии)</h3><div id="rev-box"></div>
       <button class="btn sm" data-act="rev-add" type="button">+ Изменение</button>
       <span class="hint">Учёт выпусков: «Изм. 1 — по замечаниям экспертизы». Последнее изменение видно в штампе карточки и на странице для заказчика.</span></div>
-    ${hist}`;
+    <p class="hint">Переносы сроков с причинами, сдачи и возвраты с комментариями — во вкладке «Журнал».</p>`;
 }
 // Candidates: other cards of the same project that would not create a loop.
 function renderDeps() {

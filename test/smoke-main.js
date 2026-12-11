@@ -831,6 +831,7 @@ app.on('browser-window-created', (_e, win) => {
         check('dashboard for GIP', await js(`!!document.querySelector('.panel.pg .pg-bar')`));
         const txt = await js(`document.querySelector('.panel.pg').textContent`);
         check('dashboard sections', /По проектам/.test(txt) && /По направлениям/.test(txt) && /По группам главспецов/.test(txt) && /Готовность/.test(txt), '');
+        await click('[data-act="pg-view"][data-v="plan"]'); await click('[data-act="pg-by"][data-v="proj"]'); await wait(200);
         await click('[data-act="prog-weight"][data-v="budget"]'); await wait(200);
         check('by budget', /по бюджету/.test(await js(`document.querySelector('.panel.pg .meta').textContent`)));
         await shot('52-dashboard');

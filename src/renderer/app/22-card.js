@@ -321,20 +321,58 @@ function setDrawerTab(k) {
 
 // «Журнал» of one card: its entries from the action journal (who changed what and when), newest first.
 // The journal is already filtered for the user (money hidden from those without access).
+// 4.61: the card's own history (status changes and deadline moves) joins it — a «Статус» / «Финиш» line gets the reason
+// and the comment written with it; history events with no journal entry (older than the journal) stand on their own.
+const HIST_MATCH_MS = 3 * 60e3;
+function cardTimeline(t, journal) {
+  const hist = L.historyOf(t).map(h => ({ h, used: false, ms: Date.parse(h.ts || `${h.date}T12:00:00`) || 0 }));
+  const pick = (type, ms) => {
+    let best = null;
+    for (const x of hist) if (!x.used && x.h.type === type && Math.abs(x.ms - ms) <= HIST_MATCH_MS && (!best || Math.abs(x.ms - ms) < Math.abs(best.ms - ms))) best = x;
+    if (best) best.used = true;
+    return best?.h || null;
+  };
+  const items = journal.map(e => {
+    const ms = Date.parse(e.ts) || 0;
+    const changes = (e.changes || []).map(c => {
+      const h = c.label === 'Финиш' ? pick('finish', ms) : c.label === 'Статус' ? pick('status', ms) : null;
+      return { ...c, h };
+    });
+    return { kind: 'journal', ms, e: { ...e, changes } };
+  });
+  for (const x of hist) if (!x.used) items.push({ kind: 'history', ms: x.ms, h: x.h });
+  return items.sort((a, b) => b.ms - a.ms);
+}
+// What the history adds to a journal line: the reason of a deadline move, the comment of a status change.
+function histExtra(h) {
+  if (!h) return '';
+  if (h.type === 'finish') {
+    const d = dayNum(h.to) - dayNum(h.from);
+    return ` <span class="hint">(${d >= 0 ? '+' : ''}${d} дн.)</span> · ${esc(SHIFT_REASONS[h.reason] || SHIFT_REASONS.other)}${h.note ? ` · «${esc(h.note)}»` : ''}`;
+  }
+  return h.note ? ` · «${esc(h.note)}»` : '';
+}
 async function loadTaskLog(id) {
   let list = [];
   try { list = (await api.getJournal('')).filter(e => e.col === 'tasks' && e.id === id); } catch { /* shown as empty */ }
-  const box = $('#tlog-box');
-  if (!box || state.drawer?.id !== id) return;
+  const box = $('#tlog-box'), t = state.tasks.get(id);
+  if (!box || state.drawer?.id !== id || !t) return;
   const when = ts => { const d = new Date(ts); return d.toLocaleString('ru-RU', { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' }); };
-  box.innerHTML = list.length ? `<div class="tlog">${list.map(e => `<div class="jr-item">
+  const items = cardTimeline(t, list);
+  box.innerHTML = items.length ? `<div class="tlog">${items.map(x => {
+    if (x.kind === 'history') return `<div class="jr-item tlog-hist">
+      <span class="num hint jr-time tlog-time">${x.h.ts ? when(x.h.ts) : fmtDate(x.h.date)}</span>
+      <div class="jr-main"><div class="jr-line"><span class="chip tone-idle">${x.h.type === 'finish' ? 'срок' : 'статус'}</span><span>${historyLine(x.h)}</span></div></div></div>`;
+    const e = x.e;
+    return `<div class="jr-item">
       <span class="num hint jr-time tlog-time">${when(e.ts)}</span>
       <div class="jr-main">
         <div class="jr-line"><span class="chip tone-${e.kind === 'trash' || e.kind === 'delete' ? 'bad' : e.kind === 'create' ? 'ok' : e.undo ? 'warn' : 'idle'}">${esc(e.undo ? 'отмена' : KIND_LABEL[e.kind] || e.kind)}</span>
           ${e.action ? `<span>${esc(e.action)}</span>` : ''}${e.user ? `<span class="hint jr-user">· ${esc(e.user)}</span>` : ''}</div>
-        ${(e.changes || []).length ? `<ul class="jr-ch">${e.changes.map(c => `<li><span class="hint">${esc(c.label)}:</span> ${c.from !== undefined ? `${esc(c.from)} → ` : ''}<b>${esc(c.to ?? '')}</b></li>`).join('')}</ul>` : ''}
-      </div></div>`).join('')}</div>`
-    : '<div class="hint">По этой карточке изменений в журнале пока нет. В журнал попадают правки карточки: сроки, статусы, исполнители, поля, оплаты.</div>';
+        ${e.changes.length ? `<ul class="jr-ch">${e.changes.map(c => `<li><span class="hint">${esc(c.label)}:</span> ${c.from !== undefined ? `${esc(c.from)} → ` : ''}<b>${esc(c.to ?? '')}</b>${histExtra(c.h)}</li>`).join('')}</ul>` : ''}
+      </div></div>`;
+  }).join('')}</div>`
+    : '<div class="hint">По этой карточке изменений пока нет. Здесь видны правки карточки: сроки с причинами переносов, статусы с комментариями, исполнители, поля, оплаты.</div>';
 }
 
 // Readiness field: editable (1…90) only while the card is in work or paused and only by the chief/GIP.
