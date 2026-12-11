@@ -1,10 +1,15 @@
 // 4.58 (38): an empty list says what will be here and offers the next step, with a small drawing.
 const EMPTY_IC = '<svg class="em-ic" viewBox="0 0 48 40" aria-hidden="true"><rect x="4" y="8" width="30" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 16h18M10 22h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="18" y="4" width="26" height="20" rx="3" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/><path d="M24 12h14M24 17h9" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></svg>';
-function taskTable(list, { showProject = true, showContractor = true, empty = 'Карточек пока нет.', emptyActs = '', tall = false, limitKey = 'table', select = false } = {}) {
-  list = sortTasks(asgCompact(list)); // 4.36: assignments of one section to one direction — one row
-  const showMoney = canMoney(), edit = canEditFields(), showOwner = !isSpec();
+// `tree` (4.66, «Все карточки» → «Просмотр»): cards by project under a header with totals, a section's assignments inside it,
+// one line per card; the money columns step aside when every card shown has none.
+function taskTable(list, { showProject = true, showContractor = true, empty = 'Карточек пока нет.', emptyActs = '', tall = false, limitKey = 'table', select = false, tree = false } = {}) {
+  // 4.36: assignments of one section to one direction — one row
+  const src = list, entries = tree ? tlTreeEntries(list) : sortTasks(asgCompact(list)).map(t => ({ t }));
+  list = entries.filter(x => x.t && !x.ctx).map(x => x.t); // the cards on screen (a folded project's are not)
+  const noMoney = tree && !src.some(t => budgetOf(t) || paidOf(t));
+  const showMoney = canMoney() && !noMoney, edit = canEditFields(), showOwner = !isSpec();
   const cols = colOrder().filter(c => !colPrefs.hidden.includes(c.id) || c.fixed)
-    .filter(c => (c.id !== 'project' || showProject) && (c.id !== 'contractor' || showContractor) && (c.id !== 'owner' || showOwner) && (!c.money || showMoney));
+    .filter(c => (c.id !== 'project' || (showProject && !tree)) && (c.id !== 'contractor' || showContractor) && (c.id !== 'owner' || showOwner) && (!c.money || showMoney));
   // 4.30: an editable cell shows «✎» on hover — one click edits it (a double click on the cell does too).
   const cell = (field, cls, inner) => (edit || field === 'status' ? `<td class="${cls}" data-edit="${field}" title="${EDIT_HINT}">${inner}<button class="ced" type="button" tabindex="-1" aria-label="Изменить"></button></td>` : `<td class="${cls}">${inner}</td>`);
   const HEAD = { project: () => sortTh('project', 'Проект'), marks: () => sortTh('marks', 'Разделы'), owner: () => sortTh('owner', 'Ответственный'),
@@ -18,12 +23,18 @@ function taskTable(list, { showProject = true, showContractor = true, empty = '�
     start: t => cell('start', 'num', fmtDate(t.start)),
     finish: t => { const tm = timing(t); return cell('finish', '', `<div class="num">${fmtDate(t.finish)}</div><div class="due ${tm.cls}">${esc(tm.text)}</div>${finishExtras(t)}`); },
     status: t => cell('status', '', statusChip(t)),
-    ready: t => (canEditFields() && L.readinessManual(t.status) ? cell('ready', '', readyHtml(t)) : `<td>${readyHtml(t)}</td>`),
+    ready: t => (canEditFields() && L.readinessManual(t.status) ? cell('ready', '', tree ? readyMini(t) : readyHtml(t)) : `<td>${tree ? readyMini(t) : readyHtml(t)}</td>`),
     budget: t => cell('budget', 'r num', money(budgetOf(t))),
     paid: t => `<td class="r"><div class="num">${money(paidOf(t))}</div>${payBar(t)}</td>`,
     rest: t => { const rest = restOf(t), due = L.paymentPlan(t, state.today).dueNow; return `<td class="r"><div class="num ${rest < 0 ? 'neg' : ''}">${money(rest)}</div>${due > 0 ? `<div class="due warn">пора платить ${money(due)}</div>` : ''}</td>`; },
   };
-  const lim = limitOf(limitKey, tall ? 150 : 15), shown = list.slice(0, lim);
+  if (tree) Object.assign(CELL, {
+    marks: (t, x) => `<td><div class="sec lc-sec${x.depth ? ' lc-kid' : ''}">${x.kids?.length ? `<button class="lc-tw" type="button" data-act="lc-sec" data-id="${esc(t.id)}" aria-expanded="${!!x.open}" title="${x.open ? 'Свернуть' : 'Показать'} задания раздела">${x.open ? '▾' : '▸'}</button>` : x.depth ? '' : '<span class="lc-tw"></span>'}${unread(t) ? '<span class="new-dot" title="Новое для вас"></span>' : ''}${marksHtml(t)}${t.title ? `<span class="t" title="${esc(t.title)}">${esc(t.title)}</span>` : ''}${x.asg ? tlAsgChip(x.asg) : ''}${x.ctx ? '<span class="hint lc-ctx-h">раздел — для порядка</span>' : ''}</div></td>`,
+    owner: t => { const o = ownerOf(t), g = gapsOf(t), ab = absHits(t); return cell('owner', '', o ? `${esc(o.name)}${coOwnersOf(t).length ? ` <span class="chip tone-idle" title="Соисполнители: ${esc(coOwnersOf(t).map(u => u.name).join(', '))}">+${coOwnersOf(t).length}</span>` : ''}${ab.length ? ` <span class="lc-ic warn" title="${esc(ab.map(A.absenceText).join('; '))}">отп.</span>` : ''}${g.length ? ` <span class="lc-ic ${t.profileOk ? 'warn' : 'bad'}" title="${esc((t.profileOk ? 'Не по профилю — подтверждено. ' : 'Не по профилю. ') + g.map(x => x.text).join(' '))}">⚑</span>` : ''}` : '<span class="hint">не назначен</span>'); },
+    finish: t => cell('finish', '', `<span class="num">${fmtDate(t.finish)}</span>${dueMini(t)}${finishMini(t)}`),
+    status: t => cell('status', '', statusPlain(t)),
+  });
+  const lim = limitOf(limitKey, tall ? 150 : 15), shownE = entries.slice(0, lim), shown = shownE.filter(x => x.t && !x.ctx).map(x => x.t);
   const pick = select && state.bulk;
   const allOn = pick && shown.length && shown.every(t => state.bulk.has(t.id));
   // 4.58 (17): the width of a column — by dragging the border of its head (double click — back to auto); remembered.
@@ -33,28 +44,14 @@ function taskTable(list, { showProject = true, showContractor = true, empty = '�
   const sumOf = f => shown.reduce((a, t) => a + L.cents(f(t)), 0) / 100;
   const SUM = { budget: () => money(sumOf(budgetOf)), paid: () => money(sumOf(paidOf)), rest: () => money(sumOf(restOf)) };
   const foot = showMoney && shown.length > 1 && cols.some(c => SUM[c.id]) ? `<tfoot><tr class="tot">${pick ? '<td></td>' : ''}${cols.map((c, i) => `<td class="${SUM[c.id] ? 'r num' : ''}">${SUM[c.id] ? SUM[c.id]() : i === 0 ? `Итого${list.length > shown.length ? ` <span class="hint">(показано ${shown.length})</span>` : ''}` : ''}</td>`).join('')}<td></td></tr></tfoot>` : '';
-  const rows = list.length ? shown.map(t => `<tr class="row${pick && state.bulk.has(t.id) ? ' picked' : ''}" data-act="open-task" data-id="${esc(t.id)}">${pick ? `<td class="bulk-c"><input type="checkbox" data-act="bulk-pick" data-id="${esc(t.id)}"${state.bulk.has(t.id) ? ' checked' : ''} aria-label="Выбрать"></td>` : ''}${cols.map(c => CELL[c.id](t)).join('')}<td class="more-c"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с карточкой (или правый щелчок)" aria-label="Действия с карточкой"></button></td></tr>`).join('')
+  const span = cols.length + 1 + (pick ? 1 : 0);
+  const rows = src.length ? shownE.map(x => { const t = x.t;
+    if (x.head !== undefined) return tlHeadRow(x, span);
+    return `<tr class="row${pick && state.bulk.has(t.id) ? ' picked' : ''}${x.depth ? ' lc-kid-r' : ''}${x.ctx ? ' lc-ctx' : ''}" data-act="open-task" data-id="${esc(t.id)}">${pick ? `<td class="bulk-c">${x.ctx ? '' : `<input type="checkbox" data-act="bulk-pick" data-id="${esc(t.id)}"${state.bulk.has(t.id) ? ' checked' : ''} aria-label="Выбрать">`}</td>` : ''}${cols.map(c => CELL[c.id](t, x)).join('')}<td class="more-c"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с карточкой (или правый щелчок)" aria-label="Действия с карточкой"></button></td></tr>`; }).join('')
     : `<tr class="empty-row"><td colspan="${cols.length + 1 + (pick ? 1 : 0)}"><div class="empty-mini">${EMPTY_IC}<span class="em-t">${esc(empty)}</span>${emptyActs ? `<span class="empty-acts">${emptyActs}</span>` : ''}</div></td></tr>`;
-  const more = moreBtn(limitKey, list.length, shown.length, tall ? 300 : 100);
-  return `<div class="tablewrap${tall ? ' tall sticky1' : ''}"><table><thead>${head}</thead><tbody>${rows}</tbody>${list.length ? foot : ''}</table>${more ? `<div class="more-row">${more}</div>` : ''}</div>`;
+  const more = moreBtn(limitKey, entries.length, shownE.length, tall ? 300 : 100);
+  return `<div class="tablewrap${tall ? ' tall sticky1' : ''}${tree ? ' lc-tree' : ''}"><table><thead>${head}</thead><tbody>${rows}</tbody>${list.length ? foot : ''}</table>${more ? `<div class="more-row">${more}</div>` : ''}</div>${noMoney && canMoney() && src.length ? '<div class="hint lc-note">Столбцы денег скрыты: у показанных карточек бюджета и оплат нет.</div>' : ''}`;
 }
-// 4.58 (15): one-press filters over the table; they add up (the statuses replace each other).
-const QF = [
-  ['me', 'Мои', f => f.owner === 'me', f => { f.owner = f.owner === 'me' ? '' : 'me'; }],
-  ['overdue', 'Сорвано', f => f.status === 'overdue', f => { f.status = f.status === 'overdue' ? '' : 'overdue'; }],
-  ['week', 'Сдача на неделе', f => f.status === 'att:week', f => { f.status = f.status === 'att:week' ? '' : 'att:week'; }],
-  ['review', 'На проверке', f => f.status === 'review', f => { f.status = f.status === 'review' ? '' : 'review'; }],
-  ['noexec', 'Без исполнителя', f => f.contractor === '__none', f => { f.contractor = f.contractor === '__none' ? '' : '__none'; }],
-  ['new', 'Новое для меня', f => f.status === 'new', f => { f.status = f.status === 'new' ? '' : 'new'; }],
-];
-function quickFilters() {
-  const f = state.filters, any = Object.entries(f).some(([k, v]) => v && k !== 'q') || f.q;
-  return `<div class="qf-row" role="group" aria-label="Быстрые фильтры">${QF.filter(([k]) => k !== 'me' || !isSpec()).map(([k, l, on]) => `<button class="qf${on(f) ? ' on' : ''}" type="button" data-act="qf" data-v="${k}" aria-pressed="${on(f)}">${on(f) ? '✓ ' : ''}${l}</button>`).join('')}${any ? '<button class="linkbtn qf-clear" type="button" data-act="qf-clear">Сбросить фильтры</button>' : ''}</div>`;
-}
-onAct({
-  'qf': ({ el }) => { const x = QF.find(q => q[0] === el.dataset.v); if (!x) return; x[3](state.filters); shownLimits.delete('tasks'); renderNow(); },
-  'qf-clear': () => { state.filters = { ...EMPTY_FILTERS }; shownLimits.delete('tasks'); renderNow(); },
-});
 // 4.58 (17): dragging a column border.
 let colRs = null;
 document.addEventListener('pointerdown', e => {
@@ -76,38 +73,33 @@ document.addEventListener('pointerup', () => {
 });
 document.addEventListener('dblclick', e => { const h = e.target.closest?.('.col-rs[data-col-rs]'); if (!h) return; e.preventDefault(); e.stopPropagation(); const w = { ...(colPrefs.w || {}) }; delete w[h.dataset.colRs]; setColPrefs({ w }); }, true);
 document.addEventListener('dragstart', e => { if (e.target.closest?.('.col-rs') || document.body.classList.contains('col-resizing')) e.preventDefault(); }, true);
+// The filter of «Все карточки»: `f` — the filter fields, `att` — the ids of an «att:…» list (the header counters).
+// 4.66: also counts the views and tells which edited card would leave the view.
+function taskMatch(t, f, att = null) {
+  if (f.project && t.projectId !== f.project) return false;
+  if (!execMatch(t, f.contractor)) return false;
+  if (att && !att.has(t.id)) return false;
+  const st = f.status;
+  if (st.startsWith('att:') ? false : st === 'active' ? !ACTIVE.has(t.status) : st === 'grp:work' ? !['in_progress', 'revision'].includes(t.status) : st === 'grp:idle' ? !['not_started', 'paused'].includes(t.status) : st === 'overdue' ? !timing(t).overdue : st === 'new' ? !unread(t) : st === 'quiet' ? !quietList([t]).length : (st && t.status !== st)) return false;
+  if (f.owner && !hasOwner(t, f.owner === 'me' ? state.me?.id : f.owner)) return false;
+  if (f.mark && !sectionsOf(t).includes(f.mark)) return false;
+  const q = (f.q || '').trim().toLowerCase();
+  if (q && ![sectionsOf(t).join(' '), t.title, t.note, t.contractNo, projectOf(t)?.name, contractorOf(t)?.name].join(' ').toLowerCase().includes(q)) return false;
+  return true;
+}
+// «att:…» statuses come from the header counters: the same lists the overview shows.
+const attOf = f => (f.status.startsWith('att:') ? new Set((attention()[f.status.slice(4)] || []).map(t => t.id)) : null);
+function filterTasks(f = state.filters) {
+  const att = attOf(f);
+  return tasksArr().filter(t => taskMatch(t, f, att)).sort(sortByDeadline);
+}
 function viewTasks() {
   if (isEmpty()) return emptyState();
-  const f = state.filters, q = f.q.trim().toLowerCase();
-  // «att:…» statuses come from the header counters: the same lists the overview shows.
-  const attIds = f.status.startsWith('att:') ? new Set((attention()[f.status.slice(4)] || []).map(t => t.id)) : null;
-  const list = tasksArr().filter(t => {
-    if (f.project && t.projectId !== f.project) return false;
-    if (!execMatch(t, f.contractor)) return false;
-    if (attIds && !attIds.has(t.id)) return false;
-    if (f.status.startsWith('att:') ? false : f.status === 'active' ? !ACTIVE.has(t.status) : f.status === 'grp:work' ? !['in_progress', 'revision'].includes(t.status) : f.status === 'grp:idle' ? !['not_started', 'paused'].includes(t.status) : f.status === 'overdue' ? !timing(t).overdue : f.status === 'new' ? !unread(t) : f.status === 'quiet' ? !quietList([t]).length : (f.status && t.status !== f.status)) return false;
-    if (f.owner && !hasOwner(t, f.owner === 'me' ? state.me?.id : f.owner)) return false;
-    if (f.mark && !sectionsOf(t).includes(f.mark)) return false;
-    if (q) {
-      const hay = [sectionsOf(t).join(' '), t.title, t.note, t.contractNo, projectOf(t)?.name, contractorOf(t)?.name].join(' ').toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  }).sort(sortByDeadline);
-  const opt = (v, l, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`;
-  const tt = totals(list);
-  return `<div class="filters one-row">${presetBar()}
-      ${isSpec() ? '' : `<select id="f-owner" aria-label="Ответственный">${opt('', 'Все ответственные', f.owner)}${opt('me', 'Мои карточки', f.owner)}${liveUsers().sort(byName).map(u => opt(u.id, u.name, f.owner)).join('')}</select>`}
-      <select id="f-project" aria-label="Проект">${opt('', 'Все проекты', f.project)}${liveProjects().map(p => opt(p.id, p.name, f.project)).join('')}</select>
-      <select id="f-contractor" aria-label="Исполнитель">${execFilterOpts(opt, f.contractor)}</select>
-      <select id="f-status" aria-label="Статус">${opt('', 'Любой статус', f.status)}${opt('active', 'Незавершённые', f.status)}${opt('grp:work', 'В работе и на доработке', f.status)}${opt('grp:idle', 'Не начато и пауза', f.status)}${opt('overdue', 'Срок сорван', f.status)}${opt('new', 'Новое для меня', f.status)}${opt('att:week', 'Сдача ≤ 7 дней', f.status)}${opt('att:milestones', 'Сорваны КТ', f.status)}${opt('att:pay', 'Пора платить', f.status)}${opt('quiet', 'Тишина', f.status)}${Object.entries(STATUSES).map(([k, s]) => opt(k, s.label, f.status)).join('')}</select>
-      <select id="f-mark" aria-label="Раздел">${opt('', 'Любой раздел', f.mark)}${normalizeMarks(tasksArr().flatMap(sectionsOf)).map(m => opt(m, m, f.mark)).join('')}</select>
-      <input id="f-q" type="search" placeholder="Поиск: раздел, проект, подрядчик, договор" value="${esc(f.q)}">
-    </div>
-    <section class="panel"><div class="panel-h"><h3>Карточки</h3><span class="meta">${tt.count}${canMoney() ? ` · бюджет ${money(tt.budget)} · оплачено ${money(tt.paid)} · остаток ${money(tt.rest)}` : ''}</span><span class="spacer"></span>${canEditFields() ? `<button class="btn ghostbtn sm${state.bulk ? ' on' : ''}" type="button" data-act="bulk-toggle" title="Отметить несколько карточек и изменить их разом">${state.bulk ? 'Готово' : 'Выбрать несколько'}</button>` : ''}${colsMenu()}</div>
-    ${quickFilters()}
-    ${state.bulk ? bulkBar() : ''}
-    ${taskTable(list, list.length ? { tall: true, limitKey: 'tasks', select: canEditFields() } : tasksEmpty())}</section>`;
+  const list = filterTasks(), tt = totals(list), mode = tlModeNow();
+  return `${tlViewsHtml()}${tlQueryHtml()}
+    <section class="panel lc-panel"><div class="panel-h"><h3>Карточки</h3><span class="meta">${tt.count}${canMoney() ? ` · бюджет ${money(tt.budget)} · оплачено ${money(tt.paid)} · остаток ${money(tt.rest)}` : ''}</span>${tlModesHtml()}<span class="spacer"></span>${mode === 'view' ? `${canEditFields() ? `<button class="btn ghostbtn sm${state.bulk ? ' on' : ''}" type="button" data-act="bulk-toggle" title="Отметить несколько карточек и изменить их разом">${state.bulk ? 'Готово' : 'Выбрать несколько'}</button>` : ''}${colsMenu()}` : ''}</div>
+    ${mode === 'edit' ? tlEditHtml(list) : mode === 'triage' ? tlTriageHtml(list)
+    : `${state.bulk ? bulkBar() : ''}${taskTable(list, list.length ? { tall: true, limitKey: 'tasks', select: canEditFields(), tree: true } : tasksEmpty())}`}</section>`;
 }
 // Compact widget: one line per card, grouped by what to do; the header says how many wait for you.
 function compactRow(t, side = '') {

@@ -49,6 +49,7 @@ function render() {
   renderQueued = true;
   requestAnimationFrame(() => { renderQueued = false; renderNow(); });
 }
+let lastWrapKey = ''; // 4.66: tab+mode of the last render, so a tall table keeps its scroll only on the same screen
 function renderNow() {
   state.today = todayStr();
   // 4.23: the web version on a phone has its own screens (37-phone.js).
@@ -76,6 +77,10 @@ function renderNow() {
   const app = $('#app');
   if (!state.loaded) { app.innerHTML = SKELETON; return; } // 4.58 (37): the frame of the screen while the data comes
   const active = document.activeElement?.id, caret = document.activeElement?.selectionStart;
+  // 4.66: a re-render keeps the focused cell of «Правка» and the scroll of a tall table (same tab and mode).
+  const ae = document.activeElement?.dataset || {}, keepSel = ae.ed ? `[data-ed="${CSS.escape(ae.ed)}"]` : ae.lcpick ? `[data-lcpick="${CSS.escape(ae.lcpick)}"]` : '';
+  const wrapKey = state.tab + (state.tab === 'tasks' ? tlModeNow() : ''), wrapTop = wrapKey === lastWrapKey ? app.querySelector('.tablewrap.tall')?.scrollTop || 0 : 0;
+  lastWrapKey = wrapKey;
   if (SOLO?.kind === 'tray') { app.innerHTML = viewTrayPanel(); return; }
   if (SOLO?.kind === 'links') { renderLinksPage(); return; } // 4.63: «Связи проекта» in its own window
   if (!SOLO && state.me) api.setBadge?.(badgeCount()); // 4.1.1 (34): the number over the taskbar icon
@@ -88,7 +93,9 @@ function renderNow() {
   app.innerHTML = navBarHtml() + docTabsHtml() + view() + footer();
   layoutBlocks(); // 4.36: «Мой день» and «Сводка» — blocks in their places
   renderMsg(); msgNotify(); renderFocus();
-  if (active === 'f-q') { const el = $('#f-q'); el.focus(); try { el.setSelectionRange(caret, caret); } catch { /* not a text input any more */ } }
+  if (active === 'f-q') { const el = $('#f-q'); el?.focus(); try { el.setSelectionRange(caret, caret); } catch { /* not a text input any more */ } }
+  if (wrapTop) { const w = app.querySelector('.tablewrap.tall'); if (w) w.scrollTop = wrapTop; }
+  if (keepSel) app.querySelector(keepSel)?.focus({ preventScroll: true });
   if (state.tab === 'gantt') drawGanttLinks();
   if (state.tab === 'kanban') fitKanban();
   if (state.drawer?.kind === 'task' && state.drawer.id) { renderPayments(); renderEcon(); renderPlanPreview(); renderTalk(); if (state.drawer.tab === 'log') loadTaskLog(state.drawer.id); }

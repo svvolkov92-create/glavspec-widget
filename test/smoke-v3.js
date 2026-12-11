@@ -91,19 +91,19 @@ app.on('browser-window-created', (_e, win) => {
       await step('marks and columns', async () => {
         await click('[data-act="tab"][data-id="tasks"]'); await wait(300);
         check('mark chips with direction', await js(`document.querySelectorAll('#app .code.k-el .kico').length`) >= 1 && await js(`document.querySelectorAll('#app .code.k-ss').length`) >= 1 && await js(`document.querySelectorAll('#app .code.k-water').length`) >= 1);
-        check('filters in one row', await js(`getComputedStyle(document.querySelector('.filters.one-row')).flexWrap`) === 'nowrap' && (await js(`!!document.querySelector('#f-preset')`)));
+        check('views and the line of conditions', await js(`!!document.querySelector('.lc-views .lc-v') && !!document.querySelector('.lc-q #f-q')`));
         await click('[data-act="cols-pop"]'); await wait(150);
         check('columns popover', await js(`!document.querySelector('.cols-menu').hidden`));
         await js(`document.querySelector('.cols-menu [data-act="col-toggle"][data-id="start"]').click()`); await wait(250);
         check('column hidden from popover, popover stays', !(await js(`!!document.querySelector('th[data-col="start"]')`)) && await js(`!document.querySelector('.cols-menu').hidden`));
         await shot('v3-06-columns');
-        await js(`(() => { const a = document.querySelector('th[data-col="status"]'), b = document.querySelector('th[data-col="project"]'); const dt = new DataTransfer();
+        await js(`(() => { const a = document.querySelector('th[data-col="status"]'), b = document.querySelector('th[data-col="marks"]'); const dt = new DataTransfer();
           a.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
           b.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
           b.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
           a.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt })); })()`);
         await wait(250);
-        check('column moved by header drag', (await js(`[...document.querySelectorAll('th[data-col]')].map(t => t.dataset.col).join()`)).startsWith('status,project'));
+        check('column moved by header drag', (await js(`[...document.querySelectorAll('th[data-col]')].map(t => t.dataset.col).join()`)).startsWith('status,marks'));
         await click('[data-act="cols-reset"]'); await wait(200);
         await js(`document.body.click()`); await wait(100);
       });

@@ -253,25 +253,31 @@ function startCellEdit(td) {
   if (el.tagName === 'SELECT') el.addEventListener('change', () => finish(true));
   el.addEventListener('blur', () => finish(true));
 }
+// The fields a new executor ('u:<id>' staff, 'c:<id>' outside, '' none) changes on card `t` (4.66: shared with «Правка»).
+function execPatch(t, ref) {
+  // The staff executor also stands in coOwnerIds (rights, lists) — the old one leaves, unless they are the co-executor too.
+  const coU = refUser(coExecRefOf(t))?.id, oldU = t.execUserId || '';
+  const co = (t.coOwnerIds || []).filter(x => x !== oldU || x === coU);
+  const u = refUser(ref);
+  if (u) {
+    const data = { execUserId: u.id, contractorId: '', coOwnerIds: [...co, u.id].filter((x, k, a) => x && x !== t.ownerId && a.indexOf(x) === k) };
+    if (A.profileGaps(u, t).length) data.profileOk = true; // picked from a list that says «не по профилю»
+    return data;
+  }
+  return { contractorId: String(ref || '').startsWith('c:') ? ref.slice(2) : '', execUserId: '', ...(oldU ? { coOwnerIds: co } : {}) };
+}
 async function commitCell(id, field, value) {
   const t = state.tasks.get(id);
   if (!t) return;
   if (field === 'status') return value !== t.status ? changeStatus(id, value, 'изменено в таблице') : renderNow();
   if (field === 'contractor') {
     if (execRefOf(t) === value) return renderNow();
-    // The staff executor also stands in coOwnerIds (rights, lists) — the old one leaves, unless they are the co-executor too.
-    const coU = refUser(coExecRefOf(t))?.id, oldU = t.execUserId || '';
-    const co = (t.coOwnerIds || []).filter(x => x !== oldU || x === coU);
     const u = refUser(value);
-    if (u) {
-      const data = { execUserId: u.id, contractorId: '', coOwnerIds: [...co, u.id].filter((x, k, a) => x && x !== t.ownerId && a.indexOf(x) === k) };
-      if (A.profileGaps(u, t).length) data.profileOk = true; // picked from a list that says «не по профилю»
-      return write(op.update('tasks', id, data), `${marksText(t)}: исполнитель ${u.name}`);
-    }
+    if (u) return write(op.update('tasks', id, execPatch(t, value)), `${marksText(t)}: исполнитель ${u.name}`);
     const cid = value.startsWith('c:') ? value.slice(2) : '';
     if (cid && misfitText(t, 'contractor', cid)) { renderNow(); return reassign(id, 'contractor', t.contractorId || '', cid); }
     const c = state.contractors.get(cid);
-    return write(op.update('tasks', id, { contractorId: cid, execUserId: '', ...(oldU ? { coOwnerIds: co } : {}) }), `${marksText(t)}: ${c ? c.name : 'исполнитель снят'}`);
+    return write(op.update('tasks', id, execPatch(t, value)), `${marksText(t)}: ${c ? c.name : 'исполнитель снят'}`);
   }
   if (field === 'ready') {
     const n = Math.round(Number(String(value).replace(',', '.')));

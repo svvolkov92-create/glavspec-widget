@@ -1,33 +1,27 @@
 /* ---------- saved filters ---------- */
 const EMPTY_FILTERS = { project: '', contractor: '', status: '', mark: '', q: '', owner: '' };
+// 4.66: the views of «Все карточки» — tabs with counts (the one-press filters of 4.58 joined them).
 const BUILTIN_PRESETS = [
   { id: 'b-mine', name: 'Мои', f: { owner: 'me' } },
-  { id: 'b-overdue', name: 'Сорванные', f: { status: 'overdue' } },
-  { id: 'b-new', name: 'Новое для меня', f: { status: 'new' } },
+  { id: 'b-overdue', name: 'Сорвано', f: { status: 'overdue' } },
+  { id: 'b-week', name: 'Сдача на неделе', f: { status: 'att:week' } },
   { id: 'b-review', name: 'На проверке', f: { status: 'review' } },
+  { id: 'b-noexec', name: 'Без исполнителя', f: { contractor: '__none' } },
+  { id: 'b-new', name: 'Новое для меня', f: { status: 'new' } },
 ];
 let presets = loadLocal('presets', []);
 const sameFilters = (a, b) => Object.keys(EMPTY_FILTERS).every(k => (a[k] || '') === (b[k] || ''));
-// Saved filters as one compact list at the start of the filter row.
-function presetBar() {
-  const cur = state.filters, all = [...BUILTIN_PRESETS, ...presets];
-  const isEmptyF = sameFilters(cur, EMPTY_FILTERS);
-  const on = all.find(p => sameFilters(cur, { ...EMPTY_FILTERS, ...p.f }));
-  return `<select id="f-preset" class="preset-sel" aria-label="Подборка" title="Готовые и сохранённые подборки фильтров"><option value="">${on ? '' : isEmptyF ? 'Подборки…' : 'Свой фильтр'}</option>
-      <optgroup label="Готовые">${BUILTIN_PRESETS.map(p => `<option value="${esc(p.id)}"${on?.id === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>
-      ${presets.length ? `<optgroup label="Сохранённые">${presets.map(p => `<option value="${esc(p.id)}"${on?.id === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>` : ''}</select>
-    ${on && !on.id.startsWith('b-') ? `<button class="btn ghostbtn sm" type="button" data-act="preset-del" data-id="${esc(on.id)}" title="Удалить сохранённую подборку">✕</button>` : ''}
-    ${isEmptyF || on ? '' : '<button class="btn ghostbtn sm" type="button" data-act="preset-save" title="Сохранить текущие фильтры как подборку">＋</button>'}
-    ${isEmptyF ? '' : '<button class="btn ghostbtn sm" type="button" data-act="preset-reset" title="Сбросить фильтры">Сбросить</button>'}`;
-}
+const viewPresets = () => [...BUILTIN_PRESETS.filter(p => p.id !== 'b-mine' || !isSpec()), ...presets];
+const presetOn = () => [...BUILTIN_PRESETS, ...presets].find(p => sameFilters(state.filters, { ...EMPTY_FILTERS, ...p.f }));
 function applyPreset(id) {
   const p = [...BUILTIN_PRESETS, ...presets].find(x => x.id === id);
   if (!p) return;
-  state.filters = sameFilters(state.filters, { ...EMPTY_FILTERS, ...p.f }) ? { ...EMPTY_FILTERS } : { ...EMPTY_FILTERS, ...p.f };
+  state.filters = { ...EMPTY_FILTERS, ...p.f }; // 4.66: a view is a tab — pressing it again keeps it («Все» drops it)
+  shownLimits.delete('tasks');
   renderNow();
 }
 async function savePreset() {
-  const name = await askText('Сохранить фильтр', 'Название', 'Например: ВК по складу');
+  const name = await askText('Сохранить вид', 'Название вкладки', 'Например: ВК по складу');
   if (!name) return;
   presets = [...presets, { id: newId(), name: name.slice(0, 40), f: { ...state.filters } }];
   saveLocal('presets', presets);
@@ -130,5 +124,5 @@ onAct({
   'preset': ({ id }) => { applyPreset(id); },
   'preset-del': ({ id }) => { deletePreset(id); },
   'preset-save': () => { savePreset(); },
-  'preset-reset': () => { state.filters = { ...EMPTY_FILTERS }; renderNow(); },
+  'preset-reset': () => { state.filters = { ...EMPTY_FILTERS }; shownLimits.delete('tasks'); renderNow(); },
 });

@@ -119,15 +119,17 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('sorting', async () => {
         await click('[data-act="tab"][data-id="tasks"]'); await wait(200);
-        const budgets = () => js(`[...document.querySelectorAll('tbody tr.row td:nth-child(9)')].map(td => Number(td.textContent.replace(/[^0-9]/g, '')))`);
+        // 4.66: the list is grouped by project — a column sorts the cards inside each project.
+        const col = (key, f) => js(`(() => { const i = [...document.querySelectorAll('.tablewrap.tall thead th')].findIndex(th => th.dataset.col === ${JSON.stringify(key)}); const out = []; for (const tr of document.querySelectorAll('.tablewrap.tall tbody tr')) { if (tr.classList.contains('lc-gh')) out.push([]); else if (tr.matches('tr.row:not(.lc-kid-r):not(.lc-ctx)')) out.at(-1).push(${f}(tr.children[i].textContent)); } return out; })()`);
+        const budgets = () => col('budget', `(s => Number(s.replace(/[^0-9]/g, '')))`);
         await click('[data-act="sort"][data-key="budget"]'); await wait(100);
         const asc = await budgets();
         await click('[data-act="sort"][data-key="budget"]'); await wait(100);
         const desc = await budgets();
-        check('sort by budget asc/desc', asc.join() === [...asc].sort((a, b) => a - b).join() && desc.join() === [...asc].reverse().join(), `${asc} / ${desc}`);
+        check('sort by budget asc/desc (inside each project)', asc.length >= 2 && asc.every(g => g.join() === [...g].sort((a, b) => a - b).join()) && desc.every(g => g.join() === [...g].sort((a, b) => b - a).join()), `${JSON.stringify(asc)} / ${JSON.stringify(desc)}`);
         await click('[data-act="sort"][data-key="contractor"]'); await wait(100);
-        const names = await js(`[...document.querySelectorAll('tbody tr.row td:nth-child(4)')].map(td => td.textContent.trim())`);
-        check('sort by contractor, empty last', names.at(-1) === 'не назначен', names.join(' | '));
+        const names = await col('contractor', `(s => s.trim())`);
+        check('sort by contractor, empty last', names.every(g => { const k = g.indexOf('не назначен'); return k < 0 || g.slice(k).every(x => x === 'не назначен'); }) && names.some(g => g.at(-1) === 'не назначен'), JSON.stringify(names));
         await shot('03f-sorted');
         await click('[data-act="tab"][data-id="projects"]'); await wait(200);
         await click('[data-act="project-page"][data-id="demo-p2"]'); await wait(200);
@@ -614,13 +616,14 @@ app.on('browser-window-created', (_e, win) => {
         await shot('42-gantt-absence');
         await click('[data-act="g-group"][data-group="contractor"]'); await wait(200);
         await click('[data-act="tab"][data-id="tasks"]'); await wait(300);
-        await js(`(() => { const s = document.querySelector('#f-preset'); s.value = 'b-overdue'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await wait(200);
+        await click('.lc-v[data-id="b-overdue"]'); await wait(200);
         const rows = await js(`document.querySelectorAll('tbody tr.row').length`);
-        check('preset filters', rows >= 1 && (await js(`document.querySelector('#f-status').value`)) === 'overdue', String(rows));
-        await js(`(() => { const s = document.querySelector('#f-owner'); s.value = 'me'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await wait(200);
+        check('preset filters', rows >= 1 && (await js(`document.querySelector('.lc-tok[data-tok="status"]')?.dataset.v`)) === 'overdue', String(rows));
+        await js(`(() => { const q = document.querySelector('#f-q'); q.value = 'мои'; q.dispatchEvent(new Event('input', { bubbles: true })); })()`); await wait(500);
+        await click('#lc-sug [data-act="lc-tok"][data-k="owner"][data-v="me"]'); await wait(200);
         await click('[data-act="preset-save"]'); await wait(200);
         await js(`document.querySelector('#m-text').value = 'Мои сорванные'; document.querySelector('.modal-back form').requestSubmit()`); await wait(300);
-        check('preset saved', /Мои сорванные/.test(await js(`document.querySelector('#f-preset').textContent`)));
+        check('preset saved', /Мои сорванные/.test(await js(`document.querySelector('.lc-views').textContent`)));
         await shot('43-presets');
         await click('[data-act="preset-reset"]'); await wait(150);
         await click('[data-act="tab"][data-id="overview"]'); await wait(300);
@@ -721,7 +724,7 @@ app.on('browser-window-created', (_e, win) => {
         // counters → filtered list
         await click('[data-act="tab"][data-id="overview"]'); await wait(200);
         await click('#att-wrap [data-act="counter"][data-f="overdue"]'); await wait(300);
-        check('counter opens list', (await js(`document.querySelector('.tab[aria-selected="true"]').dataset.id`)) === 'tasks' && (await js(`document.querySelector('#f-status').value`)) === 'overdue');
+        check('counter opens list', (await js(`document.querySelector('.tab[aria-selected="true"]').dataset.id`)) === 'tasks' && (await js(`document.querySelector('.lc-tok[data-tok="status"]')?.dataset.v`)) === 'overdue');
         check('sticky header table', await js(`!!document.querySelector('.tablewrap.tall thead th')`));
         // toast position
         await js(`document.querySelector('[data-act="preset-reset"]')?.click()`); await wait(150);

@@ -3424,3 +3424,117 @@ div.ms-file { cursor: default }
   .br-cols { grid-template-columns: 1fr }
   .pp-row { grid-template-columns: 18px minmax(0, 1fr) } .pp-acts { grid-column: 2; justify-content: flex-start }
 }
+/* ---------- 4.66: «Все карточки» — views, the line of conditions, «Просмотр», «Правка», «Разбор» ---------- */
+.lc-views { display: flex; gap: 2px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line); margin: 0 0 10px }
+.lc-v { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap }
+.lc-v:hover { color: var(--text) }
+.lc-v.on { color: var(--text); border-bottom-color: var(--accent) }
+.lc-v i { font-style: normal; font-weight: 600; font-size: 11.5px; padding: 0 6px; border-radius: 8px; background: var(--sunk) }
+.lc-v.add { color: var(--accent); font-weight: 600 }
+.lc-v-del { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 6px 0 0; margin-left: -6px; font-size: 12px }
+.lc-v-del:hover { color: var(--bad) }
+.lc-q { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; margin: 0 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--glass) }
+.lc-q:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent) }
+.lc-q > .ico { color: var(--muted); flex: none }
+.lc-q input#f-q { flex: 1 1 220px; min-width: 160px; border: 0; outline: none; background: none; padding: 4px 2px; font: inherit; font-size: 13px; box-shadow: none }
+.lc-tok { display: inline-flex; align-items: center; gap: 4px; padding: 2px 2px 2px 9px; border-radius: 6px; background: var(--sunk); font-size: 12.5px; white-space: nowrap; max-width: 100% }
+.lc-tok b { font-weight: 600; color: var(--muted) }
+.lc-tok button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 5px; font-size: 12px; line-height: 1 }
+.lc-tok button:hover { color: var(--bad) }
+.lc-q-x { font-size: 12.5px }
+.lc-sug { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; display: grid; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow); max-height: 320px; overflow: auto }
+.lc-sug button { text-align: left; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 6px; cursor: pointer }
+.lc-sug button b { font-weight: 600; color: var(--muted) }
+.lc-sug button:hover, .lc-sug button:focus-visible, .lc-sug button.on { background: var(--sunk); outline: none }
+.lc-sug .hint { padding: 4px 10px 2px; font-size: 11.5px }
+.lc-panel .panel-h { flex-wrap: wrap; row-gap: 6px }
+.lc-modes { display: inline-flex; gap: 2px; margin-left: 10px }
+.lc-modes .btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); text-shadow: none }
+.lc-ed-n { margin-left: 4px; padding: 0 5px; border-radius: 7px; background: var(--warn-soft); color: var(--warn); font-size: 11px }
+:root[data-theme="tandem"] .lc-q, :root[data-theme="tandem"] .lc-sug, :root[data-theme="tandem"] .lc-tok { border-radius: 0 }
+
+/* «Просмотр»: one line per card, projects as headers, assignments inside their section */
+.lc-tree td { padding-top: 4px; padding-bottom: 4px; white-space: nowrap; vertical-align: middle }
+.lc-tree .sec { flex-wrap: nowrap }
+.lc-tree .sec .t { max-width: 300px }
+.lc-tw { display: inline-grid; place-items: center; width: 18px; flex: none; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0; font-size: 11px }
+.lc-kid { padding-left: 22px }
+.lc-kid-r > td { background: color-mix(in srgb, var(--sunk) 45%, transparent) }
+.lc-ctx > td { color: var(--muted) }
+.lc-ctx .marks { opacity: .6 }
+.lc-ctx-h { font-size: 11.5px; font-style: italic }
+.lc-asg { font-size: 11px; padding: 0 7px }
+.lc-asg::before { display: none }
+tr.lc-gh > td { background: var(--sunk); font-size: 13px; cursor: pointer; border-top: 1px solid var(--line); padding-top: 6px; padding-bottom: 6px }
+tr.lc-gh:hover > td { background: color-mix(in srgb, var(--sunk) 70%, var(--line)) }
+.lc-code { font-size: 12px; color: var(--muted) }
+.lc-agg { color: var(--muted); font-size: 12.5px; margin-left: 10px }
+.lc-pgo { margin-left: 10px; font-size: 12px; color: color-mix(in srgb, var(--accent) 75%, var(--ink)) }
+.lc-ic { display: inline-flex; align-items: center; gap: 2px; margin-left: 5px; padding: 0 5px; border-radius: 4px; background: var(--sunk); color: var(--muted); font-size: 11px; font-weight: 700; cursor: help; vertical-align: 1px }
+.lc-ic .ico { width: 11px; height: 11px }
+.lc-ic.bad { background: var(--bad-soft); color: color-mix(in srgb, var(--bad) 72%, var(--ink)) }
+.lc-ic.warn { background: var(--warn-soft); color: color-mix(in srgb, var(--warn) 65%, var(--ink)) }
+.due-c { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; font-size: 11.5px; font-weight: 700; white-space: nowrap; vertical-align: 1px }
+/* a touch of the text colour: small bold type stays readable (≥ 4.5 : 1) on the soft tones in every theme */
+.due-c.bad { background: var(--bad-soft); color: color-mix(in srgb, var(--bad) 72%, var(--ink)) }
+.due-c.warn { background: var(--warn-soft); color: color-mix(in srgb, var(--warn) 65%, var(--ink)) }
+.rd.mini { display: inline-grid; grid-template-columns: 40px auto }
+.lc-note { margin: 6px 4px 0; font-size: 12px }
+
+/* «Правка» */
+.lc-ebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; min-height: 30px; font-size: 12.5px; border-bottom: 1px solid var(--line) }
+.lc-edit table { border-collapse: collapse }
+.lc-edit td { padding: 2px 4px; white-space: nowrap; border-bottom: 1px solid var(--line) }
+.lc-edit td.lc-c { padding: 0 }
+.lc-edit td.lc-c :is(select, input) { width: 100%; min-width: 0; border: 1px solid transparent; border-radius: 0; background: transparent; padding: 5px 6px; font: inherit; font-size: 12.5px; color: inherit; box-shadow: none }
+.lc-edit td.lc-c select { min-width: 150px }
+.lc-edit td.lc-c input[type="date"] { min-width: 128px; font-family: var(--f-mono) }
+.lc-edit td.lc-c input[type="number"] { width: 70px; font-family: var(--f-mono) }
+.lc-edit td.lc-c :is(select, input):hover { border-color: var(--line) }
+.lc-edit td.lc-c :is(select, input):focus { outline: none; border-color: var(--accent); background: var(--surface) }
+.lc-edit td.lc-chg { background: color-mix(in srgb, var(--warn) 20%, var(--surface)) }
+.lc-edit td.lc-bad { background: var(--bad-soft); box-shadow: inset 0 0 0 1px var(--bad) }
+.lc-edit tr.lc-changed > td.lc-n { box-shadow: inset 3px 0 0 var(--warn) }
+.lc-edit tr.picked > td:not(.lc-chg):not(.lc-bad) { background: color-mix(in srgb, var(--accent) 9%, var(--surface)) }
+.lc-edit .lc-n { width: 30px; text-align: center; color: var(--muted); font-size: 11.5px }
+.lc-edit .sec, .lc-edit .marks { flex-wrap: nowrap }
+.lc-edit .sec .t { max-width: 200px }
+.lc-edit .lc-p { max-width: 160px; overflow: hidden; text-overflow: ellipsis; font-size: 12px }
+.lc-open { font-size: 13px; padding: 0 4px; text-decoration: none }
+.lc-due { min-width: 92px }
+.lc-bulk { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 12px 12px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); font-size: 13px }
+.lc-bulk :is(select, input) { font-size: 12.5px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: var(--glass) }
+.lc-bulk .btn { font-size: 12.5px }
+.lc-bulk .lc-bg { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap }
+:root[data-theme="tandem"] .lc-bulk { border-radius: 0 }
+
+/* «Разбор» */
+.lc-tri { display: grid; gap: 10px; padding: 10px 12px 12px }
+.lc-tri-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px }
+.lc-tri-h b { font-size: 16px }
+.lc-bk { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface) }
+.lc-bk h4 { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 8px 12px; font-size: 13.5px; border-bottom: 1px solid var(--line); background: var(--sunk) }
+.lc-bk h4 > b { min-width: 22px; padding: 0 6px; border-radius: 8px; text-align: center; background: var(--surface) }
+.lc-bk-review h4 > b { color: var(--review) } .lc-bk-late h4 > b, .lc-bk-noexec h4 > b { color: var(--bad) } .lc-bk-profile h4 > b, .lc-bk-week h4 > b { color: var(--warn) }
+.lc-bk-rest h4 { border-bottom: 0; background: none }
+.lc-bk h4 .hint { font-weight: 400 }
+.lc-tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 12px; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); cursor: pointer }
+.lc-tr:first-of-type { border-top: 0 }
+.lc-tr:hover { background: var(--sunk) }
+.lc-tr-t { display: flex; align-items: center; gap: 6px 8px; flex: 1 1 320px; min-width: 0; overflow: hidden }
+.lc-tr-t .t { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px }
+.lc-tr-t .hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px }
+.lc-tr-a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; cursor: default }
+.lc-nd { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted) }
+.lc-nd input { font-family: var(--f-mono); font-size: 12px; padding: 2px 4px }
+.lc-tr-a select { font-size: 12.5px; max-width: 240px }
+:root[data-theme="tandem"] .lc-bk { border-radius: 0 }
+@media (max-width: 700px) {
+  .lc-modes { margin-left: 0 }
+  .lc-agg { display: block; margin: 2px 0 0 18px; white-space: normal }
+  .lc-tree .sec .t { max-width: 160px }
+}
+.lc-tree .marks { flex-wrap: nowrap }
+.lc-tree td.r > div { display: inline-block }
+.lc-tree td.r .pay { display: none }
+.lc-tree td.r .due { margin-left: 6px }

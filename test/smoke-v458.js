@@ -98,16 +98,16 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('15, 17, 27: quick filters, column width, «Итого»', async () => {
         await act('tab', { id: 'tasks' }); await wait(700);
-        await click('.qf[data-v="overdue"]'); await wait(400);
-        check('«Сорвано» filters', await js(`document.getElementById('f-status').value`) === 'overdue');
-        await click('.qf[data-v="overdue"]'); await wait(300);
+        await click('.lc-v[data-id="b-overdue"]'); await wait(400);
+        check('«Сорвано» filters', await js(`document.querySelector('.lc-tok[data-tok="status"]')?.dataset.v`) === 'overdue');
+        await click('[data-act="preset-reset"]'); await wait(300);
         check('«Итого» under the money', await js(`!!document.querySelector('tfoot tr.tot') && /Итого/.test(document.querySelector('tfoot tr.tot').textContent)`));
-        const h = await S('th[data-col="project"] .col-rs');
-        await ptr('pointerdown', h.x, h.y, 'th[data-col="project"] .col-rs'); await ptr('pointermove', h.x + 80, h.y); await ptr('pointerup', h.x + 80, h.y); await wait(200);
-        check('the width is remembered', (JSON.parse(await js(`localStorage.getItem('glavspec.cols')`)).w || {}).project > 0);
-        await click('.qf[data-v="noexec"]'); await click('.qf[data-v="review"]'); await click('.qf[data-v="overdue"]'); await wait(300);
+        const h = await S('th[data-col="marks"] .col-rs');
+        await ptr('pointerdown', h.x, h.y, 'th[data-col="marks"] .col-rs'); await ptr('pointermove', h.x + 80, h.y); await ptr('pointerup', h.x + 80, h.y); await wait(200);
+        check('the width is remembered', (JSON.parse(await js(`localStorage.getItem('glavspec.cols')`)).w || {}).marks > 0);
+        await js(`(() => { const q = document.querySelector('#f-q'); q.value = 'zzzz-нет-такого'; q.dispatchEvent(new Event('input', { bubbles: true })); })()`); await wait(500);
         check('an empty list offers the next step', await js(`!!document.querySelector('.empty-mini .em-ic')`));
-        await act('qf-clear'); await wait(300);
+        await act('preset-reset'); await wait(300);
         await shot('458-04-tasks');
       });
 
@@ -209,7 +209,7 @@ app.on('browser-window-created', (_e, win) => {
           const bgOf = el => { const layers = []; for (let n = el; n; n = n.parentElement) { const c = parse(getComputedStyle(n).backgroundColor); if (c.a > 0) { layers.push(c); if (c.a >= 1) break; } } let out = { r: 255, g: 255, b: 255 }; for (const l of layers.reverse()) out = { r: l.r * l.a + out.r * (1 - l.a), g: l.g * l.a + out.g * (1 - l.a), b: l.b * l.a + out.b * (1 - l.a) }; return out; };
           const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
           const low = [];
-          for (const s of ['body', '.hint', '.chip.tone-bad', '.chip.tone-warn', '.chip.tone-work', '.chip.tone-review', '.chip.tone-ok', '.chip.tone-idle', '.btn', '.btn.primary', '.btn.on', '.tab', '.code', '.due.warn', '.neg', '.qf', 'th', 'td', '.linkbtn']) {
+          for (const s of ['body', '.hint', '.chip.tone-bad', '.chip.tone-warn', '.chip.tone-work', '.chip.tone-review', '.chip.tone-ok', '.chip.tone-idle', '.btn', '.btn.primary', '.btn.on', '.tab', '.code', '.due.warn', '.neg', '.lc-v', '.lc-v i', '.due-c.bad', '.due-c.warn', '.lc-ic', '.lc-agg', 'th', 'td', '.linkbtn']) {
             const el = [...document.querySelectorAll(s)].find(e => e.offsetParent && e.textContent.trim()); if (!el) continue;
             let fg = parse(getComputedStyle(el).color); const bg = bgOf(el); if (fg.a < 1) fg = { r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a) };
             const fs = parseFloat(getComputedStyle(el).fontSize), bold = Number(getComputedStyle(el).fontWeight) >= 600, need = fs >= 18 || (fs >= 14 && bold) ? 3 : 4.5;

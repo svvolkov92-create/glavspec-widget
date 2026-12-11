@@ -48,7 +48,7 @@ app.on('browser-window-created', (_e, win) => {
         await click('[data-act="tab"][data-id="kanban"]'); await wait(400);
         const kb = await alphaOf('.kb-card:not(.noexec)');
         await click('[data-act="tab"][data-id="tasks"]'); await wait(300);
-        const sel = await alphaOf('#f-project');
+        const sel = await alphaOf('.lc-q');
         check('«Тандем», 50%: kanban cards and filters translucent', kb < 0.6 && sel < 0.6, `kb=${kb} select=${sel}`);
         await click('#btn-view'); await wait(150); await setVal('#alpha', '82'); await wait(150); await click('#btn-view'); await wait(150);
         await js(`window.api.setTheme('light')`); await wait(300);

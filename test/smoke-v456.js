@@ -100,7 +100,7 @@ app.on('browser-window-created', (_e, win) => {
         check('as many rows as the number', await js(`document.querySelectorAll('tr.row[data-id]').length`) === n, String(n));
         await act('project-page', { id: 'demo-p2' }); await wait(600);
         await click('.pt-kpi.go[data-f="grp:work"]'); await wait(700);
-        check('«в работе» works too', await js(`document.getElementById('f-status').value`) === 'grp:work');
+        check('«в работе» works too', await js(`document.querySelector('.lc-tok[data-tok="status"]')?.dataset.v`) === 'grp:work');
       });
     } catch (e) { log.push('[smoke error] ' + (e.stack || e)); }
     fs.writeFileSync(path.join(outDir, 'log.txt'), log.join('\n'));

@@ -209,9 +209,6 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  const map = { 'f-project': 'project', 'f-contractor': 'contractor', 'f-status': 'status', 'f-mark': 'mark', 'f-owner': 'owner' };
-  if (map[t.id]) { state.filters[map[t.id]] = t.value; shownLimits.delete('tasks'); render(); return; }
-  if (t.id === 'f-preset') { if (t.value) applyPreset(t.value); else { state.filters = { ...EMPTY_FILTERS }; renderNow(); } return; }
   if (t.id === 'u-role') { syncUserForm(); return; }
   if (t.dataset.copt && state.draft?.composition) {
     const [grp, k] = t.dataset.copt.split('.'), comp = state.draft.composition;
