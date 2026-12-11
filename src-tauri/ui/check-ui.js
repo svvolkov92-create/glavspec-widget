@@ -92,7 +92,6 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await p.goto('http://127.0.0.1:8766/'); await wait(1200);
   check('first start: GIP and chief created and saved', disk.data && Object.keys(disk.data.users).length === 2 && disk.settings.userId === 'u-chief', JSON.stringify(disk.settings.userId));
   await js(() => window.api.switchUser('u-gip')); await wait(300);
-  await js(() => localStorage.setItem('glavspec.sendUndo', '0')); // 4.58: messages go at once in these checks
   check('user switch saved', disk.settings.userId === 'u-gip');
   await p.click('[data-act="seed-demo"]'); await wait(1200);
   // 56: with data, the first start shows the introduction for the role (GIP: from «Мой день»).
@@ -544,8 +543,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await js(() => { document.querySelector('.about-modal')?.remove(); document.querySelector('.settings-modal')?.remove(); });
     await js(() => document.querySelector('#tabs [data-act="msg-full"]').click()); await wait(500);
     const box = () => js(() => { const r = document.querySelector('.msg-panel.full')?.getBoundingClientRect(); return r && { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top) }; });
+    const mr0 = await box();
+    // 4.64: it opens wider (room for the rail and «Сведения»), still at the right and not over the whole program
+    check('4.35: the messages window is compact, at the right, not over the whole program, nothing dimmed', !!mr0 && mr0.w <= 1240 && mr0.w >= 560 && mr0.x > 40 && mr0.x + mr0.w > 1300 && await js(() => !document.querySelector('.mp-back')), JSON.stringify(mr0));
+    // the resize check needs room around the window: a 900 px one, as before 4.64
+    await js(() => { localStorage.setItem('glavspec.msgBox', JSON.stringify({ x: 1400 - 900 - 24, y: 60, w: 900, h: 640 })); for (let i = 0; i < 2; i++) document.querySelector('#tabs [data-act="msg-full"]').click(); }); await wait(500);
     const mr = await box();
-    check('4.35: the messages window is compact, at the right, not over the whole program, nothing dimmed', !!mr && mr.w <= 900 && mr.w >= 560 && mr.x + mr.w > 1300 && await js(() => !document.querySelector('.mp-back')), JSON.stringify(mr));
     // Resize by the bottom-left corner, move by the title, the list's width — and it stays after a re-render.
     { const c = await js(() => { const r = document.querySelector('.msg-panel.full .rs-sw').getBoundingClientRect(); return { x: r.left + 7, y: r.top + 7 }; });
       await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(c.x - 120, c.y + 40, { steps: 5 }); await p.mouse.up(); await wait(150);
@@ -556,7 +559,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       check('4.35: the messages window is resized by its corner and moved by its title (remembered)', !!after && after.w === mr.w + 120 && after.x === mr.x - 180 && after.y === mr.y + 30, JSON.stringify({ mr, after }));
     }
     await js(() => document.querySelector('#msg-root .mp-head b').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))); await wait(150);
-    check('4.35: double click on the title — the first size again', JSON.stringify(await box()) === JSON.stringify(mr), JSON.stringify(await box()));
+    check('4.35: double click on the title — the first size again', JSON.stringify(await box()) === JSON.stringify(mr0), JSON.stringify(await box()));
     await p.keyboard.press('Escape'); await wait(400);
     check('4.35: Esc hides the messages window', await js(() => !document.querySelector('.msg-panel') && !!document.querySelector('.msg-fab')));
     await js(() => document.querySelector('#tabs [data-act="msg-full"]').click()); await wait(500);

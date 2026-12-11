@@ -187,19 +187,17 @@ app.on('browser-window-created', (_e, win) => {
         await shot('458-08-overview');
       });
 
-      await step('20: «Отменить отправку»', async () => {
-        await js(`localStorage.setItem('glavspec.sendUndo', '5')`);
+      await step('4.64: a message goes at once — no delay, no «Отменить»', async () => {
         await act('msg-project', { id: 'demo-p2' }); await wait(800);
         const n0 = (Object.values(data().chats).find(c => c.kind === 'project' && c.projectId === 'demo-p2')?.messages || []).length;
-        await type('#msg-text', 'не туда');
-        await js(`document.getElementById('msg-text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`); await wait(400);
-        check('a few seconds with «Отменить»', await js(`!!document.querySelector('.send-undo button')`));
-        await js(`document.querySelector('.send-undo button').click()`); await wait(5500);
+        await type('#msg-text', 'сразу');
+        await js(`document.getElementById('msg-text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`); await wait(700);
         const n1 = (Object.values(data().chats).find(c => c.kind === 'project' && c.projectId === 'demo-p2')?.messages || []).length;
-        check('not sent, back in the field', n1 === n0 && await js(`document.getElementById('msg-text')?.value`) === 'не туда', `${n0} → ${n1}`);
+        check('sent at once', n1 === n0 + 1 && !(await js(`!!document.querySelector('.send-undo')`)), `${n0} → ${n1}`);
       });
 
       await step('39: notifications at the bottom centre, stacked', async () => {
+        for (let i = 0; i < 60 && await js(`document.querySelectorAll('#toasts .toast').length > 0 || !document.getElementById('toast').hidden`); i++) await wait(250); // the earlier steps' notices go first
         await js(`window.AppBridge.toast('Первое'); window.AppBridge.toast('Второе')`); await wait(200);
         const r = await js(`(() => { const t = document.getElementById('toast').getBoundingClientRect(); return { c: Math.abs((t.left + t.right) / 2 - innerWidth / 2), old: document.querySelectorAll('#toasts .toast').length }; })()`);
         check('centred, the previous one above it', r.c < 40 && r.old === 1, JSON.stringify(r));

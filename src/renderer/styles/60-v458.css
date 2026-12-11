@@ -144,10 +144,6 @@ body:has(#dform) #toasts { top: 110px; bottom: auto; flex-direction: column-reve
 #toasts .toast { position: static !important; transform: none !important; opacity: .78; transition: opacity .3s, transform .3s; max-width: min(560px, max(300px, calc(100vw - 480px))) }
 #toasts .toast.out { opacity: 0 }
 @media (max-width: 760px) { .toast, .toast.has-act, #toasts .toast { max-width: calc(100vw - 24px) } }
-.send-undo { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 61; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 13px; box-shadow: var(--shadow); overflow: hidden; max-width: min(560px, calc(100vw - 24px)) }
-.send-undo span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.send-undo button { appearance: none; border: 1px solid currentColor; background: none; color: inherit; border-radius: 5px; padding: 2px 12px; font-weight: 600; cursor: pointer; flex: none }
-.send-undo i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--accent); transform-origin: left; animation: toast-left linear forwards }
 
 /* --- 21: the menu in one line — tabs scroll if the window is narrow, «Отчёты и данные» becomes an icon --- */
 .shell:not(.nav-left) .nav { flex-wrap: nowrap; gap: 0 12px }

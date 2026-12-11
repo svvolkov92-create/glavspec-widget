@@ -70,7 +70,7 @@ function msgThreads() {
     const inner = c.kind === 'project' && last && !(c.messages || []).includes(last) ? `<span class="mc-sub">${esc(lastFrom || '')}</span> ` : '';
     out.push({ key: c.id, sec: c.kind === 'project' ? 'proj' : 'other', title: chatTitle(c), icon: chatIcon(c), last: last?.ts || '', unread: unreadN, at: atN,
       wait: !!last && last.userId !== me && (c.kind === 'direct' || msgMentions(c).length > 0),
-      prev: last ? `${inner}${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(last.text).slice(0, 80))}` : `<span class="hint">${c.kind === 'project' ? 'чат проекта · сообщений нет' : 'сообщений нет'}</span>` });
+      prev: last ? `${inner}${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(quoteSplit(last.text).rest).slice(0, 80))}` : `<span class="hint">${c.kind === 'project' ? 'чат проекта · сообщений нет' : 'сообщений нет'}</span>` });
   }
   for (const t of state.tasks.values()) {
     const last = (t.comments || []).at(-1);
@@ -78,7 +78,7 @@ function msgThreads() {
     // A card of a project lives inside the project's line; on its own — only in «Задачи», «Ждут ответа».
     const nested = t.projectId && state.projects.has(t.projectId) && A.canChat(state.me, state.projects.get(t.projectId)) ? t.projectId : '';
     out.push({ key: 't:' + t.id, sec: 'task', nested, title: `${marksText(t) || t.title || 'Карточка'} · ${projectOf(t)?.name || ''}`, icon: '<span class="mc-ic task">✎</span>', last: last.ts, unread: taskUnreadN(t), at: 0, wait: last.userId !== me && taskUnreadN(t) > 0,
-      prev: `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(last.text).slice(0, 80))}` });
+      prev: `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(quoteSplit(last.text).rest).slice(0, 80))}` });
   }
   if (cab?.allowed) {
     const byProject = new Map();
@@ -158,6 +158,10 @@ const chatIcon = c => {
 };
 // Text with @mentions highlighted (mine stronger).
 function msgText(t, c, preview = false) {
+  const { quote, rest } = quoteSplit(t);
+  return (quote && !preview ? quoteHtml(quote) : '') + msgTextPlain(rest, c, preview);
+}
+function msgTextPlain(t, c, preview = false) {
   const people = chatPeople(c), meSur = surnameOf(state.me?.name).toLowerCase();
   const plain = part => esc(part).replace(/@([\p{L}-]+)/gu, (all, w) => { const lw = w.toLowerCase(); const hit = lw === 'все' || people.some(u => surnameOf(u.name).toLowerCase() === lw);
     return hit ? `<b class="mention${lw === meSur || lw === 'все' ? ' me' : ''}">${all}</b>` : all; });
@@ -180,12 +184,14 @@ function cardLinks(html, preview = false) {
 const msgQ = () => String(msg.q || '').trim().toLowerCase().replace(/ё/g, 'е');
 const msgHit = (title, extra = '') => { const q = msgQ(); return !q || `${title} ${extra}`.toLowerCase().replace(/ё/g, 'е').includes(q); };
 const msgSearchBox = (ph = 'Найти чат по названию…') => `<div class="mc-search">${icon('find')}<input id="mc-q" type="search" placeholder="${ph}" value="${esc(msg.q || '')}" aria-label="Поиск чатов по названию" autocomplete="off">${msg.q ? '<button class="btn ghostbtn xs" type="button" data-act="mc-q-clear" aria-label="Очистить">✕</button>' : ''}</div>`;
+// The number on a section: unread in it (for «@» — mentions, for «Ждут ответа» — threads).
+const msgCount = (all, k) => (k === 'at' ? all.filter(t => !t.nested).reduce((a, t) => a + t.at, 0) : k === 'wait' ? all.filter(t => t.wait).length : all.filter(t => (k === 'all' || t.sec === k) && (k === 'task' || !t.nested)).reduce((a, t) => a + t.unread, 0));
 function msgListHtml() {
   const all = msgThreads().filter(t => msgHit(t.title, t.sec === 'proj' && !t.nested ? projTopics(chatById(t.key)?.projectId || '').map(c => c.title).join(' ') : '')), pins = msgPins();
   const sections = MSG_SECTIONS.filter(([k]) => k !== 'cust' || all.some(t => t.sec === 'cust'));
   if (!sections.some(([k]) => k === msg.filter)) msg.filter = 'all';
   const top = t => !t.nested || msg.filter === 'task' || msg.filter === 'wait';
-  const count = k => (k === 'at' ? all.filter(t => !t.nested).reduce((a, t) => a + t.at, 0) : k === 'wait' ? all.filter(t => t.wait).length : all.filter(t => (k === 'all' || t.sec === k) && (k === 'task' || !t.nested)).reduce((a, t) => a + t.unread, 0));
+  const count = k => msgCount(all, k);
   const tabs = `<div class="mc-tabs" role="tablist">${sections.map(([k, l]) => { const n = count(k); return `<button class="mc-tab${msg.filter === k ? ' on' : ''}" type="button" role="tab" aria-selected="${msg.filter === k}" data-act="msg-filter" data-v="${k}">${l}${n ? `<i>${n}</i>` : ''}</button>`; }).join('')}</div>`;
   if (msg.filter === 'at') {
     const hits = chatsAll().flatMap(c => (c.messages || []).filter(m => (m.mentions || []).includes(state.me?.id)).map(m => ({ c, m }))).sort((a, b) => b.m.ts.localeCompare(a.m.ts)).slice(0, 60);
@@ -211,7 +217,7 @@ function msgHubHtml(pid) {
   const main = chatById(projectChatId(pid)), topics = projTopics(pid), tasks = projTasks(pid);
   let rowN = 0;
   const line = (key, ic, title, last, unreadN, sub = '') => !msgHit(title) ? '' : `<div class="mc-row" style="--i:${Math.min(rowN++, 14)}"><button class="mc-item${unreadN ? ' unread' : ''}${msg.chatId === key ? ' sel' : ''}" type="button" data-act="msg-chat" data-id="${esc(key)}">${ic}<span class="mc-body"><span class="mc-top"><b>${esc(title)}</b><span class="hint">${last ? timeOf(localTs(last.ts)) : ''}</span></span>
-      <span class="mc-prev">${last ? `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(last.text).slice(0, 80))}` : `<span class="hint">${sub || 'сообщений нет'}</span>`}</span></span>${unreadN ? `<i class="mc-n">${unreadN}</i>` : ''}</button></div>`;
+      <span class="mc-prev">${last ? `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(quoteSplit(last.text).rest).slice(0, 80))}` : `<span class="hint">${sub || 'сообщений нет'}</span>`}</span></span>${unreadN ? `<i class="mc-n">${unreadN}</i>` : ''}</button></div>`;
   const mainLine = main ? line(main.id, chatIcon(main), 'Общий чат проекта', (main.messages || []).at(-1), msgUnread(main).length) : '';
   const topicLines = topics.sort((a, b) => String((b.messages || []).at(-1)?.ts || b.createdAt || '').localeCompare(String((a.messages || []).at(-1)?.ts || a.createdAt || ''))).map(c => line(c.id, '<span class="mc-ic grp">#</span>', chatTitle(c), (c.messages || []).at(-1), msgUnread(c).length, 'чат проекта · сообщений нет'));
   const byLast = (a, b) => String(taskLast(b)?.ts || '').localeCompare(String(taskLast(a)?.ts || '')) || (marksText(a) || a.title || '').localeCompare(marksText(b) || b.title || '', 'ru');
@@ -260,37 +266,50 @@ function msgChatHtml(c) {
     day = d;
     const out = m.userId === me, tome = (m.mentions || []).includes(me), fresh = !out && m.ts > seen;
     const editing = out && msg.edit?.mid === m.id;
-    return `${sep}<div class="chat-msg ${out ? 'out' : 'in'}${tome ? ' tome' : ''}${fresh ? ' fresh' : ''}${m.pending ? ' pending' : ''}"><div class="chat-meta"><b>${out ? 'Вы' : esc(m.user)}</b> <span class="hint">${lt.slice(11, 16)}${m.editedAt ? ' · изменено' : ''}</span>${tome ? ' <span class="chip tone-work">вас упомянули</span>' : ''}${m.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : out && !editing ? `<button class="edit-msg" type="button" data-act="mc-edit" data-id="${esc(m.id)}" title="Исправить сообщение">✎</button>` : ''}</div>${editing
+    return `${sep}<div class="chat-msg ${out ? 'out' : 'in'}${tome ? ' tome' : ''}${fresh ? ' fresh' : ''}${m.pending ? ' pending' : ''}" data-mid="${esc(m.id || '')}"><div class="chat-meta"><b>${out ? 'Вы' : esc(m.user)}</b> <span class="hint">${lt.slice(11, 16)}${m.editedAt ? ' · изменено' : ''}</span>${tome ? ' <span class="chip tone-work">вас упомянули</span>' : ''}${m.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : out && !editing ? `<button class="edit-msg" type="button" data-act="mc-edit" data-id="${esc(m.id)}" title="Исправить сообщение">✎</button>` : ''}${m.pending || editing ? '' : replyBtn(m)}</div>${editing
       ? `<div class="msg-edit"><textarea id="mc-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(msg.edit.text)}</textarea><div class="row-in"><button class="btn primary sm" type="button" data-act="mc-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="mc-edit-cancel">Отмена</button></div></div>`
       : `${m.text ? `<div class="chat-text">${msgText(m.text, c)}</div>` : ''}${msgfFilesHtml(c, m)}${msgfLinksHtml(m.text)}`}${editing ? '' : reactRow('chat', c.id, m.id, m.reactions, m.pending)}</div>`;
   }).join('');
   const subT = c.kind === 'topic' ? `чат в проекте «${esc(state.projects.get(c.projectId)?.name || '')}» · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}` : c.kind === 'project' ? `чат проекта · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}` : c.kind === 'direct' ? 'личный чат' : `группа · ${people.length} ${plural(people.length, 'участник', 'участника', 'участников')}`;
   const canEdit = c.kind === 'group' && (c.createdBy === me || A.isGip(state.me));
-  const info = msg.info ? `<div class="mc-info">${people.map(u => `<span class="chip tone-idle">${esc(u.name)}${u.id === c.createdBy ? ' · автор' : ''}</span>`).join(' ')}
-      ${canEdit ? `<div class="row-in"><select id="mc-add"><option value="">— добавить участника —</option>${liveUsers().filter(u => !people.includes(u)).sort(byName).map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><button class="btn sm" type="button" data-act="msg-add-member">Добавить</button></div>` : ''}
+  const info = msg.info && msg.mode !== 'full' ? `<div class="mc-info">${people.map(u => `<span class="chip tone-idle">${esc(u.name)}${u.id === c.createdBy ? ' · автор' : ''}</span>`).join(' ')}${chatManageHtml(c)}</div>` : '';
+  return msgChatShell(c, subT, info, rows);
+}
+// Adding people, the chat's picture, leaving or closing it — under the participants (the strip or «Сведения»).
+function chatManageHtml(c) {
+  const me = state.me?.id, people = chatPeople(c), canEdit = c.kind === 'group' && (c.createdBy === me || A.isGip(state.me));
+  return `${canEdit ? `<div class="row-in"><select id="mc-add"><option value="">— добавить участника —</option>${liveUsers().filter(u => !people.includes(u)).sort(byName).map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><button class="btn sm" type="button" data-act="msg-add-member">Добавить</button></div>` : ''}
       ${canEdit ? `<div class="row-in"><span class="hint">Значок чата:</span><button class="btn sm" type="button" data-act="chat-icon" data-id="${esc(c.id)}">Выбрать картинку…</button>${ICON_OK(c.icon) ? `<button class="btn ghostbtn sm" type="button" data-act="chat-icon-clear" data-id="${esc(c.id)}">Убрать</button>` : ''}</div>` : ''}
-      ${c.kind === 'group' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-leave">Выйти из чата</button>' : ''}${c.kind === 'topic' && (c.createdBy === me || A.isGip(state.me)) ? `<button class="btn ghostbtn sm" type="button" data-act="msg-topic-close" data-id="${esc(c.id)}" title="Чат уйдёт из списка, переписка сохранится">Закрыть чат</button>` : ''}${c.kind === 'topic' ? '<span class="hint">Участники — люди проекта.</span>' : ''}${c.kind === 'project' ? `<button class="btn ghostbtn sm" type="button" data-act="project-page" data-id="${esc(c.projectId)}">Открыть проект</button><span class="hint">Участники проекта меняются на его странице.</span>` : ''}</div>` : '';
+      ${c.kind === 'group' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-leave">Выйти из чата</button>' : ''}${c.kind === 'topic' && (c.createdBy === me || A.isGip(state.me)) ? `<button class="btn ghostbtn sm" type="button" data-act="msg-topic-close" data-id="${esc(c.id)}" title="Чат уйдёт из списка, переписка сохранится">Закрыть чат</button>` : ''}${c.kind === 'topic' ? '<span class="hint">Участники — люди проекта.</span>' : ''}${c.kind === 'project' ? `<button class="btn ghostbtn sm" type="button" data-act="project-page" data-id="${esc(c.projectId)}">Открыть проект</button><span class="hint">Участники проекта меняются на его странице.</span>` : ''}`;
+}
+function msgChatShell(c, subT, info, rows) {
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку чатов">←</button>' : ''}${c.kind === 'topic' ? '<span class="mc-ic grp">#</span>' : chatIcon(c)}<span class="mc-ht"><b>${esc(chatTitle(c))}</b><span class="hint">${subT}</span></span>
-      ${msgfPanelBtn(c)}${msgFindBtn(c.id)}${msgPinBtn(c.id)}${winBtn('chat', c.id)}${SOLO || docTabs.includes('chat:' + c.id) ? '' : `<button class="btn ghostbtn sm mc-tb" type="button" data-act="ws-chat" data-id="${esc(c.id)}" title="Положить чат во вкладки сверху — рядом с проектами и разделами" aria-label="Во вкладку">${icon('dock')}<span class="mc-lbl">Во вкладку</span></button>`}<button class="btn ghostbtn sm mc-tb" type="button" data-act="msg-info" aria-pressed="${msg.info}" title="Участники и настройки чата" aria-label="Участники">${icon('people')}<span class="mc-lbl">Участники</span></button></div>${msgFindBar(c.id)}${info}
+      ${msgfPanelBtn(c)}${msgFindBtn(c.id)}${msgPinBtn(c.id)}${winBtn('chat', c.id)}${SOLO || docTabs.includes('chat:' + c.id) ? '' : `<button class="btn ghostbtn sm mc-tb" type="button" data-act="ws-chat" data-id="${esc(c.id)}" title="Положить чат во вкладки сверху — рядом с проектами и разделами" aria-label="Во вкладку">${icon('dock')}<span class="mc-lbl">Во вкладку</span></button>`}<button class="btn ghostbtn sm mc-tb" type="button" data-act="msg-info" aria-pressed="${msg.info}" title="${msg.mode === 'full' ? 'Сведения: участники, файлы, карточки' : 'Участники и настройки чата'}" aria-label="Участники">${icon('people')}<span class="mc-lbl">${msg.mode === 'full' ? 'Сведения' : 'Участники'}</span></button></div>${msgFindBar(c.id)}${info}
     <div class="mc-msgs" id="mc-msgs">${rows || `<p class="hint mc-empty">Напишите первое сообщение. «@» и фамилия — упомянуть коллегу${c.kind !== 'direct' ? ', «@все» — всех' : ''}.</p>`}</div>
-    ${msgfPanelHtml(c)}${msgfAttArea(c.id)}<div class="mc-compose"><div class="mc-ac" id="mc-ac" hidden></div>${msgfClip(c.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение… Enter — отправить, Shift+Enter — новая строка, @ — упомянуть${msgfCan(c.id) ? ', 📎 или Ctrl+V — файлы' : ''}">${esc(msg.drafts[c.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
+    ${msgfPanelHtml(c)}${msgfAttArea(c.id)}${msgReplyBar(c.id)}<div class="mc-compose"><div class="mc-ac" id="mc-ac" hidden></div>${msgfClip(c.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение… Enter — отправить, Shift+Enter — новая строка, @ — упомянуть${msgfCan(c.id) ? ', 📎 или Ctrl+V — файлы' : ''}">${esc(msg.drafts[c.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
 }
 // A card discussion inside the messenger: the same messages as the card's «Обсуждение».
 function msgTaskHtml(t) {
-  const me = state.me?.id, list = t.comments || [];
+  const me = state.me?.id;
+  // 4.64: the card's own events (status, deadline moves) stand among the messages; «только сообщения» hides them.
+  const submits = (t.comments || []).filter(c => c.kind === 'submit').map(c => Date.parse(c.ts) || 0);
+  const said = h => h.to === 'review' && submits.some(x => Math.abs(x - (Date.parse(h.ts) || 0)) < 5 * 60e3); // «сдал на проверку» is already a message
+  const events = msgTaskEvents() ? L.historyOf(t).filter(h => (h.type === 'status' || h.type === 'finish') && h.ts && !said(h)).map(h => ({ ev: h, ts: h.ts })) : [];
+  const list = [...(t.comments || []), ...events].sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
   let day = '';
   const rows = list.map(c => {
+    if (c.ev) { const lt = localTs(c.ts), d = lt.slice(0, 10), sep = d !== day ? `<div class="mc-day">${d === state.today ? 'Сегодня' : fmtDate(d)}</div>` : ''; day = d; return `${sep}<div class="mc-sys"><span class="hint">${lt.slice(11, 16)}</span> ${historyLine(c.ev)}</div>`; }
     const lt = localTs(c.ts), d = lt.slice(0, 10), sep = d !== day ? `<div class="mc-day">${d === state.today ? 'Сегодня' : fmtDate(d)}</div>` : '';
     day = d;
     const out = c.userId === me, editing = out && msg.edit?.mid === c.id;
-    return `${sep}<div class="chat-msg ${out ? 'out' : 'in'}${c.kind === 'submit' ? ' submit' : ''}${c.pending ? ' pending' : ''}"><div class="chat-meta"><b>${out ? 'Вы' : esc(c.user || '—')}</b> <span class="hint">${lt.slice(11, 16)}${c.editedAt ? ' · изменено' : ''}</span>${c.kind === 'submit' ? ' <span class="chip tone-review">сдал на проверку</span>' : ''}${c.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : out && !editing ? `<button class="edit-msg" type="button" data-act="mc-edit" data-id="${esc(c.id)}" title="Исправить сообщение">✎</button>` : ''}</div>${editing
+    return `${sep}<div class="chat-msg ${out ? 'out' : 'in'}${c.kind === 'submit' ? ' submit' : ''}${c.pending ? ' pending' : ''}" data-mid="${esc(c.id || '')}"><div class="chat-meta"><b>${out ? 'Вы' : esc(c.user || '—')}</b> <span class="hint">${lt.slice(11, 16)}${c.editedAt ? ' · изменено' : ''}</span>${c.kind === 'submit' ? ' <span class="chip tone-review">сдал на проверку</span>' : ''}${c.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : out && !editing ? `<button class="edit-msg" type="button" data-act="mc-edit" data-id="${esc(c.id)}" title="Исправить сообщение">✎</button>` : ''}${c.pending || editing ? '' : replyBtn(c)}</div>${editing
       ? `<div class="msg-edit"><textarea id="mc-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(msg.edit.text)}</textarea><div class="row-in"><button class="btn primary sm" type="button" data-act="mc-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="mc-edit-cancel">Отмена</button></div></div>`
-      : `<div class="chat-text">${cardLinks(msgLinkify(String(c.text || ''), esc))}</div>`}${thankBtn(t, c)}${editing ? '' : reactRow('task', t.id, c.id, c.reactions, c.pending)}</div>`;
+      : `<div class="chat-text">${(q => (q.quote ? quoteHtml(q.quote) : '') + cardLinks(msgLinkify(q.rest, esc)))(quoteSplit(c.text))}</div>`}${thankBtn(t, c)}${editing ? '' : reactRow('task', t.id, c.id, c.reactions, c.pending)}</div>`;
   }).join('');
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку">←</button>' : ''}<span class="mc-ic task">✎</span><span class="mc-ht"><b>${esc(marksText(t) || t.title || 'Карточка')}</b><span class="hint">обсуждение карточки · ${esc(projectOf(t)?.name || '')}</span></span>
-      ${msgFindBtn('t:' + t.id)}${msgPinBtn('t:' + t.id)}${winBtn('chat', 't:' + t.id)}<button class="btn ghostbtn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку</button></div>${msgFindBar('t:' + t.id)}
+      <button class="btn ghostbtn sm mc-evbtn${msgTaskEvents() ? ' on' : ''}" type="button" data-act="mc-events" aria-pressed="${msgTaskEvents()}" title="${msgTaskEvents() ? 'События карточки (статусы, переносы сроков) показаны в переписке — скрыть' : 'Показать в переписке события карточки: статусы, переносы сроков'}">События</button>${msgFindBtn('t:' + t.id)}${msgPinBtn('t:' + t.id)}${winBtn('chat', 't:' + t.id)}<button class="btn ghostbtn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку</button>${msg.mode === 'full' ? `<button class="btn ghostbtn sm mc-tb" type="button" data-act="msg-info" title="Карточка рядом с перепиской" aria-label="Карточка">${icon('tasks')}<span class="mc-lbl">Карточка</span></button>` : ''}</div>${msgFindBar('t:' + t.id)}
     <div class="mc-msgs" id="mc-msgs">${rows || '<p class="hint mc-empty">Сообщений нет.</p>'}</div>
-    ${msgfAttArea('t:' + t.id)}<div class="mc-compose">${msgfClip('t:' + t.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение в обсуждение карточки… Enter — отправить, Shift+Enter — новая строка${msgfCan('t:' + t.id) ? ', 📎 — файлы в карточку' : ''}">${esc(msg.drafts['t:' + t.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
+    ${msgfAttArea('t:' + t.id)}${msgReplyBar('t:' + t.id)}<div class="mc-compose">${msgfClip('t:' + t.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение в обсуждение карточки… Enter — отправить, Shift+Enter — новая строка${msgfCan('t:' + t.id) ? ', 📎 — файлы в карточку' : ''}">${esc(msg.drafts['t:' + t.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
 }
 // Messages from a project's customer (cabinet): read here, answered by the actions in the project.
 // 4.24: the customer chat — the customer writes from the cabinet, the team replies here: the reply goes to the
@@ -324,15 +343,17 @@ async function msgCustSend() {
   const text = ta.value.trim().slice(0, 2000);
   if (!text) return ta.focus();
   msg.drafts[key] = ''; ta.value = '';
+  if (!await custReplySend(pid, text)) { if (!msg.drafts[key]) { msg.drafts[key] = text; const cur = document.getElementById('msg-text'); if (cur && !cur.value) cur.value = text; } }
+}
+// The team's answer to a customer: into the project's customer chat, then to the cabinet if the project is published.
+async function custReplySend(pid, text) {
   const entry = { id: newId(), ts: new Date().toISOString(), user: state.me.name, role: A.roleLabel(state.me) || '', text };
-  if (!await write(op.update('projects', pid, { custChat: [...custReplies(pid), entry].slice(-300) }), null, { undo: false })) {
-    if (!msg.drafts[key]) { msg.drafts[key] = text; const cur = document.getElementById('msg-text'); if (cur && !cur.value) cur.value = text; }
-    return;
-  }
+  if (!await write(op.update('projects', pid, { custChat: [...custReplies(pid), entry].slice(-300) }), null, { undo: false })) return false;
   // Published: the cabinet gets it now; otherwise it waits for the project to be published.
-  if (!cab?.published?.[pid]) return toast('Ответ сохранён. Проект ещё не опубликован в кабинете — заказчик увидит ответ после публикации («Для заказчика» → «Опубликовать»).');
+  if (!cab?.published?.[pid]) { toast('Ответ сохранён. Проект ещё не опубликован в кабинете — заказчик увидит ответ после публикации («Для заказчика» → «Опубликовать»).'); return true; }
   const r = await api.cabinetPublish(pid).catch(e => ({ ok: false, message: e?.message }));
   toast(r?.ok ? 'Ответ отправлен в кабинет заказчика' : `Ответ сохранён, в кабинет уйдёт при следующей синхронизации${r?.message ? ': ' + r.message : ''}`, !r?.ok);
+  return true;
 }
 // 4.25: what a customer's colleague may see — the same keys as the cabinet's «hide».
 const CUST_SEE = [['docs', 'документация'], ['q', 'вопросы и решения'], ['chat', 'чат'], ['finance', 'договор и финансы']];
@@ -357,7 +378,7 @@ function renderMsg() {
   // 4.36: the messenger is in its own window — here only the button, which brings that window forward.
   if (!SOLO && msgDetached && msg.mode !== 'pill') msg.mode = 'pill';
   const focus = document.activeElement?.id === 'msg-text', caret = focus ? document.activeElement.selectionStart : 0;
-  const sFocus = ['mc-q', 'mc-find', 'mt-title', 'mf-q'].includes(document.activeElement?.id) ? document.activeElement.id : '', sCaret = sFocus ? document.activeElement.selectionStart : 0;
+  const sFocus = ['mc-q', 'mc-find', 'mt-title', 'mf-q', 'ms-q', 'ib-text'].includes(document.activeElement?.id) ? document.activeElement.id : '', sCaret = sFocus ? document.activeElement.selectionStart : 0;
   const editFocus = document.activeElement?.id === 'mc-edit';
   if (msg.edit && document.getElementById('mc-edit')) msg.edit.text = document.getElementById('mc-edit').value; // keep the edit through a re-render
   const t = msgTotals(), th = msgThread(msg.chatId), c = th?.type === 'chat' ? th.c : null;
@@ -375,7 +396,7 @@ function renderMsg() {
   const left = `<div class="mp-layer mp-list"${msg.proj ? ' inert' : ''}>${msgListHtml()}</div>${msg.proj ? `<div class="mp-layer mp-hub${hubIn}">${msgHubHtml(msg.proj)}</div>` : ''}`;
   const swap = msg.shown !== msg.chatId ? ' swap' : ''; msg.shown = msg.chatId;
   if (swap && right.startsWith('<div class="mc-chat')) right = right.replace('<div class="mc-chat', '<div class="mc-chat' + swap);
-  const body = msg.mode === 'full' ? `<div class="mp-full" style="grid-template-columns:${msgListW()}px minmax(0, 1fr)"><div class="mp-left">${left}</div><i class="mp-split" style="left:${msgListW() - 3}px" title="Потяните, чтобы поменять ширину списка" aria-hidden="true"></i><div class="mp-right">${right}</div></div>` : (msg.chatId ? right : `<div class="mp-left mp-side">${left}</div>`);
+  const body = msg.mode === 'full' ? msgFullHtml(left, right, th) : (msg.chatId ? right : `<div class="mp-left mp-side">${left}</div>`);
   const enter = msg.enter ? ' enter' : ''; msg.enter = false; // slide in only when the panel opens, not on every refresh
   if (msg.mode === 'solo' || SOLO?.kind === 'msgs') document.documentElement.style.setProperty('--bar-h', `${document.getElementById('bar')?.offsetHeight || 48}px`);
   if (msg.mode === 'solo') root.innerHTML = `<section class="msg-panel solo" aria-label="${esc(threadTitle(msg.chatId))}">${right}</section>`;
@@ -463,6 +484,8 @@ function msgFindMark() {
   }
   if (n) n.textContent = !q ? '' : hits.length ? `${(((msg.find.i ?? hits.length - 1) % hits.length) + hits.length) % hits.length + 1} из ${hits.length}` : 'не найдено';
   if (!hits.length) return;
+  // 4.64: opened from the search across chats — on the message that was found
+  if (msg.find.i == null && msg.find.mid) { const k = hits.findIndex(h => h.closest('[data-mid]')?.dataset.mid === msg.find.mid); if (k >= 0) msg.find.i = k; }
   const i = (((msg.find.i ?? hits.length - 1) % hits.length) + hits.length) % hits.length; // newest match first
   msg.find.i = i;
   hits[i].classList.add('cur');
@@ -472,33 +495,10 @@ function msgOpen(chatId = msg.chatId) {
   if (SOLO && SOLO.kind !== 'msgs' && !(SOLO.kind === 'chat' && chatId === SOLO.id)) { if (chatId && chatId !== 'new') api.windowMain?.({ kind: 'chat', id: chatId }); return; }
   if (!SOLO && msgDetached) { api.windowOpen?.({ kind: 'msgs', id: 'all', title: 'Сообщения' }); return; } // in its own window
   if (msg.mode === 'pill') { msg.mode = 'side'; msg.enter = true; }
-  msg.chatId = chatId; msg.info = false; msg.mark = null; msg.edit = null;
+  msg.chatId = chatId; msg.info = false; msg.mark = null; msg.edit = null; msg.view = '';
+  if (msg.reply && msg.reply.key !== chatId) msg.reply = null;
   renderMsg();
   setTimeout(() => document.getElementById('msg-text')?.focus(), 30);
-}
-// 4.58 (20): «Отменить отправку» — the message waits N seconds (Настройки → Внешний вид), «Отменить» puts it back.
-const sendUndoSec = () => { const v = Number(loadLocal('sendUndo', 5)); return [0, 5, 10].includes(v) ? v : 5; };
-function sendUndoWait(c, text) {
-  return new Promise(resolve => {
-    const box = document.createElement('div');
-    box.className = 'send-undo';
-    let left = sendUndoSec();
-    const draw = () => { box.innerHTML = `<span>Отправляется через ${left} с: «${esc(text.slice(0, 60))}${text.length > 60 ? '…' : ''}»</span><button type="button">Отменить</button><i style="animation-duration:${sendUndoSec()}s"></i>`; };
-    draw();
-    $$('.send-undo').forEach((x, i) => { x.style.bottom = `${112 + (i + 1) * 48}px`; });
-    document.body.append(box);
-    const tick = setInterval(() => { left--; if (left > 0) { const s = box.querySelector('span'); if (s) s.textContent = `Отправляется через ${left} с: «${text.slice(0, 60)}${text.length > 60 ? '…' : ''}»`; } }, 1000);
-    const end = sent => { clearInterval(tick); clearTimeout(timer); box.remove(); resolve(sent); };
-    const timer = setTimeout(() => end(true), sendUndoSec() * 1000);
-    box.addEventListener('click', e => {
-      if (!e.target.closest('button')) return;
-      end(false);
-      msg.drafts[c.id] = msg.drafts[c.id] ? `${text}\n${msg.drafts[c.id]}` : text;
-      const cur = document.getElementById('msg-text');
-      if (cur && msg.chatId === c.id) { cur.value = msg.drafts[c.id]; cur.focus(); }
-      toast('Сообщение не отправлено — вернулось в поле ввода');
-    });
-  });
 }
 async function msgSend() {
   if (msg.chatId.startsWith('t:')) return msgTaskSend();
@@ -512,9 +512,8 @@ async function msgSend() {
   // Emptied before sending: the panel re-renders from the draft while the message is saved.
   msg.drafts[c.id] = '';
   ta.value = '';
-  // 4.58 (20): a few seconds to take it back (not with files — those go at once).
-  if (!files.length && sendUndoSec() > 0 && !(await sendUndoWait(c, text))) return;
-  const r = await api.chatSend(c.id, text, c.kind === 'project' ? c.projectId : undefined, files.length ? files : undefined);
+  const sent = withReply(c.id, text);
+  const r = await api.chatSend(c.id, sent, c.kind === 'project' ? c.projectId : undefined, files.length ? files : undefined);
   if (!r?.ok) {
     if (!msg.drafts[c.id]) { msg.drafts[c.id] = text; const cur = document.getElementById('msg-text'); if (cur && !cur.value) cur.value = text; }
     return toast(r?.message || 'Не отправлено', true);
@@ -537,7 +536,7 @@ async function msgTaskSend() {
     text = `${text}${text ? '\n' : ''}📎 В карточку: ${files.map(f => f.name).join(', ')}`.slice(0, 2000);
   }
   msg.drafts[key] = ''; ta.value = '';
-  const r = await api.addComment(id, text);
+  const r = await api.addComment(id, withReply(key, text));
   if (!r?.ok) {
     if (!msg.drafts[key]) { msg.drafts[key] = text; const cur = document.getElementById('msg-text'); if (cur && !cur.value) cur.value = text; }
     return toast(r?.message || 'Не отправлено', true);
@@ -589,7 +588,7 @@ const msgListW = () => Math.max(220, Math.min(460, Number(loadLocal('msgListW', 
 function msgBox() {
   const top = document.getElementById('bar')?.offsetHeight || 48, W = innerWidth, H = innerHeight;
   const saved = loadLocal('msgBox', null);
-  let w = Number(saved?.w) || Math.min(900, W - 48), h = Number(saved?.h) || Math.min(640, H - top - 40);
+  let w = Number(saved?.w) || Math.min(1240, W - 48), h = Number(saved?.h) || Math.min(720, H - top - 40); // 4.64: room for the rail and «Сведения»
   return msgClamp({ x: Number.isFinite(saved?.x) ? saved.x : W - w - 24, y: Number.isFinite(saved?.y) ? saved.y : top + 12, w, h });
 }
 // 4.36: the window stays wholly inside the program's window (below its title bar) — not a pixel out, also when the
@@ -840,7 +839,7 @@ onAct({
   'mc-edit': ({ id }) => { mcEditStart(id); },
   'mc-edit-save': () => { mcEditSave(); },
   'mc-edit-cancel': () => { mcEditCancel(); },
-  'msg-info': () => { msg.info = !msg.info; renderMsg(); },
+  'msg-info': () => { if (msg.mode === 'full') { if (!msgSideOn() || msgSideFits()) { saveLocal('msgSide', !msgSideOn()); renderMsg(); } if (msgSideOn() && !msgSideFits()) toast('Окно узкое — растяните его за край или разверните, и «Сведения» встанут справа.'); return; } msg.info = !msg.info; renderMsg(); }, // the big window: «Сведения» on the right
   'chat-icon': ({ id, act }) => { setChatIcon(id, act === 'chat-icon'); },
   'chat-icon-clear': ({ id, act }) => { setChatIcon(id, act === 'chat-icon'); },
   'proj-icon': ({ act }) => { setProjectIconField(act === 'proj-icon'); },

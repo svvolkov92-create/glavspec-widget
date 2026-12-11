@@ -2823,10 +2823,6 @@ body:has(#dform) #toasts { top: 110px; bottom: auto; flex-direction: column-reve
 #toasts .toast { position: static !important; transform: none !important; opacity: .78; transition: opacity .3s, transform .3s; max-width: min(560px, max(300px, calc(100vw - 480px))) }
 #toasts .toast.out { opacity: 0 }
 @media (max-width: 760px) { .toast, .toast.has-act, #toasts .toast { max-width: calc(100vw - 24px) } }
-.send-undo { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 61; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 13px; box-shadow: var(--shadow); overflow: hidden; max-width: min(560px, calc(100vw - 24px)) }
-.send-undo span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.send-undo button { appearance: none; border: 1px solid currentColor; background: none; color: inherit; border-radius: 5px; padding: 2px 12px; font-weight: 600; cursor: pointer; flex: none }
-.send-undo i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--accent); transform-origin: left; animation: toast-left linear forwards }
 
 /* --- 21: the menu in one line — tabs scroll if the window is narrow, «Отчёты и данные» becomes an icon --- */
 .shell:not(.nav-left) .nav { flex-wrap: nowrap; gap: 0 12px }
@@ -3267,3 +3263,77 @@ body.solo-links #app { overflow: hidden }
 .pl-det-in > div:first-child { overflow-x: auto }
 .pl-sub select { max-width: 190px }
 .pl-sub .pl-lag input { width: 52px }
+/* ---------- 4.64: the messages window — rail, «Сведения», quotes, «Входящие», search across chats ---------- */
+.mp-shell { display: flex; flex: 1; min-height: 0 }
+.mp-shell > .mp-full { flex: 1; min-width: 0 }
+.mp-rail { width: 72px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 8px 4px; border-right: 1px solid var(--line); background: var(--sunk); overflow: auto }
+.mr-it { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 10.5px; cursor: pointer; line-height: 1.2 }
+.mr-it svg { width: 18px; height: 18px }
+.mr-it .mr-at { font-size: 16px; line-height: 18px }
+.mr-it:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink) }
+.mr-it.on { background: var(--accent-soft); color: var(--accent-text, var(--accent)) }
+.mr-it .mc-n { position: absolute; top: 2px; right: 6px; min-width: 16px; height: 16px; font-size: 10px; line-height: 16px; padding: 0 4px }
+.msg-panel.full .mp-list > .mc-tabs { display: none } /* the rail stands for them in the big window */
+.mp-view { flex: 1; min-width: 0; overflow: auto; background: var(--bg) }
+.mp-right.with-side { flex-direction: row }
+.mp-right.with-side > .mc-chat { flex: 1; min-width: 0 }
+.mc-side { width: 272px; flex: none; border-left: 1px solid var(--line); overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 14px; background: var(--surface); font-size: 13px }
+.ms-sec h4 { margin: 0 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em }
+.ms-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px }
+.ms-people li { display: grid; line-height: 1.25 }
+.ms-people .hint { font-size: 11.5px }
+.ms-manage { display: grid; gap: 6px; margin-top: 8px }
+.ms-manage:empty { display: none }
+.ms-manage .row-in { flex-wrap: wrap }
+.ms-manage select { max-width: 100% }
+.ms-file { display: flex; gap: 8px; align-items: center; width: 100%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: inherit; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; margin-bottom: 4px }
+div.ms-file { cursor: default }
+.ms-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.ms-cards { display: flex; flex-wrap: wrap; gap: 4px }
+.ms-row { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; font: inherit; padding: 4px 2px; cursor: pointer; border-radius: 6px }
+.ms-row:hover { background: var(--sunk) }
+.ms-title { margin: 6px 0 2px; font-size: 16px }
+.ms-kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 8px 0 }
+.ms-ready { display: grid; gap: 4px }
+.ms-bar { height: 8px; border-radius: 4px; background: var(--idle-soft); overflow: hidden }
+.ms-bar i { display: block; height: 100%; background: var(--ok) }
+:root[data-theme="tandem"] .ms-file, :root[data-theme="tandem"] .mr-it { border-radius: 0 }
+/* a reply with a quote */
+.reply-msg { opacity: 0 }
+.chat-msg:hover .reply-msg, .reply-msg:focus-visible { opacity: 1 }
+.mc-quote { border-left: 3px solid var(--accent); padding: 2px 8px; margin: 2px 0 4px; font-size: 12.5px; color: var(--muted); background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 0 6px 6px 0; white-space: pre-wrap }
+.mc-replybar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); font-size: 12.5px }
+.mc-replybar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-left: 3px solid var(--accent); padding-left: 8px }
+/* a card's events among its discussion */
+.mc-sys { align-self: center; max-width: 92%; font-size: 12px; color: var(--muted); text-align: center; padding: 2px 10px; margin: 2px 0 }
+.mc-sys b { color: var(--text) }
+.mc-evbtn.on { background: var(--accent-soft) }
+/* «Входящие» */
+.ib { max-width: 860px; margin: 0 auto; padding: 14px 18px 24px; display: flex; flex-direction: column; gap: 8px }
+.ib-top { display: flex; align-items: baseline; gap: 10px }
+.ib-top h3 { margin: 0; font-size: 18px }
+.ib-g { margin: 10px 0 2px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em }
+.ib-item { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface) }
+.ib-item.urgent { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); box-shadow: inset 3px 0 0 var(--bad) }
+.ib-h { display: flex; align-items: center; gap: 8px; min-width: 0 }
+.ib-h b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ib-h .hint { white-space: nowrap }
+.ib-text { font-size: 13.5px }
+.ib-reply { display: flex; gap: 8px; align-items: flex-end }
+.ib-reply textarea { flex: 1; resize: vertical; min-height: 44px; border: 1px solid var(--accent); border-radius: 8px; padding: 6px 8px; font: inherit; background: var(--bg); color: inherit }
+.ib-acts { display: flex; gap: 6px; flex-wrap: wrap }
+.ib-empty { text-align: center; padding: 40px 10px }
+:root[data-theme="tandem"] .ib-item, :root[data-theme="tandem"] .ib-reply textarea { border-radius: 0 }
+/* search across chats */
+.ms-wrap { max-width: 900px; margin: 0 auto; padding: 14px 18px 24px; display: flex; flex-direction: column; gap: 10px }
+.ms-search { display: grid; gap: 8px; position: sticky; top: 0; background: var(--bg); padding-bottom: 6px; z-index: 1 }
+.ms-q { display: flex; align-items: center; gap: 8px; border: 2px solid var(--ink); border-radius: 10px; padding: 6px 10px; background: var(--surface) }
+.ms-q input { flex: 1; border: 0; outline: 0; background: none; font: inherit; font-size: 15px; color: inherit; min-width: 0 }
+.ms-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.ms-filters select { max-width: 240px }
+.ms-res { display: flex; flex-direction: column; gap: 4px }
+.ms-hit { display: grid; gap: 2px; text-align: left; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; cursor: pointer }
+.ms-hit:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) }
+.ms-hit.ms-f { display: flex; gap: 8px; align-items: center }
+.ms-empty { padding: 20px 0; text-align: center }
+:root[data-theme="tandem"] .ms-hit, :root[data-theme="tandem"] .ms-q { border-radius: 0 }
