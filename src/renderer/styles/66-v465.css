@@ -1,0 +1,87 @@
+/* ---------- 4.65: the project page — a short head, «Действия ▾», five figures, tabs ---------- */
+.pt-acts { position: relative }
+.pt-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 300px; display: grid; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow) }
+.pt-menu[hidden] { display: none }
+.pt-menu button { display: grid; gap: 0; text-align: left; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer }
+.pt-menu button:hover, .pt-menu button:focus-visible { background: var(--sunk); outline: none }
+.pt-menu .hint { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px }
+.pt-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0 }
+:root[data-theme="tandem"] .pt-menu, :root[data-theme="tandem"] .pt-menu button { border-radius: 0 }
+.pt-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 10px 0 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden }
+.pt-sk { display: grid; gap: 1px; text-align: left; padding: 9px 14px; border: 0; border-left: 1px solid var(--line); background: none; color: inherit; font: inherit; cursor: pointer; min-width: 0 }
+.pt-sk:first-child { border-left: 0 }
+.pt-sk:hover { background: var(--sunk) }
+.pt-sk small { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; color: var(--muted) }
+.pt-sk b { font-size: 22px; line-height: 1.2; font-family: var(--f-mono) }
+.pt-sk span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.pt-sk.bad b { color: var(--bad) } .pt-sk.warn b { color: var(--warn) }
+:root[data-theme="tandem"] .pt-strip { border-radius: 0 }
+.pt-tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin: 12px 0 12px; position: sticky; top: 0; z-index: 5; background: var(--bg) }
+.pt-tab { padding: 8px 13px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer }
+.pt-tab:hover { color: var(--text) }
+.pt-tab.on { color: var(--text); border-bottom-color: var(--accent) }
+.pt-tab i { font-style: normal; font-weight: 600; font-size: 11.5px; margin-left: 5px; padding: 0 6px; border-radius: 8px; background: var(--sunk) }
+.pt-tab i.bad { background: var(--bad-soft); color: var(--bad) }
+.pt-pane[hidden] { display: none }
+.pt-pane { display: grid; gap: 12px; align-content: start }
+/* «Обзор»: the stages */
+.pr-track { position: relative; margin: 6px 14px 10px }
+.pt-road > .hint { padding: 0 14px 10px; margin: 0 }
+.pr-bar { position: absolute; height: 28px; border-radius: 7px; border: 1.5px solid; overflow: hidden; display: flex; align-items: center; padding: 0 8px; font-size: 12px; font-weight: 700; white-space: nowrap }
+.pr-bar span { overflow: hidden; text-overflow: ellipsis }
+.pr-bar.pb-work { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface)) }
+.pr-bar.pb-bad { border-color: var(--bad); background: var(--bad-soft); color: var(--bad) }
+.pr-bar.pb-ok { border-color: var(--ok); background: var(--ok-soft) }
+.pr-bar.pb-idle { border-color: var(--line); background: var(--sunk); color: var(--muted) }
+.pr-ms { position: absolute; bottom: 0; transform: translateX(-50%); display: grid; justify-items: center; font-size: 11px; color: var(--muted); white-space: nowrap }
+.pr-ms i { width: 9px; height: 9px; transform: rotate(45deg); border: 2px solid var(--text); background: var(--surface) }
+.pr-ms.done i { background: var(--ok); border-color: var(--ok) } .pr-ms.late i { border-color: var(--bad); background: var(--bad-soft) }
+.pr-now { position: absolute; top: 0; bottom: 16px; width: 2px; margin-left: -1px; background: var(--accent) }
+.pr-now span { position: absolute; top: -2px; left: 4px; font-size: 10.5px; font-weight: 700; color: var(--accent); white-space: nowrap }
+/* «Что мешает проекту» */
+.pp-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line) }
+.pp-row:last-child { border-bottom: 0 }
+.pp-row .hint { font-size: 12.5px }
+.pp-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end }
+.pp-none { margin: 4px 0; padding: 0 14px 10px }
+/* «Разделы» */
+.pt-tools { display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap }
+.pt-tools .seg { display: inline-flex; gap: 2px; flex-wrap: wrap }
+.pt-stage[hidden] { display: none }
+.pt-pane > .panel > .pt-wall { padding: 12px }
+.pt-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px }
+.pw-tile { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; align-items: center; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer }
+.pw-tile:hover { border-color: var(--muted) }
+.pw-tile.late { border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); box-shadow: inset 4px 0 0 var(--bad) }
+.pw-b { display: grid; gap: 2px; min-width: 0 }
+.pw-b > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px }
+.pw-ring circle { fill: none; stroke-width: 5 } .pw-ring .bg { stroke: var(--idle-soft) }
+.pw-ring .fg { stroke: var(--accent) } .pw-ring.pr-ok .fg { stroke: var(--ok) } .pw-ring.pr-bad .fg { stroke: var(--bad) }
+.pw-ring text { font: 700 11px var(--f-mono); fill: var(--text) }
+.pt-matrix th.c, .pt-matrix td.c { text-align: center }
+.pt-matrix td.c.hint { color: var(--line) }
+:root[data-theme="tandem"] .pw-tile, :root[data-theme="tandem"] .pr-bar { border-radius: 0 }
+/* «Справка по объекту» */
+.brief-modal { width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto }
+.brief h2 { margin: 2px 0 0; font-size: 22px }
+.brief h4 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted) }
+.br-head { border-bottom: 3px solid var(--text); padding-bottom: 8px }
+.br-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px }
+.br-cols > div { min-width: 0 }
+.br-kv { width: auto }
+.br-kv td { padding: 3px 10px 3px 0; border: 0 }
+.br-ph { display: grid; margin: 4px 0 }
+.brief ol, .brief ul { margin: 0; padding-left: 20px; display: grid; gap: 4px }
+@media print {
+  body.print-brief > *:not(.modal-back) { display: none !important }
+  body.print-brief .modal-back { position: static !important; background: none !important; display: block !important }
+  body.print-brief .brief-modal { box-shadow: none !important; border: 0 !important; width: auto !important; max-height: none !important; overflow: visible !important }
+  body.print-brief .brief-modal .modal-f { display: none !important }
+  body.print-brief { background: #fff !important; color: #111 }
+}
+@media (max-width: 900px) {
+  .pt-strip { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .pt-sk { border-top: 1px solid var(--line) }
+  .br-cols { grid-template-columns: 1fr }
+  .pp-row { grid-template-columns: 18px minmax(0, 1fr) } .pp-acts { grid-column: 2; justify-content: flex-start }
+}

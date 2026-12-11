@@ -145,6 +145,7 @@ function viewProjectPage(p) {
   const tasks = [...state.tasks.values()].filter(t => t.projectId === p.id);
   const byId = id => (id ? state.tasks.get(id) : null);
   const linked = new Set();
+  let pdList = [], rdList = []; // 4.65: the sections of each stage for «Стена» and «Матрица»
   // Project documentation: the tree exactly as in the composition (Раздел 5 → ИОС1…6 → книги → части).
   let pdHtml = '';
   if (comp) {
@@ -157,6 +158,7 @@ function viewProjectPage(p) {
       return ptRow({ depth: r.depth, label, title: n.title, code: '', heading: true, agg: ptProgress(under(n.id)) });
     });
     const all = [...vols].map(id => byId(comp.nodes.find(n => n.id === id)?.taskId)).filter(Boolean);
+    pdList = all;
     pdHtml = ptBlock('pp:' + p.id, 'Проектная документация', ptProgress(all), ptTable(html));
   }
   // Working documentation: grouped by the section of the project documentation it belongs to.
@@ -173,6 +175,7 @@ function viewProjectPage(p) {
       html.push(ptRow({ depth: 0, label: n ? n.abbr : '', title: n ? n.title : 'Прочие комплекты', heading: true, agg: ptProgress(ts) }));
       for (const r of list) { const t = byId(r.item.taskId); if (t) linked.add(t.id); html.push(ptRow({ depth: 1, label: r.mark, title: r.title, code: r.code, task: t })); }
     }
+    rdList = all;
     rdHtml = ptBlock('pr:' + p.id, 'Рабочая документация', ptProgress(all), ptTable(html));
   }
   // Assignments live under their sections (and under recipients), not among the other tasks.
@@ -194,13 +197,9 @@ function viewProjectPage(p) {
       ${tile(taskCounts(tasks).idle, 'не начато', '', goF('grp:idle'))}
       ${tile(taskCounts(tasks).work, 'в работе', '', goF('grp:work'))}
       ${tile(x.review, 'на проверке', '', goF('review'))}
-      ${tile(x.overdue, 'сорвано сроков', x.overdue ? 'bad' : '', goF('overdue'))}
       ${now.current ? tile(esc(L.phaseLabel(now.current.key)), now.behind ? `текущий этап · отставание ${now.behind} дн.` : 'текущий этап', now.behind ? 'bad' : '') : ''}
-      ${now.next ? tile(now.daysToNext != null ? `${now.daysToNext} дн.` : '—', `до вехи «${esc(now.next.title)}»`) : ''}
-      ${reqOpen.length ? tile(reqOpen.length, 'ждём от заказчика', 'warn', `data-act="goto-req" data-id="${esc(p.id)}"`) : ''}
       ${(rs => (rs.length ? tile(`★ ${(rs.reduce((a, m) => a + m.score, 0) / rs.length).toFixed(1).replace('.', ',')}`, `оценка заказчика · ${rs.length} ${plural(rs.length, 'оценка', 'оценки', 'оценок')}`, rs.some(m => m.score <= 3) ? 'warn' : '') : ''))((cab?.messages || []).filter(m => m.projectId === p.id && m.kind === 'rating' && m.score))}
       ${forecastTile(tasks, tile)}
-      ${canMoney() ? tile(money(x.rest), 'остаток к оплате') : ''}
     </div>${goalHtml(tasks)}</section>`;
 
   // Participants: who works on the project (the future project chat is made from them).
@@ -219,17 +218,9 @@ function viewProjectPage(p) {
       ${canEdit && addable.length ? '<button class="pt-plus" type="button" data-act="member-pick">＋ участник</button>' : ''}</div>
     ${canEdit && inTasks.length ? `<div class="row-in pt-add"><span class="hint">Работают в задачах, но не в участниках: ${inTasks.map(id => esc(state.users.get(id).name)).join(', ')}</span><button class="btn ghostbtn sm" type="button" data-act="member-add-tasks">Добавить их</button></div>` : ''}</section>`;
 
-  const head = `<div class="pt-top">${SOLO ? '' : '<button class="btn ghostbtn sm" type="button" data-act="project-back">← Все проекты</button>'}
-    ${projIcon(p).replace('proj-ic', 'proj-ic big')}<h2>${esc(p.name)}</h2>${favStar('p', p.id)}${p.archived ? '<span class="chip tone-idle">в архиве</span>' : projectStageChip(p)}${code ? `<span class="pcode mono">${esc(code)}</span>` : ''}${p.client ? `<span class="meta">${esc(p.client)}</span>` : ''}${projectGip(p) ? `<span class="meta">ГИП: ${esc(projectGip(p).name)}</span>` : ''}
-    <span class="spacer"></span>${winBtn('project', p.id)}
-    ${p.folder ? `<button class="btn ghostbtn sm" data-act="open-folder" data-id="${esc(p.id)}" type="button" title="${esc(p.folder)}">Папка проекта</button>` : ''}
-    <button class="btn ghostbtn sm" type="button" data-act="techcard" title="Этапы, волны, задания смежникам">Техкарта</button>
-    ${SOLO ? '' : `<button class="btn ghostbtn sm" type="button" data-act="project-gantt" data-id="${esc(p.id)}" title="Диаграмма Ганта только этого проекта: сроки разделов, критический путь, базовый план">${icon('gantt')} Гант проекта</button>`}
-    ${canEdit ? `<button class="btn sm" type="button" data-act="project-timeline" data-id="${esc(p.id)}">Сроки</button>${comp ? `<button class="btn sm" type="button" data-act="autoplan" data-id="${esc(p.id)}" title="Сроки разделов по нормам мастерской, связи по техкарте, исполнители по загрузке — с предпросмотром">Предварительный график…</button>` : ''}<button class="btn sm" type="button" data-act="assign-board" data-id="${esc(p.id)}">Назначить исполнителей</button><button class="btn sm" type="button" data-act="ask-customer" data-id="${esc(p.id)}" title="ТУ, письма, согласования, решения — заказчик увидит в «Нужно от вас»">Запросить у заказчика</button>${A.canChat(state.me, p) ? (() => { const c = chatById(projectChatId(p.id)), n = c ? msgUnread(c).length : 0; return `<button class="btn sm" type="button" data-act="msg-project" data-id="${esc(p.id)}">Чат проекта${n ? ` <span class="cnt bad">${n}</span>` : ''}</button>`; })() : ''}<button class="btn sm" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="comp">Состав проекта</button><button class="btn sm" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="cust">Для заказчика</button><button class="btn sm" type="button" data-act="open-project" data-id="${esc(p.id)}">Изменить</button>` : ''}</div>`;
   const noComp = !comp ? `<section class="panel"><div class="empty-in"><p>Состав проекта ещё не сформирован. Генератор предложит разделы по ПП РФ № 87 и рабочую документацию к ним; каждый раздел станет задачей.</p>${canEdit ? `<button class="btn primary" type="button" data-act="open-project-tab" data-id="${esc(p.id)}" data-tab="comp">Открыть генератор состава</button>` : ''}</div></section>` : '';
-  // 4.47: «Себестоимость» — for those who see the budget.
-  const top = blocksHtml('pt', ['sum', 'people', ...(costOn(p) ? ['cost'] : [])], k => (k === 'sum' ? summary : k === 'cost' ? costBlock(p) : people), { wide: () => true });
-  return `<div class="pt-page">${head}${top}${noComp}${pdHtml}${rdHtml}${otherHtml}${irdBlock(p)}${surveysBlock(p)}${assignmentsBlock(p)}${expertiseBlock(p)}${lettersBlock(p)}</div>`;
+  // 4.65: a short head, five figures and tabs (09-project-tabs.js); «Себестоимость» — a tab for those who see the budget.
+  return ptPageHtml(p, { tasks, now, reqOpen, comp, canEdit, summary, people, noComp, pdHtml, rdHtml, otherHtml, pdList, rdList, other });
 }
 
 // 4.41: «＋ участник» — a small list with a search over the people not in the project yet (Enter — the first, Esc — close).
