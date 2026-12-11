@@ -2307,41 +2307,109 @@ const panelK = (key, title, items, emptyText, side, extra = '') => {
 };
 
 /* ---------- 4.1.1 (item 21): analytics in «Сводка» — from what Пульт already records ---------- */
-function analyticsData(tasks) {
-  const done = tasks.filter(t => t.status === 'done');
-  const doneAt = t => [...(t.history || [])].reverse().find(h => h.type === 'status' && h.to === 'done')?.date || '';
-  const onTime = done.filter(t => isDate(t.finish) && doneAt(t) && doneAt(t) <= t.finish).length;
-  const rounds = done.map(t => (t.history || []).filter(h => h.type === 'status' && h.to === 'revision').length);
-  const shifts = tasks.flatMap(t => (t.history || []).filter(h => h.type === 'finish' && isDate(h.from) && isDate(h.to) && h.to > h.from).map(h => ({ t, days: dayNum(h.to) - dayNum(h.from), reason: h.reason || '' })));
-  const reasons = {};
-  for (const x of shifts) reasons[x.reason] = (reasons[x.reason] || 0) + 1;
-  const minutes = tasks.reduce((n, t) => n + spentOf(t), 0);
-  const dirs = new Map();
-  for (const t of done) {
-    const d = A.directionOfMark(sectionsOf(t)[0] || '')?.label || 'Прочие', x = dirs.get(d) || { n: 0, ok: 0 };
-    x.n++; if (isDate(t.finish) && doneAt(t) && doneAt(t) <= t.finish) x.ok++;
-    dirs.set(d, x);
-  }
-  return { done: done.length, onTime, rounds: rounds.length ? rounds.reduce((a, b) => a + b, 0) / rounds.length : null,
-    shift: shifts.length ? Math.round(shifts.reduce((a, x) => a + x.days, 0) / shifts.length) : null, shifts: shifts.length, reasons, hours: Math.round(minutes / 60), dirs };
+// 4.62: four views — «Динамика» (the figures with 12 months and «лучше или хуже, чем было»), «Табель» (by directions),
+// «Куда уходят дни» (shift days by reason, the longest shifts), «Выводы» (the main points in words, to copy).
+let anView = loadLocal('anView', 'trend');
+const AN_VIEWS = [['trend', 'Динамика'], ['table', 'Табель'], ['days', 'Куда уходят дни'], ['story', 'Выводы']];
+const anPct = (x, n) => (n ? Math.round((x / n) * 100) : 0);
+const anF1 = v => v.toFixed(1).replace('.', ',');
+const anTone = p => (p >= 80 ? 'ok' : p >= 60 ? 'warn' : 'bad');
+const anRoundsTone = r => (r <= 0.6 ? 'ok' : r <= 1 ? 'warn' : 'bad');
+const anHours = m => Math.round(m / 60);
+const anPerWork = b => (b.doneTimed ? Math.round(b.doneMinutes / b.doneTimed / 60) : null);
+const anReason = r => SHIFT_REASONS[r] || 'не указана';
+// A change against the 90 days before: ▲/▼ and the amount, green when it is better, red when worse.
+function anDelta(now, was, better, fmt = v => String(Math.round(v)), unit = '') {
+  if (now === null || was === null) return '<span class="hint">за 3 мес. мало данных для сравнения</span>';
+  const d = Number(fmt(now - was).replace(',', '.'));
+  const tone = !d || !better ? 'n' : (d > 0) === (better === 'up') ? 'ok' : 'bad';
+  return `<span class="an-d ${tone}">${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${fmt(Math.abs(now - was))}${unit}</span><span class="hint">к прошлым 3 мес.</span>`;
 }
+function anTrend(a) {
+  const M = a.months, R = a.recent, P = a.prev;
+  // A month with nothing to measure keeps the previous value, so the line does not drop to zero.
+  const ser = f => { let last = 0; return M.map(m => { const v = f(m); if (v !== null) last = v; return last; }); };
+  const title = (label, f) => esc(`${label} по месяцам: ${M.map(m => `${MONTHS[Number(m.key.slice(5)) - 1]} — ${f(m) ?? '—'}`).join(', ')}`);
+  const card = (label, val, tone, sparkHtml, foot, tip) => `<div class="an-kpi an-kc"${tip ? ` title="${tip}"` : ''}><span class="hint">${label}</span><b class="num ${tone}">${val}</b>${sparkHtml}<span class="an-foot">${foot}</span></div>`;
+  const okOf = b => (b.acc ? anPct(b.ok, b.acc) : null), rOf = b => (b.acc ? b.rounds / b.acc : null), sOf = b => (b.shifts ? Math.round(b.days / b.shifts) : null);
+  const pw = anPerWork(a);
+  return `<div class="an-kpis an-k6">
+    ${card('Сдано в срок', a.acc ? anPct(a.ok, a.acc) + '%' : '—', a.acc ? 'kv-' + anTone(anPct(a.ok, a.acc)) : '', spark(ser(okOf), 'an-sp-ok'), a.acc ? `${a.ok} из ${a.acc} принятых · ${anDelta(okOf(R), okOf(P), 'up', undefined, ' п.п.')}` : 'принятых пока нет', title('Сдано в срок, %', okOf))}
+    ${card('Кругов замечаний', a.acc ? anF1(a.rounds / a.acc) : '—', a.acc ? 'kv-' + anRoundsTone(a.rounds / a.acc) : '', spark(ser(rOf), 'an-sp-rev'), `в среднем на работу · ${anDelta(rOf(R), rOf(P), 'down', anF1)}`, title('Кругов замечаний на работу', m => (m.acc ? anF1(m.rounds / m.acc) : null)))}
+    ${card('Средний перенос', a.shifts ? `${Math.round(a.days / a.shifts)} дн.` : '—', '', spark(ser(sOf), 'an-sp-warn'), a.shifts ? `переносов: ${a.shifts} · ${anDelta(sOf(R), sOf(P), 'down', undefined, ' дн.')}` : 'переносов не было', title('Средний перенос, дн.', sOf))}
+    ${card('Переносов финиша', a.shifts, '', spark(M.map(m => m.shifts), 'an-sp-bad'), anDelta(R.shifts || P.shifts ? R.shifts : null, R.shifts || P.shifts ? P.shifts : null, 'down'), title('Переносов', m => m.shifts))}
+    ${card('Часов по «Фокусу»', anHours(a.minutes) || '—', '', spark(M.map(m => anHours(m.minutes)), ''), `по таймеру в карточках · ${anHours(R.minutes)} ч за 3 мес.`, title('Часов', m => anHours(m.minutes)))}
+    ${card('Часов на принятую работу', pw ?? '—', '', '', pw === null ? 'нет принятых карточек с таймером' : `по ${a.doneTimed} принятым с таймером «Фокус»`, '')}
+  </div><p class="hint an-note">Кривая — последние 12 месяцев, сравнение — последние 3 месяца против трёх до них.</p>`;
+}
+function anTable(a) {
+  const cls = (v, good, mid, lowIsGood = false) => (v === null ? '' : lowIsGood ? (v <= good ? 'g' : v <= mid ? 'y' : 'r') : v >= good ? 'g' : v >= mid ? 'y' : 'r');
+  const row = (g, tot = false) => {
+    const ok = g.acc ? anPct(g.ok, g.acc) : null, first = g.acc ? anPct(g.first, g.acc) : null, r = g.acc ? g.rounds / g.acc : null;
+    const avg = g.shifts ? Math.round(g.days / g.shifts) : null, per = g.acc ? g.shifts / g.acc : null, pw = anPerWork(g);
+    const td = (v, c) => `<td class="num ${tot ? '' : c}">${v}</td>`;
+    return `<tr${tot ? ' class="tot"' : ''}><td>${tot ? 'Всего' : esc(g.label || 'Прочие')}</td><td class="num n">${g.acc || '—'}</td>
+      ${td(ok === null ? '—' : ok + '%', cls(ok, 80, 60))}${td(first === null ? '—' : first + '%', cls(first, 60, 45))}${td(r === null ? '—' : anF1(r), cls(r, 0.6, 1, true))}
+      ${td(g.shifts || '—', cls(per, 0.3, 0.6, true))}${td(avg === null ? '—' : avg + ' дн.', cls(avg, 5, 7, true))}<td class="num n">${anHours(g.minutes) || '—'}</td><td class="num n">${pw ?? '—'}</td></tr>`;
+  };
+  const rows = [...a.groups].filter(g => g.acc || g.shifts || g.minutes).sort((x, y) => (y.acc ? y.ok / y.acc : -1) - (x.acc ? x.ok / x.acc : -1) || y.acc - x.acc);
+  return `<div class="tablewrap"><table class="an-sc"><thead><tr><th>Направление</th><th>Принято</th><th>В срок</th><th>С первого раза</th><th>Кругов</th><th>Переносов</th><th>Ср. перенос</th><th>Часов</th><th>Ч / работу</th></tr></thead><tbody>
+    ${rows.map(g => row(g)).join('')}${row(a, true)}</tbody></table></div>
+    <p class="hint an-note">Зелёный — хорошо, жёлтый — так себе, красный — плохо. В срок: от 80% / 60–79%; с первого раза: от 60% / 45–59%; кругов: до 0,6 / до 1; переносов на принятую работу: до 0,3 / до 0,6; средний перенос: до 5 / до 7 дн. «Ч / работу» — по принятым карточкам с таймером.</p>`;
+}
+function anDays(a, tasks) {
+  if (!a.shifts) return '<p class="hint an-note">Переносов не было.</p>';
+  const reasons = Object.entries(a.reasons).sort((x, y) => y[1].days - x[1].days || y[1].n - x[1].n);
+  const max = Math.max(1, ...reasons.map(r => r[1].days));
+  const ext = (a.reasons.customer?.days || 0) + (a.reasons.input?.days || 0);
+  return `<div class="an-lost"><div><span class="hint">Потеряно на переносах</span><div class="an-big num">${a.days} <small>дн.</small></div>
+      <span class="hint">${a.shifts} ${plural(a.shifts, 'перенос', 'переноса', 'переносов')} · в среднем ${Math.round(a.days / a.shifts)} дн.</span>
+      ${ext ? `<p><b>${anPct(ext, a.days)}%</b> дней — из-за заказчика и задержки исходных данных.</p>` : ''}</div>
+    <div>${reasons.map(([r, x]) => `<button class="an-go" type="button" data-act="shift-list" data-v="${esc(r)}" title="Список переносов по этой причине"><div class="an-row an-rrow"><span class="an-l">${esc(anReason(r))}</span><span class="an-b"><i class="sr-${SHIFT_TONE[r] || 'o'}" style="width:${Math.round((x.days / max) * 100)}%"></i></span><span class="an-v num"><b>${x.days} дн.</b> · ${x.n} пер.</span></div></button>`).join('')}
+      <h4 class="an-sub">Самые длинные переносы</h4><div class="an-top">${a.longest.map(({ t, h, days }) => `<button class="an-go" type="button" data-act="open-task" data-id="${esc(t.id)}" title="Открыть карточку"><span class="an-tl"><b>${esc(marksText(t))}</b><span>${esc(projectOf(t)?.name || '—')}${h.note ? ` — <span class="hint">«${esc(h.note)}»</span>` : ''}</span><span class="hint">${esc(anReason(h.reason || ''))} · ${fmtDate(h.date)}</span><b class="num neg">+${days} дн.</b></span></button>`).join('')}</div>
+      ${shiftMonths(tasks)}</div></div>`;
+}
+// The main points in words; each needs enough data, otherwise it is left out.
+function anStoryLines(a) {
+  const lines = [], R = a.recent, P = a.prev;
+  if (a.acc) {
+    let l = `Сдано в срок <b>${anPct(a.ok, a.acc)}%</b> работ (${a.ok} из ${a.acc}).`;
+    if (R.acc && P.acc) { const r = anPct(R.ok, R.acc), d = r - anPct(P.ok, P.acc); l += ` За последние 3 месяца — <b>${r}%</b>, ${d ? `на <b class="${d > 0 ? 'okv' : 'neg'}">${Math.abs(d)} п.п. ${d > 0 ? 'лучше' : 'хуже'}</b>, чем` : 'столько же, сколько'} за 3 месяца до них.`; }
+    lines.push(l);
+  }
+  const big = a.groups.filter(g => g.acc >= 3 && g.label);
+  if (big.length >= 2) {
+    const by = [...big].sort((x, y) => x.ok / x.acc - y.ok / y.acc), worst = by[0], best = by.at(-1);
+    if (worst.ok / worst.acc < best.ok / best.acc) lines.push(`Чаще всего срок срывается у направления <b>«${esc(worst.label)}»</b>: в срок только <b class="neg">${anPct(worst.ok, worst.acc)}%</b>. Лучше всех — «${esc(best.label)}» (${anPct(best.ok, best.acc)}%).`);
+    const rr = [...big].sort((x, y) => y.rounds / y.acc - x.rounds / x.acc)[0];
+    if (a.acc && rr.rounds && rr.rounds / rr.acc > a.rounds / a.acc) lines.push(`Больше всего кругов замечаний — <b>«${esc(rr.label)}»</b>: <b class="neg">${anF1(rr.rounds / rr.acc)}</b> на работу при среднем ${anF1(a.rounds / a.acc)}.`);
+  }
+  if (a.shifts) {
+    const [r, x] = Object.entries(a.reasons).sort((p, q) => q[1].days - p[1].days)[0];
+    lines.push(`Главная причина переносов — <b>${esc(anReason(r).toLowerCase())}</b>: ${x.n} ${plural(x.n, 'перенос', 'переноса', 'переносов')}, <b>${x.days} дн.</b> из ${a.days}.`);
+    const ext = (a.reasons.customer?.days || 0) + (a.reasons.input?.days || 0);
+    if (ext) lines.push(`<b>${anPct(ext, a.days)}%</b> дней переносов — из-за заказчика и задержки исходных данных.`);
+  }
+  const pw = anPerWork(a);
+  if (pw !== null) lines.push(`На одну принятую работу уходит в среднем <b>${pw} ч</b> по таймеру «Фокус» (${a.doneTimed} ${plural(a.doneTimed, 'карточка', 'карточки', 'карточек')} с таймером).`);
+  return lines;
+}
+function anStory(a) {
+  const lines = anStoryLines(a);
+  if (!lines.length) return '<p class="hint an-note">Пока мало данных для выводов.</p>';
+  return `<div class="an-story"><ol>${lines.map(l => `<li>${l}</li>`).join('')}</ol>
+    <div class="an-side"><b>Для планёрки или письма</b><span class="hint">Те же пункты простым текстом — вставить в мессенджер или письмо.</span>
+      <button class="btn sm" type="button" data-act="an-copy">Скопировать текст</button></div></div>`;
+}
+const AN_RENDER = { trend: anTrend, table: anTable, days: anDays, story: anStory };
 function analyticsPanel(tasks) {
-  const key = 'o:analytics', fold = isFolded(key), a = analyticsData(tasks);
-  if (!a.done && !a.shifts && !a.hours) return '';
-  const pct = (x, n) => (n ? Math.round((x / n) * 100) : 0);
-  const kpi = (label, val, sub = '', tone = '') => `<div class="an-kpi"><span class="hint">${label}</span><b class="${tone}">${val}</b>${sub ? `<span class="hint">${sub}</span>` : ''}</div>`;
-  const reasons = Object.entries(a.reasons).sort((x, y) => y[1] - x[1]);
-  const rmax = Math.max(1, ...reasons.map(r => r[1]));
-  const bar = (label, v, max, txt, cls = '') => `<div class="an-row"><span class="an-l">${esc(label)}</span><span class="an-b"><i class="${cls}" style="width:${Math.round((v / max) * 100)}%"></i></span><span class="an-v num">${txt}</span></div>`;
-  const dirs = [...a.dirs.entries()].sort((x, y) => pct(y[1].ok, y[1].n) - pct(x[1].ok, x[1].n));
-  const tone = p => (p >= 80 ? 'ok' : p >= 60 ? 'warn' : 'bad');
-  return `<section class="panel an${fold ? ' folded' : ''}"><div class="panel-h">${foldBtn(key, fold)}<h3>Аналитика</h3><span class="meta">по всем карточкам, что вам видны</span></div>
-    ${fold ? '' : `<div class="an-kpis">${kpi('Сдано в срок', a.done ? pct(a.onTime, a.done) + '%' : '—', a.done ? `${a.onTime} из ${a.done} принятых` : 'принятых пока нет', a.done ? 'kv-' + tone(pct(a.onTime, a.done)) : '')}
-      ${kpi('Кругов замечаний', a.rounds === null ? '—' : String(a.rounds.toFixed(1)).replace('.', ','), 'в среднем на работу')}
-      ${kpi('Средний перенос', a.shift === null ? '—' : `${a.shift} дн.`, a.shifts ? `переносов: ${a.shifts}` : 'переносов не было')}
-      ${kpi('Часов по «Фокусу»', a.hours || '—', 'по таймеру в карточках')}</div>
-    <div class="an-cols"><div><h4>Причины переносов</h4>${reasons.length ? reasons.map(([r, n]) => `<button class="an-go" type="button" data-act="shift-list" data-v="${esc(r)}" title="Список переносов по этой причине">${bar(SHIFT_REASONS[r] || 'не указана', n, rmax, `${n} · ${pct(n, a.shifts)}%`)}</button>`).join('') + shiftMonths(tasks) : '<p class="hint">Переносов не было.</p>'}</div>
-      <div><h4>По направлениям — сдано в срок</h4>${dirs.length ? dirs.map(([d, x]) => bar(d, pct(x.ok, x.n), 100, `${pct(x.ok, x.n)}%`, 'an-' + tone(pct(x.ok, x.n)))).join('') : '<p class="hint">Принятых работ пока нет.</p>'}</div></div>`}</section>`;
+  const key = 'o:analytics', fold = isFolded(key);
+  const a = L.analytics(tasks, state.today, t => A.directionOfMark(sectionsOf(t)[0] || '')?.label || '');
+  if (!a.acc && !a.shifts && !a.minutes) return '';
+  const view = AN_RENDER[anView] ? anView : 'trend';
+  const seg = `<span class="seg">${AN_VIEWS.map(([v, label]) => `<button class="btn sm ${v === view ? 'on' : ''}" type="button" data-act="an-view" data-v="${v}" aria-pressed="${v === view}">${label}</button>`).join('')}</span>`;
+  return `<section class="panel an${fold ? ' folded' : ''}" data-an-view="${view}"><div class="panel-h">${foldBtn(key, fold)}<h3>Аналитика</h3><span class="meta">по всем карточкам, что вам видны</span><span class="spacer"></span>${fold ? '' : seg}</div>
+    ${fold ? '' : AN_RENDER[view](a, tasks)}</section>`;
 }
 // 4.58 (18): the shifts of the finish by month and reason (6 months), a click — the list of them.
 const SHIFT_TONE = { customer: 'c', input: 'i', contractor: 'x', other: 'o', '': 'o' };
@@ -2362,7 +2430,15 @@ function shiftListDialog(reason) {
     <div class="tablewrap tall"><table><thead><tr><th>Когда</th><th>Раздел</th><th>Проект</th><th>Финиш</th><th>Комментарий</th></tr></thead><tbody>${list.map(({ t, h }) => `<tr class="row" data-act="open-task" data-id="${esc(t.id)}"><td class="num">${fmtDate(h.date)}</td><td>${marksHtml(t)}</td><td>${esc(projectOf(t)?.name || '—')}</td><td class="num">${fmtDate(h.from)} → ${fmtDate(h.to)}</td><td class="hint">${esc(h.note || '')}</td></tr>`).join('') || '<tr class="empty-row"><td colspan="5">Переносов нет.</td></tr>'}</tbody></table></div>
     <div class="modal-f"><button class="btn primary" type="button" data-m="close">Закрыть</button></div></div>`);
 }
-onAct({ 'shift-list': ({ el }) => { shiftListDialog(el.dataset.v); } });
+onAct({
+  'shift-list': ({ el }) => { shiftListDialog(el.dataset.v); },
+  'an-view': ({ el }) => { anView = el.dataset.v; saveLocal('anView', anView); renderNow(); },
+  'an-copy': async () => {
+    const lines = anStoryLines(L.analytics(tasksArr(), state.today, t => A.directionOfMark(sectionsOf(t)[0] || '')?.label || ''));
+    const text = [`Аналитика Пульта на ${fmtDate(state.today)}`, ...lines.map((l, i) => `${i + 1}. ${new DOMParser().parseFromString(l, 'text/html').body.textContent}`)].join('\n');
+    try { await navigator.clipboard.writeText(text); toast('Текст скопирован'); } catch { toast('Не удалось скопировать.', true); }
+  },
+});
 function viewOverview() {
   if (isEmpty()) return emptyState();
   const list = tasksArr();
@@ -7933,7 +8009,7 @@ const FEATURES = [
   ['act:weekly', 'Сводка за неделю'], ['act:export', 'Отчёт Excel / Word'], ['act:import', 'Импорт из Excel / CSV'], ['act:open-journal', 'Журнал действий'],
   ['act:open-search', 'Поиск (кнопка)'], ['key:search', 'Поиск (Ctrl+K)'], ['key:undo', 'Отменить (Ctrl+Z)'], ['act:open-trash', 'Корзина'],
   ['act:g-group', 'Ганта: группировка'], ['act:g-scale', 'Ганта: масштаб'], ['drag:gantt', 'Ганта: перетаскивание полосок'], ['act:kb-lanes', 'Канбан: дорожки по ответственным'],
-  ['drop:kanban', 'Канбан: перетаскивание'], ['act:fold', 'Свернуть / развернуть блок'], ['act:fold-all', 'Свернуть / развернуть все'], ['act:prog-weight', 'Дашборд: по карточкам / по бюджету'], ['act:pg-view', 'Выполнение: вид'], ['act:pg-by', 'Выполнение: по проектам / направлениям / группам'],
+  ['drop:kanban', 'Канбан: перетаскивание'], ['act:fold', 'Свернуть / развернуть блок'], ['act:fold-all', 'Свернуть / развернуть все'], ['act:prog-weight', 'Дашборд: по карточкам / по бюджету'], ['act:pg-view', 'Выполнение: вид'], ['act:pg-by', 'Выполнение: по проектам / направлениям / группам'], ['act:an-view', 'Аналитика: вид'], ['act:an-copy', 'Аналитика: скопировать выводы'],
   ['act:toggle-compact', 'Компактный режим'], ['act:ghost-on', 'Сквозные клики'], ['act:toggle-max', 'На весь экран'], ['act:settings', 'Окно «Настройки»'], ['key:help', 'Справка F1'],
 ];
 function openUsage() {

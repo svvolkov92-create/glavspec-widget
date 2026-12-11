@@ -609,6 +609,58 @@
     const h = (Array.isArray(t && t.history) ? t.history : []).filter(x => x && x.type === 'status' && x.to === 'done' && isDate(x.date));
     return h.length ? h[h.length - 1].date : (isDate(t && t.finish) ? t.finish : '');
   }
+  /* ---------- 4.62: «Аналитика» ---------- */
+  // On time — the last switch to «done» falls on or before the finish. Rounds — returns for revision. Shifts — moves of
+  // the finish to a later date (days, reason, when). Minutes — the «Фокус» timer, by the day it ran. groupOf(t) → the
+  // row of «Табель» (a direction). months — the last 12 calendar months; recent / prev — the last 90 days and the 90
+  // before them, for «лучше или хуже, чем было».
+  function analytics(tasks, today = todayStr(), groupOf = () => '') {
+    const blank = () => ({ acc: 0, ok: 0, first: 0, rounds: 0, shifts: 0, days: 0, minutes: 0, doneMinutes: 0, doneTimed: 0 });
+    const [ty, tm] = today.split('-').map(Number);
+    const months = Array.from({ length: 12 }, (_, i) => ({ key: todayStr(new Date(ty, tm - 12 + i, 1)).slice(0, 7), ...blank() }));
+    const byMonth = new Map(months.map(m => [m.key, m]));
+    const total = blank(), recent = blank(), prev = blank(), groups = new Map(), reasons = {}, list = [];
+    const recentFrom = addDays(today, -89), prevFrom = addDays(today, -179);
+    const at = (date, fn) => {
+      if (!isDate(date) || date > today) return;
+      const m = byMonth.get(date.slice(0, 7));
+      if (m) fn(m);
+      if (date >= recentFrom) fn(recent); else if (date >= prevFrom) fn(prev);
+    };
+    for (const t of tasks || []) {
+      if (!t) continue;
+      const label = groupOf(t) || '';
+      if (!groups.has(label)) groups.set(label, { label, ...blank() });
+      const g = groups.get(label), hist = historyOf(t);
+      let mins = 0;
+      for (const x of Array.isArray(t.timeLog) ? t.timeLog : []) {
+        const from = Date.parse(x && x.from), d = Math.max(0, Math.round((Date.parse(x && x.to) - from) / 60000));
+        if (!d) continue;
+        mins += d;
+        at(todayStr(new Date(from)), b => { b.minutes += d; });
+      }
+      total.minutes += mins; g.minutes += mins;
+      if (t.status === 'done') {
+        const doneAt = [...hist].reverse().find(h => h.type === 'status' && h.to === 'done')?.date || '';
+        const ok = isDate(t.finish) && !!doneAt && doneAt <= t.finish ? 1 : 0;
+        const r = hist.filter(h => h.type === 'status' && h.to === 'revision').length;
+        for (const b of [total, g]) { b.acc++; b.ok += ok; b.rounds += r; b.first += r ? 0 : 1; b.doneMinutes += mins; b.doneTimed += mins ? 1 : 0; }
+        at(doneAt, b => { b.acc++; b.ok += ok; b.rounds += r; b.first += r ? 0 : 1; });
+      }
+      for (const h of hist) {
+        if (h.type !== 'finish' || !isDate(h.from) || !isDate(h.to) || h.to <= h.from) continue;
+        const days = dayNum(h.to) - dayNum(h.from), reason = h.reason || '';
+        for (const b of [total, g]) { b.shifts++; b.days += days; }
+        at(h.date, b => { b.shifts++; b.days += days; });
+        const x = reasons[reason] || (reasons[reason] = { n: 0, days: 0 });
+        x.n++; x.days += days;
+        list.push({ t, h, days });
+      }
+    }
+    const longest = list.sort((a, b) => b.days - a.days || String(b.h.date).localeCompare(String(a.h.date))).slice(0, 5);
+    return { ...total, months, recent, prev, reasons, longest, groups: [...groups.values()] };
+  }
+
   const NORM_MIN = 3; // fewer accepted cards than this — no norm (a guess, not a history)
   /* Per object type and section key: how long a section took (working days from start to acceptance) and how many
      hours it took per 1 000 m² of the object, over accepted cards of projects whose type is set. keyOf(t) → the section
@@ -1011,7 +1063,7 @@
     STATUSES, ACTIVE, PROJECT_STATUSES, PHASES, phaseLabel, defaultPhases, phaseState, projectNow, phaseDays, planPhases, criticalPath, shiftFollowers, BASELINE_MAX, baselineItems, baselineCompare, movesSince, MARGIN_MIN, rateAt, laborOf, economics, fmtHours, DOC_KINDS, docRule, docUntil, docKindOf, TRANSITIONS, firstTime, projectGoal, thanksFor, MARK_GROUPS, SHIFT_REASONS, PAY_TRIGGERS, progress, readiness, readinessManual, READY_MIN, READY_MAX,
     normalizeMarks, splitMarks, sectionsOf, todayStr, isDate, dayNum, addDays, fmtDate, parseMoney, cents,
     budgetOf, paidOf, restOf, timing, totals, sortByDeadline,
-    visible, historyOf, shiftsOf, depsOf, dependencyIssues, wouldCycle, LINK_TYPES, linkOpts, linkLabel, lagText, OBJ_TYPES, objTypeLabel, parseArea, projectArea, acceptedOn, norms, normOf, NORM_MIN, autoplan, loadByDirection, monthBounds, riskScore, linkNeed, linkViolation, shiftWork, schedule, followersOf, Cal, reviewStats, lateness, reliability, paymentPlan, milestonesOf, matchCount, attention, digestText, innError, orgKey,
+    visible, historyOf, shiftsOf, depsOf, dependencyIssues, wouldCycle, LINK_TYPES, linkOpts, linkLabel, lagText, OBJ_TYPES, objTypeLabel, parseArea, projectArea, acceptedOn, analytics, norms, normOf, NORM_MIN, autoplan, loadByDirection, monthBounds, riskScore, linkNeed, linkViolation, shiftWork, schedule, followersOf, Cal, reviewStats, lateness, reliability, paymentPlan, milestonesOf, matchCount, attention, digestText, innError, orgKey,
     markSet, irdSuggestFor, irdForList, irdWaiting, IRD_RECEIVED,
   };
 });

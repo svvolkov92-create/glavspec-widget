@@ -1,0 +1,44 @@
+/* ---------- 4.62: «Аналитика» in four views ---------- */
+.an .panel-h .seg { display: inline-flex; gap: 2px; flex-wrap: wrap }
+.an-note { padding: 0 12px 12px; margin: 8px 0 0 }
+.an-k6 { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+@media (max-width: 1100px) { .an-k6 { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 640px) { .an-k6 { grid-template-columns: 1fr } }
+.an-kc { grid-template-columns: 1fr auto; align-items: end; column-gap: 10px }
+.an-kc > .hint:first-child, .an-kc .an-foot { grid-column: 1 / -1 }
+.an-kc .spark { color: var(--accent) }
+.an-kc .spark.an-sp-ok { color: var(--ok) } .an-kc .spark.an-sp-rev { color: var(--review) } .an-kc .spark.an-sp-warn { color: var(--warn) } .an-kc .spark.an-sp-bad { color: var(--bad) }
+.an-foot { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center }
+.an-d { border-radius: 6px; padding: 0 6px; font-weight: 600; white-space: nowrap }
+.an-d.ok { background: var(--ok-soft); color: var(--ok) } .an-d.bad { background: var(--bad-soft); color: var(--bad) } .an-d.n { background: var(--sunk); color: var(--muted) }
+/* «Табель» */
+.an-sc { width: 100%; border-collapse: separate; border-spacing: 0 3px; font-size: 13px; padding: 4px 12px 0 }
+.an-sc th { font-size: 12px; color: var(--muted); font-weight: 600; text-align: right; padding: 4px 8px; white-space: nowrap }
+.an-sc th:first-child, .an-sc td:first-child { text-align: left }
+.an-sc td { padding: 6px 8px; text-align: right; font-weight: 600 }
+.an-sc td:first-child { font-weight: 600 }
+.an-sc td.n { color: var(--muted); font-weight: 400 }
+.an-sc td.g { background: var(--ok-soft); color: var(--ok) } .an-sc td.y { background: var(--warn-soft); color: var(--warn) } .an-sc td.r { background: var(--bad-soft); color: var(--bad) }
+.an-sc tr.tot td { border-top: 2px solid var(--ink); font-weight: 700 }
+/* «Куда уходят дни» */
+.an-lost { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; padding: 12px }
+.an-lost p { font-size: 13px; margin: 12px 0 0 }
+.an-big { font-size: 40px; font-weight: 700; line-height: 1.1 }
+.an-big small { font-size: 18px }
+.an-rrow { grid-template-columns: minmax(150px, 1.2fr) 2fr 130px }
+.an-rrow .an-b { height: 14px }
+.an-rrow .an-v { white-space: nowrap }
+/* the same colours as the months chart and its legend (60-v458.css) */
+.an-b i.sr-c { background: #E8820C } .an-b i.sr-i { background: #1D6FD1 } .an-b i.sr-x { background: var(--bad) } .an-b i.sr-o { background: var(--muted) }
+.an-top { display: grid }
+.an-tl { display: grid; grid-template-columns: 90px minmax(0, 1fr) 220px 70px; gap: 10px; align-items: baseline; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 13px; text-align: left }
+.an-tl > :last-child { text-align: right }
+/* «Выводы» */
+.an-story { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; padding: 12px }
+.an-story ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px }
+.an-side { display: grid; gap: 8px; align-content: start; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font-size: 13px }
+:root[data-theme="tandem"] .an-side { border-radius: 0 }
+@media (max-width: 860px) {
+  .an-lost, .an-story { grid-template-columns: 1fr }
+  .an-tl { grid-template-columns: 70px minmax(0, 1fr) 60px } .an-tl > :nth-child(3) { display: none }
+}

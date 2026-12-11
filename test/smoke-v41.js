@@ -197,7 +197,7 @@ app.on('browser-window-created', (_e, win) => {
         check('61: «ждут ответа 1» in the block head', /ждут ответа 1/.test(await text('.pt-page')));
         await shot('41-21-letters');
         await click('[data-act="tab"][data-id="overview"]'); await wait(400);
-        check('21: analytics panel in «Сводка»', await js(`!!document.querySelector('.an .an-kpis') && document.querySelectorAll('.an-kpi').length === 4`));
+        check('21: analytics panel in «Сводка»', await js(`!!document.querySelector('.an .an-kpis') && document.querySelectorAll('.an-kpi').length === 6`)); // 4.62: six figures in «Динамика»
         await shot('41-22-analytics');
       });
 

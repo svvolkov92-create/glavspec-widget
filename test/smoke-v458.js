@@ -181,6 +181,7 @@ app.on('browser-window-created', (_e, win) => {
       await step('18, 35: the overview — trends and the reasons of shifts', async () => {
         await act('tab', { id: 'overview' }); await wait(800);
         check('three mini-charts', await js(`document.querySelectorAll('.trends .trend .spark').length`) === 3);
+        await act('an-view', { v: 'days' }); await wait(300); // 4.62: the reasons live in «Куда уходят дни»
         const go = await js(`!!document.querySelector('[data-act="shift-list"]')`);
         if (go) { await click('[data-act="shift-list"]'); await wait(300); check('a click lists the shifts', await js(`document.querySelectorAll('.modal-back tbody tr.row').length`) > 0); await js(`document.querySelector('.modal-back [data-m="close"]').click()`); await wait(200); }
         await shot('458-08-overview');
