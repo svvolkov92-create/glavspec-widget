@@ -148,7 +148,7 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('overview reminder', async () => {
         await js(`document.querySelector('[data-act="tab"][data-id="overview"]').click()`); await wait(300);
-        check('customer alerts panel', /Заказчик: сроки документов и запросы/.test(await text('#app')) && /ТУ на водоснабжение/.test(await text('#app')));
+        check('customer alerts in the feed', await js(`!!document.querySelector('.fd-row.fd-req, .fd-row.fd-doc')`) && /ТУ на водоснабжение/.test(await text('.fd')));
       });
 
       await step('tandem theme', async () => {

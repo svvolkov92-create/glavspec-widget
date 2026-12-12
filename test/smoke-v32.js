@@ -117,8 +117,8 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('overview panel and notification', async () => {
         await js(`document.querySelector('[data-act="tab"][data-id="overview"]').click()`); await wait(400);
-        const panel = await text('.cab-inbox');
-        check('overview: «От заказчиков» with unread', /От заказчиков/.test(panel) && /Горящий вопрос/.test(panel), panel.slice(0, 80));
+        const panel = await text('.fd');
+        check('overview: messages of the customers in the feed', await js(`document.querySelectorAll('.fd-row.fd-cust').length`) >= 1 && /Горящий вопрос/.test(panel), panel.slice(0, 80));
         await shot('32-03-overview');
         // The same messages in the messenger: «От заказчиков», one thread per project.
         await js(`document.querySelector('[data-act="msg-open"]').click()`); await wait(300);
@@ -138,7 +138,7 @@ app.on('browser-window-created', (_e, win) => {
         srv.store.data.seq += 1;
         srv.store.data.inbox.push({ seq: srv.store.data.seq, id: 'late2', projectId: 'demo-p1', kind: 'call', text: '', customerName: 'Иванов', projectName: 'x', ts: new Date().toISOString() });
         await click('[data-act="cab-read-all"]'); await wait(400);
-        check('read all clears the panel', !(await js(`!!document.querySelector('.cab-inbox')`)));
+        check('read all clears them from the feed', !(await js(`!!document.querySelector('.fd-row.fd-cust')`)));
       });
 
       await step('4.0: a file for approval goes to the customer and the verdict comes back', async () => {

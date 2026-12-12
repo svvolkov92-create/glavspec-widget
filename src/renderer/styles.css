@@ -3585,3 +3585,75 @@ tr.lc-gh:hover > td { background: color-mix(in srgb, var(--sunk) 70%, var(--line
 .org-c { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0; font-size: 13px; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent) }
 :root[data-theme="tandem"] :is(.org-list, .org-p) { border-radius: 0 }
 @media (max-width: 700px) { .org-kv { grid-template-columns: 110px minmax(0, 1fr) } }
+/* ---------- 4.68: «Сводка» — «Пульс», «Лента», «Проекты» as traffic lights, sets ---------- */
+.ov-bar .ov-set { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px }
+.ov-bar .ov-set select { font-size: 12.5px; padding: 3px 6px }
+
+/* «Пульс» */
+.pulse { padding: 10px }
+.pulse-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px }
+.pl-tile { display: grid; gap: 1px; justify-items: start; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0 }
+.pl-tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) }
+.pl-tile.on { outline: 2px solid var(--accent); outline-offset: -2px }
+.pl-tile.zero { opacity: .6 }
+.pl-k { font-size: 12px; color: var(--muted) }
+.pl-n { font-size: 26px; font-weight: 800; line-height: 1.15 }
+.pl-d { font-size: 11.5px; font-weight: 700; color: var(--muted) }
+.pl-d.good { color: color-mix(in srgb, var(--ok) 80%, var(--ink)) }
+.pl-d.bad { color: color-mix(in srgb, var(--bad) 75%, var(--ink)) }
+.pl-tile .spark { margin-top: 2px }
+:root[data-theme="tandem"] .pl-tile { border-radius: 0 }
+
+/* «Лента» */
+.fd .panel-h { flex-wrap: wrap; row-gap: 6px }
+.fd-proj { font-size: 12.5px; padding: 3px 6px; max-width: 220px }
+.fd-only { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px }
+.fd-only button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 2px }
+.fd-shelf + .fd-shelf { border-top: 1px solid var(--line) }
+.fd-sh { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--sunk); font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em }
+.fd-sh .meta { text-transform: none; letter-spacing: 0 }
+.fd-sh .btn { text-transform: none; letter-spacing: 0 }
+.fd-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 0 8px; padding: 0 12px 0 12px; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent) }
+.fd-row > .att-item { border-bottom: 0; padding-left: 0; padding-right: 0 }
+.fd-row > .att-item:hover { background: none }
+.fd-row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent) }
+.fd-row.urgent { box-shadow: inset 3px 0 0 var(--bad) }
+.fd-ic { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; font-size: 13px; font-weight: 800; background: var(--sunk); color: var(--muted) }
+.fd-ic.tone-bad { background: var(--bad-soft); color: var(--bad) }
+.fd-ic.tone-warn { background: var(--warn-soft); color: var(--warn) }
+.fd-ic.tone-review { background: color-mix(in srgb, var(--review, #3A3F8F) 14%, var(--surface)); color: var(--review, #3A3F8F) }
+.fd-ic.tone-work { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: color-mix(in srgb, var(--accent) 75%, var(--ink)) }
+.fd-tags { grid-column: 2; grid-row: 3; display: flex; flex-wrap: wrap; gap: 4px }
+.fd-tag { font-size: 10.5px; padding: 0 6px }
+.fd-tag::before { display: none }
+.fd-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: flex-end; padding: 6px 0; cursor: default }
+.fd-main { display: grid; gap: 1px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0 }
+.fd-main .hint { font-size: 12px }
+.fd-side { font-size: 12.5px; text-align: right; padding: 6px 0 }
+.fd-none { padding: 12px 14px }
+.fd-set-h { margin: 16px 0 6px }
+.fd-set-g { display: grid; gap: 2px; margin-bottom: 8px }
+
+/* «Проекты» */
+.lt-sum { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; font-size: 12.5px; color: var(--muted) }
+.lt-sum .lt-lamp { margin-left: 6px }
+.lt-lamp { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--muted) }
+.lt-lamp.tone-bad { background: var(--bad) }
+.lt-lamp.tone-warn { background: #E0B400 }
+.lt-lamp.tone-ok { background: var(--ok) }
+.lt-row { display: grid; grid-template-columns: 14px minmax(180px, 1.3fr) minmax(150px, .9fr) minmax(150px, 1fr) minmax(200px, 1.6fr) auto; gap: 6px 14px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--line); cursor: pointer; font-size: 13px }
+.lt-row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent) }
+.lt-name, .lt-main, .lt-ms { display: grid; gap: 2px; min-width: 0 }
+.lt-name b, .lt-main b { overflow: hidden; text-overflow: ellipsis }
+.lt-sub { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.lt-main .hint, .lt-ms .hint { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.lt-bar { position: relative; display: inline-block; width: 80px; height: 6px; border-radius: 3px; background: var(--sunk); vertical-align: middle; overflow: visible }
+.lt-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--accent) }
+.lt-bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink) }
+.lt-money { white-space: nowrap; font-size: 12.5px }
+@media (max-width: 900px) {
+  .lt-row { grid-template-columns: 14px minmax(0, 1fr) }
+  .lt-row > :nth-child(n+3) { grid-column: 2 }
+  .fd-row { grid-template-columns: 28px minmax(0, 1fr) }
+  .fd-acts, .fd-side { grid-column: 2; justify-content: flex-start; text-align: left }
+}

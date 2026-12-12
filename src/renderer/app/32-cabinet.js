@@ -24,14 +24,6 @@ async function loadCabCustomers(force = false) {
   renderCabinetBox();
   renderOrgCabinet();
 }
-// Overview: unread messages from customers, urgent ones first.
-function cabinetInbox() {
-  if (!cab?.allowed) return '';
-  const list = cab.messages.filter(m => !m.read).sort((a, b) => (b.kind === 'urgent') - (a.kind === 'urgent') || b.ts.localeCompare(a.ts));
-  if (!list.length) return '';
-  return `<section class="panel cab-inbox"><div class="panel-h"><h3>От заказчиков</h3><span class="meta">${list.length}</span><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="cab-read-all">Прочитано всё</button></div>
-    ${list.slice(0, 20).map(m => `<button class="att cust-alert${m.kind === 'urgent' ? ' urgent' : ''}" type="button" data-act="cab-open-msg" data-id="${esc(m.id)}"><span><b>${esc(CAB_KINDS[m.kind] || 'Сообщение')}${m.requestTitle ? `: ${esc(m.requestTitle)}` : ''}${m.meetingTitle ? `: ${esc(m.meetingTitle)}` : ''}${m.to ? ` → ${esc(m.to)}` : ''}</b><br>${esc(m.text.slice(0, 160))}<br><span class="hint">${esc(m.customerName)} · ${esc(state.projects.get(m.projectId)?.name || m.projectName)}</span></span><span class="r hint">${cabTime(m.ts)}</span></button>`).join('')}</section>`;
-}
 function renderCabinetBox() {
   const box = $('#cab-box'), id = state.drawer?.id;
   if (!box || !id) return;

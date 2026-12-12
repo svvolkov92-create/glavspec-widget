@@ -180,8 +180,6 @@ function kpiStrip(list) {
   </div>`;
 }
 
-const panel = (title, items, emptyText, side) => `<section class="panel"><div class="panel-h"><h3>${title}</h3><span class="meta">${items.length}</span></div>
-  <div>${items.length ? items.map(t => attItem(t, side)).join('') : `<div class="none">${emptyText}</div>`}</div></section>`;
 /* ---------- long lists: draw the first part, «Показать ещё» for the rest ---------- */
 // Building thousands of rows at once is what makes tabs slow; nobody reads past the first screens anyway.
 const shownLimits = new Map();
@@ -190,12 +188,6 @@ function moreBtn(key, total, shown, step) {
   return total > shown ? `<button class="btn ghostbtn sm more-btn" type="button" data-act="show-more" data-key="${esc(key)}" data-step="${step}" data-shown="${shown}">Показать ещё ${Math.min(step, total - shown)} из ${total - shown}</button>` : '';
 }
 // Overview panel that can be folded (key → «o:key» in the folded set).
-const panelK = (key, title, items, emptyText, side, extra = '') => {
-  const f = isFolded('o:' + key);
-  const lim = limitOf('o:' + key, 12);
-  return `<section class="panel${f ? ' folded' : ''}" data-ov="${key}"><div class="panel-h">${foldBtn('o:' + key, f)}<h3>${title}</h3><span class="meta">${items.length}</span>${extra ? `<span class="spacer"></span>${extra}` : ''}</div>
-  ${f ? '' : `<div>${items.length ? items.slice(0, lim).map(t => attItem(t, side)).join('') + moreBtn('o:' + key, items.length, Math.min(lim, items.length), 30) : `<div class="none">${emptyText}</div>`}</div>`}</section>`;
-};
 
 /* ---------- 4.1.1 (item 21): analytics in «Сводка» — from what Пульт already records ---------- */
 // 4.62: four views — «Динамика» (the figures with 12 months and «лучше или хуже, чем было»), «Табель» (by directions),
@@ -330,78 +322,22 @@ onAct({
     try { await navigator.clipboard.writeText(text); toast('Текст скопирован'); } catch { toast('Не удалось скопировать.', true); }
   },
 });
+// 4.68: «Пульс» (figures with the week's change), «Лента» (every signal on three shelves, instead of eleven panels and the
+// customers' blocks), «Выполнение», «Аналитика», «Проекты» (traffic lights) — blocks that move, fold and hide as before.
 function viewOverview() {
   if (isEmpty()) return emptyState();
   const list = tasksArr();
-  const a = attention();
-  const projects = liveProjects();
-  const projRows = projects.map(p => {
-    const pt = list.filter(t => t.projectId === p.id), x = totals(pt);
-    return `<tr class="row" data-act="goto-project" data-id="${esc(p.id)}">
-      <td><b>${esc(p.name)}</b>${p.code ? ` <span class="hint mono">${esc(p.code)}</span>` : ''}</td>
-      <td>${projectStageChip(p)}</td>
-      <td>${goalHtml(pt, true)}</td>
-      <td class="num ${x.overdue ? 'neg' : ''}">${x.overdue ? `<button class="linkbtn num" type="button" data-act="kpi-go" data-f="overdue" data-p="${esc(p.id)}" title="Открыть сорванные карточки проекта">${x.overdue}</button>` : '—'}</td>
-      <td class="num">${x.review ? `<button class="linkbtn num" type="button" data-act="kpi-go" data-f="review" data-p="${esc(p.id)}" title="Открыть карточки на проверке">${x.review}</button>` : '—'}</td>
-      ${canMoney() ? `<td class="r num">${money(x.budget)}</td><td class="r num">${money(x.paid)}</td>` : ''}
-      ${canMoney() ? `<td class="r num ${x.rest < 0 ? 'neg' : ''}">${money(x.rest)}</td>` : ''}</tr>`;
-  }).join('');
-  const fresh = list.filter(unread), absent = list.filter(t => absHits(t).length), quiet = quietList(list);
-  // Panels: [key, title, items, empty text (shown even when empty) | '' (hidden when empty), side renderer, extra header].
-  const defs = [
-    ['overdue', 'Срок сорван', a.overdue, 'Просроченных карточек нет.'],
-    ['soon', 'Сдача в ближайшие 14 дней', a.soon, 'В ближайшие две недели сдач нет.'],
-    ['new', 'Новое для вас', fresh, '', sideNew],
-    ['review', 'Ждут вашей проверки', a.review, '', sideReview],
-    ['absence', 'Срок попадает на отпуск или больничный', absent, '', sideAbsence],
-    ['quiet', 'Тишина по карточкам', quiet, '', sideQuiet, quietSelect()],
-    ['profile', 'Поручено не по профилю', offProfile(list), '', sideProfile],
-    ['blocked', 'Под угрозой из-за смежников', a.blocked, '', sideBlocked],
-    ['milestones', 'Сорваны контрольные точки', a.milestones, '', sideMilestone],
-    ...(canMoney() ? [['pay', 'Пора платить', a.pay, '', sidePay], ['noact', 'Принято, но акт не подписан', a.noAct, '', sideNoAct]] : []),
-  ];
-  // 4.30: every block of the overview — the panels, «Выполнение», «Аналитика», the customers', «Проекты» — in one order,
-  // dragged by «⠿» and hidden by «✕» right on the page (or with the right click on its title).
-  const byKey = new Map(defs.map(d => [d[0], d]));
-  const projectsBlock = () => `<section class="panel${isFolded('o:projects') ? ' folded' : ''}"><div class="panel-h">${foldBtn('o:projects', isFolded('o:projects'))}<h3>Проекты</h3><span class="meta">${projects.length}</span></div>
-    ${isFolded('o:projects') ? '' : `<div class="tablewrap"><table><thead><tr><th>Проект</th><th>Стадия</th><th>${game ? 'Цель: разделы приняты' : 'Разделы приняты'}</th><th>Сорвано</th><th>На проверке</th>${canMoney() ? '<th class="r">Бюджет</th><th class="r">Оплачено</th><th class="r">Остаток</th>' : ''}</tr></thead>
-    <tbody>${projRows || '<tr class="empty-row"><td colspan="8">Проектов пока нет.</td></tr>'}</tbody></table></div>`}</section>`;
-  const WIDE = { progress: () => (A.isGip(state.me) ? progressDashboard(list) : kpiStrip(list)), analytics: () => (isSpec() ? '' : analyticsPanel(list)), cabinet: () => cabinetInbox(), customer: () => customerAlerts(), projects: projectsBlock };
-  const blockHtml = k => {
-    if (WIDE[k]) return WIDE[k]();
-    const d = byKey.get(k);
-    return d && (d[2].length || d[3]) ? panelK(...d) : '';
-  };
-  // Hidden by default (or by the user) but not empty: say so, so nothing urgent slips by unnoticed.
-  const hiddenWithCards = defs.filter(d => ovPrefs.hidden.includes(d[0]) && d[2].length);
-  const hiddenLine = hiddenWithCards.length || ovPrefs.hidden.some(k => WIDE[k]) ? `<div class="ov-hidden hint">${hiddenWithCards.length ? `Скрытые панели, в которых есть карточки: ${hiddenWithCards.map(([k, t, items]) => `<button class="linkbtn" type="button" data-act="ov-show" data-id="${k}" title="Показать панель в сводке">${esc(t)} (${items.length})</button>`).join(', ')} · ` : `Скрыто блоков: ${ovPrefs.hidden.filter(k => ovAllKeys().includes(k)).length} · `}<button class="linkbtn" type="button" data-act="ov-show-all">показать все</button></div>` : '';
-  // Panels and «Проекты» fold themselves (their own ▾); the other blocks are folded by the frame.
-  return `<div class="ov-bar">${ovMenu()}</div>${blocksHtml('ov', ovAllKeys(), blockHtml, { wide: k => !!WIDE[k], selfFold: k => !WIDE[k] || k === 'projects', hiddenLine })}`;
-}
-// Customer side of projects: documents running out (within «напомнить за N дн.») and overdue requests to the customer.
-function customerAlerts() {
-  if (isSpec()) return '';
-  const items = [];
-  for (const p of liveProjects()) {
-    for (const d of p.docs || []) {
-      if (!isDate(d.until)) continue;
-      const left = dayNum(d.until) - dayNum(state.today);
-      if (left <= (d.remind ?? 60)) items.push({ p, sort: left, text: `${d.title}`, side: left < 0 ? `<span class="neg">истёк ${fmtDate(d.until)}</span>` : `<span class="warnv">до ${fmtDate(d.until)} · ${left} дн.</span>` });
-    }
-    for (const r of p.requests || []) if (!r.done && isDate(r.due) && r.due <= addDays(state.today, 3)) items.push({ p, sort: dayNum(r.due) - dayNum(state.today), text: `Ждём от заказчика: ${r.title}`, side: r.due < state.today ? `<span class="neg">срок прошёл ${fmtDate(r.due)}</span>` : `<span class="warnv">до ${fmtDate(r.due)}</span>` });
-  }
-  if (!items.length) return '';
-  items.sort((a, b) => a.sort - b.sort);
-  return `<section class="panel"><div class="panel-h"><h3>Заказчик: сроки документов и запросы</h3><span class="meta">${items.length}</span></div>
-    ${items.map(x => `<button class="att cust-alert" type="button" data-act="open-project-cust" data-id="${esc(x.p.id)}"><span><b>${esc(x.text)}</b><br><span class="hint">${esc(x.p.name)}</span></span><span class="r">${x.side}</span></button>`).join('')}</section>`;
+  const WIDE = { pulse: pulseBlock, feed: fdBlock, progress: () => (A.isGip(state.me) ? progressDashboard(list) : kpiStrip(list)), analytics: () => (isSpec() ? '' : analyticsPanel(list)), projects: projectsLights };
+  // «Лента» and «Проекты» fold themselves (their own ▾); the other blocks are folded by the frame.
+  return `<div class="ov-bar">${ovMenu()}</div>${blocksHtml('ov', ovAllKeys(), k => WIDE[k]?.() || '', { wide: () => true, selfFold: k => k === 'projects' })}`;
 }
 // Overview layout: panel order and hidden panels, per computer. Folding uses the shared «folded» set (o:key).
-const OV_TITLES = { overdue: 'Срок сорван', soon: 'Сдача в ближайшие 14 дней', new: 'Новое для вас', review: 'Ждут вашей проверки', absence: 'Отпуск/больничный на сроке',
-  quiet: 'Тишина по карточкам', progress: 'Выполнение (дашборд)', profile: 'Не по профилю', blocked: 'Под угрозой из-за смежников', milestones: 'Сорваны контрольные точки', pay: 'Пора платить', noact: 'Акт не подписан', analytics: 'Аналитика', cabinet: 'От заказчиков', customer: 'Заказчик: сроки документов и запросы', projects: 'Проекты (таблица)' };
+const OV_TITLES = { pulse: 'Пульс: цифры и динамика', feed: 'Лента: что требует решения', progress: 'Выполнение (дашборд)', analytics: 'Аналитика', projects: 'Проекты (светофор)' };
 let ovPrefs = { order: [], hidden: [], ...loadLocal('overview', {}) };
 // 2.5: a shorter overview by default — the rest is switched on in «Настройки → Панели сводки».
-const OV_DEFAULT_HIDDEN = ['absence', 'quiet', 'profile', 'blocked', 'milestones', 'pay', 'noact'];
-if (!ovPrefs.v) { ovPrefs = { ...ovPrefs, hidden: [...new Set([...ovPrefs.hidden, ...OV_DEFAULT_HIDDEN])], v: 2 }; saveLocal('overview', ovPrefs); }
+// 4.68: the panels went into «Лента» — what is in it is chosen there (feedOff); the blocks start all shown.
+const OV_DEFAULT_HIDDEN = [];
+if ((ovPrefs.v || 0) < 3) { ovPrefs = { ...ovPrefs, hidden: ovPrefs.hidden.filter(k => k in OV_TITLES), feedOff: [], v: 3 }; saveLocal('overview', ovPrefs); }
 function ovOrder(keys) {
   const order = ovPrefs.order.filter(k => keys.includes(k));
   for (const k of keys) if (!order.includes(k)) order.push(k);
@@ -411,17 +347,16 @@ function setOvPrefs(patch) { ovPrefs = { ...ovPrefs, ...patch }; saveLocal('over
 function ovMenu() {
   // 4.60: the norms of the workshop and the «what if» draft of the schedule
   const plan = canEditFields() ? `<button class="btn ghostbtn sm" type="button" data-act="whatif" title="Черновик поверх графика всех проектов: новый объект, перенос, ещё человек — и что будет с загрузкой и сдачами">Что если…</button><button class="btn ghostbtn sm" type="button" data-act="norms" title="Сколько обычно занимает раздел — по закрытым проектам">Нормы…</button>` : '';
-  return `${plan}<button class="btn ghostbtn sm" type="button" data-act="settings" data-sec="ov" title="Какие панели показывать и в каком порядке">${icon('gear')} Панели</button>`;
+  return `${ovSetsHtml()}<span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="ov-copy-brief" title="Текстом: проекты со светофором и лента по полкам — для планёрки, письма или мессенджера">Скопировать для планёрки</button>${plan}<button class="btn ghostbtn sm" type="button" data-act="settings" data-sec="ov" title="Какие блоки и сигналы показывать">${icon('gear')} Панели</button>`;
 }
-const ovKeys = () => Object.keys(OV_TITLES).filter(k => !['projects', 'progress'].includes(k) && (canMoney() || !['pay', 'noact'].includes(k)));
-// 4.30: all the blocks in one order (the old order of the page: «Выполнение» first, the customers' and «Проекты» last).
-const ovAllKeys = () => ['progress', ...ovKeys().filter(k => !['analytics', 'cabinet', 'customer'].includes(k)), 'analytics', 'cabinet', 'customer', 'projects'].filter((k, i, a) => a.indexOf(k) === i);
+// 4.68: all the blocks in one order — the figures, the feed, then «Выполнение», «Аналитика», «Проекты».
+const ovAllKeys = () => ['pulse', 'feed', 'progress', 'analytics', 'projects'];
 function ovRowsHtml() {
   const keys = ovOrder(ovAllKeys());
   const row = (k, i, n) => `<div class="cols-row"><label class="chk"><input type="checkbox" data-act="ov-toggle" data-id="${k}"${ovPrefs.hidden.includes(k) ? '' : ' checked'}> ${OV_TITLES[k] || k}</label><span class="spacer"></span>${
     i >= 0 ? `<button class="btn ghostbtn sm" type="button" data-act="ov-move" data-id="${k}" data-dir="-1"${i ? '' : ' disabled'}>↑</button><button class="btn ghostbtn sm" type="button" data-act="ov-move" data-id="${k}" data-dir="1"${i < n - 1 ? '' : ' disabled'}>↓</button>` : ''}</div>`;
-  return `<p class="hint">Пустые панели прячутся сами. Свернуть панель — стрелка ▾ у её названия.</p>${keys.map((k, i) => row(k, i, keys.length)).join('')}
-    <button class="btn ghostbtn sm" type="button" data-act="ov-reset">Как было</button>`;
+  return `<p class="hint">Блоки сводки. Свернуть блок — стрелка ▾ у его названия.</p>${keys.map((k, i) => row(k, i, keys.length)).join('')}
+    <button class="btn ghostbtn sm" type="button" data-act="ov-reset">Как было</button>${fdKindsRowsHtml()}`;
 }
 function moveOv(id, dir) {
   const keys = ovOrder(ovAllKeys()), i = keys.indexOf(id), j = i + dir;
@@ -486,7 +421,7 @@ onAct({
   'ov-show': ({ el }) => { const b = BLK[blkScope(el)]; b.set({ hidden: b.prefs().hidden.filter(k => k !== el.dataset.id) }); },
   'ov-show-all': ({ el }) => { BLK[blkScope(el)].set({ hidden: [] }); },
   'ov-hide': ({ el, id }) => { const b = BLK[blkScope(el)]; b.set({ hidden: [...new Set([...b.prefs().hidden, id])] }); toast(`«${b.titles[id] || id}» скрыт — вернуть: «показать все» внизу ${b.where} или правый щелчок по блоку`); },
-  'ov-reset': () => { setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {}, layout: {} }); },
+  'ov-reset': () => { fdOnly = null; setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], feedOff: [], wide: {}, layout: {} }); },
 });
 
 /* ---------- 4.35: blocks of «Мой день» and «Сводка» — one set of tools for both ----------
@@ -500,7 +435,7 @@ function setProjBlkPrefs(patch) { projBlkPrefs = { ...projBlkPrefs, ...patch }; 
 const PROJ_BLK_TITLES = { problems: 'Что мешает проекту', sum: 'Сводка проекта', people: 'Участники', cost: 'Себестоимость' };
 const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', radar: 'Радар рисков', first: 'Сначала это', mine: 'Мои карточки' };
 const BLK = {
-  ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], wide: {}, layout: {} }), where: 'сводки', defW: 4 },
+  ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], feedOff: [], wide: {}, layout: {} }), where: 'сводки', defW: 4 },
   day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [], wide: {}, layout: {} }), where: '«Моего дня»', defW: 6 },
   // 4.39: the head of a project page (summary and participants) — one layout for every project.
   pt: { prefs: () => projBlkPrefs, set: setProjBlkPrefs, titles: PROJ_BLK_TITLES, fold: 'pb:', reset: () => setProjBlkPrefs({ order: [], hidden: [], wide: {}, layout: {} }), where: 'страницы проекта', defW: 6 },

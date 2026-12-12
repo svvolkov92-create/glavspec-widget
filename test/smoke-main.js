@@ -46,19 +46,17 @@ app.on('browser-window-created', (_e, win) => {
     try {
       win.setSize(1180, 760);
       await wait(800);
-      // The legacy walkthrough checks every overview panel: show them all (2.5 hides some by default).
-      check('short overview by default', await js(`JSON.parse(localStorage.getItem('glavspec.overview') || '{}').hidden?.includes('quiet') === true`));
+      // 4.68: the panels are one feed; nothing is hidden by default, the kinds of the feed are all on.
+      check('overview settings moved to the feed', await js(`(o => o.v === 3 && !(o.feedOff || []).length)(JSON.parse(localStorage.getItem('glavspec.overview') || '{}'))`));
       // The legacy walkthrough runs as the GIP (full access); roles are checked further down.
       await js(`window.api.switchUser('u-gip')`); await wait(500);
       await click('[data-act="seed-demo"]'); await wait(700);
       await step('overview', async () => {
-        // Since 2.5 most panels are hidden by default; the hint under the panels lists the non-empty ones.
-        check('hidden panels hint', /Скрытые панели, в которых есть карточки/.test(await js(`document.querySelector('#app').textContent`)));
-        await click('[data-act="ov-show-all"]'); await wait(200);
-        const panels = await js(`[...document.querySelectorAll('.panel-h h3')].map(h => h.textContent).join(' | ')`);
-        check('overview panels', /Пора платить/.test(panels) && /Ждут вашей проверки/.test(panels) && /Сорваны контрольные точки/.test(panels), panels);
+        // 4.68: the panels are one «Лента» on three shelves; the kinds are named by the icons and the figures above.
+        const kinds = await js(`[...new Set([...document.querySelectorAll('.fd-row')].map(r => [...r.classList].find(c => c.startsWith('fd-') && c !== 'fd-row')))].join(' ')`);
+        check('overview feed', /fd-pay|fd-noact/.test(kinds) && /fd-review/.test(kinds) && /fd-overdue|fd-milestones/.test(kinds), kinds);
         check('counters', true, await js(`document.querySelector('#att-wrap .att-btn').textContent.trim()`));
-        check('quiet panel', /Тишина по карточкам/.test(await js(`document.querySelector('#app').textContent`)));
+        check('quiet in the feed', await js(`!!document.querySelector('.fd-row.fd-quiet, .fd-tag')`) || /Тишина/.test(await js(`document.querySelector('.pulse')?.textContent || ''`)));
         await shot('01-overview');
       });
       await step('people', async () => {
@@ -200,7 +198,7 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('overview blocked', async () => {
         await click('[data-act="tab"][data-id="overview"]'); await wait(200);
-        check('blocked panel', /Под угрозой из-за смежников/.test(await js(`document.querySelector('#app').textContent`)));
+        check('blocked in the feed', await js(`!!document.querySelector('.fd-row.fd-blocked') || [...document.querySelectorAll('.fd-tag')].some(x => x.textContent === 'ждёт смежника')`));
         await shot('03j-overview-blocked');
       });
 
@@ -559,7 +557,7 @@ app.on('browser-window-created', (_e, win) => {
         // Directions taken away later: the card shows up as «не по профилю».
         await js(`window.api.write({ type: 'update', col: 'users', id: 'demo-u1', data: { directions: ['el'] } })`); await wait(500);
         await click('[data-act="tab"][data-id="overview"]'); await wait(300);
-        check('off-profile panel', /Поручено не по профилю/.test(await js(`document.querySelector('#app').textContent`)));
+        check('off-profile in the feed', await js(`!!document.querySelector('.fd-row.fd-profile') || [...document.querySelectorAll('.fd-tag')].some(x => x.textContent === 'не по профилю')`));
         await shot('29-off-profile');
       });
 
@@ -568,7 +566,7 @@ app.on('browser-window-created', (_e, win) => {
         await click('[data-act="tab"][data-id="overview"]'); await wait(300);
         const cnt = await js(`document.querySelector('#att-wrap').textContent`);
         check('new counter for specialist', /Новое для вас/.test(cnt), cnt.replace(/\s+/g, ' ').trim());
-        check('inbox panel', /Новое для вас/.test(await js(`document.querySelector('#app').textContent`)));
+        check('new for me in the feed', await js(`!!document.querySelector('.fd-row.fd-new') || [...document.querySelectorAll('.fd-tag')].some(x => x.textContent === 'новое для вас')`));
         await shot('37-inbox');
         await click('[data-act="tab"][data-id="tasks"]'); await wait(300);
         check('new dot on row', await js(`!!document.querySelector('tr.row[data-id="demo-t2"] .new-dot')`));
@@ -593,7 +591,7 @@ app.on('browser-window-created', (_e, win) => {
         await switchTo('u-chief');
         await click('[data-act="tab"][data-id="overview"]'); await wait(300);
         const ov = await js(`document.querySelector('#app').textContent`);
-        check('chief sees report in review panel', /Ждут вашей проверки/.test(ov) && /спецификация в папке/.test(ov));
+        check('chief sees report in the feed', await js(`!!document.querySelector('.fd-row.fd-review')`) && /спецификация в папке/.test(ov));
         await shot('39-review-report');
         await switchTo('u-gip');
       });
@@ -601,7 +599,7 @@ app.on('browser-window-created', (_e, win) => {
       await step('absences, quiet, filters, weekly, employee report', async () => {
         await click('[data-act="tab"][data-id="overview"]'); await wait(300);
         const ov = await js(`document.querySelector('#app').textContent`);
-        check('absence panel', /Срок попадает на отпуск или больничный/.test(ov));
+        check('absence in the feed', await js(`!!document.querySelector('.fd-row.fd-absence') || [...document.querySelectorAll('.fd-tag')].some(x => x.textContent === 'отпуск или больничный на сроке')`));
         await shot('40-overview-new-panels');
         await click('[data-act="tab"][data-id="people"]'); await wait(300);
         await js(`document.querySelector('.pplcard[data-id="demo-u3"]').click()`); await wait(300);
@@ -765,15 +763,15 @@ app.on('browser-window-created', (_e, win) => {
         await click('[data-act="tab"][data-id="overview"]'); await wait(200);
         check('owner shown in overview rows', await js(`!!document.querySelector('.att-item .who-o')`));
         await click('[data-act="settings"][data-sec="ov"]'); await wait(200);
-        await js(`document.querySelector('[data-act="ov-toggle"][data-id="soon"]').click()`); await wait(200);
-        check('panel hidden', !(await js(`!!document.querySelector('[data-ov="soon"]')`)));
+        await js(`document.querySelector('[data-act="ov-toggle"][data-id="pulse"]').click()`); await wait(200);
+        check('block hidden', !(await js(`!!document.querySelector('[data-ov="pulse"]')`)));
         await js(`document.querySelector('.settings-modal [data-m="close"]').click()`); await wait(100);
-        await click('[data-act="fold"][data-key="o:overdue"]'); await wait(400); // 4.38: the fold glides for 240 ms
-        check('panel folded', await js(`document.querySelector('[data-ov="overdue"]').classList.contains('folded')`));
+        await click('[data-act="fold"][data-key="o:fd-week"]'); await wait(400); // 4.38: the fold glides for 240 ms
+        check('shelf folded', await js(`[...document.querySelectorAll('.fd-shelf')].some(s => s.classList.contains('folded'))`));
         await shot('48-overview-config');
-        await click('[data-act="fold"][data-key="o:overdue"]'); await wait(100);
+        await click('[data-act="fold"][data-key="o:fd-week"]'); await wait(100);
         await click('[data-act="settings"][data-sec="ov"]'); await wait(200); await click('[data-act="ov-reset"]'); await wait(200);
-        check('reset gives short overview', !(await js(`!!document.querySelector('[data-ov="quiet"]')`)) && (await js(`!!document.querySelector('[data-ov="overdue"]')`)));
+        check('reset shows every block', await js(`!!document.querySelector('[data-ov="pulse"]')`) && (await js(`!!document.querySelector('[data-ov="feed"]')`)));
         await js(`document.querySelector('.settings-modal [data-m="close"]').click()`); await wait(100);
         // density
         await inSettings('[data-act="set-dense"][data-v="1"]');
