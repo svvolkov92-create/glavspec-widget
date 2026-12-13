@@ -34,8 +34,10 @@ app.on('browser-window-created', (_e, win) => {
       const modalYes = () => js(`(() => { const b = [...document.querySelectorAll('.modal-back button')].find(x => /Связать|Да|Убрать/.test(x.textContent)); b?.click(); return !!b; })()`);
 
       await step('21: the menu in one line under the title', async () => {
+        await act('nav-pos-menu', { v: 'top' }); await wait(300); // 4.71: the panel is on the left by default
         const r = await js(`(() => { const n = document.getElementById('nav').getBoundingClientRect(), t = document.querySelector('#tabs').getBoundingClientRect(), c = document.getElementById('btn-create').getBoundingClientRect(); return { h: n.height, same: Math.abs((t.top + t.bottom) / 2 - (c.top + c.bottom) / 2) < 12 }; })()`);
         check('tabs and «Создать» on one row', r.h < 60 && r.same, JSON.stringify(r));
+        await act('nav-pos-menu', { v: 'left' }); await wait(300);
       });
 
       await step('1: the calendar of hand-overs', async () => {

@@ -38,6 +38,7 @@ function renderRemote() {
   const saved = !old && !r.authLost && !off && !wait && !upd && r.savedAt ? `Сохранено · ${savedAgo(r.savedAt)}` : '';
   if (saved) chip.className += ' saved';
   chip.innerHTML = `<i></i>${old ? `${old}${wait ? ` · ждут отправки ${wait}` : ''}` : r.authLost ? 'Войдите заново' : off ? `Нет связи${wait ? ` · ждут отправки ${wait}` : ''}` : wait ? `Отправляю ${wait}…` : upd ? 'Сервер · обновление' : saved || 'Сервер'}`;
+  renderStatusBar();
   const list = (r.waiting || []).length ? `\nЖдут: ${r.waiting.join('; ')}${wait > r.waiting.length ? ` и ещё ${wait - r.waiting.length}` : ''}` : '';
   chip.title = (old ? `${r.outdated.message} Изменения не потеряются: они ждут и уйдут после обновления.` : r.authLost ? r.authLost : off ? `Нет связи с сервером (${r.lastError || 'нет ответа'}). Работайте дальше: изменения отправятся сами, когда связь вернётся.` : `Общая база: ${r.url} · вы ${r.login}${r.savedAt ? `\nПоследнее изменение сохранено на сервере в ${new Date(r.savedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}`) + list;
   for (const f of r.failed || []) toast(`Не отправлено: ${f.message}`, true);

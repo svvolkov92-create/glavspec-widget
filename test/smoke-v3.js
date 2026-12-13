@@ -76,6 +76,7 @@ app.on('browser-window-created', (_e, win) => {
       });
 
       await step('tab order by drag', async () => {
+        await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'nav-pos-menu'; b.dataset.v = 'top'; document.body.append(b); b.click(); b.remove(); })()`); await wait(300); // 4.71: the panel is on the left by default; this drags along the top menu
         // 4.12.1: moved by the pointer (the item rides under the mouse), not by HTML drag and drop.
         await js(`(() => { const a = document.querySelector('#tabs [data-id="tasks"]'), b = document.querySelector('#tabs [data-id="projects"]');
           const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(), y = ra.top + ra.height / 2, x0 = ra.left + ra.width / 2, x1 = rb.left + rb.width / 2 - 4;

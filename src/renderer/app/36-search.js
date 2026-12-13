@@ -27,16 +27,23 @@ function recentItems() {
   }
   return out;
 }
+const taskHay = new WeakMap();
 function searchAll(query) {
   const words = query.toLowerCase().replace(/ё/g, 'е').split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const norm = v => String(v ?? '').toLowerCase().replace(/ё/g, 'е');
   const match = hay => words.every(w => hay.includes(w));
   const out = [];
+  // 4.71: fast on a big base — a card's own words are kept per card object (a changed card is a new object), the
+  // project's and contractor's words once per search, and the subtitle only for the 14 shown.
+  const pHay = new Map(), cHay = new Map();
+  const ph = p => { if (!p) return ''; let h = pHay.get(p.id); if (h === undefined) { h = norm(`${p.name} ${p.code || ''}`); pHay.set(p.id, h); } return h; };
+  const ch = c => { if (!c) return ''; let h = cHay.get(c.id); if (h === undefined) { h = norm(c.name); cHay.set(c.id, h); } return h; };
   for (const t of state.tasks.values()) {
-    const p = projectOf(t), c = contractorOf(t);
-    const hay = norm([sectionsOf(t).join(' '), t.title, p?.name, p?.code, c?.name, t.contractNo, t.note].join(' '));
-    if (match(hay)) out.push({ kind: 'task', id: t.id, rank: 0, title: marksText(t), sub: `${p?.name || '—'} · ${executorOf(t)?.name || 'нет исполнителя'} · ${timing(t).text}`, archived: !!p?.archived });
+    let own = taskHay.get(t);
+    if (own === undefined) { own = norm([sectionsOf(t).join(' '), t.title, t.contractNo, t.note].join(' ')); taskHay.set(t, own); }
+    const p = projectOf(t);
+    if (match(`${own} ${ph(p)} ${ch(contractorOf(t))}`)) out.push({ kind: 'task', id: t.id, rank: 0, t, archived: !!p?.archived });
   }
   for (const p of state.projects.values()) {
     if (match(norm([p.name, p.code, p.client].join(' ')))) out.push({ kind: 'project', id: p.id, rank: 1, title: p.name, sub: `проект${p.code ? ' · ' + p.code : ''}${p.archived ? ' · в архиве' : ''}` });
@@ -48,7 +55,8 @@ function searchAll(query) {
     if (match(norm([o.name, o.inn, ...(o.contacts || []).map(k => k.name)].join(' ')))) out.push({ kind: 'org', id: o.id, rank: 2, title: o.name, sub: orgSub(o) });
   }
   const favRank = it => (isFav(it.kind === 'task' ? 't' : it.kind === 'project' ? 'p' : '-', it.id) ? 0 : 1); // 4.58: ★ first
-  return out.sort((a, b) => a.archived - b.archived || favRank(a) - favRank(b) || recentRank(a) - recentRank(b) || a.rank - b.rank).slice(0, 14);
+  return out.sort((a, b) => a.archived - b.archived || favRank(a) - favRank(b) || recentRank(a) - recentRank(b) || a.rank - b.rank).slice(0, 14)
+    .map(it => { if (!it.t) return it; const { t, ...rest } = it, p = projectOf(t); return { ...rest, title: marksText(t), sub: `${p?.name || '—'} · ${executorOf(t)?.name || 'нет исполнителя'} · ${timing(t).text}` }; });
 }
 // Quick entry: «+ ЭОМ Корпус 3 до 15.12 @Орлов уточнение» in the search box. Marks are known codes, the project is
 // matched by name or code, «до дд.мм[.гггг]» is the finish, «@фамилия» the responsible; the rest is the title.

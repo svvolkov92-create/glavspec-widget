@@ -136,9 +136,10 @@ const tip = (key, html, cls = '') => (tipsClosed.has(key) ? '' : `<div class="ti
 function closeTip(key) { tipsClosed.add(key); saveLocal('tipsClosed', [...tipsClosed]); document.querySelector(`[data-tipbox="${key}"]`)?.remove(); }
 // Where the tab panel sits: top, bottom or left; on the left it can shrink to icons only.
 const NAV_POS = [['top', 'Сверху'], ['bottom', 'Снизу'], ['left', 'Слева']];
-const nav = { pos: 'top', mini: false, ...loadLocal('nav', {}) };
+// 4.71: the panel is on the left unless chosen otherwise (Настройки → Меню).
+const nav = { pos: 'left', mini: false, ...loadLocal('nav', {}) };
 function applyNav() {
-  if (!NAV_POS.some(([k]) => k === nav.pos)) nav.pos = 'top';
+  if (!NAV_POS.some(([k]) => k === nav.pos)) nav.pos = 'left';
   const shell = $('#shell');
   for (const [k] of NAV_POS) shell.classList.toggle('nav-' + k, nav.pos === k);
   shell.classList.toggle('nav-mini', nav.pos === 'left' && nav.mini);
@@ -545,6 +546,7 @@ function renderNow() {
   $('#tabs').innerHTML = menuItems().map(t => t.act ? `<button class="tab tab-act" type="button" data-act="${t.act}" data-id="${t.id}" title="${t.label} — чаты на всё окно">${icon('chat')}<span class="lbl">${t.label}</span>${mt?.n ? `<span class="cnt">${mt.n}</span>` : ''}${mt?.at ? `<span class="cnt bad" title="Вас упомянули">@${mt.at}</span>` : ''}</button>` : `<button class="tab" role="tab" type="button" data-act="tab" data-id="${t.id}" aria-selected="${state.tab === t.id}" title="${t.label} — перетащите, чтобы поменять порядок вкладок">${icon(t.id)}<span class="lbl">${t.label}</span>${
     t.id === 'tasks' ? `<span class="cnt">${tasksArr().length}</span>` : t.id === 'overview' && overdueCount ? `<span class="cnt bad">${overdueCount}</span>` : ''}</button>`).join('');
 
+  renderSide(); renderStatusBar(); applyWidgetBtn(); // 4.71: «Мои проекты» and pinned chats; the status line
   const app = $('#app');
   if (!state.loaded) { app.innerHTML = SKELETON; return; } // 4.58 (37): the frame of the screen while the data comes
   const active = document.activeElement?.id, caret = document.activeElement?.selectionStart;
@@ -752,6 +754,7 @@ function renderRemote() {
   const saved = !old && !r.authLost && !off && !wait && !upd && r.savedAt ? `Сохранено · ${savedAgo(r.savedAt)}` : '';
   if (saved) chip.className += ' saved';
   chip.innerHTML = `<i></i>${old ? `${old}${wait ? ` · ждут отправки ${wait}` : ''}` : r.authLost ? 'Войдите заново' : off ? `Нет связи${wait ? ` · ждут отправки ${wait}` : ''}` : wait ? `Отправляю ${wait}…` : upd ? 'Сервер · обновление' : saved || 'Сервер'}`;
+  renderStatusBar();
   const list = (r.waiting || []).length ? `\nЖдут: ${r.waiting.join('; ')}${wait > r.waiting.length ? ` и ещё ${wait - r.waiting.length}` : ''}` : '';
   chip.title = (old ? `${r.outdated.message} Изменения не потеряются: они ждут и уйдут после обновления.` : r.authLost ? r.authLost : off ? `Нет связи с сервером (${r.lastError || 'нет ответа'}). Работайте дальше: изменения отправятся сами, когда связь вернётся.` : `Общая база: ${r.url} · вы ${r.login}${r.savedAt ? `\nПоследнее изменение сохранено на сервере в ${new Date(r.savedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}`) + list;
   for (const f of r.failed || []) toast(`Не отправлено: ${f.message}`, true);
@@ -13871,7 +13874,10 @@ function viewSectionsHtml(full) {
   // 4.55: hints for the words like «запас», «базовый план», «прогноз себестоимости».
   const termsHtml = `<div class="vm-sec"><span class="vm-h">Подсказки к терминам</span><label class="chk"><input type="checkbox" data-act="terms-on"${termsOn ? ' checked' : ''}> Подчёркивать термины пунктиром и объяснять при наведении</label></div>`;
   const launchHtml = A.isGip(state.me) && loadLocal('launchHide', false) ? `<div class="vm-sec"><span class="vm-h">«Запуск мастерской»</span><button class="btn sm" type="button" data-act="launch-show">Вернуть в «Мой день»</button></div>` : '';
-  return theme + backHtml + zoomHtml + densHtml + termsHtml + launchHtml + iconHtml + `
+  // 4.71: the status line at the bottom; the compact widget's button — only for those who want it.
+  const shellHtml = `<div class="vm-sec"><span class="vm-h">Строка состояния</span><label class="chk"><input type="checkbox" data-act="set-sbar"${statusBar ? ' checked' : ''}> Внизу окна: связь с сервером, что не отправлено, подключения, версия</label></div>
+    <div class="vm-sec"><span class="vm-h">Компактный виджет</span><label class="chk"><input type="checkbox" data-act="set-widget"${widgetBtn ? ' checked' : ''}> Кнопка в заголовке: узкое окно поверх других, у края экрана</label></div>`;
+  return theme + backHtml + zoomHtml + densHtml + termsHtml + shellHtml + launchHtml + iconHtml + `
     <div class="vm-sec"><span class="vm-h">Меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div>
       ${nav.pos === 'left' ? `<label class="chk vm-mini"><input type="checkbox" data-act="nav-mini-chk"${nav.mini ? ' checked' : ''}> Только значки</label>` : ''}</div>
     <div class="vm-sec"><span class="vm-h">Положение окна</span>
@@ -14121,16 +14127,23 @@ function recentItems() {
   }
   return out;
 }
+const taskHay = new WeakMap();
 function searchAll(query) {
   const words = query.toLowerCase().replace(/ё/g, 'е').split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const norm = v => String(v ?? '').toLowerCase().replace(/ё/g, 'е');
   const match = hay => words.every(w => hay.includes(w));
   const out = [];
+  // 4.71: fast on a big base — a card's own words are kept per card object (a changed card is a new object), the
+  // project's and contractor's words once per search, and the subtitle only for the 14 shown.
+  const pHay = new Map(), cHay = new Map();
+  const ph = p => { if (!p) return ''; let h = pHay.get(p.id); if (h === undefined) { h = norm(`${p.name} ${p.code || ''}`); pHay.set(p.id, h); } return h; };
+  const ch = c => { if (!c) return ''; let h = cHay.get(c.id); if (h === undefined) { h = norm(c.name); cHay.set(c.id, h); } return h; };
   for (const t of state.tasks.values()) {
-    const p = projectOf(t), c = contractorOf(t);
-    const hay = norm([sectionsOf(t).join(' '), t.title, p?.name, p?.code, c?.name, t.contractNo, t.note].join(' '));
-    if (match(hay)) out.push({ kind: 'task', id: t.id, rank: 0, title: marksText(t), sub: `${p?.name || '—'} · ${executorOf(t)?.name || 'нет исполнителя'} · ${timing(t).text}`, archived: !!p?.archived });
+    let own = taskHay.get(t);
+    if (own === undefined) { own = norm([sectionsOf(t).join(' '), t.title, t.contractNo, t.note].join(' ')); taskHay.set(t, own); }
+    const p = projectOf(t);
+    if (match(`${own} ${ph(p)} ${ch(contractorOf(t))}`)) out.push({ kind: 'task', id: t.id, rank: 0, t, archived: !!p?.archived });
   }
   for (const p of state.projects.values()) {
     if (match(norm([p.name, p.code, p.client].join(' ')))) out.push({ kind: 'project', id: p.id, rank: 1, title: p.name, sub: `проект${p.code ? ' · ' + p.code : ''}${p.archived ? ' · в архиве' : ''}` });
@@ -14142,7 +14155,8 @@ function searchAll(query) {
     if (match(norm([o.name, o.inn, ...(o.contacts || []).map(k => k.name)].join(' ')))) out.push({ kind: 'org', id: o.id, rank: 2, title: o.name, sub: orgSub(o) });
   }
   const favRank = it => (isFav(it.kind === 'task' ? 't' : it.kind === 'project' ? 'p' : '-', it.id) ? 0 : 1); // 4.58: ★ first
-  return out.sort((a, b) => a.archived - b.archived || favRank(a) - favRank(b) || recentRank(a) - recentRank(b) || a.rank - b.rank).slice(0, 14);
+  return out.sort((a, b) => a.archived - b.archived || favRank(a) - favRank(b) || recentRank(a) - recentRank(b) || a.rank - b.rank).slice(0, 14)
+    .map(it => { if (!it.t) return it; const { t, ...rest } = it, p = projectOf(t); return { ...rest, title: marksText(t), sub: `${p?.name || '—'} · ${executorOf(t)?.name || 'нет исполнителя'} · ${timing(t).text}` }; });
 }
 // Quick entry: «+ ЭОМ Корпус 3 до 15.12 @Орлов уточнение» in the search box. Marks are known codes, the project is
 // matched by name or code, «до дд.мм[.гггг]» is the finish, «@фамилия» the responsible; the rest is the title.
@@ -15167,6 +15181,80 @@ document.addEventListener('mouseup', e => {
   if (SOLO || phoneOn() || document.querySelector('.modal-back')) return;
   e.preventDefault();
   navGo(e.button === 3 ? -1 : 1);
+});
+/* ---------- 4.71: the side panel — «Мои проекты» and pinned chats under the menu (fold, scroll after five);
+   the status line at the bottom of the window; who sees the compact widget button ---------- */
+let navFold = (v => (v && typeof v === 'object' ? v : {}))(loadLocal('navFold', {}));
+let statusBar = loadLocal('statusBar', true) !== false;
+let widgetBtn = !!loadLocal('widgetBtn', false);
+let appVer = '';
+api.appInfo?.().then(i => { appVer = i?.version || ''; renderStatusBar(); }).catch(() => {});
+
+// «Мои проекты»: the starred ones (☆ in «Проекты»); without stars — the projects I am in; otherwise all.
+function navProjects() {
+  const live = liveProjects(), me = state.me?.id;
+  const starred = live.filter(p => projStars.includes(p.id));
+  if (starred.length) return { list: starred, from: 'stars' };
+  const mine = live.filter(p => memberIds(p).includes(me) || p.gipId === me || p.ownerId === me);
+  return { list: mine.length ? mine : live, from: mine.length ? 'member' : 'all' };
+}
+// A pinned thread: a chat, a card's discussion («t:<id>») or a customer's messages («c:<project>»).
+function navChatItem(key) {
+  if (key.startsWith('t:')) { const t = state.tasks.get(key.slice(2)); return t ? { title: `${marksText(t) || t.title || 'Карточка'} · ${projectOf(t)?.name || ''}`, n: taskUnreadN(t) } : null; }
+  if (key.startsWith('c:')) { const pid = key.slice(2), list = (cab?.messages || []).filter(m => m.projectId === pid); return list.length || state.projects.has(pid) ? { title: `Заказчик · ${state.projects.get(pid)?.name || 'проект'}`, n: list.filter(m => !m.read).length } : null; }
+  const c = chatById(key);
+  return c ? { title: chatTitle(c), n: msgUnread(c).length } : null;
+}
+function navSec(key, label, count, body, hint = '') {
+  const open = !navFold[key];
+  return `<section class="ns${open ? '' : ' folded'}"><button class="ns-h" type="button" data-act="ns-fold" data-k="${key}" aria-expanded="${open}"${hint ? ` title="${esc(hint)}"` : ''}>
+      <svg class="ico ns-tg" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">${label}</span>${count ? `<span class="ns-n">${count}</span>` : ''}</button>
+    ${open ? `<div class="ns-list">${body}</div>` : ''}</section>`;
+}
+function renderSide() {
+  const el = $('#nav-extra');
+  if (!el) return;
+  if (SOLO || !state.loaded || !state.me || isEmpty()) { el.innerHTML = ''; return; }
+  const { list, from } = navProjects(), all = tasksArr(), byP = new Map();
+  for (const t of all) { if (!byP.has(t.projectId)) byP.set(t.projectId, []); byP.get(t.projectId).push(t); }
+  const cur = state.tab === 'projects' ? state.openProjectId : '';
+  const proj = list.map(p => { const lt = projLight(p, byP.get(p.id) || []);
+    return `<button class="ns-i${p.id === cur ? ' on' : ''}" type="button" data-act="project-page" data-id="${esc(p.id)}" title="${esc(p.name)}${p.code ? ' · ' + esc(p.code) : ''}"><span class="lt-lamp tone-${lt.light}"></span><span class="lbl">${esc(p.name)}</span></button>`; }).join('')
+    || '<p class="hint ns-empty">Проектов пока нет.</p>';
+  const pins = [...msgPins()].map(k => [k, navChatItem(k)]).filter(([, x]) => x);
+  const chats = pins.map(([k, x]) => `<button class="ns-i" type="button" data-act="ns-chat" data-id="${esc(k)}" title="${esc(x.title)}"><span class="ns-dot"></span><span class="lbl">${esc(x.title)}</span>${x.n ? `<span class="ns-u">${x.n}</span>` : ''}</button>`).join('')
+    || '<p class="hint ns-empty">Закрепите чат в «Сообщениях» (📌) — он будет здесь.</p>';
+  el.innerHTML = navSec('proj', 'Мои проекты', list.length, proj, from === 'stars' ? 'Отмеченные ☆ в «Проектах»' : 'Отметьте ☆ в «Проектах» — здесь останутся только они')
+    + navSec('chat', 'Закреплённые чаты', pins.length, chats);
+}
+
+/* The status line: the server and what waits to be sent, the health of the connections, the search, the version. */
+function renderStatusBar() {
+  const el = $('#sbar');
+  if (!el) return;
+  const on = statusBar && !SOLO && state.loaded && !state.win.compact && !phoneOn?.();
+  el.hidden = !on;
+  $('#shell')?.classList.toggle('has-sbar', on);
+  if (!on) return;
+  const r = state.remote, wait = r?.pending || 0;
+  const old = r?.outdated ? (r.outdated.who === 'server' ? 'Сервер устарел' : 'Обновите Пульт') : '';
+  const tone = !r ? 'ok' : r.authLost || old || !r.online ? 'bad' : wait ? 'warn' : 'ok';
+  const srv = !r ? 'Данные на этом компьютере' : r.authLost ? 'Войдите заново' : old || (!r.online ? 'Нет связи с Сервером Пульта' : `Сервер Пульта${r.savedAt ? ` · сохранено ${savedAgo(r.savedAt)}` : ''}`);
+  const hc = healthCards().find(c => c.st === 'bad' || c.st === 'warn'), hw = hc?.st;
+  el.innerHTML = `<button class="sb-i" type="button" data-act="${r ? 'srv-chip' : 'server'}" title="${r ? 'Сервер Пульта: связь и очередь отправки' : 'Подключить Сервер Пульта'}"><span class="lt-lamp tone-${tone}"></span>${esc(srv)}</button>
+    ${wait ? `<button class="sb-i" type="button" data-act="srv-chip">ждут отправки: <b class="num">${wait}</b></button>` : ''}
+    ${hw === 'bad' || hw === 'warn' ? `<button class="sb-i" type="button" data-act="settings" data-sec="health" title="Настройки → Подключения и здоровье"><span class="lt-lamp tone-${hw}"></span>${esc(hc.name)}: ${hw === 'bad' ? 'нужно действие' : 'проверьте'}</button>` : ''}
+    <span class="spacer"></span>
+    <button class="sb-i" type="button" data-act="open-search">Ctrl+K — поиск</button>
+    ${appVer ? `<span class="sb-i hint">${esc(appVer)}</span>` : ''}`;
+}
+function applyWidgetBtn() { const b = $('#btn-compact'); if (b) b.hidden = !widgetBtn && !state.win?.compact; }
+
+onAct({
+  'ns-fold': ({ el }) => { const k = el.dataset.k; navFold = { ...navFold, [k]: !navFold[k] }; saveLocal('navFold', navFold); renderSide(); },
+  'ns-chat': ({ id }) => { msgOpen(id); },
+  'set-sbar': ({ el }) => { statusBar = !!el.checked; saveLocal('statusBar', statusBar); renderStatusBar(); },
+  'set-widget': ({ el }) => { widgetBtn = !!el.checked; saveLocal('widgetBtn', widgetBtn); applyWidgetBtn(); },
 });
 /* ---------- boot ---------- */
 // What the testing aid (feedback-ui.js) may use; remove together with that file.

@@ -154,7 +154,7 @@ app.on('browser-window-created', (_e, win) => {
       await step('tandem theme', async () => {
         await js(`window.api.setTheme('tandem')`); await wait(500);
         check('tandem applied', (await js(`document.documentElement.dataset.theme`)) === 'tandem' && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#F26A1F');
-        check('logo visible', await js(`getComputedStyle(document.querySelector('.brand-logo')).display !== 'none'`));
+        check('logo visible', await js(`[...document.querySelectorAll('.brand-logo, .nav-logo')].some(el => getComputedStyle(el).display !== 'none')`)); // 4.71: on the left panel the logo is at its top
         // 4.58.1: the theme font lives in «Настройки» → «Внешний вид» (the «Окно» menu is short now)
         await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'view'; document.body.append(b); b.click(); b.remove(); })()`); await wait(300);
         await click('.settings-modal [data-act="set-font"][data-v="montserrat"]'); await wait(300);

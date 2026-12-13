@@ -205,7 +205,10 @@ function viewSectionsHtml(full) {
   // 4.55: hints for the words like «запас», «базовый план», «прогноз себестоимости».
   const termsHtml = `<div class="vm-sec"><span class="vm-h">Подсказки к терминам</span><label class="chk"><input type="checkbox" data-act="terms-on"${termsOn ? ' checked' : ''}> Подчёркивать термины пунктиром и объяснять при наведении</label></div>`;
   const launchHtml = A.isGip(state.me) && loadLocal('launchHide', false) ? `<div class="vm-sec"><span class="vm-h">«Запуск мастерской»</span><button class="btn sm" type="button" data-act="launch-show">Вернуть в «Мой день»</button></div>` : '';
-  return theme + backHtml + zoomHtml + densHtml + termsHtml + launchHtml + iconHtml + `
+  // 4.71: the status line at the bottom; the compact widget's button — only for those who want it.
+  const shellHtml = `<div class="vm-sec"><span class="vm-h">Строка состояния</span><label class="chk"><input type="checkbox" data-act="set-sbar"${statusBar ? ' checked' : ''}> Внизу окна: связь с сервером, что не отправлено, подключения, версия</label></div>
+    <div class="vm-sec"><span class="vm-h">Компактный виджет</span><label class="chk"><input type="checkbox" data-act="set-widget"${widgetBtn ? ' checked' : ''}> Кнопка в заголовке: узкое окно поверх других, у края экрана</label></div>`;
+  return theme + backHtml + zoomHtml + densHtml + termsHtml + shellHtml + launchHtml + iconHtml + `
     <div class="vm-sec"><span class="vm-h">Меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div>
       ${nav.pos === 'left' ? `<label class="chk vm-mini"><input type="checkbox" data-act="nav-mini-chk"${nav.mini ? ' checked' : ''}> Только значки</label>` : ''}</div>
     <div class="vm-sec"><span class="vm-h">Положение окна</span>

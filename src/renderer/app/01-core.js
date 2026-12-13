@@ -133,9 +133,10 @@ const tip = (key, html, cls = '') => (tipsClosed.has(key) ? '' : `<div class="ti
 function closeTip(key) { tipsClosed.add(key); saveLocal('tipsClosed', [...tipsClosed]); document.querySelector(`[data-tipbox="${key}"]`)?.remove(); }
 // Where the tab panel sits: top, bottom or left; on the left it can shrink to icons only.
 const NAV_POS = [['top', 'Сверху'], ['bottom', 'Снизу'], ['left', 'Слева']];
-const nav = { pos: 'top', mini: false, ...loadLocal('nav', {}) };
+// 4.71: the panel is on the left unless chosen otherwise (Настройки → Меню).
+const nav = { pos: 'left', mini: false, ...loadLocal('nav', {}) };
 function applyNav() {
-  if (!NAV_POS.some(([k]) => k === nav.pos)) nav.pos = 'top';
+  if (!NAV_POS.some(([k]) => k === nav.pos)) nav.pos = 'left';
   const shell = $('#shell');
   for (const [k] of NAV_POS) shell.classList.toggle('nav-' + k, nav.pos === k);
   shell.classList.toggle('nav-mini', nav.pos === 'left' && nav.mini);
