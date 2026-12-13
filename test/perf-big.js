@@ -53,7 +53,7 @@ app.on('browser-window-created', (_e, win) => {
     const res = {};
     try {
       win.setSize(1600, 1000); await wait(2500);
-      const tabs = ['day', 'overview', 'projects', 'people', 'orgs', 'gantt', 'kanban', 'tasks'];
+      const tabs = ['day', 'desk', 'overview', 'projects', 'people', 'orgs', 'gantt', 'kanban', 'tasks'];
       for (const id of tabs) {
         const ms = await js(`(async () => {
           const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));

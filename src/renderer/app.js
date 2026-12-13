@@ -454,8 +454,11 @@ const FLIP_SEL = '#app [data-kb-id], #gantt .tl-bar[data-bar], #app tr.row[data-
 const flipKey = el => (el.dataset.kbId ? 'k' + el.dataset.kbId : el.dataset.bar ? 'g' + el.dataset.bar : 'r' + el.dataset.id);
 function flipBefore() {
   if (!anim || document.body.classList.contains('panning') || document.body.classList.contains('bar-dragging')) return null;
-  const m = new Map();
-  for (const el of document.querySelectorAll(FLIP_SEL)) { const r = el.getBoundingClientRect(); if (r.width) m.set(flipKey(el), r); }
+  const m = new Map(), els = document.querySelectorAll(FLIP_SEL);
+  // 4.74: on a big Gantt or table (hundreds of bars and rows) measuring every one before and after a redraw cost more
+  // than the movement is worth — and more than 12 moves are not shown anyway.
+  if (els.length > 400) return null;
+  for (const el of els) { const r = el.getBoundingClientRect(); if (r.width) m.set(flipKey(el), r); }
   return m.size ? m : null;
 }
 function flipAfter(before) {
@@ -2229,10 +2232,22 @@ function radarProjectsOf(me) {
   if (A.isGip(me)) return live.filter(p => !p.gipId || p.gipId === me.id);
   return live.filter(p => tasksArr().some(t => t.projectId === p.id && ACTIVE.has(t.status) && (hasOwner(t, me.id) || ownerOf(t)?.chiefId === me.id)));
 }
-function radarSignals(p) {
-  const today = state.today, cards = tasksArr().filter(t => t.projectId === p.id && t.kind !== 'assign');
+// 4.74: the people's load this week, counted once for all projects (it was counted per project and per person —
+// 60 projects × their people × every card on a big base).
+function radarWeekLoad(all, today) {
+  const weekEnd = addDays(today, 6), load = new Map(), add = id => load.set(id, (load.get(id) || 0) + 1);
+  for (const t of all) {
+    if (!ACTIVE.has(t.status) || t.kind === 'assign' || !((t.start || t.finish) <= weekEnd && (t.finish || t.start) >= today)) continue;
+    if (t.execUserId) add(t.execUserId);
+    else for (const id of new Set([t.ownerId, ...(t.coOwnerIds || [])].filter(Boolean))) add(id);
+  }
+  return load;
+}
+function radarSignals(p, ctx = null) {
+  const today = state.today, cards = (ctx ? ctx.byP.get(p.id) || [] : tasksArr().filter(t => t.projectId === p.id)).filter(t => t.kind !== 'assign');
+  const weekLoad = ctx ? ctx.load : radarWeekLoad(tasksArr(), today);
   const live = cards.filter(t => t.status !== 'done');
-  const month = addDays(today, -30), weekEnd = addDays(today, 6);
+  const month = addDays(today, -30);
   const openReq = (p.requests || []).filter(r => !r.done && isDate(r.due) && r.due < today);
   const custWait = openReq.length ? Math.max(...openReq.map(r => dayNum(today) - dayNum(r.due))) : 0;
   const shifts = cards.reduce((n, t) => n + (t.history || []).filter(h => h.type === 'finish' && isDate(h.date) && h.date >= month).length, 0);
@@ -2240,7 +2255,7 @@ function radarSignals(p) {
   const overdue = live.filter(t => timing(t).overdue).length;
   // an executor with five and more cards running this week (the people load's «много»)
   const people = new Set(live.filter(t => ACTIVE.has(t.status)).map(t => t.execUserId || t.ownerId).filter(Boolean));
-  const overload = [...people].filter(id => tasksArr().filter(t => ACTIVE.has(t.status) && t.kind !== 'assign' && (t.execUserId === id || (!t.execUserId && hasOwner(t, id))) && (t.start || t.finish) <= weekEnd && (t.finish || t.start) >= today).length >= 5).length;
+  const overload = [...people].filter(id => (weekLoad.get(id) || 0) >= 5).length;
   const ird = (p.docs || []).filter(d => isDate(d.until) && dayNum(d.until) - dayNum(today) <= 14).length;
   const ph = (p.phases || []).filter(x => isDate(x.finish) && x.finish >= today && !x.done).sort((a, b) => a.finish.localeCompare(b.finish))[0];
   const deadline = ph ? { days: dayNum(ph.finish) - dayNum(today), lag: Math.round(L.progress(cards, today, 'count').lag) } : null;
@@ -2258,9 +2273,12 @@ const RADAR_STEP = {
 };
 function radarList() {
   const until = radarMute;
+  const all = tasksArr(), byP = new Map();
+  for (const t of all) { if (!byP.has(t.projectId)) byP.set(t.projectId, []); byP.get(t.projectId).push(t); }
+  const ctx = { byP, load: radarWeekLoad(all, state.today) };
   return radarProjectsOf(state.me).map(p => {
     const muted = until[p.id] || {};
-    const r = L.riskScore(radarSignals(p));
+    const r = L.riskScore(radarSignals(p, ctx));
     const reasons = r.reasons.filter(x => !(muted[x.key] && muted[x.key] >= state.today));
     return { p, reasons, score: Math.min(100, reasons.reduce((a, x) => a + x.w, 0)) };
   }).filter(x => x.score >= RADAR_MIN).sort((a, b) => b.score - a.score);
@@ -4078,7 +4096,15 @@ const msg = { mode: 'pill', chatId: '', q: '', find: null, proj: '', sub: 'all',
 const projectChatId = pid => ('p_' + pid).slice(0, 64);
 const surnameOf = name => String(name || '').replace(/^Пример:\s*/, '').split(/\s+/)[0] || '';
 // Chats this user sees: every project chat they may write in (even without messages yet) and their own chats.
-function chatsAll() {
+// 4.74: the chats and the threads are built once per change of the data (every render asked for them several times —
+// the menu's count, the side panel, the messages button; on a big base each build walked every card).
+// The data objects are replaced on every change, so their identity is the key.
+function memoOnData(keyOf, build) {
+  let key = null, val;
+  return () => { const k = keyOf(); if (!key || k.some((x, i) => x !== key[i])) { val = build(); key = k; } return val; };
+}
+const chatsAll = memoOnData(() => [state.chats, state.projects, state.me], chatsAllBuild);
+function chatsAllBuild() {
   const out = new Map();
   for (const c of state.chats?.values() || []) out.set(c.id, c);
   for (const p of state.projects.values()) {
@@ -4123,7 +4149,8 @@ function msgThread(key) {
   if (key.startsWith('c:')) { const pid = key.slice(2), list = custMsgs(pid); return list.length ? { key, type: 'cust', pid, list } : null; }
   const c = chatById(key); return c ? { key, type: 'chat', c } : null;
 }
-function msgThreads() {
+const msgThreads = memoOnData(() => [state.chats, state.projects, state.me, state.tasks, state.users, cab], msgThreadsBuild);
+function msgThreadsBuild() {
   const me = state.me?.id, out = [];
   const all = chatsAll();
   for (const c of all) {
@@ -7300,7 +7327,7 @@ function personPopup(uid) {
   const st = personState(u), wait = asgWaitingFor(uid), give = asgToGive(uid), me = u.id === state.me?.id;
   const cardRow = t => `<div class="op-row"><button class="linkbtn" type="button" data-op-open="${esc(t.id)}">${marksHtml(t)} <span>${esc(projectOf(t)?.name || '')}</span></button>${statusChip(t)}<span class="due ${timing(t).cls}">${esc(timing(t).text)}</span>
       ${canEditFields() ? `<button class="btn ghostbtn sm" type="button" data-op-move="${esc(t.id)}" title="Передать другому сотруднику">⇄ Передать</button>` : ''}</div>`;
-  const asgRow = t => `<div class="op-row"><button class="linkbtn" type="button" data-op-open="${esc(t.id)}">${esc(t.note || t.title)} <span>${esc(projectOf(t)?.name || '')}</span></button><span class="hint">${esc(t.title)}</span>
+  const asgRow = t => `<div class="op-row op-asg"><button class="linkbtn" type="button" data-op-open="${esc(t.id)}">${esc(t.note || t.title)} <span>${esc(projectOf(t)?.name || '')}</span></button><span class="hint">${esc(t.title)}</span>
       <span class="due ${asgLate(t) ? 'bad' : ''}">${isDate(t.finish) ? fmtDate(t.finish) : '—'}</span></div>`;
   const { root, close } = openModal(`<div class="modal wide-modal person-modal" role="dialog" aria-modal="true" aria-labelledby="optitle">
     <div class="pm-head">${avatarHtml(u, 'big')}<div><h2 id="optitle"><span class="kicons">${userIcons(u)}</span>${esc(u.name)}</h2>
@@ -15325,6 +15352,8 @@ onAct({
   'set-sbar': ({ el }) => { statusBar = !!el.checked; saveLocal('statusBar', statusBar); renderStatusBar(); },
   'set-widget': ({ el }) => { widgetBtn = !!el.checked; saveLocal('widgetBtn', widgetBtn); applyWidgetBtn(); },
 });
+// «сохранено N с назад» stays true while nothing else redraws the window.
+setInterval(() => { if (!document.hidden) renderStatusBar(); }, 30000);
 /* ---------- boot ---------- */
 // What the testing aid (feedback-ui.js) may use; remove together with that file.
 window.AppBridge = { state, toast, esc, TABS, setFileMenu: open => setFileMenu(open), quickEntry, openTarget };

@@ -1,0 +1,16 @@
+/* ---------- 4.74: buttons in one column; windows taller than the screen scroll ---------- */
+/* «Мой день» / «Мой стол»: the tag is one width and the row's button sits at the right edge, the same for every row */
+.day-row > .chip:first-child { display: inline-flex; justify-content: center; min-width: 104px }
+.day-row .day-t { flex: 1 1 auto }
+.day-row > .btn { flex: none }
+/* the person's window: name · status · due · «Передать» in columns */
+.op-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px 150px auto; align-items: center }
+.op-row.op-asg { grid-template-columns: minmax(0, 1fr) minmax(0, 260px) 84px }
+.op-row .linkbtn { text-align: left; justify-content: flex-start; flex-wrap: wrap; row-gap: 2px }
+.op-row > .chip { justify-self: start }
+.op-row > .due { white-space: nowrap }
+.op-row.op-asg > .hint { overflow-wrap: anywhere }
+/* any window taller than the screen scrolls inside its dimmed backdrop, and its top stays reachable */
+.modal-back { overflow-y: auto; align-items: safe center }
+/* the side panel on a low window: projects and chats keep their height, the panel itself scrolls (they overlapped the buttons) */
+.shell.nav-left:not(.nav-mini) .nav-extra { flex: none }

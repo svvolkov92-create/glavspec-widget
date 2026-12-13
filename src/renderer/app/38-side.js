@@ -72,3 +72,5 @@ onAct({
   'set-sbar': ({ el }) => { statusBar = !!el.checked; saveLocal('statusBar', statusBar); renderStatusBar(); },
   'set-widget': ({ el }) => { widgetBtn = !!el.checked; saveLocal('widgetBtn', widgetBtn); applyWidgetBtn(); },
 });
+// «сохранено N с назад» stays true while nothing else redraws the window.
+setInterval(() => { if (!document.hidden) renderStatusBar(); }, 30000);

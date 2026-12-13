@@ -13,10 +13,22 @@ function radarProjectsOf(me) {
   if (A.isGip(me)) return live.filter(p => !p.gipId || p.gipId === me.id);
   return live.filter(p => tasksArr().some(t => t.projectId === p.id && ACTIVE.has(t.status) && (hasOwner(t, me.id) || ownerOf(t)?.chiefId === me.id)));
 }
-function radarSignals(p) {
-  const today = state.today, cards = tasksArr().filter(t => t.projectId === p.id && t.kind !== 'assign');
+// 4.74: the people's load this week, counted once for all projects (it was counted per project and per person —
+// 60 projects × their people × every card on a big base).
+function radarWeekLoad(all, today) {
+  const weekEnd = addDays(today, 6), load = new Map(), add = id => load.set(id, (load.get(id) || 0) + 1);
+  for (const t of all) {
+    if (!ACTIVE.has(t.status) || t.kind === 'assign' || !((t.start || t.finish) <= weekEnd && (t.finish || t.start) >= today)) continue;
+    if (t.execUserId) add(t.execUserId);
+    else for (const id of new Set([t.ownerId, ...(t.coOwnerIds || [])].filter(Boolean))) add(id);
+  }
+  return load;
+}
+function radarSignals(p, ctx = null) {
+  const today = state.today, cards = (ctx ? ctx.byP.get(p.id) || [] : tasksArr().filter(t => t.projectId === p.id)).filter(t => t.kind !== 'assign');
+  const weekLoad = ctx ? ctx.load : radarWeekLoad(tasksArr(), today);
   const live = cards.filter(t => t.status !== 'done');
-  const month = addDays(today, -30), weekEnd = addDays(today, 6);
+  const month = addDays(today, -30);
   const openReq = (p.requests || []).filter(r => !r.done && isDate(r.due) && r.due < today);
   const custWait = openReq.length ? Math.max(...openReq.map(r => dayNum(today) - dayNum(r.due))) : 0;
   const shifts = cards.reduce((n, t) => n + (t.history || []).filter(h => h.type === 'finish' && isDate(h.date) && h.date >= month).length, 0);
@@ -24,7 +36,7 @@ function radarSignals(p) {
   const overdue = live.filter(t => timing(t).overdue).length;
   // an executor with five and more cards running this week (the people load's «много»)
   const people = new Set(live.filter(t => ACTIVE.has(t.status)).map(t => t.execUserId || t.ownerId).filter(Boolean));
-  const overload = [...people].filter(id => tasksArr().filter(t => ACTIVE.has(t.status) && t.kind !== 'assign' && (t.execUserId === id || (!t.execUserId && hasOwner(t, id))) && (t.start || t.finish) <= weekEnd && (t.finish || t.start) >= today).length >= 5).length;
+  const overload = [...people].filter(id => (weekLoad.get(id) || 0) >= 5).length;
   const ird = (p.docs || []).filter(d => isDate(d.until) && dayNum(d.until) - dayNum(today) <= 14).length;
   const ph = (p.phases || []).filter(x => isDate(x.finish) && x.finish >= today && !x.done).sort((a, b) => a.finish.localeCompare(b.finish))[0];
   const deadline = ph ? { days: dayNum(ph.finish) - dayNum(today), lag: Math.round(L.progress(cards, today, 'count').lag) } : null;
@@ -42,9 +54,12 @@ const RADAR_STEP = {
 };
 function radarList() {
   const until = radarMute;
+  const all = tasksArr(), byP = new Map();
+  for (const t of all) { if (!byP.has(t.projectId)) byP.set(t.projectId, []); byP.get(t.projectId).push(t); }
+  const ctx = { byP, load: radarWeekLoad(all, state.today) };
   return radarProjectsOf(state.me).map(p => {
     const muted = until[p.id] || {};
-    const r = L.riskScore(radarSignals(p));
+    const r = L.riskScore(radarSignals(p, ctx));
     const reasons = r.reasons.filter(x => !(muted[x.key] && muted[x.key] >= state.today));
     return { p, reasons, score: Math.min(100, reasons.reduce((a, x) => a + x.w, 0)) };
   }).filter(x => x.score >= RADAR_MIN).sort((a, b) => b.score - a.score);

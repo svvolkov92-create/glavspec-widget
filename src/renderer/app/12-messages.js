@@ -5,7 +5,15 @@ const msg = { mode: 'pill', chatId: '', q: '', find: null, proj: '', sub: 'all',
 const projectChatId = pid => ('p_' + pid).slice(0, 64);
 const surnameOf = name => String(name || '').replace(/^Пример:\s*/, '').split(/\s+/)[0] || '';
 // Chats this user sees: every project chat they may write in (even without messages yet) and their own chats.
-function chatsAll() {
+// 4.74: the chats and the threads are built once per change of the data (every render asked for them several times —
+// the menu's count, the side panel, the messages button; on a big base each build walked every card).
+// The data objects are replaced on every change, so their identity is the key.
+function memoOnData(keyOf, build) {
+  let key = null, val;
+  return () => { const k = keyOf(); if (!key || k.some((x, i) => x !== key[i])) { val = build(); key = k; } return val; };
+}
+const chatsAll = memoOnData(() => [state.chats, state.projects, state.me], chatsAllBuild);
+function chatsAllBuild() {
   const out = new Map();
   for (const c of state.chats?.values() || []) out.set(c.id, c);
   for (const p of state.projects.values()) {
@@ -50,7 +58,8 @@ function msgThread(key) {
   if (key.startsWith('c:')) { const pid = key.slice(2), list = custMsgs(pid); return list.length ? { key, type: 'cust', pid, list } : null; }
   const c = chatById(key); return c ? { key, type: 'chat', c } : null;
 }
-function msgThreads() {
+const msgThreads = memoOnData(() => [state.chats, state.projects, state.me, state.tasks, state.users, cab], msgThreadsBuild);
+function msgThreadsBuild() {
   const me = state.me?.id, out = [];
   const all = chatsAll();
   for (const c of all) {
