@@ -28,7 +28,7 @@ function openSettings(sec = '') {
     setQuery = ''; // a fresh window — no search left from last time
     root = document.createElement('div');
     root.className = 'modal-back settings-modal';
-    root.innerHTML = `<div class="modal wide-modal settings" role="dialog" aria-modal="true" aria-labelledby="stitle"><h2 id="stitle">Настройки</h2><div class="set-wrap"><div class="set-side"><input id="set-q" type="search" placeholder="Найти настройку…" aria-label="Найти настройку" value="${esc(setQuery)}"><nav class="set-nav" id="set-nav" aria-label="Разделы настроек"></nav></div><div id="set-body"></div></div>
+    root.innerHTML = `<div class="modal wide-modal settings" role="dialog" aria-modal="true" aria-labelledby="stitle"><h2 id="stitle">Настройки</h2><div class="set-wrap"><div class="set-side"><input id="set-q" type="search" placeholder="Найти настройку…" aria-label="Найти настройку" value="${esc(setQuery)}" autocomplete="off"><small class="hint set-qh" id="set-qh"></small><nav class="set-nav" id="set-nav" aria-label="Разделы настроек"></nav></div><div id="set-body"></div></div>
       <div class="modal-f"><button class="btn primary" type="button" data-m="close">Готово</button><button class="btn ghostbtn" type="button" data-act="about">О программе</button><span class="hint">Настройки вида хранятся на этом компьютере.</span></div></div>`;
     document.body.append(root);
     root.addEventListener('click', e => {
@@ -36,9 +36,15 @@ function openSettings(sec = '') {
       setTimeout(renderSettings, 30); // after the global handler applied the change
     });
     root.addEventListener('change', () => setTimeout(renderSettings, 30));
-    root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); root.remove(); } });
+    root.addEventListener('keydown', e => {
+      if (e.target.id === 'set-q') return setSearchKey(e);
+      if (e.target.closest?.('#set-nav') && ['ArrowDown', 'ArrowUp'].includes(e.key)) return setNavKey(e);
+      if (e.key === 'Escape') { e.stopPropagation(); root.remove(); }
+    });
+    setPage = !!sec;
+    healthFetch();
   }
-  if (sec) setCat = sec;
+  if (sec) { setCat = sec; setPage = true; }
   api.appInfo?.().then(i => { setAbout = i || {}; renderSettings(); }).catch(() => {});
   renderSettings();
 }
@@ -52,8 +58,22 @@ function aboutHtml() {
     ${srv ? row('Сервер Пульта', `${srv.name ? srv.name + ' · ' : ''}версия ${srv.version || '—'}`) : row('Данные', 'на этом компьютере')}
     ${state.remote?.url ? row('Адрес', state.remote.url) : ''}${row('Пользователь', state.me ? `${state.me.name} — ${A.roleLabel(state.me) || ''}` : '')}`;
 }
-let setQuery = '';
+let setQuery = '', setFirstHit = '';
 document.addEventListener('input', e => { if (e.target.id === 'set-q') { setQuery = e.target.value; renderSettings(); } });
+// Enter opens the first section with hits, Esc clears the search (the window stays), ↓ goes to the menu.
+function setSearchKey(e) {
+  if (e.key === 'Escape' && setQuery) { e.preventDefault(); e.stopPropagation(); setQuery = e.target.value = ''; renderSettings(); }
+  else if (e.key === 'Escape') { e.stopPropagation(); document.querySelector('.settings-modal')?.remove(); }
+  else if (e.key === 'Enter') { if (setFirstHit) { e.preventDefault(); setCat = setFirstHit; setPage = true; renderSettings(); } }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); $('#set-nav .set-cat:not(.off)')?.focus(); }
+}
+function setNavKey(e) {
+  e.preventDefault();
+  const all = [...document.querySelectorAll('#set-nav .set-cat')], i = all.indexOf(document.activeElement), n = all[i + (e.key === 'ArrowDown' ? 1 : -1)];
+  if (!n) { if (e.key === 'ArrowUp') $('#set-q')?.focus(); return; }
+  setCat = n.dataset.v; saveLocal('setCat', setCat); renderSettings();
+  document.querySelector(`#set-nav .set-cat[data-v="${CSS.escape(setCat)}"]`)?.focus();
+}
 function renderSettings() {
   const body = $('#set-body');
   if (!body) return;
@@ -76,17 +96,24 @@ function renderSettings() {
     ${mcpSectionHtml()}
     ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}
     ${tipsClosed.size ? `<section class="set-sec" data-sec-id="tips" data-sec-label="Подсказки"><h3>Подсказки</h3><p class="hint">Скрыто подсказок: ${tipsClosed.size}.</p><button class="btn ghostbtn sm" type="button" data-act="tips-reset">Показать снова</button></section>` : ''}`;
-  body.insertAdjacentHTML('beforeend', `<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}</section>`);
+  body.insertAdjacentHTML('beforeend', `${healthSectionHtml()}<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}</section>`);
   const secs = [...body.querySelectorAll('.set-sec[data-sec-id]')];
   if (!secs.some(x => x.dataset.secId === setCat)) setCat = 'view';
-  // 4.30: «Найти настройку…» — only the sections with these words; the first of them is opened.
-  const q = setQuery.trim().toLowerCase().replace(/ё/g, 'е');
-  const found = q ? secs.filter(x => (x.dataset.secLabel + ' ' + x.textContent).toLowerCase().replace(/ё/g, 'е').includes(q)) : secs;
-  const cur = found.some(x => x.dataset.secId === setCat) ? setCat : found[0]?.dataset.secId || '';
+  // 4.30 → 4.70: «Найти настройку…» — every section stays in the menu with the number of hits; the open one stays while
+  // it has hits, otherwise the first with hits opens; the words are marked on the page.
+  const hits = Object.fromEntries(secs.map(x => [x.dataset.secId, setHits(x)]));
+  const q = setWords().length > 0, order = SET_GROUPS.flatMap(g => g[1]);
+  // A word people use («копии», «крупнее») points at its section first; otherwise the order of the menu.
+  const firstHit = setFirstHit = setSyn().map(x => x[1]).find(id => hits[id]) || secs.map(x => x.dataset.secId).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)).find(id => hits[id]) || '';
+  const cur = q && !hits[setCat] && firstHit ? firstHit : setCat;
   secs.forEach(x => { x.hidden = x.dataset.secId !== cur; });
+  const open = secs.find(x => x.dataset.secId === cur);
+  if (open) { if (q) setHighlight(open); setPageHead(open, secs, hits); } // marks first: the head quotes the query
+  $('.settings .set-wrap')?.classList.toggle('show-page', setPage);
   const navEl = $('#set-nav');
-  if (navEl) navEl.innerHTML = found.map(x => `<button class="set-cat${x.dataset.secId === cur ? ' on' : ''}" type="button" data-act="set-cat" data-v="${x.dataset.secId}" aria-current="${x.dataset.secId === cur}">${esc(x.dataset.secLabel)}</button>`).join('')
-    || '<p class="hint set-none">Ничего не нашлось</p>';
+  if (navEl) navEl.innerHTML = setNavHtml(secs, cur, hits);
+  const qh = $('#set-qh');
+  if (qh) qh.textContent = q ? (firstHit ? `в ${Object.values(hits).filter(Boolean).length} ${plural(Object.values(hits).filter(Boolean).length, 'разделе', 'разделах', 'разделах')} · Enter — открыть первый` : 'Ничего не нашлось') : 'например: «крупнее», «копии», «права»';
   body.scrollTop = top;
   fillAiBox(); // 4.29: its state comes from the server
   fillMcpBox(); // 4.51
@@ -185,8 +212,8 @@ const attention = () => {
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
-  'about': () => { if (document.querySelector('.settings-modal')) { setCat = 'about'; renderSettings(); } else openAbout(); },
-  'set-cat': ({ el }) => { setCat = el.dataset.v; saveLocal('setCat', setCat); const b = $('#set-body'); if (b) b.scrollTop = 0; renderSettings(); },
+  'about': () => { if (document.querySelector('.settings-modal')) { setCat = 'about'; setPage = true; renderSettings(); } else openAbout(); },
+  'set-cat': ({ el }) => { setCat = el.dataset.v; setPage = true; saveLocal('setCat', setCat); const b = $('#set-body'); if (b) b.scrollTop = 0; renderSettings(); },
   'tips-reset': () => { tipsClosed.clear(); saveLocal('tipsClosed', []); renderNow(); },
   'cols-pop': ({ el }) => { colsOpen = !colsOpen; el.closest('.cols-wrap').querySelector('.cols-menu').hidden = !colsOpen; },
   'settings': ({ el }) => { closeCardMenu(); openSettings(el.dataset.sec); },

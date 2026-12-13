@@ -17,7 +17,8 @@
 | 05-personal | 01-core (13), 02-render (1), 03-dialogs (1), 05-card-widgets (3), 22-card (1), 29-focus-tour-notify (1) |
 | 05-reactions | 01-core (8), 12-messages (1), 25-card-talk (1) |
 | 05-terms | 01-core (5), 02-render (1), 22-card (1) |
-| 06-settings | 01-core (29), 02-render (1), 05-card-widgets (4), 08-overview (1), 10-tabs (2), 22-card (1), 26-checks (1), 27-ai (2), 27-mcp (2), 27-roles (1), 29-focus-tour-notify (1), 32-cabinet (2), 34-file-menu (3), 38-events (1) |
+| 06-set-views | 01-core (9), 04-server (2), 06-settings (3), 22-changed (1), 27-ai (1), 32-cabinet (2) |
+| 06-settings | 01-core (30), 02-render (1), 05-card-widgets (4), 06-set-views (10), 08-overview (1), 10-tabs (2), 22-card (1), 26-checks (1), 27-ai (2), 27-mcp (2), 27-roles (1), 29-focus-tour-notify (1), 32-cabinet (2), 34-file-menu (3), 38-events (1) |
 | 07-launch | 01-core (10), 02-render (1), 10-tabs (1), 17-gantt (1), 27-users-team (1), 32-cabinet (1) |
 | 07-my-day | 01-core (25), 02-render (1), 05-card-widgets (2), 05-personal (4), 06-settings (1), 07-launch (1), 07-radar (1), 08-overview (3), 12-messages (3), 13-assignments (2), 13-project-data (1), 18-kanban (1), 22-card (1), 23-card-who (1), 25-card-talk (1), 26-checks (1), 27-mcp (1), 27-users-team (1), 29-focus-tour-notify (1), 30-project-customer (3), 32-cabinet (1) |
 | 07-radar | 01-core (23), 02-render (1), 15-people (1), 17-links (1), 30-project-customer (1), 33-project-forms (1), 37-phone (1) |

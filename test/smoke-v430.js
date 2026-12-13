@@ -49,11 +49,11 @@ app.on('browser-window-created', (_e, win) => {
       await step('settings: «Найти настройку…»', async () => {
         await act('settings'); await wait(500);
         await js(`(() => { const i = document.querySelector('#set-q'); i.value = 'прозрачн'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`); await wait(300);
-        const nav = await js(`[...document.querySelectorAll('#set-nav .set-cat')].map(b => b.textContent)`);
-        check('only the sections with the words, the first is open', nav.length >= 1 && nav.length < 5 && nav.includes('Внешний вид'), nav.join(', '));
+        const nav = await js(`[...document.querySelectorAll('#set-nav .set-cat:not(.off)')].map(b => b.dataset.v)`);
+        check('the sections with the words lit, the first is open', nav.length >= 1 && nav.length < 5 && nav.includes('view') && await js(`!document.querySelector('.set-sec[data-sec-id="view"]').hidden`), nav.join(', '));
         await shot('430-03-settings-search');
         await js(`(() => { const i = document.querySelector('#set-q'); i.value = 'абракадабра'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`); await wait(200);
-        check('nothing found — said so', /Ничего не нашлось/.test(await js(`document.querySelector('#set-nav').textContent`)));
+        check('nothing found — said so', /Ничего не нашлось/.test(await js(`document.querySelector('#set-qh').textContent`)));
         await js(`document.querySelector('.settings-modal [data-m="close"]').click()`); await wait(200);
       });
 

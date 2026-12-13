@@ -1,0 +1,42 @@
+/* ---------- 4.70: «Настройки» — the menu in groups, search with counts and marks, «Подключения и здоровье» ---------- */
+.settings .set-qh { font-size: 11.5px; min-height: 15px; margin-top: -4px }
+.settings #set-q::-webkit-search-cancel-button { cursor: pointer }
+.set-g { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 10px 12px 3px }
+.set-g:first-child { padding-top: 2px }
+.set-cat { display: flex; align-items: center; gap: 8px; width: 100% }
+.set-cat.off { opacity: .4 }
+.set-cat .set-n { margin-left: auto; font-size: 11px; font-weight: 700; line-height: 18px; padding: 0 7px; border-radius: 999px; background: #FFD95A; color: #1d1a12 }
+.set-cat .lt-lamp { margin-left: auto; width: 9px; height: 9px }
+.lt-lamp.tone-idle { background: var(--idle) }
+.set-sec h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.set-scope { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; border-radius: 5px; padding: 1px 6px; background: var(--sunk); color: var(--muted) }
+.set-scope.sc-team { background: color-mix(in srgb, var(--accent) 14%, transparent); color: color-mix(in srgb, var(--accent) 70%, var(--ink)) }
+.set-scope.sc-sys { background: var(--review-soft); color: var(--review) }
+.set-found { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, #FFD95A 22%, var(--surface)); border: 1px solid color-mix(in srgb, #E0B400 40%, var(--line)); font-size: 12.5px }
+mark.set-mark { background: #FFD95A; color: #1d1a12; border-radius: 3px; padding: 0 1px }
+.set-sec .set-hit { background: color-mix(in srgb, #FFD95A 16%, transparent); box-shadow: inset 3px 0 0 #E0B400; border-radius: 6px }
+.set-back { display: none; border: 0; background: none; padding: 0 0 4px; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; justify-self: start }
+/* «Подключения и здоровье» */
+.hl-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12.5px }
+.hl-sum > span:not(.spacer):not(.hint) { display: inline-flex; align-items: center; gap: 5px }
+.hl-sum .lt-lamp { width: 9px; height: 9px }
+.hl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 10px }
+.hl-card { display: grid; gap: 7px; align-content: start; padding: 11px 13px; border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 10px; background: var(--surface); min-width: 0 }
+.hl-card.hl-ok { border-left-color: var(--ok) }
+.hl-card.hl-warn { border-left-color: #E0B400 }
+.hl-card.hl-bad { border-left-color: var(--bad) }
+.hl-card.hl-idle { border-left-color: var(--idle) }
+.hl-top { display: flex; align-items: center; gap: 8px }
+.hl-note { margin: 0; font-size: 12.5px }
+.hl-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; font-size: 12.5px }
+.hl-kv > span:nth-child(even) { overflow-wrap: anywhere; font-weight: 500 }
+.hl-acts { display: flex; flex-wrap: wrap; gap: 6px }
+/* narrow window: the list of sections, then the page with «← Все разделы» */
+@media (max-width: 640px) {
+  .settings .set-wrap { grid-template-rows: minmax(0, 1fr) !important }
+  .settings .set-side .set-nav { flex-direction: column; flex-wrap: nowrap }
+  .settings .set-wrap:not(.show-page) #set-body { display: none }
+  .settings .set-wrap.show-page .set-side { display: none }
+  .set-back { display: inline-block }
+  .settings .set-side { border-bottom: 0 }
+}
