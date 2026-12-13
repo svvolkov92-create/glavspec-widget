@@ -24,6 +24,7 @@ const ICON = {
   file: '<path d="M4 1.8h5.4L12.6 5v9.2H4z" stroke-linejoin="round"/><path d="M9.2 1.8V5.2h3.4" stroke-linejoin="round"/>',
   pin: '<path d="M6 2h4l-.6 4 2.4 2.2v1.2H4.2V8.2L6.6 6z" stroke-linejoin="round"/><path d="M8 9.4V14" stroke-linecap="round"/>',
   chat: '<path d="M2 3.2h12v7.6H7.2L4.4 13.2v-2.4H2z" stroke-linejoin="round"/><path d="M4.8 6.2h6.4M4.8 8.2h4" stroke-linecap="round"/>',
+  desk: '<rect x="2" y="2.5" width="5" height="5" rx="1"/><rect x="9" y="2.5" width="5" height="3" rx="1"/><rect x="9" y="7.5" width="5" height="6" rx="1"/><rect x="2" y="9.5" width="5" height="4" rx="1"/>',
   day: '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>',
   overview: '<rect x="2" y="2" width="5" height="6" rx="1"/><rect x="9" y="2" width="5" height="3.5" rx="1"/><rect x="2" y="10" width="5" height="4" rx="1"/><rect x="9" y="7.5" width="5" height="6.5" rx="1"/>',
   projects: '<path d="M1.8 4.2v8.6h12.4V5.6H7.6L6.2 3.6H2.4z" stroke-linejoin="round"/>',
@@ -55,6 +56,7 @@ const icon = id => `<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="cur
 const fileSize = n => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`);
 const TABS = [
   { id: 'day', label: 'Мой день' }, // 4.1.1 (item 48)
+  { id: 'desk', label: 'Мой стол' }, // 4.73: blocks of «Мой день» and «Сводка», messages — each puts together his own
   { id: 'overview', label: 'Сводка' },
   { id: 'projects', label: 'Проекты' },
   { id: 'people', label: 'Люди' },
@@ -561,7 +563,7 @@ function renderNow() {
   if (!SOLO && state.me && !tour) maybeStartTour();
   if (state.win.compact) { app.innerHTML = viewCompact(); renderMsg(); renderFocus(); return; }
   if (state.tab === 'team') { state.tab = 'people'; peopleMode = 'tree'; } // «Команда» merged into «Исполнители» in 2.5
-  const view = { day: viewDay, overview: viewOverview, projects: viewProjects, people: viewPeople, orgs: viewOrgs, gantt: viewGantt, kanban: viewKanban, tasks: viewTasks }[state.tab] || viewOverview;
+  const view = { day: viewDay, desk: viewDesk, overview: viewOverview, projects: viewProjects, people: viewPeople, orgs: viewOrgs, gantt: viewGantt, kanban: viewKanban, tasks: viewTasks }[state.tab] || viewOverview;
   const flip = flipBefore();
   app.innerHTML = navBarHtml() + docTabsHtml() + view() + footer();
   layoutBlocks(); // 4.36: «Мой день» and «Сводка» — blocks in their places
@@ -2020,6 +2022,11 @@ function idlePeople() {
 }
 function viewDay() {
   if (isEmpty()) return emptyState();
+  const { html, wrap } = dayBlocks();
+  return wrap(blocksHtml('day', Object.keys(html), k => html[k](), { wide: k => k === 'kpis' || k === 'ai' }));
+}
+// 4.73: the blocks of «Мой день» — also for «Мой стол».
+function dayBlocks() {
   const a = attention(), me = state.me, spec = isSpec();
   const hour = new Date().getHours(), hello = hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
   const mine = myCards().filter(t => !snoozedNow(t)), notStarted = mine.filter(t => t.status === 'not_started'), working = mine.filter(t => ['in_progress', 'revision'].includes(t.status));
@@ -2059,8 +2066,8 @@ function viewDay() {
     first: () => `<section class="panel"><div class="panel-h"><h3>Сначала это</h3></div><div class="day-list">${first.join('') || '<p class="hint day-empty">Ничего срочного — всё по плану.</p>'}</div></section>`,
     mine: () => `<section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('') || `<p class="hint day-empty">${spec ? 'Карточек пока нет — их выдаёт главспец или ГИП.' : 'Лично на вас карточек нет.'}</p>`}</div></section>`,
   };
-  return `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>
-    ${launchCardHtml()}${favDayHtml()}${blocksHtml('day', Object.keys(html), k => html[k](), { wide: k => k === 'kpis' || k === 'ai' })}</section>`;
+  return { html, wrap: blocks => `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>
+    ${launchCardHtml()}${favDayHtml()}${blocks}</section>` };
 }
 
 // 4.58: ★ favourites at the top of «Мой день»: projects and cards with what matters about them.
@@ -3214,6 +3221,45 @@ document.addEventListener('contextmenu', e => {
 });
 document.addEventListener('pointerdown', e => { if (!e.target.closest?.('#ov-menu')) document.getElementById('ov-menu')?.remove(); }, true);
 document.addEventListener('click', e => { if (e.target.closest?.('#ov-menu button')) setTimeout(() => document.getElementById('ov-menu')?.remove(), 0); });
+/* ---------- 4.73: «Мой стол» — the blocks of «Мой день» and «Сводка» and the messages on one free layout: each person
+   puts together, moves, resizes and hides what he looks at all day (the same tools as the blocks of «Сводка») ---------- */
+const DESK_TITLES = { kpis: 'Счётчики', first: 'Сначала это', mine: 'Мои карточки', radar: 'Радар рисков', ai: 'Обзор ИИ на сегодня', pulse: 'Пульс', feed: 'Лента', projects: 'Проекты', progress: 'Выполнение', msgs: 'Сообщения' };
+const DESK_DEFAULT_HIDDEN = ['kpis', 'radar', 'ai', 'progress', 'feed'];
+let deskPrefs = { order: ['pulse', 'first', 'msgs', 'mine', 'projects'], hidden: [...DESK_DEFAULT_HIDDEN], wide: { pulse: true }, layout: {}, ...loadLocal('deskBlocks', {}) };
+function setDeskPrefs(patch) { deskPrefs = { ...deskPrefs, ...patch }; saveLocal('deskBlocks', deskPrefs); renderNow(); }
+BLK.desk = { prefs: () => deskPrefs, set: setDeskPrefs, titles: DESK_TITLES, fold: 'k:', reset: () => setDeskPrefs({ order: [], hidden: [...DESK_DEFAULT_HIDDEN], wide: { pulse: true }, layout: {} }), where: 'стола', defW: 6 };
+
+// «Сообщения» on the desk: pinned chats first, then those with something unread.
+function deskMsgsHtml() {
+  const pins = msgPins(), seen = new Set(), rows = [];
+  for (const k of pins) { const x = navChatItem(k); if (x) { rows.push({ k, ...x, pin: true }); seen.add(k); } }
+  for (const c of chatsAll()) { if (seen.has(c.id) || c.kind === 'topic') continue; const n = msgUnread(c).length; if (n) rows.push({ k: c.id, title: chatTitle(c), n }); }
+  const total = rows.reduce((s, r) => s + r.n, 0);
+  return `<section class="panel desk-msgs"><div class="panel-h"><h3>Сообщения</h3>${total ? `<span class="meta">новых ${total}</span>` : ''}<span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="msg-open">Все сообщения</button></div>
+    ${rows.length ? `<div class="desk-list">${rows.slice(0, 10).map(r => `<button class="desk-row" type="button" data-act="ns-chat" data-id="${esc(r.k)}">${r.pin ? '<span class="hint" title="Закреплён">📌</span>' : ''}<span class="lbl">${esc(r.title)}</span>${r.n ? `<span class="ns-u">${r.n}</span>` : ''}</button>`).join('')}</div>`
+      : '<p class="hint desk-empty">Непрочитанных нет. Закреплённые чаты (📌 в «Сообщениях») будут здесь всегда.</p>'}</section>`;
+}
+function viewDesk() {
+  if (isEmpty()) return emptyState();
+  const day = dayBlocks().html, list = tasksArr(), spec = isSpec();
+  const html = {
+    kpis: day.kpis, first: day.first, mine: day.mine, ai: day.ai, ...(day.radar ? { radar: day.radar } : {}),
+    pulse: () => pulseBlock(), feed: () => fdBlock(), projects: () => projectsLights(),
+    progress: () => (A.isGip(state.me) ? progressDashboard(list) : kpiStrip(list)), msgs: deskMsgsHtml,
+  };
+  if (spec) delete html.projects;
+  const keys = Object.keys(html), hidden = deskPrefs.hidden.filter(k => keys.includes(k));
+  const add = hidden.length ? `<span class="menu-wrap desk-add"><button class="btn sm" type="button" data-act="desk-add" aria-haspopup="menu" aria-expanded="${deskAddOpen}">＋ Добавить блок</button>
+      ${deskAddOpen ? `<div class="menu" role="menu">${hidden.map(k => `<button role="menuitem" type="button" data-act="ov-show" data-scope="desk" data-id="${k}">${esc(DESK_TITLES[k] || k)}</button>`).join('')}</div>` : ''}</span>` : '';
+  return `<div class="desk-bar"><h2>Мой стол</h2><span class="hint">Блоки переставляются за ⠿, меняют ширину и высоту за край, сворачиваются и скрываются.</span><span class="spacer"></span>${add}<button class="btn ghostbtn sm" type="button" data-act="desk-reset" title="Вернуть стол как при установке">Как было</button></div>
+    ${blocksHtml('desk', keys, k => html[k]?.() || '', { wide: k => ['pulse', 'kpis', 'ai', 'progress'].includes(k), selfFold: k => k === 'projects', hiddenLine: '' })}`;
+}
+let deskAddOpen = false;
+onAct({
+  'desk-add': () => { deskAddOpen = !deskAddOpen; renderNow(); },
+  'desk-reset': () => { deskAddOpen = false; BLK.desk.reset(); },
+});
+document.addEventListener('click', e => { if (deskAddOpen && !e.target.closest?.('.desk-add')) { deskAddOpen = false; if (state.tab === 'desk') renderNow(); } });
 /* ---------- project page: summary, participants, tasks grouped by the composition ---------- */
 // Every switched-on section of the composition is a task. Missing tasks are made when the project is saved;
 // an existing card of the project with the same mark (or the same title) is linked instead of a duplicate.

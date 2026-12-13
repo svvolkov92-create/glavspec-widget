@@ -3823,3 +3823,14 @@ span.sb-i { cursor: default }
 :root[data-theme="sheet"] .nav-left .ns-i:hover, :root[data-theme="sheet"] .nav-left .ns-i.on { background: #3a3734 }
 /* 4.72: the main tab of the strip */
 .dtab.main { font-weight: 600 }
+/* ---------- 4.73: «Мой стол» ---------- */
+.desk-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 10px }
+.desk-bar h2 { margin: 0; font-size: 18px }
+.desk-bar > .hint { font-size: 12px }
+.desk-add { position: relative }
+.desk-add .menu { position: absolute; right: 0; top: calc(100% + 4px); min-width: 220px; z-index: 30 }
+.desk-list { display: grid; padding: 4px 6px 8px }
+.desk-row { display: flex; align-items: center; gap: 8px; min-width: 0; border: 0; background: none; padding: 7px 8px; border-radius: 6px; font: inherit; color: var(--ink); cursor: pointer; text-align: left }
+.desk-row:hover { background: color-mix(in srgb, var(--accent) 7%, transparent) }
+.desk-row .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.desk-empty { padding: 6px 12px 12px; margin: 0 }

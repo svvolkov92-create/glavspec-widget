@@ -84,7 +84,7 @@ app.on('browser-window-created', (_e, win) => {
           pe('pointerdown', x0, a); for (let i = 1; i <= 10; i++) pe('pointermove', x0 + (x1 - x0) * i / 10); pe('pointerup', x1); })()`);
         await wait(200);
         const order = await js(`[...document.querySelectorAll('#tabs .tab')].map(t => t.dataset.id).join()`);
-        check('tab moved', order.replace(/^day,/, '').startsWith('overview,tasks,projects'), order); // «Мой день» (4.2) stays first
+        check('tab moved', order.replace(/^day,(desk,)?/, '').startsWith('overview,tasks,projects'), order); // «Мой день» (4.2) stays first, «Мой стол» (4.73) after it
         check('order remembered', /tasks/.test(await js(`localStorage.getItem('glavspec.tabOrder')`)));
         await js(`localStorage.removeItem('glavspec.tabOrder')`);
       });
