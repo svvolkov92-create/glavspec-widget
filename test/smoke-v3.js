@@ -175,7 +175,7 @@ app.on('browser-window-created', (_e, win) => {
         await click('[data-act="tab"][data-id="projects"]'); await wait(300);
         check('stage filter', await js(`document.querySelectorAll('.stage-bar [data-act="pstage"]').length`) >= 3);
         await js(`document.querySelector('.stage-bar [data-act="pstage"][data-v="expertise"]').click()`); await wait(200);
-        check('stage filter shows one project', await js(`document.querySelectorAll('#app section.panel[id^="p-"]').length`) === 1);
+        check('stage filter shows one project', await js(`document.querySelectorAll('#app tr.pj-row').length`) === 1);
         await shot('v3-10-projects-stage');
         await js(`document.querySelector('.stage-bar [data-act="pstage"][data-v=""]').click()`); await wait(200);
         await js(`document.querySelector('#app [data-act="open-project"][data-id="demo-p2"]').click()`); await wait(300);

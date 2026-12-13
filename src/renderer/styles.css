@@ -3657,3 +3657,77 @@ tr.lc-gh:hover > td { background: color-mix(in srgb, var(--sunk) 70%, var(--line
   .fd-row { grid-template-columns: 28px minmax(0, 1fr) }
   .fd-acts, .fd-side { grid-column: 2; justify-content: flex-start; text-align: left }
 }
+/* ---------- 4.69: «Проекты» — the portfolio table, «Лесенка этапов», «Загрузка по месяцам» ---------- */
+.pj-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.proj-top .pj-group .btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
+
+/* the table */
+.pj-t td { vertical-align: top }
+.pj-t td.pj-st, .pj-t td.pj-lc { width: 1px; padding-right: 2px }
+.pj-t td.pj-lc { padding-top: 8px }
+.pj-t .pj-nm { min-width: 170px; max-width: 280px; white-space: normal }
+.pj-t .pj-nm .proj-ic { width: 16px; height: 16px; vertical-align: -3px; margin-right: 5px }
+.pj-t .pj-code, .pj-t .pj-ph, .pj-t .pj-ms .hint, .pj-t td .hint, .pj-wait { font-size: 11.5px }
+.pj-t .pj-cl { max-width: 180px; white-space: normal; font-size: 12.5px }
+.pj-t .pj-ms { font-size: 12.5px; min-width: 130px; max-width: 200px; white-space: normal }
+.pj-t .pj-pf { white-space: nowrap }
+.pj-dv { font-size: 12px }
+.pj-chat { font-size: 11px }
+.pj-team { display: inline-flex; white-space: nowrap }
+.pj-team .ava.sm { margin-right: -5px; border: 2px solid var(--surface); width: 24px; height: 24px; font-size: 10.5px }
+.pj-more { background: var(--sunk); color: var(--muted) }
+.pj-acts { display: inline-flex; gap: 4px; white-space: nowrap }
+.pj-t tr.archived > td { opacity: .72 }
+.pj-gh > td { background: var(--sunk); padding-top: 6px; padding-bottom: 6px }
+.pj-star { appearance: none; border: 0; background: none; padding: 2px 4px; font-size: 16px; line-height: 1; color: var(--muted); cursor: pointer; border-radius: 6px }
+.pj-star:hover, .pj-star:focus-visible { color: var(--accent) }
+.pj-star.on { color: #C98A00 }
+.pj-mbar { display: block; width: 110px; height: 6px; margin: 4px 0 0 auto; border-radius: 3px; background: var(--sunk); overflow: hidden; white-space: nowrap; font-size: 0 }
+.pj-mbar i, .pj-mbar b { display: inline-block; height: 100% }
+.pj-mbar i { background: var(--ok) }
+.pj-mbar b { background: #E0B400 }
+.pj-kpis { display: flex; flex-wrap: wrap; gap: 10px 26px; padding: 10px 14px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface) }
+.pj-kpis > span { display: grid; gap: 1px }
+.pj-kpis .hint { font-size: 12px }
+.pj-kpis b { font-size: 17px }
+.pj-kpis .pos { color: var(--ok) }
+.pj-note { font-size: 12px; margin: 6px 2px 12px }
+@media (max-width: 760px) { .pj-t .pj-cl, .pj-t .pj-tm { display: none } }
+
+/* «Лесенка этапов» */
+.pj-steps { padding-bottom: 6px }
+.pj-legend { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px }
+.pj-legend .pj-stp { width: 12px; height: 12px; margin-left: 8px }
+.pj-srow { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(150px, 210px); gap: 10px 16px; align-items: center; padding: 9px 12px; border-top: 1px solid var(--line); cursor: pointer }
+.pj-srow:hover, .pj-srow:focus-visible { background: var(--sunk) }
+.pj-sname { display: flex; align-items: center; gap: 7px; min-width: 0 }
+.pj-sname > span:last-child { display: grid; min-width: 0 }
+.pj-sname .hint { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pj-stps { display: flex; gap: 0; min-width: 0 }
+.pj-step { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 3px; font-size: 11.5px; color: var(--muted); position: relative; text-align: center }
+.pj-step > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pj-step + .pj-step::before { content: ""; position: absolute; top: 9px; right: calc(50% + 11px); width: calc(100% - 22px); height: 2px; background: var(--line) }
+.pj-step.st-done + .pj-step::before { background: var(--ok) }
+.pj-stp { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); color: #fff; font-size: 11px; font-style: normal; font-weight: 700; box-sizing: border-box }
+.pj-stp.st-done { background: var(--ok); border-color: var(--ok) }
+.pj-stp.st-now { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--surface)) }
+.pj-stp.st-late { border-color: var(--bad); background: var(--bad) }
+.pj-stp.st-none { border-style: dashed }
+.pj-step.st-now, .pj-step.st-late { color: var(--text); font-weight: 600 }
+.pj-snow { display: grid; font-size: 12.5px }
+.pj-snow .hint { font-size: 12px }
+@media (max-width: 760px) {
+  .pj-srow { grid-template-columns: 1fr }
+  .pj-step > span { font-size: 10.5px }
+}
+
+/* «Загрузка по месяцам» */
+.pj-heat th.c, .pj-heat td.pj-h { text-align: center }
+.pj-heat th.pj-cur { color: var(--accent) }
+.pj-heat td.pj-h span { display: inline-grid; place-items: center; min-width: 34px; height: 24px; border-radius: 6px; background: color-mix(in srgb, var(--accent) var(--pj-k, 0%), transparent); font-variant-numeric: tabular-nums }
+.pj-heat td.pj-h span.dark { color: var(--accent-ink) }
+.pj-heat .pj-total > td { background: var(--sunk) }
+.pj-heat .pj-total td.pj-h span { font-weight: 600 }
+.pj-heat .pj-total td.pj-h span.hi { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad) }
+.pj-t .lt-bar { background: color-mix(in srgb, var(--line) 70%, var(--sunk)) }
+.pj-load .pj-note, .pj-steps .pj-note { padding: 0 12px 6px }

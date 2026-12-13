@@ -365,30 +365,6 @@ function moveOv(id, dir) {
   setOvPrefs({ order: keys });
 }
 
-// The list shows projects as compact cards; a click opens the project page.
-function projectPanel(p, list) {
-  const pt = list.filter(t => t.projectId === p.id), x = totals(pt);
-  const now = L.projectNow(p, state.today);
-  return `<section class="panel pcard ${p.archived ? 'archived' : ''}" id="p-${esc(p.id)}">
-    <div class="panel-h">
-      <button class="pcard-open" type="button" data-act="project-page" data-id="${esc(p.id)}">${projIcon(p)}<h3>${esc(p.name)}</h3></button>
-      ${p.archived ? '<span class="chip tone-idle">в архиве</span>' : projectStageChip(p)}
-      ${p.code ? `<span class="pcode mono">${esc(p.code)}</span>` : ''}
-      ${p.client ? `<span class="meta">${esc(p.client)}</span>` : ''}
-      <span class="spacer"></span>
-      ${p.folder ? `<button class="btn ghostbtn sm" data-act="open-folder" data-id="${esc(p.id)}" type="button" title="${esc(p.folder)}">Папка проекта</button>` : ''}
-      ${p.archived ? `<button class="btn sm" data-act="unarchive" data-id="${esc(p.id)}" type="button">Вернуть из архива</button>` : ''}
-      <button class="btn ghostbtn sm" data-act="open-project" data-id="${esc(p.id)}" type="button">Изменить</button>
-    </div>
-    <button class="pcard-body" type="button" data-act="project-page" data-id="${esc(p.id)}">
-      ${ptProgress(pt) || '<span class="hint">задач пока нет</span>'}
-      <span class="meta">${[taskCounts(pt).work ? `в работе ${taskCounts(pt).work}` : '', x.review ? `на проверке ${x.review}` : '',
-        now.current ? `этап: ${esc(L.phaseLabel(now.current.key))}${now.behind ? ` <span class="neg">(отставание ${now.behind} дн.)</span>` : ''}` : '',
-        memberIds(p).length ? `участников ${memberIds(p).length}` : '', (() => { const c = chatById(projectChatId(p.id)); const n = c ? msgUnread(c).length : 0; return n ? `<b class="chat-new">чат: новых ${n}</b>` : ''; })()].filter(Boolean).join(' · ')}</span>
-    </button>
-  </section>`;
-}
-
 // Completion forecast (3.6): at the pace of the last 60 days (works accepted per day), when will the remaining
 // works of the project be accepted, against the latest planned finish. Assignments are not counted.
 function projectForecast(tasks) {

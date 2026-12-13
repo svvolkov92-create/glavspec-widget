@@ -1,5 +1,5 @@
 /* ---------- 4.1.1: portfolio chart (item 59) — every project on one time scale, phases inside, studio load below ---------- */
-let projMode = loadLocal('projMode', 'list');
+let projMode = (m => (['list', 'portfolio', 'steps', 'load'].includes(m) ? m : 'list'))(loadLocal('projMode', 'list'));
 function viewPortfolio(projects) {
   const rows = projects.map(p => ({ p, ph: (p.phases || []).filter(x => isDate(x.start) && isDate(x.finish) && x.key !== 'contract' && x.key !== 'an') })).filter(r => r.ph.length);
   const noPlan = projects.filter(p => !rows.some(r => r.p === p));
@@ -45,14 +45,17 @@ function viewProjects() {
   const stageCount = k => projects.filter(p => (p.status || '') === k).length;
   const stageBar = `<div class="filters one-row stage-bar"><span class="hint">Стадия:</span><span class="seg"><button class="btn sm ${stage ? '' : 'on'}" type="button" data-act="pstage" data-v="">Все ${projects.length}</button>${Object.entries(L.PROJECT_STATUSES).filter(([k]) => stageCount(k)).map(([k, s]) => `<button class="btn sm ${stage === k ? 'on' : ''}" type="button" data-act="pstage" data-v="${k}">${esc(s.label)} ${stageCount(k)}</button>`).join('')}${stageCount('') && stageCount('') < projects.length ? `<button class="btn sm ${stage === '-' ? 'on' : ''}" type="button" data-act="pstage" data-v="-">Без стадии ${stageCount('')}</button>` : ''}</span></div>`;
   const shownProjects = stage ? projects.filter(p => (p.status || '') === (stage === '-' ? '' : stage)) : projects;
-  const modeSeg = `<span class="seg proj-mode"><button class="btn sm ${projMode === 'list' ? 'on' : ''}" type="button" data-act="proj-mode" data-v="list">Список</button><button class="btn sm ${projMode === 'portfolio' ? 'on' : ''}" type="button" data-act="proj-mode" data-v="portfolio" title="Все проекты на одной шкале: этапы и загрузка мастерской">График портфеля</button></span>`;
-  if (projMode === 'portfolio') return `<div class="proj-top">${modeSeg}${projects.some(p => p.status) ? stageBar : ''}</div>` + viewPortfolio(shownProjects);
-  const live = shownProjects.length ? shownProjects.map(p => projectPanel(p, all)).join('')
-    : `<section class="empty"><h2>Активных проектов нет</h2><p class="hint">Заведите проект, затем добавьте в него карточки работ.</p><div class="acts"><button class="btn primary" data-act="new-project" type="button">Добавить проект</button></div></section>`;
-  return `<div class="proj-top">${modeSeg}${projects.length && projects.some(p => p.status) ? stageBar : ''}</div>` + live
+  const MODES = [['list', 'Список', 'Таблица портфеля: светофор, стадия, принято против плана, вехи, команда'], ['steps', 'Лесенка этапов', 'Каждый проект — этапы от договора до надзора: что пройдено, где сейчас, где застряли'], ['load', 'Загрузка по месяцам', 'Сколько карточек каждый проект держит в работе по месяцам'], ['portfolio', 'График портфеля', 'Все проекты на одной шкале: этапы и загрузка мастерской']];
+  const modeSeg = `<span class="seg proj-mode">${MODES.map(([k, l, t]) => `<button class="btn sm ${projMode === k ? 'on' : ''}" type="button" data-act="proj-mode" data-v="${k}" title="${esc(t)}">${l}</button>`).join('')}</span>`;
+  const groupSeg = projMode === 'list' && shownProjects.length > 1 ? `<span class="seg pj-group" title="Группы">${[['', 'Без групп'], ['client', 'По заказчику'], ['stage', 'По стадии']].map(([k, l]) => `<button class="btn sm ${projGroup === k ? 'on' : ''}" type="button" data-act="proj-group" data-v="${k}">${l}</button>`).join('')}</span>` : '';
+  const head = `<div class="proj-top">${modeSeg}${groupSeg}${projects.some(p => p.status) ? stageBar : ''}</div>`;
+  if (projMode === 'portfolio') return head + viewPortfolio(shownProjects);
+  if (!shownProjects.length && !(projMode === 'list' && state.showArchive && archived.length)) return head + `<section class="empty"><h2>Активных проектов нет</h2><p class="hint">Заведите проект, затем добавьте в него карточки работ.</p><div class="acts"><button class="btn primary" data-act="new-project" type="button">Добавить проект</button></div></section>` + archToggle;
+  if (projMode === 'steps') return head + projStepsHtml(shownProjects);
+  if (projMode === 'load') return head + projLoadHtml(shownProjects);
+  return head + projTableHtml(shownProjects, state.showArchive ? archived : [])
     + (orphans.length ? `<section class="panel"><div class="panel-h"><h3>Без проекта</h3></div>${taskTable(orphans, { showProject: false })}</section>` : '')
-    + archToggle
-    + (state.showArchive ? archived.map(p => projectPanel(p, all)).join('') : '');
+    + archToggle;
 }
 
 function contactLine(label, value) {
@@ -92,7 +95,7 @@ onAct({
   'pstage': ({ el }) => { state.projectStage = el.dataset.v; renderNow(); },
   'fold': ({ el }) => { setFold([el.dataset.key], !isFolded(el.dataset.key)); },
   'fold-all': ({ el }) => { setFold(el.dataset.keys.split(' ').filter(Boolean), el.dataset.on === '1'); },
-  'proj-mode': ({ el }) => { projMode = el.dataset.v === 'portfolio' ? 'portfolio' : 'list'; saveLocal('projMode', projMode); renderNow(); },
+  'proj-mode': ({ el }) => { projMode = ['portfolio', 'steps', 'load'].includes(el.dataset.v) ? el.dataset.v : 'list'; saveLocal('projMode', projMode); renderNow(); },
   'goto-project': ({ id }) => {
     if (state.win.compact) { api.setCompact(false); state.win.compact = false; }
     state.tab = 'projects'; renderNow();

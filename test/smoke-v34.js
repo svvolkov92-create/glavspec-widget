@@ -31,7 +31,7 @@ app.on('browser-window-created', (_e, win) => {
       await click('[data-act="tab"][data-id="projects"]'); await wait(300);
 
       await step('list', async () => {
-        check('no «+ Карточка» on project cards', !(await js(`!!document.querySelector('.pcard [data-act="new-task"]')`)));
+        check('no «+ Карточка» in the projects table', !(await js(`!!document.querySelector('.pj-t [data-act="new-task"]')`)));
         await shot('34-00-list');
       });
 
@@ -109,7 +109,7 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('tab click returns to the list', async () => {
         await click('[data-act="tab"][data-id="projects"]'); await wait(300);
-        check('list shown', await js(`!!document.querySelector('.pcard') && !document.querySelector('.pt-page')`));
+        check('list shown', await js(`!!document.querySelector('.pj-t') && !document.querySelector('.pt-page')`));
       });
     } catch (e) { log.push('[smoke error] ' + (e.stack || e)); }
     fs.writeFileSync(path.join(outDir, 'log.txt'), log.join('\n'));

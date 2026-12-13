@@ -661,12 +661,12 @@ app.on('browser-window-created', (_e, win) => {
         await shot('35-drop');
         await js(`document.querySelector('[data-m="cancel"]').click()`); await wait(150);
         await click('[data-act="tab"][data-id="projects"]'); await wait(300);
-        check('projects as compact cards, no «+ Карточка»', !(await js(`!!document.querySelector('#p-demo-p1 table')`)) && !(await js(`!!document.querySelector('.pcard [data-act="new-task"]')`)));
+        check('projects as one table, no «+ Карточка»', (await js(`!!document.querySelector('tr#p-demo-p1.pj-row')`)) && !(await js(`!!document.querySelector('.pj-t [data-act="new-task"]')`)));
         await click('[data-act="project-page"][data-id="demo-p1"]'); await wait(300);
         check('project page opens', await js(`!!document.querySelector('.pt-page .pt-kpis')`));
         await shot('36-project-page');
         await click('[data-act="project-back"]'); await wait(200);
-        check('back to the list', await js(`!!document.querySelector('#p-demo-p2.pcard')`));
+        check('back to the list', await js(`!!document.querySelector('tr#p-demo-p2.pj-row')`));
       });
 
       await step('nav positions', async () => {
