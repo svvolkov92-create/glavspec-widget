@@ -135,6 +135,7 @@ document.addEventListener('keydown', e => {
   const code = e.code;
   if (ctrl && !e.altKey && (code === 'KeyK' || code === 'KeyF')) { e.preventDefault(); track('key:search'); openPalette(); return; }
   // 13: the tab strip from the keyboard.
+  if (ctrl && !e.altKey && !e.shiftKey && code === 'KeyT' && !state.win.compact && !SOLO && !phoneOn()) { e.preventDefault(); ACTIONS.get('ws-plus')({ e, el: e.target, id: '' }); return; } // 4.72
   if (ctrl && !e.altKey && code === 'Tab' && docTabs.length && !state.win.compact && !SOLO) { e.preventDefault(); wsCycle(e.shiftKey ? -1 : 1); return; }
   if (ctrl && !e.altKey && !e.shiftKey && code === 'KeyW' && !state.drawer && !SOLO) { const cur = wsCurrent() || (msg.mode !== 'pill' && msg.chatId && docTabs.includes('chat:' + msg.chatId) ? 'chat:' + msg.chatId : ''); if (cur) { e.preventDefault(); docTabClose(cur); } return; }
   if (e.altKey && !ctrl && (code === 'ArrowUp' || code === 'ArrowDown') && state.drawer?.kind === 'task' && !typing) { e.preventDefault(); stepTask(code === 'ArrowUp' ? -1 : 1); return; }

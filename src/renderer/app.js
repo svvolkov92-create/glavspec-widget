@@ -3712,10 +3712,12 @@ function docTabAdd(id) {
   saveDocTabs();
 }
 function docTabClose(id) {
-  const i = docTabs.indexOf(id);
+  const i = docTabs.indexOf(id), wasOpen = wsCurrent() === id;
   if (i < 0) return;
   docTabs.splice(i, 1);
   saveDocTabs();
+  // 4.72: closing the open section tab goes back to the main tab, as a browser goes to the next one.
+  if (wasOpen && wsKind(id) === 'tab' && visibleTabs().some(t => t.id === wsMain)) { state.tab = wsMain; saveLocal('tab', wsMain); }
   delete wsFilters[id]; if (wsActive === id) wsActive = ''; saveWs();
   if (state.openProjectId === id) { const next = docTabs.slice(0, i + 1).reverse().find(k => wsKind(k) === 'project') || docTabs.find(k => wsKind(k) === 'project'); state.openProjectId = next || null; }
   render(); renderMsg();
@@ -3727,6 +3729,7 @@ function docTabClose(id) {
 const wsKind = k => (k.startsWith('tab:') ? 'tab' : k.startsWith('chat:') ? 'chat' : 'project');
 const wsSection = k => k.slice(4).split('~')[0];
 let wsActive = loadLocal('wsActive', '');
+let wsMain = loadLocal('tab', 'overview'); // 4.72: the section the main tab shows
 let wsFilters = loadLocal('wsFilters', {});
 const saveWs = () => { saveLocal('wsActive', wsActive); saveLocal('wsFilters', wsFilters); };
 // Which strip tab the screen shows now.
@@ -3771,6 +3774,21 @@ function wsAddChat(chatId) {
   render(); renderMsg();
   toast('Чат — во вкладке сверху');
 }
+// 4.72: in a section's own tab the menu leads that tab to another section (as a browser tab goes to another page);
+// the tab keeps its place in the strip and starts without filters.
+function wsRetarget(sec) {
+  const cur = wsCurrent();
+  if (!cur || wsKind(cur) !== 'tab' || wsSection(cur) === sec || !visibleTabs().some(t => t.id === sec)) return false;
+  wsRemember();
+  let key = `tab:${sec}`, n = 1;
+  while (docTabs.includes(key)) key = `tab:${sec}~${++n}`;
+  docTabs[docTabs.indexOf(cur)] = key;
+  delete wsFilters[cur];
+  wsFilters[key] = { ...EMPTY_FILTERS };
+  saveDocTabs(); saveWs();
+  wsOpen(key);
+  return true;
+}
 function wsCycle(dir) {
   if (!docTabs.length) return;
   const cur = wsCurrent() || (msg.mode !== 'pill' && msg.chatId ? `chat:${msg.chatId}` : '');
@@ -3789,15 +3807,18 @@ function wsLabel(key) {
 function docTabsHtml() {
   if (SOLO || state.win.compact) return '';
   const tabs = docTabs.map(k => [k, wsLabel(k)]).filter(([, l]) => l);
-  if (!tabs.length) return '';
   const dt = canDetach(), cur = wsCurrent(), chatOn = msg.mode !== 'pill' && msg.chatId ? `chat:${msg.chatId}` : '';
-  const home = state.tab === 'projects' ? `<button class="dtab home${state.openProjectId ? '' : ' on'}" type="button" role="tab" aria-selected="${!state.openProjectId}" data-act="project-back">${icon('projects')}<span>Все проекты</span></button>` : '';
+  // 4.72: the strip is always there, like a browser's. The first tab is the main one — where the menu takes you; it
+  // is lit when no other tab is open. On «Проекты» it is «Все проекты» (the list), as before.
+  if (!cur) wsMain = state.tab;
+  const main = TABS.find(t => t.id === wsMain) || TABS.find(t => t.id === state.tab), mainOn = !cur && !(state.tab === 'projects' && state.openProjectId);
+  const home = main ? `<button class="dtab home main${mainOn ? ' on' : ''}" type="button" role="tab" aria-selected="${mainOn}" data-act="${wsMain === 'projects' ? 'project-back' : 'ws-main'}" title="Главная вкладка: сюда ведёт меню">${icon(main.id)}<span>${wsMain === 'projects' ? 'Все проекты' : esc(main.label)}</span></button>` : '';
   return `<div class="doc-tabs" role="tablist" aria-label="Открытые вкладки">${home}${tabs.map(([k, l]) => {
     const kind = wsKind(k), on = k === cur || k === chatOn, id = kind === 'chat' ? k.slice(5) : k;
     const open = kind === 'project' ? `data-act="project-page" data-id="${esc(k)}"` : `data-act="ws-open" data-key="${esc(k)}"`;
     const det = dt && kind !== 'tab' ? `<button class="dt-btn" type="button" data-act="win-detach" data-kind="${kind}" data-id="${esc(id)}" title="Открыть в отдельном окне" aria-label="Открыть в отдельном окне">${icon('detach')}</button>` : '';
     return `<div class="dtab${on ? ' on' : ''} ws-${kind}" role="tab" aria-selected="${on}" draggable="true" data-doc="${kind}" data-doc-id="${esc(k)}" title="${esc(l.title)}${dt && kind !== 'tab' ? ' — перетащите за пределы окна, чтобы открыть отдельно' : ''}"><button class="dt-open" type="button" ${open}>${l.ico || ''}${l.code ? `<span class="mono">${esc(l.code)}</span>` : ''}<span class="dt-name">${esc(l.name)}</span>${l.extra || ''}</button>${det}<button class="dt-btn" type="button" data-act="dtab-close" data-id="${esc(k)}" title="Закрыть вкладку (средняя кнопка мыши, Ctrl+W)" aria-label="Закрыть вкладку">×</button></div>`;
-  }).join('')}<button class="dtab ws-plus" type="button" data-act="ws-plus" title="Открыть этот раздел ещё одной вкладкой — со своими фильтрами (или щёлкните по разделу средней кнопкой мыши)" aria-label="Новая вкладка">＋</button></div>`;
+  }).join('')}<button class="dtab ws-plus" type="button" data-act="ws-plus" title="Открыть этот раздел ещё одной вкладкой — со своими фильтрами (Ctrl+T; или щёлкните по разделу средней кнопкой мыши)" aria-label="Новая вкладка">＋</button></div>`;
 }
 const threadTitle = key => msgThreads().find(t => t.key === key)?.title || (chatById(key) ? chatTitle(chatById(key)) : 'Чат');
 // Moves a project or a chat into its own window; `at` — the screen point where a dragged tab was dropped.
@@ -3905,9 +3926,10 @@ onAct({
   'tab-hide': ({ el, id }) => { setTabHidden(id, !el.checked); },
   'nav-pos-menu': ({ el }) => { closeCardMenu(); setNav({ pos: el.dataset.v }); },
   'tab-hide-one': ({ id }) => { closeCardMenu(); setTabHidden(id, true); toast('Пункт убран из меню. Вернуть — правый щелчок по меню или «Настройки → Меню».'); },
-  'tab': ({ e, id }) => { if (e.ctrlKey) { wsAddSection(id); return; } wsRemember(); wsActive = ''; saveWs(); if (id === 'projects' && state.tab === 'projects') state.openProjectId = null; scrollPos[state.tab] = $('#app').scrollTop; state.tab = id; saveLocal('tab', id); renderNow(); restoreScroll(); },
+  'tab': ({ e, id }) => { if (e.ctrlKey) { wsAddSection(id); return; } if (wsRetarget(id)) return; wsRemember(); wsActive = ''; saveWs(); if (id === 'projects' && state.tab === 'projects') state.openProjectId = null; scrollPos[state.tab] = $('#app').scrollTop; state.tab = id; saveLocal('tab', id); renderNow(); restoreScroll(); },
   'dtab-close': ({ id }) => { docTabClose(id); },
   'ws-open': ({ el }) => { wsOpen(el.dataset.key); },
+  'ws-main': () => { wsRemember(); wsActive = ''; saveWs(); scrollPos[state.tab] = $('#app').scrollTop; if (state.tab === 'projects') state.openProjectId = null; state.tab = wsMain; saveLocal('tab', wsMain); renderNow(); restoreScroll(); },
   'ws-plus': () => { if (state.tab === 'projects' && state.openProjectId) toast('Проект уже во вкладке — откройте другой раздел и нажмите «＋», или щёлкните по разделу средней кнопкой мыши.'); else wsAddSection(state.tab); },
   'ws-chat': ({ id }) => { wsAddChat(id); },
   'win-detach': ({ el, id }) => { detachDoc(el.dataset.kind, id); },
@@ -14898,6 +14920,7 @@ document.addEventListener('keydown', e => {
   const code = e.code;
   if (ctrl && !e.altKey && (code === 'KeyK' || code === 'KeyF')) { e.preventDefault(); track('key:search'); openPalette(); return; }
   // 13: the tab strip from the keyboard.
+  if (ctrl && !e.altKey && !e.shiftKey && code === 'KeyT' && !state.win.compact && !SOLO && !phoneOn()) { e.preventDefault(); ACTIONS.get('ws-plus')({ e, el: e.target, id: '' }); return; } // 4.72
   if (ctrl && !e.altKey && code === 'Tab' && docTabs.length && !state.win.compact && !SOLO) { e.preventDefault(); wsCycle(e.shiftKey ? -1 : 1); return; }
   if (ctrl && !e.altKey && !e.shiftKey && code === 'KeyW' && !state.drawer && !SOLO) { const cur = wsCurrent() || (msg.mode !== 'pill' && msg.chatId && docTabs.includes('chat:' + msg.chatId) ? 'chat:' + msg.chatId : ''); if (cur) { e.preventDefault(); docTabClose(cur); } return; }
   if (e.altKey && !ctrl && (code === 'ArrowUp' || code === 'ArrowDown') && state.drawer?.kind === 'task' && !typing) { e.preventDefault(); stepTask(code === 'ArrowUp' ? -1 : 1); return; }

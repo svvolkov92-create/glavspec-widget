@@ -3821,3 +3821,5 @@ span.sb-i { cursor: default }
 :root[data-theme="sheet"] .nav-left .ns-h, :root[data-theme="sheet"] .nav-left .ns-empty { color: #cfc8bf }
 :root[data-theme="sheet"] .nav-left .ns-i { color: #f7f4ef }
 :root[data-theme="sheet"] .nav-left .ns-i:hover, :root[data-theme="sheet"] .nav-left .ns-i.on { background: #3a3734 }
+/* 4.72: the main tab of the strip */
+.dtab.main { font-weight: 600 }

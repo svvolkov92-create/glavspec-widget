@@ -170,7 +170,7 @@ app.on('browser-window-created', (_e, win) => {
         check('3.5: timeline questionnaire after create', await js(`!!document.querySelector('.tq-modal')`));
         await js(`document.querySelector('.tq-modal [data-m="cancel"]').click()`); await wait(600);
         const d = data(), p = Object.entries(d.projects).find(([, x]) => x.name === 'Школа на 550 мест');
-        check('project created, generator open', p && p[1].status === 'p_work' && await js(`!!document.querySelector('[data-act="comp-base"]')`) && await js(`document.querySelector('.dtab[aria-selected="true"]').dataset.id === 'comp'`));
+        check('project created, generator open', p && p[1].status === 'p_work' && await js(`!!document.querySelector('[data-act="comp-base"]')`) && await js(`document.querySelector('.dtabs .dtab[aria-selected="true"]').dataset.id === 'comp'`));
         await js(`document.querySelector('[data-act="request-close"]')?.click()`); await wait(200);
         await js(`document.querySelector('[data-act="discard"]')?.click()`); await wait(150);
         await click('[data-act="tab"][data-id="projects"]'); await wait(300);
