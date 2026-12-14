@@ -1293,7 +1293,7 @@ input.sm-in { width: 64px !important }
 .pt-task:hover td { background: var(--accent-soft) }
 .pt-block .tablewrap { padding: 0 8px 8px }
 .empty-in { padding: 16px; display: grid; gap: 12px; justify-items: start }
-.pt-name .comp-k { white-space: nowrap; flex: none }
+.pt-name .comp-k { white-space: nowrap; flex: none; width: auto; min-width: 74px }
 
 /* 3.5: assignments and the section field in the task card */
 .asg-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 12px; background: var(--sunk) }
