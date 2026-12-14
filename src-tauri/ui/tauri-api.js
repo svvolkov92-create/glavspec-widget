@@ -63,7 +63,8 @@
   const emitData = () => { if (!ctx) { starting?.then(() => emitData()); return; } const view = ctx.core.userView(); for (const cb of dataListeners) cb(view); windows?.data(view); trayLater(); };
   let ctx = null, starting = null;
   const cabListeners = [];
-  const emitCabinet = () => { if (!ctx) return; const v = ctx.cabinet.view(); for (const cb of cabListeners) cb(v); windows?.cabinet(v); };
+  // On the server the view is asked from the server (a promise); the listeners get the view itself.
+  const emitCabinet = () => { if (!ctx) return; Promise.resolve(ctx.cabinet.view()).then(v => { for (const cb of cabListeners) cb(v); windows?.cabinet(v); }).catch(e => console.error('cabinet view:', e)); };
   let windows = null; // separate windows (tauri-windows.js), set up at the end
   const ready = () => (starting ||= window.TauriCore.init({ onChanged: emitData, cabinetChanged: emitCabinet }).then(c => { ctx = c; return c; }));
 
