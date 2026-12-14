@@ -86,10 +86,10 @@ function modalErr(root, errSel, msg, fieldSel = '') {
 // The same outside dialogs: an error plate plus the highlighted field.
 function pageErr(msg, fieldSel) { toast(msg, true); return modalErr(document, '#page-err-none', msg, fieldSel); }
 // Small modal with one text field; resolves to the text or null.
-function askText(title, label, placeholder = '') {
+function askText(title, label, placeholder = '', max = 40) {
   return new Promise(resolve => {
     const { root, q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle" novalidate><h2 id="mtitle">${esc(title)}</h2>
-      <div class="f"><label class="req" for="m-text">${esc(label)}</label><input id="m-text" maxlength="40" placeholder="${esc(placeholder)}"></div>
+      <div class="f"><label class="req" for="m-text">${esc(label)}</label><input id="m-text" maxlength="${Number(max) || 40}" placeholder="${esc(placeholder)}"></div>
       <div class="err" id="m-err" hidden></div>
       <div class="modal-f"><button class="btn primary" type="submit">Сохранить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`, { onClose: resolve });
     q('#m-text').focus();

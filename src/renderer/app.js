@@ -678,10 +678,10 @@ function modalErr(root, errSel, msg, fieldSel = '') {
 // The same outside dialogs: an error plate plus the highlighted field.
 function pageErr(msg, fieldSel) { toast(msg, true); return modalErr(document, '#page-err-none', msg, fieldSel); }
 // Small modal with one text field; resolves to the text or null.
-function askText(title, label, placeholder = '') {
+function askText(title, label, placeholder = '', max = 40) {
   return new Promise(resolve => {
     const { root, q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle" novalidate><h2 id="mtitle">${esc(title)}</h2>
-      <div class="f"><label class="req" for="m-text">${esc(label)}</label><input id="m-text" maxlength="40" placeholder="${esc(placeholder)}"></div>
+      <div class="f"><label class="req" for="m-text">${esc(label)}</label><input id="m-text" maxlength="${Number(max) || 40}" placeholder="${esc(placeholder)}"></div>
       <div class="err" id="m-err" hidden></div>
       <div class="modal-f"><button class="btn primary" type="submit">Сохранить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`, { onClose: resolve });
     q('#m-text').focus();
@@ -1124,11 +1124,11 @@ async function updSectionClick(a, b, { err, busy, reopen }) {
     busy(b, true);
     const r = await api.serverCall(name, ...args);
     busy(b, false);
-    if (!r?.ok) { err(r?.message || 'Не получилось.'); return null; }
+    if (!r?.ok) { err(r?.message || 'Не получилось.'); toast(r?.message || 'Не получилось.', true); return null; }
     return r;
   };
   if (a === 'upd-token') {
-    const t = (await askText('Токен GitHub для обновлений', 'Токен (github_pat_…): только чтение репозитория', 'github_pat_…'))?.trim();
+    const t = (await askText('Токен GitHub для обновлений', 'Токен (github_pat_…): только чтение репозитория', 'github_pat_…', 255))?.trim();
     if (!t) return true;
     if (await call('updToken', t)) { toast('GitHub подключён — сервер проверит новые версии'); reopen(); }
     return true;

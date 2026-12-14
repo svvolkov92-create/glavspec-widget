@@ -29,7 +29,8 @@ app.on('browser-window-created', (_e, win) => {
       await js(`window.api.switchUser('u-gip')`); await wait(400);
       await click('[data-act="seed-demo"]'); await wait(900);
       await js(`document.querySelector('.tour [data-act="tour-close"], .tour .x')?.click()`); await wait(200);
-      const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+      // A local date, as the Пульт counts days (toISOString is UTC: a day off before 10:00 in Vladivostok).
+      const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
       const W = ops => js(`window.api.write(${JSON.stringify(ops)}, { action: 'test' })`);
       const btn = (act, extra = {}) => js(`(() => { const b = document.createElement('button'); b.dataset.act = ${JSON.stringify(act)}; Object.assign(b.dataset, ${JSON.stringify(extra)}); document.body.append(b); b.click(); b.remove(); })()`);
 

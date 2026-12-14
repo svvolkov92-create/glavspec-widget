@@ -795,7 +795,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const pDir = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'pult-srv-'));
     const PORT = 8791;
     let pult = null;
-    const up = async () => { pult = createPult({ dataDir: pDir, host: '127.0.0.1', port: PORT, configFile: pDir + '/none.json', devOrigins: ['http://127.0.0.1:8766'], publicUrl: 'http://127.0.0.1:' + PORT, cabinetPort: 8793, cabinetUrl: 'http://127.0.0.1:8793' }); await new Promise(r => pult.server.listen(PORT, '127.0.0.1', r)); };
+    // GitHub for the update hub: remembers the token it was given (4.76: the dialog cut it at 40 characters).
+    let ghAuth = '';
+    const ghStub = async (url, o = {}) => { ghAuth = o.headers?.Authorization || ghAuth; return new Response('{}', { status: /\/releases/.test(url) ? 404 : 200, headers: { 'Content-Type': 'application/json' } }); };
+    const up = async () => { pult = createPult({ dataDir: pDir, host: '127.0.0.1', port: PORT, configFile: pDir + '/none.json', devOrigins: ['http://127.0.0.1:8766'], publicUrl: 'http://127.0.0.1:' + PORT, cabinetPort: 8793, cabinetUrl: 'http://127.0.0.1:8793', updateFetch: ghStub }); await new Promise(r => pult.server.listen(PORT, '127.0.0.1', r)); };
     const down = async () => { pult.close(); pult.server.closeAllConnections?.(); await new Promise(r => pult.server.close(r)); };
     const http2 = async (method, pth, body, tok) => (await fetch(`http://127.0.0.1:${PORT}${pth}`, { method, headers: { 'X-Pult-Protocol': '2', 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: body ? JSON.stringify(body) : undefined })).json();
     await up();
@@ -821,6 +824,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const cabTxt = await js(() => document.querySelector('#cab-box')?.textContent || '');
     check('server: after a refresh the project still shows the cabinet («Кто видит проект»)', /Кто видит проект/.test(cabTxt) && /Сохранить и опубликовать/.test(cabTxt), cabTxt.replace(/\s+/g, ' ').slice(0, 160));
     await p.keyboard.press('Escape'); await wait(300);
+    // 4.76: a GitHub token (~93 characters) reaches the server whole.
+    const ghTok = 'github_pat_' + 'A1b2C3d4E5'.repeat(8) + 'xy';
+    await js(() => document.querySelector('[data-act="server"]').click()); await wait(1200);
+    await js(() => document.querySelector('[data-sv="upd-token"]').click()); await wait(300);
+    await js(t => { const i = document.querySelector('#m-text'); i.value = t; i.closest('form').requestSubmit(); }, ghTok); await wait(1500);
+    check('updates: a long GitHub token reaches the server whole', ghAuth === 'Bearer ' + ghTok && /подключён/.test(await js(() => document.querySelector('.srv-modal')?.textContent || '')), `${ghAuth.length} / ${ghTok.length + 7}`);
+    await p.keyboard.press('Escape'); await wait(300);
+    await js(() => window.api.serverCall('updToken', '')); // the checks below expect GitHub not connected
     // A change goes to the server.
     const tid = await js(() => [...window.AppBridge.state.tasks.values()].find(t => !t.deletedAt).id);
     const w1 = await js(id => window.api.write([{ type: 'update', col: 'tasks', id, data: { note: 'с сервера' } }], { action: 'Заметка' }), tid);

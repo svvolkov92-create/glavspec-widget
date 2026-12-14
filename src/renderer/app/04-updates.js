@@ -110,11 +110,11 @@ async function updSectionClick(a, b, { err, busy, reopen }) {
     busy(b, true);
     const r = await api.serverCall(name, ...args);
     busy(b, false);
-    if (!r?.ok) { err(r?.message || 'Не получилось.'); return null; }
+    if (!r?.ok) { err(r?.message || 'Не получилось.'); toast(r?.message || 'Не получилось.', true); return null; }
     return r;
   };
   if (a === 'upd-token') {
-    const t = (await askText('Токен GitHub для обновлений', 'Токен (github_pat_…): только чтение репозитория', 'github_pat_…'))?.trim();
+    const t = (await askText('Токен GitHub для обновлений', 'Токен (github_pat_…): только чтение репозитория', 'github_pat_…', 255))?.trim();
     if (!t) return true;
     if (await call('updToken', t)) { toast('GitHub подключён — сервер проверит новые версии'); reopen(); }
     return true;
