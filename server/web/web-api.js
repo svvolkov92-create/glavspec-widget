@@ -38,7 +38,7 @@
       <p class="wl-sub">${join ? 'Приглашение в общую базу: придумайте логин и пароль.' : 'Вход в общую базу команды'}</p>
       ${note ? `<p class="wl-note">${note}</p>` : ''}
       ${join ? `<label>Код приглашения<input name="code" value="${join}" autocomplete="off"></label>` : ''}
-      <label>Логин<input name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>Логин${join ? ' <small>(можно не заполнять — возьмём из фамилии)</small>' : ''}<input name="login" autocomplete="username" autocapitalize="none" spellcheck="false"${join ? '' : ' required'}></label>
       <label>Пароль${join ? ' (не короче 8 знаков)' : ''}<input name="password" type="password" autocomplete="${join ? 'new-password' : 'current-password'}" required></label>
       <p class="wl-err" hidden></p>
       <button type="submit">${join ? 'Войти впервые' : 'Войти'}</button>
@@ -167,10 +167,20 @@
     },
   });
 
+  // 4.75: «Войти на телефоне» — the QR code on the computer opens /pair/<one-time code>: a session without typing.
+  async function pairFromLink() {
+    const t = (/#pair=([A-Za-z0-9_-]+)/.exec(location.hash) || [])[1];
+    if (!t) return false;
+    history.replaceState(null, '', location.pathname);
+    const r = await window.RemoteSignIn.pair(URL0, t, `${phone() ? 'Телефон' : 'Браузер'} (${navigator.platform || 'веб'}) · по QR`);
+    if (!r?.ok) { signInScreen(r?.message || 'Не получилось войти по QR-коду.'); return true; }
+    LS.set('token', r.token); LS.set('login', r.login || '');
+    startRemote(r.token);
+    return true;
+  }
   const token = LS.get('token');
-  if (token) startRemote(token);
-  else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => signInScreen());
-  else signInScreen();
+  const begin = async () => { if (/#pair=/.test(location.hash) && await pairFromLink()) return; if (token) startRemote(token); else signInScreen(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', begin); else begin();
   // A phone: install to the home screen (the service worker only makes it installable; nothing is cached).
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Notifications while the tab is in the background: asked once, after the first click.

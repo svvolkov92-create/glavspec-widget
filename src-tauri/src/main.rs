@@ -71,7 +71,13 @@ fn main() {
     };
     tauri::Builder::default()
         // A second start brings the running window forward instead of opening another copy.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| system::show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            system::show_main(app);
+            // 4.75: a «pult://join/…» link from an invitation, clicked while the Пульт is running.
+            if let Some(link) = args.iter().find(|a| a.starts_with("pult://")) {
+                let _ = app.emit("deep:link", link.clone());
+            }
+        }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
@@ -101,6 +107,10 @@ fn main() {
                 .build(),
         )
         .setup(move |app| {
+            // 4.75: «pult://» links (invitations) open this Пульт; written for the current user on every start,
+            // so the path stays right after an update or a move of the program.
+            #[cfg(windows)]
+            std::thread::spawn(system::register_url_scheme);
             if let Err(e) = app.global_shortcut().register(to_register) {
                 eprintln!("Горячая клавиша Ctrl+Alt+G занята другой программой: {e}");
             }
@@ -140,7 +150,7 @@ fn main() {
             io::fs_list, io::fs_remove, io::open_path, io::open_url, io::known_dirs, io::print_html,
             cabinet::http_request, cabinet::secret_protect, cabinet::secret_unprotect,
             cabinet::cabinet_local_start, cabinet::cabinet_local_stop, cabinet::cabinet_local_running,
-            native::snap_layouts, native::notify_actions
+            native::snap_layouts, native::notify_actions, system::startup_link
         ])
         .build(tauri::generate_context!())
         .expect("Пульт не запустился")

@@ -811,7 +811,7 @@ async function conflictsDialog() {
   });
 }
 // The «Сервер Пульта» window: connect / move the base (the GIP) / who has a login (the GIP) / password / disconnect.
-async function serverDialog(tab = '') {
+async function serverDialog(tab = '', pre = null) {
   const info = await api.serverInfo?.();
   if (!info) return toast('В этой версии Пульта нет работы с сервером.', true);
   const remoteOn = info.mode === 'server', gip = A.isGip(state.me);
@@ -827,9 +827,11 @@ async function serverDialog(tab = '') {
       ${t === 'move' ? `<p class="hint">Один раз, ГИПом, на только что установленный сервер. Ваш файл на этом компьютере останется как есть — копией.</p>
         ${field('sv-url', 'Адрес сервера', 'text', 'например 1-2-3-4.sslip.io')}${field('sv-code', 'Код установки', 'text', 'показан в конце установки сервера')}
         ${field('sv-login', 'Ваш логин', 'text', 'volkov')}${field('sv-pass', 'Пароль (не короче 8 знаков)', 'password')}`
-      : `<p class="hint">По приглашению ГИПа — введите код и придумайте логин и пароль. Уже есть логин — оставьте код пустым.</p>
-        ${field('sv-url', 'Адрес сервера', 'text', 'например 1-2-3-4.sslip.io')}${field('sv-code', 'Код приглашения (если впервые)', 'text', '8 букв и цифр')}
-        ${field('sv-login', 'Логин', 'text', '')}${field('sv-pass', 'Пароль', 'password')}`}
+      : `<p class="hint">Вставьте приглашение от ГИПа целиком (или ссылку из него) — адрес и код Пульт возьмёт сам; останется придумать пароль. Уже есть логин — поле приглашения оставьте пустым.</p>
+        <div class="f"><label for="sv-inv-in">Приглашение</label><textarea id="sv-inv-in" rows="3" placeholder="«…, приглашение в Пульт…» — вставьте сообщение целиком" spellcheck="false"></textarea></div>
+        <p class="hint sv-parsed" id="sv-parsed" hidden></p>
+        ${field('sv-login', 'Логин', 'text', 'если впервые — можно не заполнять: возьмём из фамилии')}${field('sv-pass', 'Пароль (если впервые — придумайте, не короче 8 знаков)', 'password')}
+        <details class="sv-manual" id="sv-manual"><summary>Адрес и код вручную</summary>${field('sv-url', 'Адрес сервера', 'text', 'например 1-2-3-4.sslip.io')}${field('sv-code', 'Код приглашения (если впервые)', 'text', '8 букв и цифр')}</details>`}
       <div class="err" id="sv-err" hidden></div>
       <div class="modal-f"><button class="btn primary" type="button" data-sv="${t}">${t === 'move' ? 'Перенести базу' : 'Подключиться'}</button><button class="btn" type="button" data-sv="close">Отмена</button></div>`;
   } else {
@@ -853,14 +855,16 @@ async function serverDialog(tab = '') {
       ${gip ? `<h3>Реквизиты по ИНН</h3><p class="hint">${info.server?.party ? 'Ключ DaData введён: у всех, кому открыты контрагенты, реквизиты подтягиваются по ИНН, работает «Сверить с ЕГРЮЛ».' : 'Введите ключ DaData один раз — и у всех, кому открыты контрагенты, название, КПП, ОГРН, адрес и руководитель будут подтягиваться по ИНН.'}</p>
         <div class="row-in"><button class="btn sm" type="button" data-sv="party-key">${info.server?.party ? 'Изменить ключ…' : 'Ввести ключ DaData…'}</button></div>` : ''}
       <h3>Мой вход</h3>
+      ${info.web ? '' : `<div class="row-in sv-pair"><button class="btn sm" type="button" data-sv="pair">Войти на телефоне (QR-код)…</button><span class="hint">Наведите камеру телефона — войдёте без логина и пароля.</span></div><div class="sv-qr" id="sv-qr" hidden></div>`}
       <div class="row-in">${field('sv-old', 'Текущий пароль', 'password')}${field('sv-new', 'Новый пароль', 'password')}<button class="btn sm" type="button" data-sv="pw">Сменить пароль</button></div>
       <div class="err" id="sv-err" hidden></div>
       <div class="modal-f"><button class="btn" type="button" data-sv="others">Выйти на других устройствах</button><button class="btn ghostbtn" type="button" data-sv="disconnect">Отключить этот Пульт от сервера</button><button class="btn primary" type="button" data-sv="close">Готово</button></div>`;
   }
   root.innerHTML = `<div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="srv-t">${html}</div>`;
   document.body.append(root);
-  root.querySelector('input')?.focus();
+  root.querySelector('textarea, input')?.focus();
   const q = s => root.querySelector(s), val = s => (q(s)?.value || '').trim();
+  if (!remoteOn) srvPrefill(root, pre);
   const err = (m, f) => modalErr(root, '#sv-err', m, f);
   const busy = (b, on) => { b.disabled = on; b.dataset.label = b.dataset.label || b.textContent; b.textContent = on ? 'Подождите…' : b.dataset.label; };
   root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); root.remove(); } });
@@ -876,7 +880,7 @@ async function serverDialog(tab = '') {
     if (a === 'join' || a === 'move') {
       if (!val('#sv-url')) return err('Укажите адрес сервера.', '#sv-url');
       if (a === 'move' && !val('#sv-code')) return err('Введите код установки — он показан в конце установки сервера.', '#sv-code');
-      if (!val('#sv-login')) return err('Укажите логин.', '#sv-login');
+      if (!val('#sv-login') && (a === 'move' || !val('#sv-code'))) return err('Укажите логин.', '#sv-login');
       if (!val('#sv-pass')) return err('Укажите пароль.', '#sv-pass');
       busy(b, true);
       const req = { url: val('#sv-url'), code: val('#sv-code').toUpperCase(), login: val('#sv-login'), password: q('#sv-pass').value };
@@ -884,6 +888,8 @@ async function serverDialog(tab = '') {
       busy(b, false);
       if (!r?.ok) return err(r?.message || 'Не получилось.');
       root.remove();
+      try { localStorage.setItem('glavspec.srvUrl', JSON.stringify(req.url)); } catch { /* not kept */ }
+      if (a === 'join' && r.login && r.login !== req.login) toast(`Ваш логин: ${r.login} — запомните его для входа с другого компьютера`);
       toast(a === 'move' ? `База на сервере: записей ${r.count}, файлов ${r.files}${r.missing ? `, не найдено на этом компьютере: ${r.missing}` : ''}. Пульт перезапускается…` : 'Вход выполнен. Пульт перезапускается с общей базой…');
       return;
     }
@@ -898,9 +904,20 @@ async function serverDialog(tab = '') {
       if (old && /код/.test(old.textContent)) old.outerHTML = codeHtml; else cell.insertAdjacentHTML('afterbegin', codeHtml);
       if (a === 'invite') b.textContent = 'Новый код';
       const box = q('#sv-inv');
-      const text = `${u?.name || ''}, вход в Пульт «Тандема»:\nадрес: ${info.url}\nкод приглашения: ${r.code} (действует до ${fmtDate(r.until.slice(0, 10))})\n${r.link ? `или откройте на телефоне: ${r.link}\n` : ''}В Пульте: «Отчёты и данные» (вверху справа) → «Сервер Пульта…» → «Подключиться», введите код и придумайте логин и пароль.`;
+      const link = r.link || `${String(info.url).replace(/\/+$/, '')}/join/${r.code}`;
+      const text = `${u?.name || ''}, приглашение в Пульт «Тандема».\nОткройте ссылку: ${link}\n— на компьютере нажмите «Открыть в Пульте» (или в Пульте: «Сервер Пульта…» → «Подключиться» → вставьте это сообщение целиком);\n— на телефоне вход откроется сразу в браузере.\nОстанется придумать пароль. Действует до ${fmtDate(r.until.slice(0, 10))}.\nадрес: ${info.url}\nкод приглашения: ${r.code}`;
       box.hidden = false;
-      box.innerHTML = `<p><b>Код для ${esc(u?.name || '')}: <span class="mono big">${esc(r.code)}</span></b></p><textarea readonly rows="5">${esc(text)}</textarea><button class="btn sm" type="button" data-sv="copy">Скопировать текст приглашения</button>`;
+      box.innerHTML = `<p><b>Код для ${esc(u?.name || '')}: <span class="mono big">${esc(r.code)}</span></b></p><textarea readonly rows="7">${esc(text)}</textarea><button class="btn sm" type="button" data-sv="copy">Скопировать текст приглашения</button>`;
+      return;
+    }
+    if (a === 'pair') {
+      busy(b, true);
+      const r = await api.serverCall('pairCreate', info.url);
+      busy(b, false);
+      if (!r?.ok) return err(/неизвестн|unknown|not found|нет такого/i.test(r?.message || '') ? 'Нужен Сервер Пульта 1.29 или новее — ГИПу нужно обновить сервер.' : r?.message || 'Не получилось.');
+      const box = q('#sv-qr');
+      box.hidden = false;
+      box.innerHTML = `<img alt="QR-код для входа на телефоне" src="data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(r.svg)))}"><p class="hint">Откройте камеру телефона и наведите на код — Пульт откроется в браузере уже с вашим входом. Код одноразовый и действует 3 минуты (до ${esc(new Date(r.until).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }))}).</p>`;
       return;
     }
     if (a === 'copy') { const t = q('#sv-inv textarea'); t.select(); try { await navigator.clipboard.writeText(t.value); toast('Текст приглашения скопирован — отправьте его человеку'); } catch { document.execCommand('copy'); } return; }
@@ -941,6 +958,60 @@ async function serverDialog(tab = '') {
   });
 }
 
+
+/* ---------- 4.75: joining is «paste the invitation, think up a password» ---------- */
+// The invitation text (or its link, or a «pult://join/…» link) → the server's address, the code and a login from the surname.
+const SRV_LAT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' };
+const srvLatin = w => [...String(w).toLowerCase()].map(ch => SRV_LAT[ch] ?? (/[a-z0-9]/.test(ch) ? ch : '')).join('');
+function parseInvite(text) {
+  const t = String(text || '');
+  const code = (/\/join\/([A-Za-z0-9]{4,20})/.exec(t) || /код[^:\n]{0,20}:\s*([A-Za-z0-9]{4,20})/i.exec(t) || [])[1] || '';
+  let url = '';
+  const q = /[?&]server=([^&\s]+)/.exec(t);
+  if (q) { try { url = decodeURIComponent(q[1]); } catch { url = q[1]; } }
+  if (!url) url = (/адрес:\s*(\S+)/i.exec(t) || [])[1] || '';
+  if (!url) url = (/(https?:\/\/[^\s/]+)\/join\//i.exec(t) || [])[1] || '';
+  const name = (/^\s*([А-ЯЁA-Z][^,\n]{1,60}),\s*(?:приглашение|вход)/i.exec(t) || [])[1] || '';
+  const login = name ? srvLatin(name.trim().split(/\s+/)[0]).slice(0, 30) : '';
+  return { code: code.toUpperCase(), url: url.replace(/[.,;)]+$/, ''), login };
+}
+const srvHome = () => String(window.PULT_HOME_SERVER || '').trim();
+const srvLast = () => { try { return JSON.parse(localStorage.getItem('glavspec.srvUrl')) || ''; } catch { return ''; } };
+function srvPrefill(root, pre) {
+  const q = s => root.querySelector(s), inv = q('#sv-inv-in'), url = q('#sv-url'), code = q('#sv-code'), login = q('#sv-login'), note = q('#sv-parsed');
+  if (url && !url.value) url.value = pre?.url || srvHome() || srvLast();
+  const show = () => {
+    if (!note) return;
+    const u = (url?.value || '').trim(), c = (code?.value || '').trim();
+    note.hidden = !u && !c;
+    note.innerHTML = `${u ? `Сервер: <b>${esc(u)}</b>${u === srvHome() && !inv?.value ? ' (сервер мастерской)' : ''}` : '<span class="neg">адреса нет — вставьте приглашение или откройте «Адрес и код вручную»</span>'}${c ? ` · код приглашения: <b class="mono">${esc(c)}</b>` : ''}`;
+  };
+  if (pre?.code && code) code.value = pre.code;
+  if (pre?.code) setTimeout(() => q('#sv-pass')?.focus(), 0);
+  if (!url?.value && q('#sv-manual')) q('#sv-manual').open = !inv;
+  const loginPh = login?.placeholder || '';
+  inv?.addEventListener('input', () => {
+    const r = parseInvite(inv.value);
+    if (login) login.placeholder = loginPh;
+    if (r.url && url) url.value = r.url;
+    if (r.code && code) code.value = r.code;
+    if (r.login && login && !login.value) login.placeholder = `можно не заполнять — будет ${r.login}`;
+    show();
+  });
+  url?.addEventListener('input', show); code?.addEventListener('input', show);
+  show();
+}
+// A «pult://join/CODE?server=…» link opens «Подключиться» with both filled in.
+function openDeepLink(link) {
+  const m = /^pult:\/\/join\/([A-Za-z0-9]{4,20})/i.exec(String(link || ''));
+  if (!m) return;
+  if (state.remote) return toast('Этот Пульт уже работает с Сервером Пульта — приглашение не нужно.');
+  const r = parseInvite(link);
+  document.querySelector('.srv-modal')?.remove();
+  serverDialog('join', { code: m[1].toUpperCase(), url: r.url });
+}
+api.onDeepLink?.(openDeepLink);
+(function deepLinkAtStart() { if (!state.loaded) return setTimeout(deepLinkAtStart, 300); api.deepLinkStart?.().then(l => l && openDeepLink(l)).catch(() => {}); })();
 /* ---------- 4.42: automatic updates of the Пульт ---------- */
 // The Сервер Пульта takes the signed releases from GitHub (server/update-hub.js). This part:
 //   • downloads a newer signed Пульт in the background and keeps it (checked) — updAuto(), from renderRemote();
@@ -2581,6 +2652,7 @@ function tasksEmpty() {
 function emptyState() {
   return `<section class="empty">
     <h2>Здесь пока пусто</h2>
+    ${api.serverInfo && !state.remote ? `<div class="empty-srv"><b>Вас пригласили в команду?</b><span class="hint">Подключитесь к Серверу Пульта${srvHome() ? ` мастерской (${esc(srvHome())})` : ''} — общая база появится здесь. Понадобятся приглашение от ГИПа и пароль, который вы придумаете.</span><button class="btn primary" data-act="server" type="button">Подключиться к серверу</button></div>` : ''}
     <p class="hint">Пульт собирает проекты, карточки работ и подрядчиков в одном окне. Начните так:</p>
     <ol>
       <li>Добавьте исполнителей с контактами.</li>

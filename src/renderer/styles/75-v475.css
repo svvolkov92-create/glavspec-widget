@@ -1,0 +1,12 @@
+/* ---------- 4.75: joining by an invitation, «Войти на телефоне» ---------- */
+.srv-modal #sv-inv-in { width: 100%; min-height: 64px; resize: vertical; font: inherit }
+.srv-modal .sv-parsed { margin: -2px 0 6px; font-size: 12.5px }
+.srv-modal .sv-manual { margin: 6px 0 2px }
+.srv-modal .sv-manual > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; padding: 2px 0 6px }
+.srv-modal .sv-pair { align-items: center; gap: 10px; flex-wrap: wrap }
+.srv-modal .sv-qr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; margin: 6px 0 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff }
+.srv-modal .sv-qr[hidden] { display: none }
+.srv-modal .sv-qr img { width: 190px; height: 190px; image-rendering: pixelated }
+.srv-modal .sv-qr .hint { color: #444 }
+.empty-srv { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; margin: 4px 0 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--accent) 6%, var(--surface)) }
+.empty-srv .hint { flex: 1 1 300px }

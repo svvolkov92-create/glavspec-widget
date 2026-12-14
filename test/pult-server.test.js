@@ -104,6 +104,37 @@ test('pult server: setup, invitations, rights, conflicts, live updates, files', 
     const invO = await s.rpc(gip, 'inviteCreate', 'u-other');
     const taken = await s.call('POST', '/api/join', { code: invO.code, login: 'orlov', password: 'ivanov-pass' });
     assert.equal(taken.status, 400, 'a login is unique');
+    // 1.29: no login typed — one from the surname.
+    const auto = await s.call('POST', '/api/join', { code: invO.code, password: 'ivanov-pass' });
+    assert.equal(auto.status, 200);
+    assert.equal(auto.body.login, 'ivanov', 'Иванов → ivanov');
+    // 1.29: the invitation's link on a computer — a page with «Открыть в Пульте» (pult://); on a phone — the web version.
+    const invP = await s.rpc(gip, 'inviteCreate', 'u-other');
+    const pc = await fetch(s.base + '/join/' + invP.code, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
+    const page = await pc.text();
+    assert.equal(pc.status, 200);
+    assert.ok(page.includes(`pult://join/${invP.code}?server=${encodeURIComponent('https://pult.example.ru')}`) && page.includes(`/app/#join=${invP.code}`), 'both ways on the page');
+    const ph = await fetch(s.base + '/join/' + invP.code, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile' } });
+    assert.equal(ph.status, 302);
+    assert.equal(ph.headers.get('location'), `/app/#join=${invP.code}`);
+    assert.ok(!(await (await fetch(s.base + '/join/%3Cscript%3E', { headers: { 'User-Agent': 'Windows' } })).text()).includes('<script>'), 'the code is cleaned');
+    // 1.29: «Войти на телефоне» — a one-time QR link for the person signed in.
+    const pair = await s.rpc(chief, 'pairCreate', 'http://ignored');
+    assert.ok(pair.ok && pair.link.startsWith('https://pult.example.ru/pair/') && pair.svg.startsWith('<svg'), JSON.stringify(pair).slice(0, 200));
+    const pt = pair.link.split('/pair/')[1];
+    const redir = await fetch(s.base + '/pair/' + pt, { redirect: 'manual' });
+    assert.equal(redir.headers.get('location'), `/app/#pair=${pt}`);
+    const paired = await s.call('POST', '/api/pair', { token: pt, device: 'Телефон' });
+    assert.equal(paired.status, 200);
+    assert.equal(paired.body.me.id, 'u-chief');
+    assert.ok((await s.call('GET', '/api/view', null, paired.body.token)).status === 200, 'the phone is signed in');
+    assert.equal((await s.call('POST', '/api/pair', { token: pt })).status, 403, 'once');
+    assert.equal((await s.call('POST', '/api/pair', { token: 'nonsense' })).status, 403);
+    assert.equal((await s.call('POST', '/api/pair', {})).status, 403);
+    const again = await s.rpc(chief, 'pairCreate', '');
+    const newer = await s.rpc(chief, 'pairCreate', '');
+    assert.equal((await s.call('POST', '/api/pair', { token: again.link.split('/pair/')[1] })).status, 403, 'a new code replaces the previous one');
+    assert.equal((await s.call('POST', '/api/pair', { token: newer.link.split('/pair/')[1] })).status, 200);
 
     // What a chief gets: no money unless the GIP gives it, no contract, payments, bills.
     const cv = (await s.call('GET', '/api/view', null, chief)).body.data;

@@ -320,6 +320,7 @@ function createRemote(deps) {
   }
   const api = { login: (url, login, password, device, f) => post(url, '/api/login', { login, password, device }, f),
     join: (url, code, login, password, device, f) => post(url, '/api/join', { code, login, password, device }, f),
+    pair: (url, token, device, f) => post(url, '/api/pair', { token, device }, f), // 4.75: «Войти на телефоне» (QR)
     setup: (url, body, f) => post(url, '/api/setup', body, f), hello, normalize };
   if (typeof module === 'object' && module.exports) module.exports.signIn = api;
   else root.RemoteSignIn = api;

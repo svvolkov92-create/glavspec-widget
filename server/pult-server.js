@@ -14,7 +14,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
-const VERSION = '1.28.0';
+const VERSION = '1.29.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -28,6 +28,7 @@ const Composition = require(path.join(LIB, 'renderer', 'composition.js'));
 const JournalDiff = require(path.join(LIB, 'core', 'journal-diff.js'));
 const createCore = require(path.join(LIB, 'core', 'handlers.js'));
 const createChats = require(path.join(LIB, 'core', 'chats.js'));
+const TOTP = require('./totp'); // 1.29: its QR code (for «Войти на телефоне»)
 const Party = require(path.join(LIB, 'core', 'party.js'));
 const SqliteBase = require('./sqlite-base.js'); // 4.34: the base in SQLite
 
@@ -276,6 +277,15 @@ function createServer(cfgIn = {}) {
     if (Date.now() - Date.parse(s.seen) > 3600e3) { s.seen = new Date().toISOString(); saveAcc(); }
     return { userId: s.userId, user: { ...u, id: s.userId }, sessionKey: sha(t) };
   }
+  const LAT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' };
+  function autoLogin(name, userId) {
+    let base = [...String(name || '').trim().split(/\s+/)[0].toLowerCase()].map(ch => LAT[ch] ?? (/[a-z0-9]/.test(ch) ? ch : '')).join('').slice(0, 24);
+    if (base.length < 3) base += 'pult'; // the login rule wants three or more
+    for (let i = 1; i < 100; i++) { const l = i === 1 ? base : base + i; if (!loginTaken(l, userId)) return l; }
+    return base + crypto.randomBytes(2).toString('hex');
+  }
+  // 1.29: «Войти на телефоне» — one-time links for 3 minutes, kept in memory (a restart simply makes them stale).
+  const pairs = new Map(); // sha(token) → { userId, until }
   function openSession(userId, device) {
     const t = token(32), now = new Date().toISOString();
     acc.sessions[sha(t)] = { userId, device: String(device || '').slice(0, 80), created: now, seen: now };
@@ -481,6 +491,19 @@ function createServer(cfgIn = {}) {
       if (r.ok) store.save(); // every Пульт gets the news in /api/view (server.party)
       return r;
     },
+    // 1.29: a QR code on the computer where the person is signed in; the phone that opens it gets its own session.
+    pairCreate: (me, base) => {
+      const a = acc.byUser[me.userId];
+      if (!a || a.disabled) return { ok: false, message: 'Вход отключён ГИПом.' };
+      let origin = cfg.publicUrl ? String(cfg.publicUrl).replace(/\/+$/, '') : '';
+      if (!origin) { try { const u = new URL(String(base || '')); if (u.protocol === 'https:' || u.protocol === 'http:') origin = u.origin; } catch { /* no address */ } }
+      if (!origin) return { ok: false, message: 'Не знаю адрес сервера для телефона.' };
+      const now = Date.now();
+      for (const [k, x] of pairs) if (x.userId === me.userId || x.until < now) pairs.delete(k);
+      const t = token(24), until = now + 3 * 60e3, link = `${origin}/pair/${t}`;
+      pairs.set(sha(t), { userId: me.userId, until });
+      return { ok: true, link, until: new Date(until).toISOString(), svg: TOTP.qrSvg(link, { px: 5, label: 'QR-код: вход в Пульт на телефоне' }) };
+    },
     signOutOthers: me => {
       for (const [k, s] of Object.entries(acc.sessions)) if (s.userId === me.userId && k !== me.sessionKey) delete acc.sessions[k];
       saveAcc();
@@ -561,6 +584,20 @@ function createServer(cfgIn = {}) {
 
   // The page of the web version: the interface of Пульт with the browser bridge (server/web/web-api.js) in front.
   let webIndexCache = null;
+  // 1.29: the page of an invitation's link on a computer.
+  function joinPage(code, origin) {
+    const e = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const app = `pult://join/${encodeURIComponent(code)}${origin ? `?server=${encodeURIComponent(origin)}` : ''}`;
+    return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'"><title>Приглашение в Пульт</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F2F4F7;font:15px/1.5 "Segoe UI",system-ui,sans-serif;color:#1D1E21}
+main{background:#fff;border:1px solid #DFE4EA;border-radius:14px;padding:28px 30px;max-width:460px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+h1{margin:0 0 6px;font-size:22px}p{margin:0 0 14px;color:#5E6673}a.b{display:block;text-align:center;text-decoration:none;border-radius:10px;padding:12px 16px;font-weight:600;margin:0 0 10px}
+a.p{background:#F26A1F;color:#fff}a.s{border:1px solid #DFE4EA;color:#1D1E21}code{background:#F2F4F7;border-radius:6px;padding:2px 8px;font-size:16px;letter-spacing:.08em}small{color:#5E6673}</style></head>
+<body><main><h1>Приглашение в Пульт</h1><p>Код приглашения: <code>${e(code)}</code></p>
+<a class="b p" href="${e(app)}">Открыть в Пульте на этом компьютере</a><a class="b s" href="/app/#join=${e(encodeURIComponent(code))}">Войти в браузере</a>
+<small>Пульт откроет окно входа с уже вписанными адресом и кодом — останется придумать пароль. Пульта на компьютере нет — попросите у ГИПа установщик; на телефоне откройте эту ссылку там.</small></main></body></html>`;
+  }
   function webIndex() {
     if (webIndexCache && !cfg.devOrigins) return webIndexCache;
     let html = fs.readFileSync(path.join(cfg.rendererDir, 'index.html'), 'utf8');
@@ -635,7 +672,8 @@ function createServer(cfgIn = {}) {
         const u = store.data.users[inv.userId];
         if (!u || u.deletedAt) return json(res, 403, { ok: false, message: 'Этого человека уже нет в команде.' });
         const had = acc.byUser[inv.userId];
-        const login = had?.login || b.login;
+        // 1.29: no login typed — one from the surname (Белова → belova, belova2 if taken).
+        const login = had?.login || String(b.login || '').trim() || autoLogin(u.name, inv.userId);
         const err = checkNewAccount(login, b.password);
         if (err) return json(res, 400, { ok: false, message: err });
         if (!had && loginTaken(login, inv.userId)) return json(res, 400, { ok: false, message: 'Такой логин уже занят — придумайте другой.' });
@@ -644,10 +682,33 @@ function createServer(cfgIn = {}) {
         saveAcc();
         return json(res, 200, { ok: true, token: openSession(inv.userId, b.device), login, me: { id: inv.userId, name: u.name, role: u.role } });
       }
-      if (p.startsWith('/join/')) {
-        // The link from the invitation opens the web version with the code filled in.
-        res.writeHead(302, { Location: `/app/#join=${encodeURIComponent(p.slice(6))}` });
+      // 1.29: the phone that opened the QR code of «Войти на телефоне» — its own session, nothing to type.
+      if (p === '/api/pair' && req.method === 'POST') {
+        const ip = clientIp(req);
+        if (tooMany(ip)) return json(res, 429, { ok: false, message: 'Слишком много попыток. Подождите 10 минут.' });
+        const b = JSON.parse((await readBody(req, 8 * 1024)).toString('utf8')) || {};
+        const k = sha(String(b.token || '')), x = pairs.get(k);
+        if (!x || x.until < Date.now()) { failed(ip); return json(res, 403, { ok: false, message: 'Ссылка для входа устарела — покажите QR-код на компьютере ещё раз.' }); }
+        pairs.delete(k); // one phone per code
+        const a = acc.byUser[x.userId], u = store.data.users[x.userId];
+        if (!a || a.disabled || !u || u.deletedAt) return json(res, 403, { ok: false, message: 'Вход отключён ГИПом.' });
+        return json(res, 200, { ok: true, token: openSession(x.userId, b.device), login: a.login, me: { id: x.userId, name: u.name, role: u.role } });
+      }
+      if (p.startsWith('/pair/')) {
+        res.writeHead(302, { Location: `/app/#pair=${encodeURIComponent(p.slice(6))}` });
         return res.end();
+      }
+      if (p.startsWith('/join/')) {
+        // The link from the invitation. A phone goes straight to the web version with the code filled in; a computer
+        // gets a page with «Открыть в Пульте» (pult://, 1.29) and «Войти в браузере».
+        const code = decodeURIComponent(p.slice(6)).replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
+        if (/Android|iPhone|iPad|iPod|Mobile/i.test(String(req.headers['user-agent'] || ''))) {
+          res.writeHead(302, { Location: `/app/#join=${encodeURIComponent(code)}` });
+          return res.end();
+        }
+        const host = String(req.headers.host || '');
+        const origin = cfg.publicUrl ? String(cfg.publicUrl).replace(/\/+$/, '') : /^[a-z0-9.:-]+$/i.test(host) ? `https://${host}` : '';
+        return send(res, 200, joinPage(code, origin), 'text/html; charset=utf-8', { 'Cache-Control': 'no-store' });
       }
 
       /* --- the web version (also on a phone) --- */

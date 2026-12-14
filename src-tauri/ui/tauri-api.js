@@ -278,6 +278,9 @@
   const saved = async result => { const f = await ctx.flush(); return f.ok ? result : f; };
 
   const known = {
+    // 4.75: a «pult://join/…» link of an invitation — the one the program started with, and those clicked later.
+    deepLinkStart: () => invoke('startup_link').catch(() => null),
+    onDeepLink: cb => { T.event.listen('deep:link', e => cb(e.payload)); return () => {}; },
     appInfo: async () => ({ version: window.TauriCore?.version || '', platform: 'Windows' }), // 4.12: «О программе»
     getData: async () => { const c = await ready(); return { data: c.core.userView(), warning: c.warning, remote: c.status ? c.status() : null }; },
     // «Сервер Пульта»: where this window takes its data, signing in, moving the base, accounts (GIP), conflicts.
@@ -291,7 +294,7 @@
       if (!r.ok) return r;
       (await ready()).settings.set({ server: r.server });
       setTimeout(() => location.reload(), 600);
-      return { ok: true, me: r.me };
+      return { ok: true, me: r.me, login: r.server.login };
     },
     serverMove: async req => {
       const c = await ready();
@@ -306,7 +309,7 @@
     serverCall: async (fn, ...args) => {
       const c = await ready();
       if (!c.remote) return { ok: false, message: 'Пульт работает со своим файлом, а не с сервером.' };
-      if (!['accounts', 'inviteCreate', 'accountDisable', 'accountReset', 'passwordChange', 'signOutOthers', 'partyKeySet', 'updStatus', 'updToken', 'updCheck', 'updAuto', 'updRelease', 'updRollback', 'updServerNow', 'presence'].includes(fn)) return { ok: false, message: 'Неизвестная команда.' };
+      if (!['accounts', 'inviteCreate', 'accountDisable', 'accountReset', 'passwordChange', 'signOutOthers', 'pairCreate', 'partyKeySet', 'updStatus', 'updToken', 'updCheck', 'updAuto', 'updRelease', 'updRollback', 'updServerNow', 'presence'].includes(fn)) return { ok: false, message: 'Неизвестная команда.' };
       return c.remote.call(fn, ...args);
     },
     // 65 «Обновление Пульта». Compares versions as numbers: 4.10.0 is newer than 4.9.3.

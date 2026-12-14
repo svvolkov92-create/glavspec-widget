@@ -195,3 +195,28 @@ pub fn app_quit(app: AppHandle) {
     app.exit(0);
 }
 
+
+/// 4.75: the «pult://» link the program was started with (an invitation clicked while the Пульт was closed).
+#[tauri::command]
+pub fn startup_link() -> Option<String> {
+    std::env::args().find(|a| a.starts_with("pult://"))
+}
+
+/// 4.75: «pult://…» opens this program — HKCU\Software\Classes\pult, no administrator rights needed.
+#[cfg(windows)]
+pub fn register_url_scheme() {
+    use windows_sys::Win32::System::Registry::{RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
+    let Ok(exe) = std::env::current_exe() else { return };
+    let command = format!("\"{}\" \"%1\"", exe.display());
+    let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+    let set = |key: &str, name: Option<&str>, value: &str| {
+        let (k, v, n) = (wide(key), wide(value), name.map(wide));
+        // SAFETY: every pointer is to a NUL-terminated UTF-16 buffer alive for the call; the size is in bytes.
+        unsafe {
+            RegSetKeyValueW(HKEY_CURRENT_USER, k.as_ptr(), n.as_ref().map_or(std::ptr::null(), |n| n.as_ptr()), REG_SZ, v.as_ptr().cast(), (v.len() * 2) as u32);
+        }
+    };
+    set("Software\\Classes\\pult", None, "URL:Пульт");
+    set("Software\\Classes\\pult", Some("URL Protocol"), "");
+    set("Software\\Classes\\pult\\shell\\open\\command", None, &command);
+}

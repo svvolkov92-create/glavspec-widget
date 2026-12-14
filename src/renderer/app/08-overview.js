@@ -10,6 +10,7 @@ function tasksEmpty() {
 function emptyState() {
   return `<section class="empty">
     <h2>Здесь пока пусто</h2>
+    ${api.serverInfo && !state.remote ? `<div class="empty-srv"><b>Вас пригласили в команду?</b><span class="hint">Подключитесь к Серверу Пульта${srvHome() ? ` мастерской (${esc(srvHome())})` : ''} — общая база появится здесь. Понадобятся приглашение от ГИПа и пароль, который вы придумаете.</span><button class="btn primary" data-act="server" type="button">Подключиться к серверу</button></div>` : ''}
     <p class="hint">Пульт собирает проекты, карточки работ и подрядчиков в одном окне. Начните так:</p>
     <ol>
       <li>Добавьте исполнителей с контактами.</li>
