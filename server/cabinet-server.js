@@ -13,7 +13,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.12.0';
+const VERSION = '1.13.0';
+// The key «Мой Тандем» for Android is signed with (the GitHub secret ANDROID_KEYSTORE_B64), see android/.
+const ANDROID_APPS = [{ package: 'ru.tandem.kabinet', sha256: 'D6:FB:E3:83:91:06:6B:14:FC:D7:BF:DC:F2:FF:34:C9:26:65:B3:8D:A9:F3:A4:60:21:E6:92:DA:BB:CE:F1:94' }];
 // Shared code: in the repository it lives in ../src, in the server package in ./lib.
 const LIB = fs.existsSync(path.join(__dirname, 'lib')) ? path.join(__dirname, 'lib') : path.join(__dirname, '..', 'src');
 const { renderPage, renderProjects, projectBrief, meetingIcs } = require(path.join(LIB, 'report', 'customer.js'));
@@ -414,6 +416,9 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
       if (p === '/push.js') return send(res, 200, PUSH_JS, 'text/javascript; charset=utf-8', { 'Cache-Control': 'no-cache' });
       if (p === '/sw-register.js') return send(res, 200, "if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});", 'text/javascript; charset=utf-8');
       if (p === '/health') return json(res, 200, { ok: true });
+      // 1.31: the Android app «Мой Тандем» (android/) is ours: Chrome opens the cabinet in it full screen, without
+      // the address bar. Another app (a workshop's own build) — cfg.androidApps = [{ package, sha256 }].
+      if (p === '/.well-known/assetlinks.json') return json(res, 200, (cfg.androidApps || ANDROID_APPS).map(a => ({ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: a.package, sha256_cert_fingerprints: [a.sha256] } })));
 
       if (p === '/login' && req.method === 'GET') return send(res, 200, loginPage());
       if ((p === '/policy' || p === '/consent') && req.method === 'GET') {

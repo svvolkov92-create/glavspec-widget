@@ -254,6 +254,17 @@ test('4.24: chat texts and names are escaped on the customer page', () => {
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });
 
+test('1.31: /.well-known/assetlinks.json names the Android app «Мой Тандем» (no sign-in needed)', async () => {
+  const t = await start();
+  try {
+    const r = await t.web('GET', '/.well-known/assetlinks.json');
+    const j = JSON.parse(r.text);
+    assert.equal(j[0].target.package_name, 'ru.tandem.kabinet');
+    assert.match(j[0].target.sha256_cert_fingerprints[0], /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+    assert.deepEqual(j[0].relation, ['delegate_permission/common.handle_all_urls']);
+  } finally { await t.stop(); }
+});
+
 test('1.30: the project name opens the switcher of the customer\'s projects (only his, with «нужно от вас»)', async () => {
   const t = await start();
   try {
