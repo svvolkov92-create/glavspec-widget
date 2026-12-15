@@ -2,4 +2,5 @@
 <resources>
     <color name="brand">#F26A1F</color>
     <color name="page">#F2F4F7</color>
+    <color name="white">#FFFFFF</color>
 </resources>

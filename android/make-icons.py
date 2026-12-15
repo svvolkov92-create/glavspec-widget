@@ -1,42 +1,49 @@
-"""Android icons of «Мой Тандем» from the Пульт icon (src-tauri/icons/icon.png).
+"""Android icons of «Мой Тандем» from the Тандем logo (android/logo-tandem.png, transparent background).
 
-python3 android/make-icons.py  — writes app/src/main/res/{mipmap-*,drawable-*} and prints the tile colour.
-The launcher icon is the Пульт tile as is; the adaptive one (Android 8+) is the orange background plus the
-white «Т» of Gantt bars; the notification icon is that «Т» in white on transparent (Android draws it in one colour).
+python3 android/make-icons.py  — writes app/src/main/res/{mipmap-*,drawable-*}.
+The launcher icon is the logo on a white rounded tile; the adaptive one (Android 8+) is a white background plus
+the logo in the safe zone; the notification icon is the logo's silhouette in white (Android draws it in one colour).
 """
 import os
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(ROOT, '..', 'src-tauri', 'icons', 'icon.png')
+SRC = os.path.join(ROOT, 'logo-tandem.png')
 RES = os.path.join(ROOT, 'app', 'src', 'main', 'res')
 DENS = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
+N = 1024  # the working size
 
-src = Image.open(SRC).convert('RGBA')
-W, H = src.size
-orange = src.getpixel((W // 2, H - 20))[:3]
+logo = Image.open(SRC).convert('RGBA')
+logo = logo.crop(logo.getchannel('A').point(lambda a: 255 if a > 8 else 0).getbbox())
 
-# The «Т»: how far each pixel went from the tile's orange towards white (green channel) — white with that alpha.
-glyph = Image.new('RGBA', src.size, (0, 0, 0, 0))
-gp, sp = glyph.load(), src.load()
-for y in range(H):
-    for x in range(W):
-        r, g, b, a = sp[x, y]
-        if a < 250: continue
-        k = max(0.0, min(1.0, (g - orange[1]) / (255 - orange[1])))
-        if k > 0.04: gp[x, y] = (255, 255, 255, round(255 * k))
+def fit(img, box):
+    """img scaled to fit a box×box square, centred, on transparent."""
+    k = box / max(img.size)
+    im = img.resize((max(1, round(img.size[0] * k)), max(1, round(img.size[1] * k))), Image.LANCZOS)
+    out = Image.new('RGBA', (box, box), (0, 0, 0, 0)); out.alpha_composite(im, ((box - im.size[0]) // 2, (box - im.size[1]) // 2))
+    return out
+
+def canvas(inner, ratio):
+    """the logo fitted in ratio of an N×N transparent canvas."""
+    c = Image.new('RGBA', (N, N), (0, 0, 0, 0)); box = round(N * ratio)
+    c.alpha_composite(fit(inner, box), ((N - box) // 2, (N - box) // 2)); return c
 
 def save(img, folder, name, px):
     d = os.path.join(RES, folder); os.makedirs(d, exist_ok=True)
     img.resize((px, px), Image.LANCZOS).save(os.path.join(d, name), optimize=True)
 
+# launcher (older Android): a white rounded tile, the logo at 70 %
+tile = Image.new('RGBA', (N, N), (0, 0, 0, 0))
+ImageDraw.Draw(tile).rounded_rectangle((8, 8, N - 8, N - 8), radius=round(N * 0.22), fill=(255, 255, 255, 255))
+tile.alpha_composite(canvas(logo, 0.70))
+# adaptive foreground: 108dp canvas, the logo within the central 60dp (the safe zone is 66dp)
+fg = canvas(logo, 60 / 108)
+# notification: the silhouette in white, 24dp with a margin
+sil = Image.new('RGBA', logo.size, (255, 255, 255, 0)); sil.putalpha(logo.getchannel('A'))
+note = canvas(sil, 0.86)
+
 for dens, f in DENS.items():
-    save(src, f'mipmap-{dens}', 'ic_launcher.png', round(48 * f))
-    # adaptive foreground: 108dp canvas, the tile's 512 px mapped onto its central 72dp (the «Т» stays in the safe 66dp)
-    fg = Image.new('RGBA', (432, 432), (0, 0, 0, 0)); fg.alpha_composite(glyph.resize((288, 288), Image.LANCZOS), (72, 72))
+    save(tile, f'mipmap-{dens}', 'ic_launcher.png', round(48 * f))
     save(fg, f'mipmap-{dens}', 'ic_launcher_foreground.png', round(108 * f))
-    # notification: the «Т» cropped to its box with a margin, 24dp
-    box = glyph.getbbox(); side = max(box[2] - box[0], box[3] - box[1]) + 64
-    n = Image.new('RGBA', (side, side), (0, 0, 0, 0)); n.alpha_composite(glyph.crop(box), ((side - box[2] + box[0]) // 2, (side - box[3] + box[1]) // 2))
-    save(n, f'drawable-{dens}', 'ic_notification.png', round(24 * f))
-print('#%02X%02X%02X' % orange)
+    save(note, f'drawable-{dens}', 'ic_notification.png', round(24 * f))
+print('ok')
