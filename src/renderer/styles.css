@@ -1371,6 +1371,8 @@ tr.picked td { background: color-mix(in srgb, var(--accent-soft) 70%, transparen
 .mp-back { position: fixed; inset: 0; z-index: 44; background: rgba(20, 24, 33, .3) }
 .mp-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px; border-bottom: 1px solid var(--line) }
 .mp-head b { font-size: 15px }
+/* 4.81: the window's buttons (pin, own window, size, close) in the right corner */
+.mp-head .spacer { flex: 1 }
 .mp-full { display: grid; grid-template-columns: 330px minmax(0, 1fr); flex: 1; min-height: 0 }
 .mp-left { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0 }
 .mp-right { display: flex; flex-direction: column; min-height: 0 }
@@ -2149,6 +2151,11 @@ tbody tr.row:hover td.more-c .card-more, tbody tr.row td.more-c .card-more:focus
 /* 4.55: «Сохранено · N с назад» */
 .srv-chip.saved { color: #1E6B3E }
 .wq-list { margin: 8px 0 4px 24px; max-height: 40vh; overflow: auto } .wq-list li { margin: 4px 0 }
+.ppl-write { display: inline-flex; align-items: center; gap: 4px }
+.ppl-write .ico { width: 14px; height: 14px }
+.ppl-write.only-ic { padding-inline: 6px; flex: none }
+.ppl-write.only-ic .ico { width: 16px; height: 16px }
+#ppl-q { width: 240px }
 /* 4.35: the big messages window — compact, moved by its title, resized by its edges; no dimming behind it */
 .msg-panel.full { transform: none; border-radius: 10px; font-size: 13px }
 .msg-panel.full .mp-head { padding: 8px 8px 8px 12px; cursor: move; user-select: none }

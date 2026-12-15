@@ -187,6 +187,13 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && (msg.mode === 'side' || msg.mode === 'full') && !msg.ac && !document.querySelector('.modal-back, .palette-back')) { e.preventDefault(); msgClose(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
   if (e.key === 'Enter' && ['p-amount', 'p-note', 'p-date'].includes(e.target.id)) { e.preventDefault(); addPayment(); }
+  // 4.81: «Люди» — the search found one person: Enter opens the chat with him.
+  if (e.key === 'Enter' && e.target.id === 'ppl-q') {
+    e.preventDefault(); pplQ = e.target.value;
+    const found = peopleStaff().filter(pplMatch).filter(u => u.id !== state.me?.id);
+    if (found.length === 1 && api.chatDirect) msgDirect(found[0].id);
+    else toast(found.length ? `Нашлось ${found.length} — уточните или нажмите «Написать» у нужного.` : 'Никого не нашли.');
+  }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'talk-text') { e.preventDefault(); sendComment(); }
   if (e.key === 'Enter' && e.target.closest('#ms-box, #plan-box, #rev-box, .qa-row')) e.preventDefault();
   if (e.key === 'Enter' && e.target.id === 'qa-note') e.preventDefault();
@@ -291,6 +298,7 @@ document.addEventListener('input', e => {
     clearTimeout(searchTimer); searchTimer = setTimeout(render, 180); return;
   }
   if (t.id === 'org-q') { orgQ = t.value; clearTimeout(orgQTimer); orgQTimer = setTimeout(render, 180); return; }
+  if (t.id === 'ppl-q') { pplQ = t.value; clearTimeout(pplQTimer); pplQTimer = setTimeout(render, 180); return; }
   if (t.dataset.oc !== undefined && state.draft?.contacts) { state.draft.contacts[Number(t.dataset.oc)][t.dataset.k] = t.value; return; }
   if (t.dataset.ok !== undefined && state.draft?.contracts) { state.draft.contracts[Number(t.dataset.ok)][t.dataset.k] = t.value; if (t.dataset.k === 'sum') renderOrgContractsTotal(); return; }
   if (t.id === 'o-inn') { orgInnHint(); partyAuto(); return; }

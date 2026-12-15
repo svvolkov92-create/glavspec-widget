@@ -4575,7 +4575,7 @@ function renderMsg() {
   if (msg.chatId && msg.chatId !== 'new' && !th && msg.mode !== 'solo') msg.chatId = ''; // a chat window keeps waiting for its chat
   const pill = `<button class="msg-fab${t.n ? ' has' : ''}" type="button" data-act="msg-open" title="Сообщения: чаты проектов, личные и групповые">${icon('chat')}<span>Сообщения</span>${t.n ? `<i class="mc-n">${t.n}</i>` : ''}${t.at ? `<i class="mc-at" title="Вас упомянули">@${t.at}</i>` : ''}</button>`;
   if (msg.mode === 'pill') { root.innerHTML = pill; return; } // the floating button opens the side panel; «Сообщения» in the menu — the big window
-  const head = `<div class="mp-head"><b>Сообщения</b><span class="spacer"></span><button class="btn sm" type="button" data-act="msg-new">+ Новый чат</button>
+  const head = `<div class="mp-head"><b>Сообщения</b><button class="btn sm" type="button" data-act="msg-new">+ Новый чат</button><span class="spacer"></span>
     <button class="btn ghostbtn sm msg-stick${msg.stick ? ' on' : ''}" type="button" data-act="msg-stick" aria-pressed="${!!msg.stick}" title="${msg.stick ? 'Окно закреплено: остаётся, пока не закроете. В чат можно перетащить карточку. Нажмите, чтобы открепить' : 'Закрепить окно: не будет сворачиваться при щелчке мимо, в чат можно перетащить карточку'}">${icon('pin')}</button>
     ${SOLO?.kind === 'msgs' ? `<button class="btn ghostbtn sm" type="button" data-act="win-dock" title="Закрыть это окно — сообщения снова внутри Пульта">${icon('dock')} В Пульт</button>`
       : `${canDetach() ? `<button class="btn ghostbtn sm" type="button" data-act="msg-detach" title="Открепить: сообщения — отдельным окном на рабочем столе">${icon('detach')}</button>` : ''}<button class="btn ghostbtn sm" type="button" data-act="msg-size" title="${msg.mode === 'full' ? 'Свернуть в боковую панель' : 'Открыть окно со всеми чатами'}">${msg.mode === 'full' ? '⇲' : '⤢'}</button><button class="btn ghostbtn sm" type="button" data-act="msg-close" aria-label="Свернуть">✕</button>`}</div>`;
@@ -4680,6 +4680,10 @@ function msgFindMark() {
   msg.find.i = i;
   hits[i].classList.add('cur');
   hits[i].scrollIntoView({ block: 'center' });
+}
+// The direct chat with a person (made on the first message's way) — from «Новый чат», «Люди», a person's card.
+function msgDirect(uid) {
+  api.chatDirect(uid).then(async r => { if (!r?.ok) return toast(r?.message || 'Ошибка', true); await refresh(); msgOpen(r.id); });
 }
 function msgOpen(chatId = msg.chatId) {
   if (SOLO && SOLO.kind !== 'msgs' && !(SOLO.kind === 'chat' && chatId === SOLO.id)) { if (chatId && chatId !== 'new') api.windowMain?.({ kind: 'chat', id: chatId }); return; }
@@ -5039,7 +5043,7 @@ onAct({
   'msg-newkind': ({ el }) => { msg.newKind = el.dataset.v; renderMsg(); },
   'msg-pick': ({ el }) => { if (el.checked) msg.newPick.add(el.value); else msg.newPick.delete(el.value); msg.newTitle = $('#mc-title')?.value || msg.newTitle; renderMsg(); },
   'msg-ac': ({ el }) => { msgAcPick(Number(el.dataset.i)); },
-  'msg-direct': ({ id }) => { api.chatDirect(id).then(async r => { if (!r?.ok) return toast(r?.message || 'Ошибка', true); await refresh(); msgOpen(r.id); }); },
+  'msg-direct': ({ id }) => { msgDirect(id); },
   'msg-create': () => { const title = ($('#mc-title')?.value || '').trim(); api.chatCreate({ title, members: [...msg.newPick] }).then(async r => { if (!r?.ok) return toast(r?.message || 'Ошибка', true); msg.newPick = new Set(); msg.newTitle = ''; await refresh(); msgOpen(r.id); toast(`Чат «${title}» создан`); }); },
   'msg-add-member': () => { const c = chatById(msg.chatId), uid = $('#mc-add')?.value; if (c && uid) api.chatUpdate(c.id, { members: [...(c.members || []), uid] }).then(r => (r?.ok ? refresh() : toast(r?.message || 'Ошибка', true))); },
   'msg-leave': () => { const c = chatById(msg.chatId); if (c) confirmBox(`Выйти из чата «${chatTitle(c)}»? Вернуть может автор чата.`, 'Выйти').then(ok => ok && api.chatLeave(c.id).then(() => { msg.chatId = ''; refresh(); })); },
@@ -7054,6 +7058,13 @@ function taskList(ct, kind = '', holderId = '') {
 }
 // 4.19: a short card — who, what state, the numbers; the click opens the person (profile and their work).
 // Assignments do not count as cards: they show as «ждут заданий» (to this person's cards, not yet issued).
+// 4.81: find a person and write to him at once — the search over «Люди» and «Написать» (a direct chat in «Сообщения»).
+let pplQ = '', pplQTimer = null;
+const pplText = x => [x.name, x.fullName, x.position, x.role && A.roleLabel(x), ...(x.role ? A.directionLabels(x) : []), x.email, x.phone, x.login, x.specialty, x.note]
+  .filter(v => typeof v === 'string' && v).join(' ').toLowerCase();
+const pplMatch = x => { const q = pplQ.trim().toLowerCase(); return !q || q.split(/\s+/).every(w => pplText(x).includes(w)); };
+// on a card — the icon only (the name keeps its room); in the list — with the word
+const writeBtn = (u, short = false) => (u.id === state.me?.id || !api.chatDirect ? '' : `<button class="btn ghostbtn sm ppl-write${short ? ' only-ic' : ''}" type="button" data-act="msg-direct" data-id="${esc(u.id)}" title="${esc(`Написать: ${u.name} — личная переписка в «Сообщениях»`)}" aria-label="${esc(`Написать: ${u.name}`)}">${icon('chat')}${short ? '' : '<span>Написать</span>'}</button>`);
 function staffCard(u, list) {
   const work = ownedBy(u.id).filter(t => t.kind !== 'assign'), x = totals(work);
   const wait = asgWaitingFor(u.id).length, give = asgToGive(u.id).length, ab = upcomingAbsences(u)[0];
@@ -7061,7 +7072,7 @@ function staffCard(u, list) {
   return `<article class="card staff pplcard" data-act="person-open" data-id="${esc(u.id)}"${dropAttr(u)} role="button" tabindex="0" title="Открыть: анкета и чем занят">
     <div class="card-h"><div class="row1 pplcard-row">${avatarHtml(u)}<div class="pc-name"><h3><span class="kicons">${userIcons(u)}</span>${esc(userLabel(u))}</h3>
       <span class="hint">${esc(u.position || A.roleLabel(u) || '')}${A.directionLabels(u).length ? ' · ' + esc(A.directionLabels(u).join(', ')) : ''}</span></div>
-      ${A.isGip(state.me) ? `<button class="btn ghostbtn sm" data-act="open-user" data-id="${esc(u.id)}" type="button">Изменить</button>` : ''}</div>
+      ${writeBtn(u, true)}${A.isGip(state.me) ? `<button class="btn ghostbtn sm" data-act="open-user" data-id="${esc(u.id)}" type="button">Изменить</button>` : ''}</div>
       <div class="pc-state">${A.isGip(u) ? '' : personStateChip(personState(u))}${ab ? `<span class="chip tone-warn">${esc(A.ABSENCE_KINDS[ab.kind] || 'нет')} ${fmtDate(ab.from)}–${fmtDate(ab.to)}</span>` : ''}${give ? `<span class="chip tone-idle" title="Задания смежникам, которые этот человек ещё не выдал">выдать заданий: ${give}</span>` : ''}</div></div>
     <div class="stats stats5">${stat('Карточек', x.count)}${stat('В работе', x.active)}${stat('Сорвано', x.overdue, x.overdue ? 'bad' : '')}${stat('На проверке', x.review)}${stat('Ждут заданий', wait, wait ? 'waitv' : '', 'Задания от смежников к карточкам этого человека, ещё не выданные')}</div>
     ${game ? gameStats(u, work) : ''}
@@ -7141,7 +7152,7 @@ function staffList(staff, list) {
         <td class="r num">${x.active || '—'}</td><td class="r num ${x.overdue ? 'neg' : ''}">${x.overdue || '—'}</td><td class="r num">${x.review || '—'}</td><td class="r num">${wait || '—'}</td>
         ${game ? `<td class="r num">${ft.pct === null ? '—' : ft.pct + '%'}</td><td class="r num">${th ? icon('heart') + ' ' + th : '—'}</td>` : ''}
         <td>${ab ? `<span class="chip tone-warn">${esc(A.ABSENCE_KINDS[ab.kind] || 'нет')} ${fmtDate(ab.from)}–${fmtDate(ab.to)}</span>` : ''}</td>
-        <td class="nowrap">${A.canEditAbsences(state.me, u) ? `<button class="btn ghostbtn sm" type="button" data-act="absences" data-id="${esc(u.id)}">Отпуска</button>` : ''}${A.isGip(state.me) ? `<button class="btn ghostbtn sm" data-act="open-user" data-id="${esc(u.id)}" type="button">Изменить</button>` : ''}</td></tr>`;
+        <td class="nowrap">${writeBtn(u)}${A.canEditAbsences(state.me, u) ? `<button class="btn ghostbtn sm" type="button" data-act="absences" data-id="${esc(u.id)}">Отпуска</button>` : ''}${A.isGip(state.me) ? `<button class="btn ghostbtn sm" data-act="open-user" data-id="${esc(u.id)}" type="button">Изменить</button>` : ''}</td></tr>`;
     }).join('')}</tbody></table></div>`;
 }
 // «Люди» (4.1, backlog item 17): the GIP sees all staff and all outside people; a chief — all staff and own outside
@@ -7161,19 +7172,23 @@ function peopleOutside() {
 }
 function viewPeople() {
   if (isEmpty()) return emptyState();
-  const list = tasksArr(), staff = peopleStaff(), people = peopleOutside();
+  const list = tasksArr(), allStaff = peopleStaff(), allOut = peopleOutside(), staff = allStaff.filter(pplMatch), people = allOut.filter(pplMatch);
   const gip = A.isGip(state.me);
   const head = (title, hint, btn) => `<div class="people-h"><h2>${title}</h2>${hint}<span class="spacer"></span>${btn}</div>`;
   const mode = ['cards', 'list', 'load', 'tree', 'org'].includes(peopleMode) && !(peopleMode === 'tree' && isSpec()) ? peopleMode : 'cards';
   const modeSeg = `<span class="seg"><button class="btn sm ${mode === 'cards' ? 'on' : ''}" type="button" data-act="people-mode" data-v="cards" title="Коротко: кто чем занят — щелчок по карточке откроет человека">Карточки</button><button class="btn sm ${mode === 'list' ? 'on' : ''}" type="button" data-act="people-mode" data-v="list" title="Одна строка на человека">Список</button><button class="btn sm ${mode === 'load' ? 'on' : ''}" type="button" data-act="people-mode" data-v="load" title="Сколько карточек у каждого по неделям вперёд и где отпуска (4.58)">Загрузка</button><button class="btn sm ${mode === 'tree' ? 'on' : ''}" type="button" data-act="people-mode" data-v="tree" title="Структура: ГИП → главспецы → специалисты, цифры по группам, доступ к бюджету"${isSpec() ? ' hidden' : ''}>Структура</button><button class="btn sm ${mode === 'org' ? 'on' : ''}" type="button" data-act="people-mode" data-v="org" title="Оргструктура: отделы и группы с руководителями — видна всем штатным">Оргструктура</button></span>`;
-  return head(`Штатные <span class="cnt">${staff.length}</span>`, tip('people-staff', 'У каждого штатного свой пульт — войти можно, выбрав имя в заголовке.', 'inline'),
-      modeSeg + (gip && mode !== 'tree' && mode !== 'org' ? '<button class="btn sm" data-act="new-user" data-role="specialist" type="button">+ Сотрудник</button>' : ''))
+  const searchable = mode !== 'tree' && mode !== 'org', q = pplQ.trim();
+  const find = searchable ? `<input id="ppl-q" class="org-q" type="search" placeholder="Найти: фамилия, должность, раздел" value="${esc(pplQ)}" aria-label="Найти человека" title="Enter — написать, если найден один человек">` : '';
+  const cnt = (n, all) => `<span class="cnt">${n}${q && searchable && n !== all ? ` из ${all}` : ''}</span>`;
+  return head(`Штатные ${cnt(staff.length, allStaff.length)}`, tip('people-staff', 'У каждого штатного свой пульт — войти можно, выбрав имя в заголовке.', 'inline'),
+      find + modeSeg + (gip && mode !== 'tree' && mode !== 'org' ? '<button class="btn sm" data-act="new-user" data-role="specialist" type="button">+ Сотрудник</button>' : ''))
     + (mode === 'org' ? viewOrg() : mode === 'tree' ? viewTeam()
+      : q && !staff.length ? `<p class="hint people-empty">Среди штатных никого не нашли по «${esc(q)}».</p>`
       : !staff.length ? `<p class="hint people-empty">${gip ? 'Штатных сотрудников пока нет.' : 'Специалистов в вашей команде пока нет — их добавляет ГИП.'}</p>`
       : mode === 'list' ? staffList(staff, list)
       : mode === 'load' ? loadGrid(staff, list)
       : `<div class="cards pplcards">${staff.map(u => staffCard(u, list)).join('')}</div>`)
-    + (isSpec() ? '' : head(`Подрядчики <span class="cnt">${people.length}</span>`, tip('people-outside', 'Внештатные, без доступа к программе — сроки и оплату по ним ведёт главспец. Сгруппированы по направлениям из специализации.', 'inline'),
+    + (isSpec() ? '' : head(`Подрядчики ${cnt(people.length, allOut.length)}`, tip('people-outside', 'Внештатные, без доступа к программе — сроки и оплату по ним ведёт главспец. Сгруппированы по направлениям из специализации.', 'inline'),
       `${people.length ? `<button class="btn ghostbtn sm" type="button" data-act="cg-all" data-on="1">▾ Раскрыть группы</button><button class="btn ghostbtn sm" type="button" data-act="cg-all" data-on="0">▸ Свернуть</button>` : ''}<button class="btn sm" data-act="new-contractor" type="button">+ Подрядчик</button>`)
     + (people.length ? contractorsGrouped(people, list)
       : `<p class="hint people-empty">${A.isGip(state.me) ? 'Добавьте подрядчиков с контактами — затем их можно будет назначать на карточки.' : 'Здесь — ваши подрядчики: добавленные вами и работающие по карточкам вашей группы.'}</p>`));
@@ -7430,7 +7445,7 @@ function personPopup(uid) {
       : `<div class="none">${st.state === 'away' ? 'Сотрудник отсутствует.' : 'Открытых карточек нет — можно дать работу.'}</div>`}
     ${wait.length ? `<h3 class="pm-h">Ждёт заданий <span class="cnt">${wait.length}</span></h3><div class="op-list">${wait.map(asgRow).join('')}</div>` : ''}
     ${give.length ? `<h3 class="pm-h">Должен выдать задания <span class="cnt">${give.length}</span></h3><div class="op-list">${give.map(asgRow).join('')}</div>` : ''}
-    <div class="modal-f"><button class="btn" type="button" data-op-all>Все карточки</button>${A.canEditAbsences(state.me, u) ? '<button class="btn ghostbtn" type="button" data-op-abs>Отпуска</button>' : ''}
+    <div class="modal-f">${uid !== state.me?.id && api.chatDirect ? `<button class="btn" type="button" data-op-write>${icon('chat')} Написать</button>` : ''}<button class="btn" type="button" data-op-all>Все карточки</button>${A.canEditAbsences(state.me, u) ? '<button class="btn ghostbtn" type="button" data-op-abs>Отпуска</button>' : ''}
       ${me ? '<button class="btn ghostbtn" type="button" data-op-profile>Моя анкета</button>' : ''}${A.isGip(state.me) ? '<button class="btn ghostbtn" type="button" data-op-edit>Изменить</button>' : ''}
       <span class="spacer"></span><button class="btn primary" type="button" data-m="close">Закрыть</button></div></div>`);
   root.addEventListener('click', e => {
@@ -7442,6 +7457,7 @@ function personPopup(uid) {
     else if (b.hasAttribute('data-op-abs')) { close(); openAbsences(uid); }
     else if (b.hasAttribute('data-op-profile')) { close(); openProfile(); }
     else if (b.hasAttribute('data-op-edit')) { close(); openUser(uid); }
+    else if (b.hasAttribute('data-op-write')) { close(); msgDirect(uid); }
   });
   root.querySelector('[data-m="close"]').focus();
 }
@@ -15172,6 +15188,13 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && (msg.mode === 'side' || msg.mode === 'full') && !msg.ac && !document.querySelector('.modal-back, .palette-back')) { e.preventDefault(); msgClose(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
   if (e.key === 'Enter' && ['p-amount', 'p-note', 'p-date'].includes(e.target.id)) { e.preventDefault(); addPayment(); }
+  // 4.81: «Люди» — the search found one person: Enter opens the chat with him.
+  if (e.key === 'Enter' && e.target.id === 'ppl-q') {
+    e.preventDefault(); pplQ = e.target.value;
+    const found = peopleStaff().filter(pplMatch).filter(u => u.id !== state.me?.id);
+    if (found.length === 1 && api.chatDirect) msgDirect(found[0].id);
+    else toast(found.length ? `Нашлось ${found.length} — уточните или нажмите «Написать» у нужного.` : 'Никого не нашли.');
+  }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'talk-text') { e.preventDefault(); sendComment(); }
   if (e.key === 'Enter' && e.target.closest('#ms-box, #plan-box, #rev-box, .qa-row')) e.preventDefault();
   if (e.key === 'Enter' && e.target.id === 'qa-note') e.preventDefault();
@@ -15276,6 +15299,7 @@ document.addEventListener('input', e => {
     clearTimeout(searchTimer); searchTimer = setTimeout(render, 180); return;
   }
   if (t.id === 'org-q') { orgQ = t.value; clearTimeout(orgQTimer); orgQTimer = setTimeout(render, 180); return; }
+  if (t.id === 'ppl-q') { pplQ = t.value; clearTimeout(pplQTimer); pplQTimer = setTimeout(render, 180); return; }
   if (t.dataset.oc !== undefined && state.draft?.contacts) { state.draft.contacts[Number(t.dataset.oc)][t.dataset.k] = t.value; return; }
   if (t.dataset.ok !== undefined && state.draft?.contracts) { state.draft.contracts[Number(t.dataset.ok)][t.dataset.k] = t.value; if (t.dataset.k === 'sum') renderOrgContractsTotal(); return; }
   if (t.id === 'o-inn') { orgInnHint(); partyAuto(); return; }

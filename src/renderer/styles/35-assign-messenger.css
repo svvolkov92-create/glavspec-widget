@@ -74,6 +74,8 @@ tr.picked td { background: color-mix(in srgb, var(--accent-soft) 70%, transparen
 .mp-back { position: fixed; inset: 0; z-index: 44; background: rgba(20, 24, 33, .3) }
 .mp-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px; border-bottom: 1px solid var(--line) }
 .mp-head b { font-size: 15px }
+/* 4.81: the window's buttons (pin, own window, size, close) in the right corner */
+.mp-head .spacer { flex: 1 }
 .mp-full { display: grid; grid-template-columns: 330px minmax(0, 1fr); flex: 1; min-height: 0 }
 .mp-left { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0 }
 .mp-right { display: flex; flex-direction: column; min-height: 0 }

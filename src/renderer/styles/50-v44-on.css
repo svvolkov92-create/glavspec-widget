@@ -324,3 +324,8 @@ tbody tr.row:hover td.more-c .card-more, tbody tr.row td.more-c .card-more:focus
 /* 4.55: «Сохранено · N с назад» */
 .srv-chip.saved { color: #1E6B3E }
 .wq-list { margin: 8px 0 4px 24px; max-height: 40vh; overflow: auto } .wq-list li { margin: 4px 0 }
+.ppl-write { display: inline-flex; align-items: center; gap: 4px }
+.ppl-write .ico { width: 14px; height: 14px }
+.ppl-write.only-ic { padding-inline: 6px; flex: none }
+.ppl-write.only-ic .ico { width: 16px; height: 16px }
+#ppl-q { width: 240px }
