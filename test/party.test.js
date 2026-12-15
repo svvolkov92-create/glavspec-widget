@@ -26,7 +26,7 @@ test('the request: the head office by INN, the key in Authorization', () => {
 test('the answer: a company and an ИП', () => {
   assert.deepEqual(P.fromDadata(LEGAL), {
     inn: '7707083893', name: 'ПАО СБЕРБАНК', fullName: 'ПУБЛИЧНОЕ АКЦИОНЕРНОЕ ОБЩЕСТВО «СБЕРБАНК РОССИИ»', kpp: '773601001', ogrn: '1027700132195',
-    address: '117312, г Москва, ул Вавилова, д 19', director: 'ПРЕЗИДЕНТ, ПРЕДСЕДАТЕЛЬ ПРАВЛЕНИЯ Греф Герман Оскарович', status: '', liquidated: '' });
+    address: '117312, г Москва, ул Вавилова, д 19', director: 'ПРЕЗИДЕНТ, ПРЕДСЕДАТЕЛЬ ПРАВЛЕНИЯ Греф Герман Оскарович', head: 'Греф Герман Оскарович', headPost: 'ПРЕЗИДЕНТ, ПРЕДСЕДАТЕЛЬ ПРАВЛЕНИЯ', status: '', liquidated: '' });
   const ip = P.fromDadata(PERSON);
   assert.equal(ip.kpp, '');
   assert.equal(ip.director, '');

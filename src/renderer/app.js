@@ -13412,10 +13412,11 @@ async function openLegalSettings() {
   const { root, close } = openModal(`<form class="modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="lg-t" novalidate><h2 id="lg-t">Согласие и политика</h2>
     <p class="hint">Из этих сведений кабинет собирает «Политику обработки персональных данных» и «Согласие на обработку персональных данных» (152-ФЗ). Заказчик при входе отмечает две галки; без них кабинет не откроется. Текст — шаблон: покажите его юристу.</p>
     <p class="${r.ready ? 'hint' : 'warnv'}">${r.ready ? `Включено: форма согласия показывается при входе${L.updatedAt ? ` · редакция от ${fmtDate(L.updatedAt.slice(0, 10))}` : ''}.${site ? ` Политика: <code>${esc(site)}/policy</code>` : ''}` : 'Пока выключено: заполните хотя бы оператора, ИНН и e-mail.'}</p>
-    <div class="lg-grid">${r.fields.map(f => `<div class="f"><label for="lg-${esc(f.key)}">${esc(f.label)}</label><input id="lg-${esc(f.key)}" data-k="${esc(f.key)}" maxlength="${Number(f.max) || 200}" value="${esc(L[f.key] || '')}"${f.example ? ` placeholder="${esc(f.example)}"` : ''}${canEdit ? '' : ' disabled'}></div>`).join('')}</div>
+    <div class="lg-grid">${[...r.fields].sort((a, b) => (b.key === 'inn') - (a.key === 'inn')).map(f => `<div class="f"><label for="lg-${esc(f.key)}">${esc(f.label)}</label><input id="lg-${esc(f.key)}" data-k="${esc(f.key)}" maxlength="${Number(f.max) || 200}" value="${esc(L[f.key] || '')}"${f.example ? ` placeholder="${esc(f.example)}"` : f.key === 'inn' ? ' placeholder="10 или 12 цифр — остальное заполнится из ЕГРЮЛ" inputmode="numeric"' : ''}${canEdit ? '' : ' disabled'}>${f.key === 'inn' ? '<span class="hint" id="lg-party"></span>' : ''}</div>`).join('')}</div>
     <p class="hint">После сохранения изменений все представители заказчика подтвердят согласие заново — при следующем входе.</p>
     <div class="err" id="lg-err" hidden></div>
     <div class="modal-f">${canEdit ? '<button class="btn primary" type="submit">Сохранить</button>' : '<span class="hint">Меняет ГИП или директор.</span>'}<button class="btn" type="button" data-m="cancel">Закрыть</button></div></form>`);
+  if (canEdit) legalByInn(root);
   root.querySelector('form').addEventListener('submit', async e => {
     e.preventDefault(); e.stopPropagation();
     if (!canEdit) return;
@@ -13430,6 +13431,39 @@ async function openLegalSettings() {
     close();
     cabCustomers = null; loadCabCustomers(true);
     toast(x.ready ? 'Сохранено: заказчики увидят форму согласия при следующем входе' : 'Сохранено. Форма согласия включится, когда будут оператор, ИНН и e-mail');
+  });
+}
+
+// 4.79: «Согласие и политика» — the INN fills the operator, OGRN, address and the one responsible from ЕГРЮЛ
+// (DaData on the Сервер Пульта, as for counterparties). The registry's data replace what was there; the one
+// responsible only fills an empty field (it may be another person than the head). E-mail and phone stay by hand.
+function legalByInn(root) {
+  const inn = root.querySelector('#lg-inn'), hint = root.querySelector('#lg-party');
+  if (!inn || !hint) return;
+  const say = (html, cls = 'hint') => { hint.className = cls; hint.innerHTML = html; };
+  if (!partyServer()) return say('Остальное подтянется по ИНН из ЕГРЮЛ, когда Пульт подключён к Серверу Пульта.');
+  if (!partyOn()) return say(`Заполнение по ИНН ждёт ключа DaData на сервере.${A.isGip(state.me) ? ' <button class="linkbtn" type="button" data-act="party-key">Ввести ключ…</button>' : ''}`);
+  say('Впишите ИНН — название, ОГРН, адрес и ответственный заполнятся из ЕГРЮЛ.');
+  let last = inn.value.replace(/\s+/g, ''), timer = null;
+  const fill = async v => {
+    say('Ищем в ЕГРЮЛ…');
+    const r = await api.partyLookup([v]);
+    if (!root.isConnected || inn.value.replace(/\s+/g, '') !== v) return; // closed, or the INN changed meanwhile
+    const one = r?.ok ? r.results?.[0] : r;
+    if (!one?.ok) return say(esc(one?.message || 'Не получилось.'), 'neg');
+    const p = one.party, done = [];
+    const put = (k, v, label, onlyEmpty = false) => { const el = root.querySelector(`#lg-${k}`); if (!el || !v || (onlyEmpty && el.value.trim())) return; if (el.value.trim() !== v) { el.value = v; done.push(label); } };
+    put('operator', p.fullName || p.name, 'оператор');
+    put('ogrn', p.ogrn, 'ОГРН');
+    put('address', p.address, 'адрес');
+    put('responsible', p.head ? `${p.head}${p.headPost ? `, ${p.headPost.toLowerCase()}` : ''}` : '', 'ответственный', true);
+    say(`${p.status ? `<b class="neg">По ЕГРЮЛ ${esc(p.status)}.</b> ` : ''}${done.length ? `Заполнено из ЕГРЮЛ: ${done.join(', ')}. ` : 'Сведения совпадают с ЕГРЮЛ. '}E-mail и телефон — вручную.`, done.length ? 'okv' : 'hint');
+  };
+  inn.addEventListener('input', () => {
+    clearTimeout(timer);
+    const v = inn.value.replace(/\s+/g, '');
+    if (v === last || !/^\d{10}$|^\d{12}$/.test(v)) return;
+    timer = setTimeout(() => { last = v; fill(v); }, 350);
   });
 }
 

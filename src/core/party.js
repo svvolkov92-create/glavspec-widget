@@ -39,6 +39,8 @@ function fromDadata(json) {
     ogrn: str(d.ogrn),
     address: str(d.address?.unrestricted_value) || str(d.address?.value),
     director: person ? '' : [str(m.post), str(m.name)].filter(Boolean).join(' '),
+    // 4.79: the head apart — «Ответственный за обработку ПДн» of the cabinet's policy (an ИП: the person himself)
+    head: person ? str(n.full) : str(m.name), headPost: person ? '' : str(m.post),
     status: STATUS[st.status] ?? '',
     liquidated: dateOf(st.liquidation_date),
   };

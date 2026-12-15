@@ -918,7 +918,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     {
       const REG = {
         '7736050003': { type: 'LEGAL', kpp: '772801001', ogrn: '1027700070518', name: { full_with_opf: 'ПУБЛИЧНОЕ АКЦИОНЕРНОЕ ОБЩЕСТВО «ГАЗПРОМ»', short_with_opf: 'ПАО «ГАЗПРОМ»' }, management: { post: 'ПРЕДСЕДАТЕЛЬ ПРАВЛЕНИЯ', name: 'Миллер Алексей Борисович' }, address: { unrestricted_value: '197229, г Санкт-Петербург, Лахтинский пр-кт, д 2 к 3 стр 1' }, state: { status: 'ACTIVE' } },
-        '7707083893': { type: 'LEGAL', kpp: '773601001', ogrn: '1027700132195', name: { full_with_opf: 'ПУБЛИЧНОЕ АКЦИОНЕРНОЕ ОБЩЕСТВО «СБЕРБАНК РОССИИ»', short_with_opf: 'ПАО СБЕРБАНК' }, address: { unrestricted_value: '117312, г Москва, ул Вавилова, д 19' }, state: { status: 'ACTIVE' } },
+        '7707083893': { type: 'LEGAL', kpp: '773601001', ogrn: '1027700132195', name: { full_with_opf: 'ПУБЛИЧНОЕ АКЦИОНЕРНОЕ ОБЩЕСТВО «СБЕРБАНК РОССИИ»', short_with_opf: 'ПАО СБЕРБАНК' }, address: { unrestricted_value: '117312, г Москва, ул Вавилова, д 19' }, management: { name: 'Греф Герман Оскарович', post: 'ПРЕЗИДЕНТ' }, state: { status: 'ACTIVE' } },
         '500100732259': { type: 'INDIVIDUAL', ogrn: '304500116000157', name: { full_with_opf: 'Индивидуальный предприниматель Иванов Иван Иванович', short_with_opf: 'ИП Иванов Иван Иванович' }, address: { value: 'Московская обл, г Коломна' }, state: { status: 'LIQUIDATED', liquidation_date: 1700000000000 } },
       };
       const realFetch = globalThis.fetch;
@@ -959,6 +959,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         const o1 = pult.store.data.orgs['chk-o1'], o2 = pult.store.data.orgs['chk-o2'];
         check('4.9.2: «Обновить отмеченное» — KPP and the rest by the registry, our name kept', o1.kpp === '772801001' && o1.name === 'Газпром (наш)' && o1.fullName?.includes('ГАЗПРОМ') && !!o1.regCheckedAt, JSON.stringify(o1));
         check('4.9.2: the liquidated ИП is marked in the base and in the list', o2.regStatus === 'ликвидирована' && await js(() => /ликвидирована/.test(document.querySelector('.org-t')?.textContent || '')), JSON.stringify(o2));
+        // 4.79: «Согласие и политика» of the cabinet — the INN alone fills the operator, OGRN, address and the one responsible.
+        await js(() => { const b = document.createElement('button'); b.dataset.act = 'cab-legal'; document.body.append(b); b.click(); b.remove(); }); await wait(1200);
+        await js(() => { const i = document.querySelector('#lg-inn'); i.value = '7707083893'; i.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(1800);
+        const lg = await js(() => Object.fromEntries(['operator', 'ogrn', 'address', 'responsible', 'party'].map(k => [k, k === 'party' ? document.querySelector('#lg-party')?.textContent || '' : document.querySelector('#lg-' + k)?.value || ''])));
+        check('4.79: the policy fills by INN from ЕГРЮЛ', /СБЕРБАНК/.test(lg.operator) && lg.ogrn === '1027700132195' && lg.address.startsWith('117312') && /Греф/.test(lg.responsible) && /Заполнено из ЕГРЮЛ/.test(lg.party), JSON.stringify(lg));
+        await js(() => document.querySelector('.modal [data-m="close"]')?.click()); await wait(300);
       } finally { globalThis.fetch = realFetch; }
     }
     // 4.29: «Настройки → ИИ»: this computer becomes the AI node (a stand-in model on this machine), «Проверить».
