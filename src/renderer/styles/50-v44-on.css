@@ -71,6 +71,12 @@ body.alt-hints [data-alt-key]::after { content: attr(data-alt-key); position: ab
 .srv-tabs { margin: 8px 0 12px }
 .srv-acc td { vertical-align: top }
 .srv-acc tr.off td { opacity: .6 }
+.srv-people > summary { list-style: none; display: inline-flex; gap: 10px; align-items: center; cursor: pointer }
+.srv-people > summary::-webkit-details-marker { display: none }
+.srv-people > summary::after { content: '▸'; font-size: 11px }
+.srv-people[open] > summary::after { content: '▾' }
+.srv-people > summary .hint { font-weight: 400 }
+.srv-people[open] > summary { margin-bottom: 6px }
 .srv-acts { white-space: nowrap }
 .srv-invite { margin-top: 12px; padding: 12px; border: 1px dashed #F26A1F; border-radius: 8px }
 .srv-invite textarea { width: 100%; font: 12px/1.4 var(--f-mono, monospace); margin: 8px 0 }

@@ -90,6 +90,12 @@ async function conflictsDialog() {
   });
 }
 // The «Сервер Пульта» window: connect / move the base (the GIP) / who has a login (the GIP) / password / disconnect.
+// 4.80: the people of «Вход в Пульт» behind a button (the window is long); it stays open while the window is redrawn.
+let svPeopleOpen = false;
+function peopleNote(list) {
+  const inn = list.filter(a => a.login && !a.disabled).length, wait = list.filter(a => a.invite).length, none = list.filter(a => !a.login && !a.invite).length;
+  return [inn && `входят ${inn}`, wait && `ждут по коду ${wait}`, none && `не приглашены ${none}`].filter(Boolean).join(' · ');
+}
 async function serverDialog(tab = '', pre = null) {
   const info = await api.serverInfo?.();
   if (!info) return toast('В этой версии Пульта нет работы с сервером.', true);
@@ -121,7 +127,8 @@ async function serverDialog(tab = '', pre = null) {
     html = `<h2 id="srv-t">Сервер Пульта</h2>
       <p>${info.online ? '<span class="chip tone-ok">на связи</span>' : `<span class="chip tone-warn">нет связи</span> <span class="hint">${esc(info.lastError || '')}</span>`} ${info.pending ? `<span class="chip tone-warn">ждут отправки: ${info.pending}</span>` : ''}</p>
       <p class="hint">Адрес: <b>${esc(info.url)}</b> · вы вошли как <b>${esc(info.login)}</b>${info.server?.version ? ` · сервер ${esc(info.server.version)}` : ''}</p>
-      ${gip && acc?.ok ? `<h3>Вход в Пульт</h3><p class="hint">Пригласите человека — он введёт код в Пульте (или откроет ссылку на телефоне) и придумает себе пароль. Права — как в «Людях»: деньги и контакты заказчика видит только ГИП, если не отметить иначе.</p>
+      ${gip && acc?.ok ? `<h3>Вход в Пульт</h3>
+        <details class="srv-people"${svPeopleOpen ? ' open' : ''}><summary class="btn sm">Пользователи · ${acc.accounts.length}<span class="hint">${esc(peopleNote(acc.accounts))}</span></summary><p class="hint">Пригласите человека — он введёт код в Пульте (или откроет ссылку на телефоне) и придумает себе пароль. Права — как в «Людях»: деньги и контакты заказчика видит только ГИП, если не отметить иначе.</p>
         <table class="pd-t srv-acc"><thead><tr><th>Кто</th><th>Логин</th><th>Где входил</th><th></th></tr></thead><tbody>
         ${acc.accounts.map(a => `<tr${a.disabled ? ' class="off"' : ''}><td><b>${esc(a.name)}</b><br><span class="hint">${esc(A.roleLabel(a) || a.role)}</span></td>
           <td>${a.login ? esc(a.login) : '<span class="hint">нет</span>'}${a.disabled ? ' <span class="chip tone-bad">вход отключён</span>' : ''}</td>
@@ -129,7 +136,7 @@ async function serverDialog(tab = '', pre = null) {
           <td class="srv-acts">${a.invite ? `<span class="hint sv-code">код <b class="mono">${esc(a.invite.code)}</b> до ${fmtDate(a.invite.until.slice(0, 10))}</span> ` : ''}
             ${a.userId === state.me?.id ? '<span class="hint">это вы</span>' : `${!a.login || a.invite ? `<button class="btn sm" type="button" data-sv="invite" data-id="${esc(a.userId)}">${a.invite ? 'Новый код' : 'Пригласить'}</button>` : `<button class="btn sm" type="button" data-sv="reset" data-id="${esc(a.userId)}">Сбросить пароль</button>`}
             ${a.login ? `<button class="btn ghostbtn sm" type="button" data-sv="${a.disabled ? 'enable' : 'disable'}" data-id="${esc(a.userId)}">${a.disabled ? 'Включить вход' : 'Отключить вход'}</button>` : ''}`}</td></tr>`).join('')}</tbody></table>
-        <div class="srv-invite" id="sv-inv" hidden></div>` : ''}
+        <div class="srv-invite" id="sv-inv" hidden></div></details>` : ''}
       ${updHtml}
       ${gip ? `<h3>Реквизиты по ИНН</h3><p class="hint">${info.server?.party ? 'Ключ DaData введён: у всех, кому открыты контрагенты, реквизиты подтягиваются по ИНН, работает «Сверить с ЕГРЮЛ».' : 'Введите ключ DaData один раз — и у всех, кому открыты контрагенты, название, КПП, ОГРН, адрес и руководитель будут подтягиваться по ИНН.'}</p>
         <div class="row-in"><button class="btn sm" type="button" data-sv="party-key">${info.server?.party ? 'Изменить ключ…' : 'Ввести ключ DaData…'}</button></div>` : ''}
@@ -147,6 +154,7 @@ async function serverDialog(tab = '', pre = null) {
   const err = (m, f) => modalErr(root, '#sv-err', m, f);
   const busy = (b, on) => { b.disabled = on; b.dataset.label = b.dataset.label || b.textContent; b.textContent = on ? 'Подождите…' : b.dataset.label; };
   root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); root.remove(); } });
+  q('.srv-people')?.addEventListener('toggle', e => { svPeopleOpen = e.target.open; });
   root.addEventListener('change', e => { const c = e.target.closest('[data-sv-auto]'); if (c) updAutoToggle(c.dataset.svAuto, c.checked, err); });
   root.addEventListener('click', async e => {
     if (e.target === root) return root.remove();

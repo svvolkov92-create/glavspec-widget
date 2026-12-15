@@ -839,6 +839,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // Invitation through the window (GIP), the chief joins and changes something — the GIP's window gets it live.
     const chiefId = await js(() => [...window.AppBridge.state.users.values()].find(u => u.role === 'chief').id);
     await js(() => document.querySelector('#srv-chip').click()); await wait(700);
+    // 4.80: the people are behind «Пользователи · N»; opened, they stay open while the window is redrawn.
+    check('4.80: «Вход в Пульт» — the people behind a button', await js(() => { const d = document.querySelector('.srv-modal .srv-people'); return !!d && !d.open && /Пользователи · \d/.test(d.querySelector('summary').textContent); }));
+    await js(() => document.querySelector('.srv-modal .srv-people > summary').click()); await wait(200);
     await js(id => document.querySelector(`.srv-modal [data-sv="invite"][data-id="${id}"]`).click(), chiefId); await wait(500);
     const code = await js(() => document.querySelector('#sv-inv .mono')?.textContent);
     check('server: invitation code shown with a text to send', /^[A-Z2-9]{8}$/.test(code || '') && await js(() => /Сервер Пульта/.test(document.querySelector('#sv-inv textarea').value)), code);
