@@ -1,0 +1,54 @@
+// «Мой Тандем» — the customer cabinet as an Android app: a Trusted Web Activity (Chrome shows the cabinet
+// full screen, web push comes as the app's notifications). Nothing of the cabinet lives in the app itself.
+plugins {
+    id 'com.android.application'
+}
+
+// The cabinet the app opens. A new address (the server moved, a domain) = a new build of the app.
+def cabinetHost = 'kabinet.152-228-123-106.sslip.io'
+
+android {
+    namespace 'ru.tandem.kabinet'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'ru.tandem.kabinet'
+        minSdk 21
+        targetSdk 35
+        // each build of the workflow is a newer version (an installed app updates over it)
+        versionCode((project.findProperty('buildNo') ?: '1') as int)
+        versionName "1.0.${project.findProperty('buildNo') ?: '1'}"
+        manifestPlaceholders = [cabinetHost: cabinetHost]
+        resValue 'string', 'asset_statements',
+            "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${cabinetHost}\\\"}}]"
+    }
+
+    // The key: android/release.p12 put there by the build (GitHub secret ANDROID_KEYSTORE_B64), its password
+    // in KS_PASS. Without it the APK is signed with a debug key — for checking the build only.
+    def ks = file('../release.p12')
+    signingConfigs {
+        release {
+            if (ks.exists()) {
+                storeFile ks
+                storeType 'pkcs12'
+                storePassword System.getenv('KS_PASS')
+                keyAlias 'moytandem'
+                keyPassword System.getenv('KS_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.4.0'
+}
