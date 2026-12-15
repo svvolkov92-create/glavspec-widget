@@ -72,3 +72,4 @@
 .pj-heat .pj-total td.pj-h span.hi { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad) }
 .pj-t .lt-bar { background: color-mix(in srgb, var(--line) 70%, var(--sunk)) }
 .pj-load .pj-note, .pj-steps .pj-note { padding: 0 12px 6px }
+.proj-top .pj-add { margin-left: auto }

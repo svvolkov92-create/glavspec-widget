@@ -254,6 +254,32 @@ test('4.24: chat texts and names are escaped on the customer page', () => {
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });
 
+test('1.30: the project name opens the switcher of the customer\'s projects (only his, with «нужно от вас»)', async () => {
+  const t = await start();
+  try {
+    const p = { ...project, requests: [{ id: 'r2', title: 'Опросный лист', due: '2026-12-07' }], phases: [{ key: 'p', start: '2026-01-01', finish: '2099-01-01' }] };
+    await t.api('PUT', '/projects/p1', { model: pageModel({ project: p, tasks, today: '2026-11-05' }) });
+    await t.api('PUT', '/projects/p9', { model: pageModel({ project: { id: 'p9', name: 'Склад', code: '25-051', status: 'done' }, tasks: [], today: '2026-11-05' }) });
+    await t.api('PUT', '/projects/px', { model: pageModel({ project: { id: 'px', name: 'Чужой объект' }, tasks: [], today: '2026-11-05' }) });
+    const a = await t.api('POST', '/customers', { name: 'Петров Андрей', login: 'petrov', projectIds: ['p1', 'p9'] });
+    await t.web('POST', '/login', { login: 'petrov', password: a.password });
+    const page = (await t.web('GET', '/p/p1')).text;
+    const sw = page.slice(page.indexOf('<details class="psw">'), page.indexOf('</details>', page.indexOf('<details class="psw">')));
+    assert.match(sw, /Ваши проекты · 2/);
+    assert.match(sw, /class="pi cur" href="\/p\/p1" aria-current="page"><b>ЖК «Тест»<\/b><small>[^<]*нужно от вас: 1<\/small><span class="ok">/);
+    assert.match(sw, /href="\/p\/p9"><b>Склад<\/b><small>25-051 · Завершён<\/small><\/a>/);
+    assert.match(sw, /class="all" href="\/">/);
+    assert.doesNotMatch(sw, /Чужой объект|\/p\/px/);
+    // One project: no switcher, the plain name.
+    const b = await t.api('POST', '/customers', { name: 'Козлов Игорь', login: 'kozlov', projectIds: ['p1'] });
+    await t.web('POST', '/logout', { csrf: csrfOf(page) });
+    await t.web('POST', '/login', { login: 'kozlov', password: b.password });
+    const one = (await t.web('GET', '/p/p1')).text;
+    assert.doesNotMatch(one, /class="psw"/);
+    assert.match(one, /<div class="top-t"><h1>ЖК «Тест»<\/h1>/);
+  } finally { await t.stop(); }
+});
+
 test('4.25: «Нужно время», «Пригласить коллегу», closed sections, «Мои проекты» by stage', async () => {
   const t = await start();
   try {

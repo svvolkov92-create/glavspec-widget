@@ -48,7 +48,9 @@ function viewProjects() {
   const MODES = [['list', 'Список', 'Таблица портфеля: светофор, стадия, принято против плана, вехи, команда'], ['steps', 'Лесенка этапов', 'Каждый проект — этапы от договора до надзора: что пройдено, где сейчас, где застряли'], ['load', 'Загрузка по месяцам', 'Сколько карточек каждый проект держит в работе по месяцам'], ['portfolio', 'График портфеля', 'Все проекты на одной шкале: этапы и загрузка мастерской']];
   const modeSeg = `<span class="seg proj-mode">${MODES.map(([k, l, t]) => `<button class="btn sm ${projMode === k ? 'on' : ''}" type="button" data-act="proj-mode" data-v="${k}" title="${esc(t)}">${l}</button>`).join('')}</span>`;
   const groupSeg = projMode === 'list' && shownProjects.length > 1 ? `<span class="seg pj-group" title="Группы">${[['', 'Без групп'], ['client', 'По заказчику'], ['stage', 'По стадии']].map(([k, l]) => `<button class="btn sm ${projGroup === k ? 'on' : ''}" type="button" data-act="proj-group" data-v="${k}">${l}</button>`).join('')}</span>` : '';
-  const head = `<div class="proj-top">${modeSeg}${groupSeg}${projects.some(p => p.status) ? stageBar : ''}</div>`;
+  // 4.77: a project is created right here too (before, only via «Создать» at the bottom of the side panel).
+  const addBtn = `<button class="btn primary sm pj-add" data-act="new-project" type="button" title="Новый проект (то же — «Создать» → «Проект»)">＋ Проект</button>`;
+  const head = `<div class="proj-top">${modeSeg}${groupSeg}${projects.some(p => p.status) ? stageBar : ''}${addBtn}</div>`;
   if (projMode === 'portfolio') return head + viewPortfolio(shownProjects);
   if (!shownProjects.length && !(projMode === 'list' && state.showArchive && archived.length)) return head + `<section class="empty"><h2>Активных проектов нет</h2><p class="hint">Заведите проект, затем добавьте в него карточки работ.</p><div class="acts"><button class="btn primary" data-act="new-project" type="button">Добавить проект</button></div></section>` + archToggle;
   if (projMode === 'steps') return head + projStepsHtml(shownProjects);

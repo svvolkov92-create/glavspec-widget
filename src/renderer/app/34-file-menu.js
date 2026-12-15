@@ -14,6 +14,7 @@ function setFileMenu(open) {
   }
   menu.hidden = !open;
   $('#btn-file').setAttribute('aria-expanded', String(open));
+  placeNavMenu(menu, $('#btn-file'));
   if (open) $('#rep-scope').focus();
 }
 function updateScopeLabels() {

@@ -454,7 +454,13 @@ function renderPage(m, { today, logoSvg = '', fontBase64 = '', fontName = 'Golos
   const actions = cab
     ? `${pop(`${ic('phone')}<span>Перезвоните мне</span>`, '', form('/c/call', '<input name="text" maxlength="300" placeholder="Когда удобно и по какому вопросу">', 'Попросить звонок'))}${pop(`${ic('fire')}<span>Горящий вопрос</span>`, 'burn', form('/c/urgent', '<textarea name="text" required maxlength="2000" placeholder="Опишите вопрос — ГИП увидит его сразу"></textarea>', 'Отправить ГИПу'))}`
     : `${contact?.phone ? `<a class="btn" href="tel:${esc(contact.phone)}">${ic('phone')}<span>Позвонить ГИПу</span></a>` : ''}${contact?.email ? `<a class="btn burn" href="mailto:${esc(contact.email)}">${ic('q')}<span>Написать</span></a>` : ''}`;
-  const top = `<header class="top"><div class="top-t"><h1>${esc(p.name)}</h1>${p.code ? `<span class="mu">Шифр ${esc(p.code)}</span>` : ''}${stage ? `<span class="chip wk">${esc(stage)}</span>` : ''}</div><div class="top-a">${actions}</div></header>${cab?.flash ? `<div class="flash">${esc(cab.flash)}</div>` : ''}`;
+  // 1.30: with several projects the name opens the list of them (one tap to another project).
+  const sw = cab?.switch?.length > 1 ? cab.switch : null;
+  const title = sw ? `<details class="psw"><summary aria-label="Другой проект"><h1>${esc(p.name)}</h1><span class="cv" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></span></summary><div class="psw-m"><h4>Ваши проекты · ${sw.length}</h4>${sw.map(x => {
+    const cur = x.id === p.id, note = [x.code, x.stage, x.wait ? `нужно от вас: ${x.wait}` : ''].filter(Boolean).join(' · ');
+    return `<a class="pi${cur ? ' cur' : ''}" href="${base}/p/${encodeURIComponent(x.id)}"${cur ? ' aria-current="page"' : ''}><b>${esc(x.name)}</b><small>${esc(note)}</small>${cur ? '<span class="ok">✓</span>' : x.wait ? `<span class="nd">${x.wait}</span>` : ''}</a>`;
+  }).join('')}<a class="all" href="${base}/">Все проекты на одной странице →</a></div></details>` : `<h1>${esc(p.name)}</h1>`;
+  const top = `<header class="top"><div class="top-t">${title}${p.code ? `<span class="mu">Шифр ${esc(p.code)}</span>` : ''}${stage ? `<span class="chip wk">${esc(stage)}</span>` : ''}</div><div class="top-a">${actions}</div></header>${cab?.flash ? `<div class="flash">${esc(cab.flash)}</div>` : ''}`;
   const bn = (cabinet ? ['home', 'chat', 'dec', 'q'] : ['home', 'plan', has.ird ? 'ird' : 'docs', 'q']).filter(k => tabs.some(t => t[0] === k));
   const bnav = `<nav class="bnav" aria-label="Разделы проекта">${bn.map(k => `<a class="bn t-${k}" href="#${k}">${ic(k)}<span>${esc(TABS.find(t => t[0] === k)[2])}</span>${badge[k] ? `<i class="bdg">${badge[k]}</i>` : ''}</a>`).join('')}<a class="bn t-more" href="#more">${ic('more')}<span>Ещё</span></a></nav>`;
 
@@ -491,7 +497,16 @@ a{color:inherit}h1,h2,h3{font-weight:500;letter-spacing:-.01em;margin:0}p{margin
 .who{font-size:12.5px;padding:0 8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.who form{margin-left:auto}.lnk{background:none;border:0;padding:0;display:inline-flex;gap:4px;align-items:center;color:var(--mu);cursor:pointer;font-size:12.5px}.lnk .ic{width:16px;height:16px}
 /* top bar */
 .top{grid-area:top;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 24px;background:var(--s);border-bottom:1px solid var(--ln);position:sticky;top:0;z-index:4}
-.top-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;flex:1;min-width:0}.top-t h1{font-size:18px;font-weight:600}.top-a{display:flex;gap:8px;flex-wrap:wrap}
+.top-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;flex:1;min-width:0}.top-t h1{font-size:18px;font-weight:600}
+.psw{position:relative;min-width:0;max-width:100%}.psw>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-width:0}.psw>summary::-webkit-details-marker{display:none}
+.psw>summary h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.psw .cv{flex:none;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--ln);border-radius:50%;color:var(--ac);background:var(--s)}
+.psw .cv svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.psw[open] .cv{background:var(--ac);color:#fff;border-color:var(--ac);transform:rotate(180deg)}
+.psw .psw-m{position:absolute;left:0;top:calc(100% + 10px);z-index:60;width:min(360px,calc(100vw - 24px));background:var(--s);border:1px solid var(--ln);box-shadow:0 18px 40px rgba(20,24,33,.18);padding:6px}
+.psw h4{margin:6px 10px 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);font-weight:600}
+.psw .pi{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px;text-decoration:none;color:inherit;border-left:3px solid transparent}.psw .pi:hover{background:var(--acs)}.psw .pi.cur{border-left-color:var(--ac);background:var(--acs)}
+.psw .pi b{font-weight:600;font-size:15px}.psw .pi small{grid-column:1;color:var(--mu);font-size:12.5px}
+.psw .pi .nd,.psw .pi .ok{grid-row:1/3;grid-column:2;align-self:center}.psw .pi .nd{background:var(--ac);color:#fff;border-radius:11px;min-width:22px;height:22px;padding:0 7px;display:grid;place-items:center;font-size:12px;font-weight:700}.psw .pi .ok{color:var(--ac);font-weight:700}
+.psw .all{display:block;margin-top:4px;padding:10px;border-top:1px solid var(--ln);color:var(--ac);text-decoration:none;font-weight:600;font-size:14px}.top-a{display:flex;gap:8px;flex-wrap:wrap}
 .flash{grid-column:2;margin:12px 24px 0;padding:10px 14px;background:var(--okb);color:var(--ok);font-weight:600}
 main{grid-area:main;padding:24px;min-width:0}
 /* controls */
@@ -585,6 +600,11 @@ function lifeStage(p, today) {
   const now = L.projectNow(p, today).current?.key || '';
   return now === 'an' ? 'build' : ['p', 'expertise', 'r'].includes(now) ? 'design' : 'prep';
 }
+// 1.30: one line of a project for the switcher in the page header — the same stage and «нужно от вас» as «Мои проекты».
+function projectBrief({ m, sent = {} }, today) {
+  const p = m.project, life = lifeStage(p, today), cur = L.projectNow(p, today).current;
+  return { id: p.id, name: p.name, code: p.code || '', stage: life === 'done' ? 'Завершён' : cur?.label || LIFE.find(x => x[0] === life)[1], wait: (p.requests || []).filter(r => !sent[r.id]).length };
+}
 function renderProjects(items, { today, logoSvg = '', fontName = 'Golos Text', fontUrl = '', cabinet }) {
   const base = cabinet?.base || '';
   const rows = items.map(({ m, sent = {} }) => {
@@ -640,4 +660,4 @@ function meetingIcs(m, meeting) {
     meeting.place ? `LOCATION:${icsEsc(meeting.place)}` : '', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
 }
 
-module.exports = { customerHtml, renderPage, renderProjects, lifeStage, pageModel, customerStatus, sectionRows, meetingIcs };
+module.exports = { customerHtml, renderPage, renderProjects, projectBrief, lifeStage, pageModel, customerStatus, sectionRows, meetingIcs };

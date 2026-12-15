@@ -3731,6 +3731,7 @@ tr.lc-gh:hover > td { background: color-mix(in srgb, var(--sunk) 70%, var(--line
 .pj-heat .pj-total td.pj-h span.hi { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad) }
 .pj-t .lt-bar { background: color-mix(in srgb, var(--line) 70%, var(--sunk)) }
 .pj-load .pj-note, .pj-steps .pj-note { padding: 0 12px 6px }
+.proj-top .pj-add { margin-left: auto }
 /* ---------- 4.70: «Настройки» — the menu in groups, search with counts and marks, «Подключения и здоровье» ---------- */
 .settings .set-qh { font-size: 11.5px; min-height: 15px; margin-top: -4px }
 .settings #set-q::-webkit-search-cancel-button { cursor: pointer }

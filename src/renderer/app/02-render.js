@@ -29,9 +29,19 @@ function counters() {
       : '<div class="none">Просрочек, проверок и платежей нет.</div>'}</div>`;
 }
 function setAttMenu(open) { attOpen = open; const w = $('#att-wrap'); if (w) w.innerHTML = counters(); }
+// 4.76: the side panel scrolls (overflow), so a menu opening beside it was cut off and never seen.
+// There such a menu is placed in the window, next to its button.
+function placeNavMenu(menu, btn) {
+  for (const k of ['position', 'left', 'top', 'bottom', 'maxHeight', 'overflowY']) menu.style[k] = '';
+  if (menu.hidden || !btn.closest('.nav-left .nav')) return;
+  const r = btn.getBoundingClientRect();
+  Object.assign(menu.style, { position: 'fixed', left: `${Math.round(r.right + 14)}px`, top: 'auto',
+    bottom: `${Math.max(8, Math.round(innerHeight - r.bottom))}px`, maxHeight: `${Math.round(r.bottom - 8)}px`, overflowY: 'auto' });
+}
 function setCreateMenu(open) {
   $('#create-menu').hidden = !open;
   $('#btn-create').setAttribute('aria-expanded', String(open));
+  placeNavMenu($('#create-menu'), $('#btn-create'));
 }
 // The footer keeps only the search; journal, trash, data folder and help live in «Отчёты и данные».
 function footer() {

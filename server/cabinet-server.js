@@ -13,10 +13,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 // Shared code: in the repository it lives in ../src, in the server package in ./lib.
 const LIB = fs.existsSync(path.join(__dirname, 'lib')) ? path.join(__dirname, 'lib') : path.join(__dirname, '..', 'src');
-const { renderPage, renderProjects, meetingIcs } = require(path.join(LIB, 'report', 'customer.js'));
+const { renderPage, renderProjects, projectBrief, meetingIcs } = require(path.join(LIB, 'report', 'customer.js'));
 const WebPush = require(path.join(__dirname, 'web-push.js'));
 const Totp = require(path.join(__dirname, 'totp.js'));
 const { phaseLabel } = require(path.join(LIB, 'renderer', 'logic.js'));
@@ -680,7 +680,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         const hidden = hideOf(s.customer.hide);
         const aiItems = cfg.ai && !hidden.includes('q') ? aiOf(pid).filter(x => x.customerId === s.customerId).slice(-8).reverse() : [];
         const aiThinking = aiItems.some(x => x.status === 'wait');
-        const html = renderPage(forCustomer(m, s.customer), { today: today(), logoSvg, fontName, fontUrl: '/font.ttf', cabinet: { csrf: s.csrf, base: '', flash, sent: D().sent[s.customerId]?.[pid] || {}, rated: D().rated?.[s.customerId]?.[pid] || {}, customerName: s.customer.name, projects: list.length, messages, chat: hidden.includes('chat') ? null : chat, decisions, extend, people, invites, hide: hidden, ai: cfg.ai && !hidden.includes('q') ? { on: cfg.ai.available(), items: aiItems } : null, title: cfg.title === 'Кабинет заказчика' ? 'Мой Тандем' : cfg.title } })
+        const html = renderPage(forCustomer(m, s.customer), { today: today(), logoSvg, fontName, fontUrl: '/font.ttf', cabinet: { csrf: s.csrf, base: '', flash, sent: D().sent[s.customerId]?.[pid] || {}, rated: D().rated?.[s.customerId]?.[pid] || {}, customerName: s.customer.name, projects: list.length, switch: list.length > 1 ? list.map(x => projectBrief({ m: forCustomer(x, s.customer), sent: D().sent[s.customerId]?.[x.project.id] || {} }, today())) : null, messages, chat: hidden.includes('chat') ? null : chat, decisions, extend, people, invites, hide: hidden, ai: cfg.ai && !hidden.includes('q') ? { on: cfg.ai.available(), items: aiItems } : null, title: cfg.title === 'Кабинет заказчика' ? 'Мой Тандем' : cfg.title } })
           .replace('</head>', `<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#F26A1F"><link rel="icon" href="/icon.svg"><script src="/sw-register.js" defer></script>${aiThinking ? `<meta http-equiv="refresh" content="4;url=/p/${encodeURIComponent(pid)}#ai">` : ''}</head>`);
         return send(res, 200, pushBar(s, html));
       }
