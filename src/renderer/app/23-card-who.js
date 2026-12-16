@@ -16,7 +16,7 @@ const coExecRefOf = t => (t.coExecRef !== undefined ? t.coExecRef : (() => { con
 function legacyExtra(t) { const l = legacyCo(t); return t.contractorId ? l.slice(1) : l.slice(2); }
 function legacyCoHtml(t) {
   const extra = legacyExtra(t).map(id => state.users.get(id)).filter(Boolean);
-  return extra.length ? `<div class="hint legacy-co" data-ids="${esc(extra.map(u => u.id).join(','))}">Ещё работают по карточке (из прежней версии): ${esc(extra.map(u => u.name).join(', '))}</div>` : '';
+  return extra.length ? `<div class="hint legacy-co" data-ids="${esc(extra.map(u => u.id).join(','))}">Ещё работают по задаче (из прежней версии): ${esc(extra.map(u => u.name).join(', '))}</div>` : '';
 }
 // Executor of a card for lists and the Gantt: { kind: 'staff'|'contractor', name, phone } or null.
 function executorOf(t) {

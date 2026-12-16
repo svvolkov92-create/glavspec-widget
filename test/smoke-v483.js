@@ -1,5 +1,5 @@
 'use strict';
-// 4.83 walkthrough: the menu by role (GIP 7, chief 6, specialist 6 with the Gantt), «Карточки» — Список · Канбан · Гант,
+// 4.83 walkthrough: the menu by role (GIP 7, chief 6, specialist 6 with the Gantt), «Задачи» — Список · Канбан · Гант,
 // «Мой стол» → «Мой день» (＋ Добавить блок), «Требует внимания» opens «Мой день», settings in 7 pages, «Подсказки» off.
 const electron = require('electron');
 const { app } = electron;
@@ -35,15 +35,15 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('the GIP: 7 items', async () => {
         const m = await menu();
-        check('Мой день · Проекты · Карточки · Люди · Сводка · Контрагенты · Сообщения', JSON.stringify(m) === JSON.stringify(['Мой день', 'Проекты', 'Карточки', 'Люди', 'Сводка', 'Контрагенты', 'Сообщения']), m.join(' · '));
+        check('Мой день · Проекты · Задачи · Люди · Сводка · Контрагенты · Сообщения', JSON.stringify(m) === JSON.stringify(['Мой день', 'Проекты', 'Задачи', 'Люди', 'Сводка', 'Контрагенты', 'Сообщения']), m.join(' · '));
         await shot('v483-01-gip-menu');
       });
 
-      await step('«Карточки»: Список · Канбан · Гант', async () => {
+      await step('«Задачи»: Список · Канбан · Гант', async () => {
         await act('tab', { id: 'tasks' }); await wait(500);
         check('the switch on top', /Список[\s\S]*Канбан[\s\S]*Гант/.test(await txt('.cv-bar')));
         await click('.cv-bar [data-id="kanban"]'); await wait(600);
-        check('the Kanban opens, «Карточки» stays lit', await js(`window.AppBridge.state.tab === 'kanban' && document.querySelector('#tabs .tab[data-id="tasks"]').getAttribute('aria-selected') === 'true'`));
+        check('the Kanban opens, «Задачи» stays lit', await js(`window.AppBridge.state.tab === 'kanban' && document.querySelector('#tabs .tab[data-id="tasks"]').getAttribute('aria-selected') === 'true'`));
         await shot('v483-02-kanban');
         await click('.cv-bar [data-id="gantt"]'); await wait(800);
         check('the Gantt opens', await js(`window.AppBridge.state.tab === 'gantt' && !!document.querySelector('.cv-bar .btn.on[data-id="gantt"]')`));
@@ -92,13 +92,13 @@ app.on('browser-window-created', (_e, win) => {
         await as(ids.chief);
         const m = await menu();
         // «Контрагенты» — only with the right to see customers or the budget (this demo chief has it)
-        check('Мой день · Проекты · Карточки · Люди · Сводка · (Контрагенты) · Сообщения', JSON.stringify(m.filter(x => x !== 'Контрагенты')) === JSON.stringify(['Мой день', 'Проекты', 'Карточки', 'Люди', 'Сводка', 'Сообщения']), m.join(' · '));
+        check('Мой день · Проекты · Задачи · Люди · Сводка · (Контрагенты) · Сообщения', JSON.stringify(m.filter(x => x !== 'Контрагенты')) === JSON.stringify(['Мой день', 'Проекты', 'Задачи', 'Люди', 'Сводка', 'Сообщения']), m.join(' · '));
       });
 
       await step('the specialist: 6 items, the Gantt in the menu', async () => {
         await as(ids.spec);
         const m = await menu();
-        check('Мой день · Проекты · Мои карточки · Диаграмма Ганта · Люди · Сообщения', JSON.stringify(m) === JSON.stringify(['Мой день', 'Проекты', 'Мои карточки', 'Диаграмма Ганта', 'Люди', 'Сообщения']), m.join(' · '));
+        check('Мой день · Проекты · Мои задачи · Диаграмма Ганта · Люди · Сообщения', JSON.stringify(m) === JSON.stringify(['Мой день', 'Проекты', 'Мои задачи', 'Диаграмма Ганта', 'Люди', 'Сообщения']), m.join(' · '));
         await shot('v483-07-spec-menu');
         await act('tab', { id: 'gantt' }); await wait(600);
         check('his Gantt lights its own item', await js(`document.querySelector('#tabs .tab[data-id="gantt"]').getAttribute('aria-selected') === 'true' && document.querySelector('#tabs .tab[data-id="tasks"]').getAttribute('aria-selected') === 'false'`));

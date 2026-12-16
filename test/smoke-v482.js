@@ -104,7 +104,7 @@ app.on('browser-window-created', (_e, win) => {
       await step('empty blocks are not shown', async () => {
         await act('tab', { id: 'day' }); await wait(500);
         check('no empty «Закреплённые чаты»', !/Закреплённые чаты/.test(await txt('#nav-extra')));
-        check('no «Лично на вас карточек нет»', !/Лично на вас карточек нет/.test(await txt('#app')));
+        check('no «Лично на вас задач нет»', !/Лично на вас задач нет/.test(await txt('#app')));
         await shot('v482-05-day');
       });
 

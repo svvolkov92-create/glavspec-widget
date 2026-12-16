@@ -68,7 +68,7 @@ app.on('browser-window-created', (_e, win) => {
       });
 
 
-      await step('4.1.1: «Начать» in the card, «Вид карточек» visible, endless columns', async () => {
+      await step('4.1.1: «Начать» in the card, «Вид задач» visible, endless columns', async () => {
         // 4.1-3: the start button in an opened card (readiness 0 % of a not-started card used to stop the save)
         const ns = Object.entries(data().tasks).find(([, t]) => t.status === 'not_started' && !t.deletedAt)?.[0];
         await openTask(ns); await wait(300);
@@ -86,7 +86,7 @@ app.on('browser-window-created', (_e, win) => {
         await click('[data-act="tab"][data-id="kanban"]'); await wait(400);
         await click('.kb-view > summary'); await wait(250);
         const seen = await js(`(() => { const m = document.querySelector('.kb-view-m'); const r = m.getBoundingClientRect(); const e = document.elementFromPoint(r.left + 20, r.top + 15); return r.height > 60 && m.contains(e); })()`);
-        check('4.1-1: «Вид карточек» list is visible on screen', seen);
+        check('4.1-1: «Вид задач» list is visible on screen', seen);
         await shot('41-14-view-menu');
         await js(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`); await wait(100);
         check('4.1-1: a click outside closes it', !(await js(`document.querySelector('.kb-view').open`)));

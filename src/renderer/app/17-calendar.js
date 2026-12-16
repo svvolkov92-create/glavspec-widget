@@ -49,7 +49,7 @@ function viewCalendar() {
       <select id="gq-project" aria-label="Проект" class="sm-sel"><option value="">Все проекты</option>${liveProjects().map(p => `<option value="${esc(p.id)}"${gq.project === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
       <div class="seg"><button class="btn sm" type="button" data-act="cal-go" data-v="${prev}" title="Предыдущий месяц">←</button><button class="btn sm" type="button" data-act="cal-go" data-v="">Сегодня</button><button class="btn sm" type="button" data-act="cal-go" data-v="${next}" title="Следующий месяц">→</button></div>
       <span class="spacer"></span>${assignChk('gantt')}
-      <span class="help-dot" tabindex="0" title="Щелчок по сдаче — открыть карточку. Перетащите её на другой день — перенос срока (спросим причину). ◆ — веха проекта, «отп.» — сколько человек отсутствует.">?</span></div>
+      <span class="help-dot" tabindex="0" title="Щелчок по сдаче — открыть задачу. Перетащите её на другой день — перенос срока (спросим причину). ◆ — веха проекта, «отп.» — сколько человек отсутствует.">?</span></div>
     <div class="cal"><div class="cal-wd">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(x => `<span>${x}</span>`).join('')}</div><div class="cal-grid">${cells}</div></div>
     <div class="tl-legend hint"><span class="cal-key t-work"></span>сдача раздела <span class="cal-key t-review"></span>на проверке <span class="cal-key t-bad"></span>сорвано <span class="cal-key t-done"></span>принято <span class="cal-key t-ms"></span>веха проекта</div>
   </section>`;

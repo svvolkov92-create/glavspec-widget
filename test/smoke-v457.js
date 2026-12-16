@@ -30,7 +30,7 @@ app.on('browser-window-created', (_e, win) => {
       await click('[data-act="seed-demo"]'); await wait(800);
       const key = (code, extra = {}) => js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { code: ${JSON.stringify(code)}, key: ${JSON.stringify(code.replace(/^Key/, '').toLowerCase())}, bubbles: true, ...${JSON.stringify(extra)} }))`);
 
-      await step('«Все карточки» from the keyboard', async () => {
+      await step('«Все задачи» from the keyboard', async () => {
         await act('tab', { id: 'tasks' }); await wait(800);
         await key('KeyJ'); await wait(150); await key('KeyJ'); await wait(150);
         const ids = await js(`[...document.querySelectorAll('#app tr.row[data-id]')].map(r => r.dataset.id)`);

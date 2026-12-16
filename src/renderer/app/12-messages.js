@@ -73,7 +73,7 @@ function msgThreadsBuild() {
       }
       for (const t of projTasks(c.projectId)) {
         unreadN += taskUnreadN(t);
-        const l = taskLast(t); if (l && (!last || l.ts > last.ts)) { last = l; lastFrom = marksText(t) || t.title || 'карточка'; }
+        const l = taskLast(t); if (l && (!last || l.ts > last.ts)) { last = l; lastFrom = marksText(t) || t.title || 'задача'; }
       }
     }
     const inner = c.kind === 'project' && last && !(c.messages || []).includes(last) ? `<span class="mc-sub">${esc(lastFrom || '')}</span> ` : '';
@@ -86,7 +86,7 @@ function msgThreadsBuild() {
     if (!last) continue;
     // A card of a project lives inside the project's line; on its own — only in «Задачи», «Ждут ответа».
     const nested = t.projectId && state.projects.has(t.projectId) && A.canChat(state.me, state.projects.get(t.projectId)) ? t.projectId : '';
-    out.push({ key: 't:' + t.id, sec: 'task', nested, title: `${marksText(t) || t.title || 'Карточка'} · ${projectOf(t)?.name || ''}`, icon: '<span class="mc-ic task">✎</span>', last: last.ts, unread: taskUnreadN(t), at: 0, wait: last.userId !== me && taskUnreadN(t) > 0,
+    out.push({ key: 't:' + t.id, sec: 'task', nested, title: `${marksText(t) || t.title || 'Задача'} · ${projectOf(t)?.name || ''}`, icon: '<span class="mc-ic task">✎</span>', last: last.ts, unread: taskUnreadN(t), at: 0, wait: last.userId !== me && taskUnreadN(t) > 0,
       prev: `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(quoteSplit(last.text).rest).slice(0, 80))}` });
   }
   if (cab?.allowed) {
@@ -178,15 +178,15 @@ function msgTextPlain(t, c, preview = false) {
   return cardLinks(preview ? plain(t) : msgLinkify(String(t || ''), plain), preview);
 }
 // 12: a card dropped into a chat travels as «[[task:<id>]]»; the reader sees the card and opens it with a click.
-// Someone who may not see that card gets «карточка недоступна».
+// Someone who may not see that card gets «задача недоступна».
 const CARD_TOKEN = /\[\[task:([\w-]{1,64})\]\]/g;
 function cardLinks(html, preview = false) {
   return html.replace(CARD_TOKEN, (all, id) => {
     const t = state.tasks.get(id);
-    if (!t) return '<span class="msg-card off">карточка недоступна</span>';
+    if (!t) return '<span class="msg-card off">задача недоступна</span>';
     const label = `${marksText(t)} · ${projectOf(t)?.name || ''}`;
     return preview ? `<span class="msg-card">${esc(label)}</span>`
-      : `<button class="msg-card" type="button" data-act="open-task" data-id="${esc(id)}" title="Открыть карточку">${icon('tasks')}<span>${esc(label)}</span><span class="hint">${esc(STATUSES[t.status]?.label || '')}</span></button>`;
+      : `<button class="msg-card" type="button" data-act="open-task" data-id="${esc(id)}" title="Открыть задачу">${icon('tasks')}<span>${esc(label)}</span><span class="hint">${esc(STATUSES[t.status]?.label || '')}</span></button>`;
   });
 }
 // 4.37: search of chats by name — over the list, every section (a project's line matches by its topics' names too).
@@ -214,7 +214,7 @@ function msgListHtml() {
     <button class="mc-pin${pins.has(t.key) ? ' on' : ''}" type="button" data-act="msg-pin" data-id="${esc(t.key)}" aria-pressed="${pins.has(t.key)}" title="${pins.has(t.key) ? 'Открепить' : 'Закрепить сверху'}">${icon('pin')}</button></div>`;
   const pinned = list.filter(t => pins.has(t.key)), rest = list.filter(t => !pins.has(t.key));
   const withMsg = rest.filter(t => t.last), empty = rest.filter(t => !t.last);
-  const emptyText = { all: 'Сообщений пока нет.', wait: 'Все ответы даны — ждущих вас сообщений нет.', cust: 'От заказчиков сообщений нет.', proj: 'Чатов проектов нет.', task: 'Обсуждений в карточках пока нет. Они появляются, когда в карточке пишут во вкладке «Обсуждение».', other: 'Личных и групповых чатов нет. «+ Новый чат» — создать.' }[msg.filter];
+  const emptyText = { all: 'Сообщений пока нет.', wait: 'Все ответы даны — ждущих вас сообщений нет.', cust: 'От заказчиков сообщений нет.', proj: 'Чатов проектов нет.', task: 'Обсуждений в задачах пока нет. Они появляются, когда в задаче пишут во вкладке «Обсуждение».', other: 'Личных и групповых чатов нет. «+ Новый чат» — создать.' }[msg.filter];
   if (msgQ() && !list.length) return msgSearchBox() + tabs + `<div class="mc-list"><p class="hint mc-empty">Чатов с «${esc(msg.q)}» в названии нет${msg.filter !== 'all' ? ' в этом разделе' : ''}.</p></div>`;
   return msgSearchBox() + tabs + `<div class="mc-list">${pinned.length ? `<div class="mc-sep">Закреплённые</div>${pinned.map(item).join('')}${withMsg.length || empty.length ? '<div class="mc-sep">Остальные</div>' : ''}` : ''}${withMsg.map(item).join('')}${empty.length ? `<div class="mc-sep">Без сообщений</div>${empty.map(item).join('')}` : ''}${list.length ? '' : `<p class="hint mc-empty">${emptyText}</p>`}</div>`;
 }
@@ -230,21 +230,21 @@ function msgHubHtml(pid) {
   const mainLine = main ? line(main.id, chatIcon(main), 'Общий чат проекта', (main.messages || []).at(-1), msgUnread(main).length) : '';
   const topicLines = topics.sort((a, b) => String((b.messages || []).at(-1)?.ts || b.createdAt || '').localeCompare(String((a.messages || []).at(-1)?.ts || a.createdAt || ''))).map(c => line(c.id, '<span class="mc-ic grp">#</span>', chatTitle(c), (c.messages || []).at(-1), msgUnread(c).length, 'чат проекта · сообщений нет'));
   const byLast = (a, b) => String(taskLast(b)?.ts || '').localeCompare(String(taskLast(a)?.ts || '')) || (marksText(a) || a.title || '').localeCompare(marksText(b) || b.title || '', 'ru');
-  const taskLine = t => line('t:' + t.id, `<span class="mc-ic task st-${esc(t.status)}">✎</span>`, marksText(t) || t.title || 'Карточка', taskLast(t), taskUnreadN(t), `${STATUSES[t.status]?.label || ''} · сообщений нет`);
+  const taskLine = t => line('t:' + t.id, `<span class="mc-ic task st-${esc(t.status)}">✎</span>`, marksText(t) || t.title || 'Задача', taskLast(t), taskUnreadN(t), `${STATUSES[t.status]?.label || ''} · сообщений нет`);
   const talked = tasks.filter(t => taskLast(t)).sort(byLast);
   const n = { all: msgUnread(main || {}).length + topics.reduce((a, c) => a + msgUnread(c).length, 0) + tasks.reduce((a, t) => a + taskUnreadN(t), 0), tasks: tasks.reduce((a, t) => a + taskUnreadN(t), 0), topics: msgUnread(main || {}).length + topics.reduce((a, c) => a + msgUnread(c).length, 0) };
   const sub = MSG_SUBS.some(([k]) => k === msg.sub) ? msg.sub : 'all';
   const tabs = `<div class="mc-tabs" role="tablist">${MSG_SUBS.map(([k, l]) => `<button class="mc-tab${sub === k ? ' on' : ''}" type="button" role="tab" aria-selected="${sub === k}" data-act="msg-sub" data-v="${k}">${l}${n[k] ? `<i>${n[k]}</i>` : ''}</button>`).join('')}</div>`;
   const newTopic = msg.topicNew
     ? `<div class="mh-new"><input id="mt-title" maxlength="80" placeholder="Название: Экспертиза, Сети, Согласования…" aria-label="Название чата проекта"><button class="btn primary sm" type="button" data-act="msg-topic-create">Создать</button><button class="btn ghostbtn sm" type="button" data-act="msg-topic-new" aria-label="Отмена">✕</button></div>`
-    : `<button class="btn ghostbtn sm mh-add" type="button" data-act="msg-topic-new" title="Чат внутри проекта, не привязанный к карточке — для темы, на которую нужна отдельная переписка">+ Чат проекта</button>`;
+    : `<button class="btn ghostbtn sm mh-add" type="button" data-act="msg-topic-new" title="Чат внутри проекта, не привязанный к задаче — для темы, на которую нужна отдельная переписка">+ Чат проекта</button>`;
   let body;
   if (sub === 'tasks') {
     const quiet = tasks.filter(t => !taskLast(t) && t.status !== 'done').sort(byLast);
-    body = `${talked.map(taskLine).join('')}${quiet.length ? `<div class="mc-sep">Без сообщений</div>${quiet.map(taskLine).join('')}` : ''}${tasks.length ? '' : '<p class="hint mc-empty">В проекте нет карточек.</p>'}`;
+    body = `${talked.map(taskLine).join('')}${quiet.length ? `<div class="mc-sep">Без сообщений</div>${quiet.map(taskLine).join('')}` : ''}${tasks.length ? '' : '<p class="hint mc-empty">В проекте нет задач.</p>'}`;
   } else if (sub === 'topics') body = mainLine + topicLines.join('') + newTopic;
   else body = mainLine + topicLines.join('') + (talked.length ? `<div class="mc-sep">Чаты задач</div>${talked.map(taskLine).join('')}` : '') + newTopic;
-  return `<div class="mh"><div class="mh-head"><button class="btn ghostbtn sm" type="button" data-act="msg-proj-back" title="Ко всем чатам" aria-label="Ко всем чатам">‹</button>${chatIcon({ kind: 'project', projectId: pid })}<span class="mc-ht"><b>${esc(p.name)}</b><span class="hint">${tasks.length} ${plural(tasks.length, 'карточка', 'карточки', 'карточек')} · ${topics.length + 1} ${plural(topics.length + 1, 'чат', 'чата', 'чатов')}</span></span>
+  return `<div class="mh"><div class="mh-head"><button class="btn ghostbtn sm" type="button" data-act="msg-proj-back" title="Ко всем чатам" aria-label="Ко всем чатам">‹</button>${chatIcon({ kind: 'project', projectId: pid })}<span class="mc-ht"><b>${esc(p.name)}</b><span class="hint">${tasks.length} ${plural(tasks.length, 'задача', 'задачи', 'задач')} · ${topics.length + 1} ${plural(topics.length + 1, 'чат', 'чата', 'чатов')}</span></span>
       <button class="btn ghostbtn sm" type="button" data-act="project-page" data-id="${esc(pid)}" title="Открыть страницу проекта">Проект</button></div>${msgSearchBox('Найти чат в проекте…')}${tabs}<div class="mc-list">${body}</div></div>`;
 }
 function msgOpenProject(pid) {
@@ -293,7 +293,7 @@ function chatManageHtml(c) {
 }
 function msgChatShell(c, subT, info, rows) {
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку чатов">←</button>' : ''}${c.kind === 'topic' ? '<span class="mc-ic grp">#</span>' : chatIcon(c)}<span class="mc-ht"><b>${esc(chatTitle(c))}</b><span class="hint">${subT}</span></span>
-      ${msgfPanelBtn(c)}${msgFindBtn(c.id)}${msgPinBtn(c.id)}${winBtn('chat', c.id)}${SOLO || docTabs.includes('chat:' + c.id) ? '' : `<button class="btn ghostbtn sm mc-tb" type="button" data-act="ws-chat" data-id="${esc(c.id)}" title="Положить чат во вкладки сверху — рядом с проектами и разделами" aria-label="Во вкладку">${icon('dock')}<span class="mc-lbl">Во вкладку</span></button>`}<button class="btn ghostbtn sm mc-tb" type="button" data-act="msg-info" aria-pressed="${msg.info}" title="${msg.mode === 'full' ? 'Сведения: участники, файлы, карточки' : 'Участники и настройки чата'}" aria-label="Участники">${icon('people')}<span class="mc-lbl">${msg.mode === 'full' ? 'Сведения' : 'Участники'}</span></button></div>${msgFindBar(c.id)}${info}
+      ${msgfPanelBtn(c)}${msgFindBtn(c.id)}${msgPinBtn(c.id)}${winBtn('chat', c.id)}${SOLO || docTabs.includes('chat:' + c.id) ? '' : `<button class="btn ghostbtn sm mc-tb" type="button" data-act="ws-chat" data-id="${esc(c.id)}" title="Положить чат во вкладки сверху — рядом с проектами и разделами" aria-label="Во вкладку">${icon('dock')}<span class="mc-lbl">Во вкладку</span></button>`}<button class="btn ghostbtn sm mc-tb" type="button" data-act="msg-info" aria-pressed="${msg.info}" title="${msg.mode === 'full' ? 'Сведения: участники, файлы, задачи' : 'Участники и настройки чата'}" aria-label="Участники">${icon('people')}<span class="mc-lbl">${msg.mode === 'full' ? 'Сведения' : 'Участники'}</span></button></div>${msgFindBar(c.id)}${info}
     <div class="mc-msgs" id="mc-msgs">${rows || `<p class="hint mc-empty">Напишите первое сообщение. «@» и фамилия — упомянуть коллегу${c.kind !== 'direct' ? ', «@все» — всех' : ''}.</p>`}</div>
     ${msgfPanelHtml(c)}${msgfAttArea(c.id)}${msgReplyBar(c.id)}<div class="mc-compose"><div class="mc-ac" id="mc-ac" hidden></div>${msgfClip(c.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение… Enter — отправить, Shift+Enter — новая строка, @ — упомянуть${msgfCan(c.id) ? ', 📎 или Ctrl+V — файлы' : ''}">${esc(msg.drafts[c.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
 }
@@ -315,10 +315,10 @@ function msgTaskHtml(t) {
       ? `<div class="msg-edit"><textarea id="mc-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(msg.edit.text)}</textarea><div class="row-in"><button class="btn primary sm" type="button" data-act="mc-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="mc-edit-cancel">Отмена</button></div></div>`
       : `<div class="chat-text">${(q => (q.quote ? quoteHtml(q.quote) : '') + cardLinks(msgLinkify(q.rest, esc)))(quoteSplit(c.text))}</div>`}${thankBtn(t, c)}${editing ? '' : reactRow('task', t.id, c.id, c.reactions, c.pending)}</div>`;
   }).join('');
-  return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку">←</button>' : ''}<span class="mc-ic task">✎</span><span class="mc-ht"><b>${esc(marksText(t) || t.title || 'Карточка')}</b><span class="hint">обсуждение карточки · ${esc(projectOf(t)?.name || '')}</span></span>
-      <button class="btn ghostbtn sm mc-evbtn${msgTaskEvents() ? ' on' : ''}" type="button" data-act="mc-events" aria-pressed="${msgTaskEvents()}" title="${msgTaskEvents() ? 'События карточки (статусы, переносы сроков) показаны в переписке — скрыть' : 'Показать в переписке события карточки: статусы, переносы сроков'}">События</button>${msgFindBtn('t:' + t.id)}${msgPinBtn('t:' + t.id)}${winBtn('chat', 't:' + t.id)}<button class="btn ghostbtn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку</button>${msg.mode === 'full' ? `<button class="btn ghostbtn sm mc-tb" type="button" data-act="msg-info" title="Карточка рядом с перепиской" aria-label="Карточка">${icon('tasks')}<span class="mc-lbl">Карточка</span></button>` : ''}</div>${msgFindBar('t:' + t.id)}
+  return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку">←</button>' : ''}<span class="mc-ic task">✎</span><span class="mc-ht"><b>${esc(marksText(t) || t.title || 'Задача')}</b><span class="hint">обсуждение задачи · ${esc(projectOf(t)?.name || '')}</span></span>
+      <button class="btn ghostbtn sm mc-evbtn${msgTaskEvents() ? ' on' : ''}" type="button" data-act="mc-events" aria-pressed="${msgTaskEvents()}" title="${msgTaskEvents() ? 'События задачи (статусы, переносы сроков) показаны в переписке — скрыть' : 'Показать в переписке события задачи: статусы, переносы сроков'}">События</button>${msgFindBtn('t:' + t.id)}${msgPinBtn('t:' + t.id)}${winBtn('chat', 't:' + t.id)}<button class="btn ghostbtn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть задачу</button>${msg.mode === 'full' ? `<button class="btn ghostbtn sm mc-tb" type="button" data-act="msg-info" title="Задача рядом с перепиской" aria-label="Задача">${icon('tasks')}<span class="mc-lbl">Задача</span></button>` : ''}</div>${msgFindBar('t:' + t.id)}
     <div class="mc-msgs" id="mc-msgs">${rows || '<p class="hint mc-empty">Сообщений нет.</p>'}</div>
-    ${msgfAttArea('t:' + t.id)}${msgReplyBar('t:' + t.id)}<div class="mc-compose">${msgfClip('t:' + t.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение в обсуждение карточки… Enter — отправить, Shift+Enter — новая строка${msgfCan('t:' + t.id) ? ', 📎 — файлы в карточку' : ''}">${esc(msg.drafts['t:' + t.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
+    ${msgfAttArea('t:' + t.id)}${msgReplyBar('t:' + t.id)}<div class="mc-compose">${msgfClip('t:' + t.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение в обсуждение задачи… Enter — отправить, Shift+Enter — новая строка${msgfCan('t:' + t.id) ? ', 📎 — файлы в задачу' : ''}">${esc(msg.drafts['t:' + t.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
 }
 // Messages from a project's customer (cabinet): read here, answered by the actions in the project.
 // 4.24: the customer chat — the customer writes from the cabinet, the team replies here: the reply goes to the
@@ -338,7 +338,7 @@ function msgCustHtml(pid, list) {
     ${m.kind === 'extend' && m.until && canCustReply(pid) ? `<div class="cust-acts"><button class="btn primary xs" type="button" data-act="cust-extend" data-id="${esc(m.id)}" title="Перенести срок запроса и ответить заказчику в чат">Продлить до ${fmtDate(m.until)}</button></div>` : ''}
     ${m.kind === 'invite' && m.invite ? `<div class="hint">Что увидит: ${esc(CUST_SEE.filter(([k]) => m.invite.see.includes(k)).map(x => x[1]).join(', ') || 'только главную')}</div>${canCustReply(pid) ? `<div class="cust-acts"><button class="btn primary xs" type="button" data-act="cust-invite" data-id="${esc(m.id)}" title="Создать вход в кабинет — логин и пароль покажем здесь">Открыть вход</button></div>` : ''}` : ''}
     ${can && api.aiDraft && ['question', 'urgent', 'chat', 'answer', 'call'].includes(m.kind) ? `<div class="cust-acts"><button class="btn xs ai-draft" type="button" data-act="cust-draft" data-id="${esc(m.id)}" title="ИИ напишет черновик ответа по данным проекта — вы поправите и отправите">✦ Черновик ответа от ИИ</button></div>` : ''}
-    ${state.projects.has(pid) ? `<div class="cust-acts"><button class="btn ghostbtn xs" type="button" data-act="cust-fwd" data-id="${esc(m.id)}" title="Переслать в чат проекта — для команды, заказчик его не видит">Во внутренний</button><button class="btn ghostbtn xs" type="button" data-act="cust-card" data-id="${esc(m.id)}" title="Добавить в обсуждение карточки">В карточку</button><button class="btn ghostbtn xs" type="button" data-act="cust-ctl" data-id="${esc(m.id)}" title="Новая карточка с ответственным и сроком">На контроль</button></div>` : ''}</div>`).join('');
+    ${state.projects.has(pid) ? `<div class="cust-acts"><button class="btn ghostbtn xs" type="button" data-act="cust-fwd" data-id="${esc(m.id)}" title="Переслать в чат проекта — для команды, заказчик его не видит">Во внутренний</button><button class="btn ghostbtn xs" type="button" data-act="cust-card" data-id="${esc(m.id)}" title="Добавить в обсуждение задачи">В задачу</button><button class="btn ghostbtn xs" type="button" data-act="cust-ctl" data-id="${esc(m.id)}" title="Новая задача с ответственным и сроком">На контроль</button></div>` : ''}</div>`).join('');
   const name = state.projects.get(pid)?.name || list.at(-1)?.projectName || 'Проект';
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку">←</button>' : ''}<span class="mc-ic cust">З</span><span class="mc-ht"><b>${esc(name)}</b><span class="hint">чат с заказчиком · через кабинет</span></span>
       ${msgFindBtn('c:' + pid)}${msgPinBtn('c:' + pid)}${winBtn('chat', 'c:' + pid)}${state.projects.has(pid) ? `<button class="btn ghostbtn sm" type="button" data-act="msg-cust-project" data-id="${esc(pid)}" title="Открыть проект: принять исходные данные, ответить, перенести встречу">В проект</button>` : ''}</div>
@@ -395,7 +395,7 @@ function renderMsg() {
   const pill = `<button class="msg-fab${t.n ? ' has' : ''}" type="button" data-act="msg-open" title="Сообщения: чаты проектов, личные и групповые">${icon('chat')}<span>Сообщения</span>${t.n ? `<i class="mc-n">${t.n}</i>` : ''}${t.at ? `<i class="mc-at" title="Вас упомянули">@${t.at}</i>` : ''}</button>`;
   if (msg.mode === 'pill') { root.innerHTML = pill; return; } // the floating button opens the side panel; «Сообщения» in the menu — the big window
   const head = `<div class="mp-head"><b>Сообщения</b><button class="btn sm" type="button" data-act="msg-new">+ Новый чат</button><span class="spacer"></span>
-    <button class="btn ghostbtn sm msg-stick${msg.stick ? ' on' : ''}" type="button" data-act="msg-stick" aria-pressed="${!!msg.stick}" title="${msg.stick ? 'Окно закреплено: остаётся, пока не закроете. В чат можно перетащить карточку. Нажмите, чтобы открепить' : 'Закрепить окно: не будет сворачиваться при щелчке мимо, в чат можно перетащить карточку'}">${icon('pin')}</button>
+    <button class="btn ghostbtn sm msg-stick${msg.stick ? ' on' : ''}" type="button" data-act="msg-stick" aria-pressed="${!!msg.stick}" title="${msg.stick ? 'Окно закреплено: остаётся, пока не закроете. В чат можно перетащить задачу. Нажмите, чтобы открепить' : 'Закрепить окно: не будет сворачиваться при щелчке мимо, в чат можно перетащить задачу'}">${icon('pin')}</button>
     ${SOLO?.kind === 'msgs' ? `<button class="btn ghostbtn sm" type="button" data-act="win-dock" title="Закрыть это окно — сообщения снова внутри Пульта">${icon('dock')} В Пульт</button>`
       : `${canDetach() ? `<button class="btn ghostbtn sm" type="button" data-act="msg-detach" title="Открепить: сообщения — отдельным окном на рабочем столе">${icon('detach')}</button>` : ''}<button class="btn ghostbtn sm" type="button" data-act="msg-size" title="${msg.mode === 'full' ? 'Свернуть в боковую панель' : 'Открыть окно со всеми чатами'}">${msg.mode === 'full' ? '⇲' : '⤢'}</button><button class="btn ghostbtn sm" type="button" data-act="msg-close" aria-label="Свернуть">✕</button>`}</div>`;
   let right = msg.chatId === 'new' ? msgNewHtml() : c ? msgChatHtml(c) : th?.type === 'task' ? msgTaskHtml(th.t) : th?.type === 'cust' ? msgCustHtml(th.pid, th.list) : msg.mode === 'solo' ? '<div class="mc-chat"><p class="hint mc-empty">Разговор недоступен: его удалили или вы больше в нём не участвуете. Это окно можно закрыть.</p></div>' : '<div class="mc-chat"><p class="hint mc-empty">Выберите разговор слева или создайте новый чат.</p></div>';
@@ -463,7 +463,7 @@ function msgAttachCard(id) {
   ta.value = `${before}${before && !/\s$/.test(before) ? ' ' : ''}${tok} ${after}`.slice(0, 2000);
   msg.drafts[msg.chatId] = ta.value;
   ta.focus();
-  toast(`Карточка «${marksText(state.tasks.get(id))}» в сообщении — нажмите «Отправить»`);
+  toast(`Задача «${marksText(state.tasks.get(id))}» в сообщении — нажмите «Отправить»`);
 }
 function msgSeenLater(c) {
   if (msg.mark?.id !== c.id) msg.mark = { id: c.id, since: c.seen?.[state.me?.id] || '' };
@@ -546,7 +546,7 @@ async function msgTaskSend() {
     const t = state.tasks.get(id);
     if (!t || !await write(op.update('tasks', id, { files: [...(Array.isArray(t.files) ? t.files : []), ...files] }), `${marksText(t)}: ${files.length === 1 ? `приложен «${files[0].name}»` : `приложено файлов: ${files.length}`}`, { undo: false })) return;
     msgfClear(key);
-    text = `${text}${text ? '\n' : ''}📎 В карточку: ${files.map(f => f.name).join(', ')}`.slice(0, 2000);
+    text = `${text}${text ? '\n' : ''}📎 В задачу: ${files.map(f => f.name).join(', ')}`.slice(0, 2000);
   }
   msg.drafts[key] = ''; ta.value = '';
   const r = await api.addComment(id, withReply(key, text));
@@ -770,7 +770,7 @@ onAct({
   'msg-topic-create': () => { msgTopicCreate(); },
   'msg-topic-close': async ({ id }) => { const r = await api.chatUpdate(id, { closed: true }); if (!r?.ok) return toast(r?.message || 'Не удалось', true); await refresh(); msgOpen(projectChatId(msg.proj || chatById(id)?.projectId || '')); toast('Чат закрыт — переписка сохранена'); },
   'msg-full': () => { msgFull(); },
-  'msg-stick': () => { msg.stick = !msg.stick; saveLocal('msgStick', msg.stick); renderMsg(); toast(msg.stick ? 'Окно сообщений закреплено — перетащите карточку в чат, чтобы отправить её' : 'Окно сообщений свернётся при щелчке мимо'); },
+  'msg-stick': () => { msg.stick = !msg.stick; saveLocal('msgStick', msg.stick); renderMsg(); toast(msg.stick ? 'Окно сообщений закреплено — перетащите задачу в чат, чтобы отправить её' : 'Окно сообщений свернётся при щелчке мимо'); },
   'msg-chat': ({ id }) => { msgOpen(id); },
   'msg-back': () => { msg.chatId = ''; renderMsg(); }, // in a project — back to its chats (the hub stays)
   'msg-filter': ({ el }) => { msg.filter = el.dataset.v; renderMsg(); },
@@ -789,16 +789,16 @@ onAct({
   'cust-card': ({ id }) => {
     const m = cab?.messages.find(x => x.id === id);
     const list = m ? tasksArr().filter(t => t.projectId === m.projectId && t.kind !== 'assign' && t.status !== 'done').sort(sortByDeadline) : [];
-    if (!list.length) return toast('В проекте нет открытых карточек — поставьте сообщение «На контроль».');
-    const { q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="cc-t" novalidate><h2 id="cc-t">В обсуждение карточки</h2>
-      <p class="hint">${esc(custQuote(m).slice(0, 200))}</p><div class="f"><label for="cc-task">Карточка</label><select id="cc-task">${list.map(t => `<option value="${esc(t.id)}">${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}</option>`).join('')}</select></div>
+    if (!list.length) return toast('В проекте нет открытых задач — поставьте сообщение «На контроль».');
+    const { q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="cc-t" novalidate><h2 id="cc-t">В обсуждение задачи</h2>
+      <p class="hint">${esc(custQuote(m).slice(0, 200))}</p><div class="f"><label for="cc-task">Задача</label><select id="cc-task">${list.map(t => `<option value="${esc(t.id)}">${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}</option>`).join('')}</select></div>
       <div class="modal-f"><button class="btn primary" type="submit">Добавить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
     q('form').addEventListener('submit', async e => {
       e.preventDefault(); e.stopPropagation();
       const tid = q('#cc-task').value; close();
       const r = await api.addComment(tid, `Пишет заказчик — ${custQuote(m)}`.slice(0, 2000));
       if (!r?.ok) return toast(r?.message || 'Не добавлено', true);
-      await refresh(); toast('Добавлено в обсуждение карточки');
+      await refresh(); toast('Добавлено в обсуждение задачи');
     });
   },
   // 4.25: «Нужно время» — move the request's deadline and say so in the chat.

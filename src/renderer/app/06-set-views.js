@@ -128,7 +128,7 @@ const healthWorst = () => { const l = healthCards().map(c => c.st); return HL_OR
 function healthSectionHtml() {
   const list = healthCards(), cnt = k => list.filter(c => c.st === k).length;
   return `<section class="set-sec" data-sec-id="health" data-sec-label="Подключения и здоровье"><h3>Подключения и здоровье</h3>
-    <p class="hint">Всё, от чего зависит работа Пульта. Щелчок по кнопке на карточке — сразу к делу.</p>
+    <p class="hint">Всё, от чего зависит работа Пульта. Щелчок по кнопке на задаче — сразу к делу.</p>
     <div class="hl-sum">${HL_ORDER.filter(cnt).map(k => `<span><span class="lt-lamp tone-${k === 'idle' ? 'idle' : k}"></span>${HL_TONE[k]}: <b>${cnt(k)}</b></span>`).join('')}<span class="spacer"></span>
       <span class="hint">${healthBusy ? 'проверяем…' : healthAt ? `проверено ${savedAgo(healthAt)}` : ''}</span><button class="btn sm" type="button" data-act="health-check"${healthBusy ? ' disabled' : ''}>Проверить всё</button></div>
     <div class="hl-grid">${list.map(c => `<div class="hl-card hl-${c.st}" data-hl="${c.id}"><div class="hl-top"><span class="lt-lamp tone-${c.st}"></span><b>${esc(c.name)}</b><span class="spacer"></span><span class="chip tone-${c.st === 'idle' ? 'idle' : c.st}">${HL_TONE[c.st]}</span></div>
@@ -144,9 +144,9 @@ function dataSectionHtml() {
   const auto = bak?.web ? 'на сервере копии делает Сервер Пульта' : bak?.dir ? `включена: раз в день в «${esc(bak.dir)}»${bak.last ? `, последняя ${esc(cabTime(bak.last))}` : ''}` : 'выключена — копий никто не делает';
   return `<section class="set-sec" data-sec-id="data" data-sec-label="Данные и копии"><h3>Данные и копии</h3>
     ${gip ? `<div class="vm-sec"><span class="vm-h">Копии базы</span>${bak?.web ? '' : row('autobackup', 'Автокопия в папку…', auto)}${row('backup-save', 'Сохранить копию…', 'вся база одним файлом — на флешку или для переноса на другой ПК')}${row('backup-restore', 'Восстановить из копии…', 'текущие данные перед заменой сохраняются в папку backups')}</div>
-      <div class="vm-sec"><span class="vm-h">Перенос</span>${row('import', 'Импорт из Excel или CSV…', 'проекты и карточки из своей таблицы', ' data-close-set')}</div>` : ''}
+      <div class="vm-sec"><span class="vm-h">Перенос</span>${row('import', 'Импорт из Excel или CSV…', 'проекты и задачи из своей таблицы', ' data-close-set')}</div>` : ''}
     <div class="vm-sec"><span class="vm-h">История</span>${row('open-journal', 'Журнал действий', 'что создано, перенесено, оплачено — по дням (Ctrl+J)', ' data-close-set')}${row('open-trash', n ? `Корзина (${n})` : 'Корзина', 'удалённое хранится 30 дней', ' data-close-set')}${api.openDataFolder && !setAbout.web ? row('open-data-folder', 'Папка с данными', 'файл базы и ежедневные копии') : ''}</div>
-    ${gip ? `<details class="set-more"><summary>Дополнительно</summary>${row('delete-all-projects', 'Удалить все проекты…', 'проекты и их карточки — в корзину, 30 дней можно восстановить', ' data-close-set')}</details>` : ''}</section>`;
+    ${gip ? `<details class="set-more"><summary>Дополнительно</summary>${row('delete-all-projects', 'Удалить все проекты…', 'проекты и их задачи — в корзину, 30 дней можно восстановить', ' data-close-set')}</details>` : ''}</section>`;
 }
 
 onAct({

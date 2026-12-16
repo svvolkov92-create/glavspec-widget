@@ -59,14 +59,14 @@ const TABS = [
   { id: 'day', label: 'Мой день' }, // 4.1.1 (item 48)
   { id: 'desk', label: 'Мой стол' }, // 4.73: blocks of «Мой день» and «Сводка», messages — each puts together his own
   { id: 'projects', label: 'Проекты' },
-  { id: 'tasks', label: 'Карточки' }, // 4.83: one section, the views Список · Канбан · Гант on top
+  { id: 'tasks', label: 'Задачи' }, // 4.83: one section, the views Список · Канбан · Гант on top
   { id: 'gantt', label: 'Диаграмма Ганта' },
   { id: 'kanban', label: 'Канбан' },
   { id: 'people', label: 'Люди' },
   { id: 'overview', label: 'Сводка' },
   { id: 'orgs', label: 'Контрагенты' }, // 4.9 — only for those who work with customers or the budget
 ];
-// 4.83: the three views of the cards — one item «Карточки» in the menu, the switch on top of each.
+// 4.83: the three views of the cards — one item «Задачи» in the menu, the switch on top of each.
 const CARD_VIEWS = ['tasks', 'kanban', 'gantt'];
 // 4.12: menu items that are not sections — «Сообщения» opens the messenger over the whole window.
 const MENU_EXTRA = [{ id: 'msgs', label: 'Сообщения', act: 'msg-full' }];
@@ -205,9 +205,9 @@ const visibleTabs = () => orderedTabs().filter(t => !t.act && (t.id !== 'orgs' |
 // What the menu shows: the user's sections and extra items in the user's order, without what the user hid.
 const roleMenuOff = () => (ROLE_MENU_OFF[isSpec() ? 'specialist' : A.isChief(state.me) ? 'chief' : 'gip'] || []).filter(id => !shownTabs.includes(id));
 const tabHidden = id => hiddenTabs.includes(id) || roleMenuOff().includes(id);
-const tabLabel = t => (t.id === 'tasks' && isSpec() ? 'Мои карточки' : t.label);
+const tabLabel = t => (t.id === 'tasks' && isSpec() ? 'Мои задачи' : t.label);
 const menuItems = () => orderedTabs().filter(t => (t.act || visibleTabs().includes(t)) && !tabHidden(t.id));
-// The item lit for the open section: a view of the cards taken off the menu lights «Карточки».
+// The item lit for the open section: a view of the cards taken off the menu lights «Задачи».
 const tabOn = id => state.tab === id || (id === 'tasks' && CARD_VIEWS.includes(state.tab) && tabHidden(state.tab));
 const msgInMenu = () => !SOLO && menuItems().some(t => t.id === 'msgs');
 
@@ -559,15 +559,15 @@ function footer() {
   return `<div class="foot">
     ${tip('foot', 'Срок сорван — финиш прошёл, а работа не сдана на проверку и не принята. «Осталось» — в рабочих днях по производственному календарю.')}
     <span class="spacer"></span>
-    ${statusBar ? '' : '<button class="btn ghostbtn sm" data-act="open-search" type="button" title="Ctrl+K — поиск · Ctrl+N — новая карточка · Ctrl+Z — отменить · Alt+1…7 — вкладки · двойной щелчок по ячейке — правка">Поиск Ctrl+K</button>'}
+    ${statusBar ? '' : '<button class="btn ghostbtn sm" data-act="open-search" type="button" title="Ctrl+K — поиск · Ctrl+N — новая задача · Ctrl+Z — отменить · Alt+1…7 — вкладки · двойной щелчок по ячейке — правка">Поиск Ctrl+K</button>'}
     ${hasDemo ? '<button class="btn ghostbtn sm" data-act="clear-demo" type="button">Удалить примеры</button>' : ''}
   </div>`;
 }
-// 4.83: «Карточки» — the list, the Kanban and the Gantt are views of one section: the switch on top of each.
+// 4.83: «Задачи» — the list, the Kanban and the Gantt are views of one section: the switch on top of each.
 function cardViewsBar() {
   if (!CARD_VIEWS.includes(state.tab)) return '';
   const L = { tasks: 'Список', kanban: 'Канбан', gantt: 'Гант' };
-  return `<div class="cv-bar"><div class="seg" role="tablist" aria-label="Вид карточек">${CARD_VIEWS.map(id => `<button class="btn sm${state.tab === id ? ' on' : ''}" type="button" role="tab" data-act="tab" data-id="${id}" aria-selected="${state.tab === id}">${icon(id)}<span>${L[id]}</span></button>`).join('')}</div></div>`;
+  return `<div class="cv-bar"><div class="seg" role="tablist" aria-label="Вид задач">${CARD_VIEWS.map(id => `<button class="btn sm${state.tab === id ? ' on' : ''}" type="button" role="tab" data-act="tab" data-id="${id}" aria-selected="${state.tab === id}">${icon(id)}<span>${L[id]}</span></button>`).join('')}</div></div>`;
 }
 const SKELETON = '<div class="skel" aria-label="Загружаем данные…" role="status"><i class="w3"></i><div class="sk-row"><i></i><i></i><i></i><i></i></div><i class="w9"></i><i class="w7"></i><i class="w9"></i><i class="w5"></i><i class="w7"></i></div>';
 function render() {
@@ -842,7 +842,7 @@ async function conflictsDialog() {
   const list = info?.conflicts || [];
   if (!list.length) return;
   const c = list[0];
-  const what = x => { const d = x.col === 'tasks' ? state.tasks.get(x.id) : state[x.col]?.get?.(x.id); return x.col === 'tasks' && d ? `Карточка «${marksText(d)}»` : d?.name ? `«${d.name}»` : 'Запись'; };
+  const what = x => { const d = x.col === 'tasks' ? state.tasks.get(x.id) : state[x.col]?.get?.(x.id); return x.col === 'tasks' && d ? `Задача «${marksText(d)}»` : d?.name ? `«${d.name}»` : 'Запись'; };
   const root = document.createElement('div');
   root.className = 'modal-back conflict-modal';
   root.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="cf-t"><h2 id="cf-t">Двое поправили одно</h2>
@@ -1287,7 +1287,7 @@ function finishExtras(t) {
   return out.length ? `<div class="tags">${out.join('')}</div>` : '';
 }
 
-/* ---------- sortable card tables (shared by «Проекты» and «Все карточки») ---------- */
+/* ---------- sortable card tables (shared by «Проекты» and «Все задачи») ---------- */
 // Status order follows the workflow; an overdue card sorts first, as the table shows it as «Срок сорван».
 const STATUS_RANK = { not_started: 1, in_progress: 2, revision: 3, review: 4, paused: 5, done: 6 };
 const SORT_KEYS = {
@@ -1340,7 +1340,7 @@ function askShiftReason(t, from, to, followers = null) {
       <h2 id="mtitle">Перенос срока</h2>
       <p><b>${esc(marksText(t))}</b> · ${esc(projectOf(t)?.name || '')}</p>
       <p class="shift-h">${fmtDate(from)} → ${fmtDate(to)} <b>(${d >= 0 ? '+' : ''}${d} дн.)</b></p>
-      ${followers?.size ? `<div class="hint2 shift-follow"><label class="chk"><input type="checkbox" id="m-follow" checked> Сдвинуть и зависимые карточки (${followers.size}): ${[...followers.keys()].map(fid => esc(marksText(state.tasks.get(fid) || {}))).join(', ')}</label></div>` : ''}
+      ${followers?.size ? `<div class="hint2 shift-follow"><label class="chk"><input type="checkbox" id="m-follow" checked> Сдвинуть и зависимые задачи (${followers.size}): ${[...followers.keys()].map(fid => esc(marksText(state.tasks.get(fid) || {}))).join(', ')}</label></div>` : ''}
       <div class="f"><label class="req" for="m-reason">Причина переноса</label>
         <select id="m-reason"><option value="">— выберите —</option>${Object.entries(SHIFT_REASONS).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
       <div class="f"><label for="m-note">Комментарий</label><input id="m-note" maxlength="200" placeholder="Например: заказчик сменил ТУ"></div>
@@ -1396,7 +1396,7 @@ function cardMenuHtml(t) {
   const editor = A.canEditTaskFields(state.me);
   const p = projectOf(t), chat = p && A.canChat?.(state.me, p);
   return `<div class="cm-h"><b>${esc(marksText(t))}</b><span class="hint">${esc(p?.name || '')}</span></div>
-    ${item('open-task', 'Открыть карточку')}${quick}
+    ${item('open-task', 'Открыть задачу')}${quick}
     ${['in_progress', 'revision'].includes(t.status) ? item(focus?.taskId === t.id ? 'focus-stop' : 'focus-start', focus?.taskId === t.id ? 'Остановить фокус' : '▶ Фокус — таймер работы') : ''}
     ${editor && isDate(t.finish) ? item('cm-plus1', `Срок +1 рабочий день <span class="hint">→ ${fmtDate(nextWorkDay(t.finish))}</span>`) : ''}
     ${editor ? item('cm-assign', 'Назначить исполнителя…') : ''}
@@ -1434,11 +1434,11 @@ async function cardMenuAct(act, t, el) {
   closeCardMenu();
   if (act === 'cm-quick') {
     if (el.dataset.q === 'submit' && isSpec()) { openTask(t.id); return; } // a specialist describes what was done
-    await changeStatus(t.id, QUICK[el.dataset.q].to, 'из меню карточки');
+    await changeStatus(t.id, QUICK[el.dataset.q].to, 'из меню задачи');
     focusAfterQuick(t.id, el.dataset.q);
   } else if (act === 'cm-plus1') await commitDates(t.id, { finish: nextWorkDay(t.finish) });
   else if (act === 'cm-assign') openTask(t.id, {}, 'main');
-  else if (act === 'cm-chat') { const id = projectChatId(t.projectId); msg.drafts[id] = `${msg.drafts[id] ? msg.drafts[id] + '\n' : ''}По карточке «${marksText(t)}» (${projectOf(t)?.name || ''}): `; msgOpen(id); }
+  else if (act === 'cm-chat') { const id = projectChatId(t.projectId); msg.drafts[id] = `${msg.drafts[id] ? msg.drafts[id] + '\n' : ''}По задаче «${marksText(t)}» (${projectOf(t)?.name || ''}): `; msgOpen(id); }
   else if (act === 'cm-copy') { try { await navigator.clipboard.writeText(`${marksText(t)} · ${projectOf(t)?.name || ''}${projectOf(t)?.code ? ' (' + projectOf(t).code + ')' : ''}`); toast('Название скопировано'); } catch { toast('Не удалось скопировать.', true); } }
   else if (act === 'cm-window') detachDoc('project', t.projectId);
 }
@@ -1644,7 +1644,7 @@ function nextMonday(iso) { const d = new Date(iso + 'T00:00:00'); const add = ((
 async function askSnooze(t) {
   const opts = [['Завтра', nextWorkDay(state.today)], ['В понедельник', nextMonday(state.today)], ['Через неделю', addDays(state.today, 7)]];
   const { root, close } = openModal(`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="sn-t"><h2 id="sn-t">Напомнить: ${esc(marksText(t))}</h2>
-    <p class="hint">Карточка уйдёт из «Моего дня» и вернётся в выбранный день с пометкой «напоминание». Помнит этот компьютер.</p>
+    <p class="hint">Задача уйдёт из «Моего дня» и вернётся в выбранный день с пометкой «напоминание». Помнит этот компьютер.</p>
     <div class="row-in">${opts.map(([l, d]) => `<button class="btn" type="button" data-sn="${d}">${l} <span class="hint">${fmtDate(d)}</span></button>`).join('')}</div>
     <div class="row-in"><input type="date" id="sn-date" value="${addDays(state.today, 3)}" min="${addDays(state.today, 1)}"><button class="btn primary" type="button" data-sn="pick">Напомнить в этот день</button></div>
     <div class="modal-f">${snoozes[t.id] ? '<button class="btn ghostbtn" type="button" data-sn="off">Не напоминать</button>' : ''}<button class="btn" type="button" data-m="cancel">Отмена</button></div></div>`);
@@ -1655,7 +1655,7 @@ async function askSnooze(t) {
     if (v === 'pick' && !(isDate(day) && day > state.today)) return toast('Выберите день после сегодняшнего.', true);
     close();
     setSnooze(t.id, day);
-    toast(day ? `Напомню ${fmtDate(day)} — до тех пор карточки нет в «Моём дне»` : 'Напоминание снято');
+    toast(day ? `Напомню ${fmtDate(day)} — до тех пор задачи нет в «Моём дне»` : 'Напоминание снято');
   });
 }
 // «Создать похожую»: the same project, sections, people; dates go right after this one, as long as it.
@@ -1665,7 +1665,7 @@ function createSimilar(t) {
   const draft = { sections: [...sectionsOf(t)], title: t.title || '', ownerId: t.ownerId || '', execUserId: t.execUserId || '', contractorId: t.contractorId || '', coExecRef: t.coExecRef || '', coOwnerIds: [...(t.coOwnerIds || [])], profileOk: !!t.profileOk, start, finish: addDays(start, dur), kind: t.kind === 'assign' ? 'assign' : undefined };
   if (!draft.kind) delete draft.kind;
   openTask(null, { projectId: t.projectId, draft });
-  toast('Похожая карточка: поправьте уточнение и сроки, затем «Сохранить»');
+  toast('Похожая задача: поправьте уточнение и сроки, затем «Сохранить»');
   setTimeout(() => { const el = $('#t-title'); el?.closest('details')?.setAttribute('open', ''); el?.focus(); el?.select?.(); }, 60);
 }
 onAct({
@@ -1707,8 +1707,8 @@ const TERMS = {
   base: 'Базовый план — снимок сроков, зафиксированный ГИПом (например, договорной график). С ним сравниваются текущие сроки: «+N дн.» — позже базового.',
   calcEnd: 'Сдача (расчётная) — окончание последней работы проекта с учётом связей между разделами.',
   offscreen: 'Вне экрана — работы этой строки, которые не попали в показанный период: раньше или позже. Сдвиньте диаграмму или выберите период шире.',
-  ready: 'Готовность — средняя по карточкам: принятые — 100 %, на проверке — 90 %, на доработке — 80 %, в работе — сколько указано в карточке (до 90 %), не начатые — 0.',
-  planToday: 'По плану к сегодня — доля карточек, у которых срок финиша уже наступил: столько должно быть сдано к сегодняшнему дню.',
+  ready: 'Готовность — средняя по задачам: принятые — 100 %, на проверке — 90 %, на доработке — 80 %, в работе — сколько указано в задаче (до 90 %), не начатые — 0.',
+  planToday: 'По плану к сегодня — доля задач, у которых срок финиша уже наступил: столько должно быть сдано к сегодняшнему дню.',
   costNow: 'Себестоимость сейчас — часы, записанные по разделу, × ставки людей в дни работы, плюс бюджет внештатника.',
   costFc: 'Прогноз себестоимости — сколько раздел будет стоить к концу при нынешнем темпе: часы ÷ готовность. Пока готовность ниже 25 % — по плану часов.',
   margin: 'Маржа — доля раздела в договоре минус прогноз себестоимости. Ниже 25 % доли — подсвечивается.',
@@ -1849,7 +1849,7 @@ const healthWorst = () => { const l = healthCards().map(c => c.st); return HL_OR
 function healthSectionHtml() {
   const list = healthCards(), cnt = k => list.filter(c => c.st === k).length;
   return `<section class="set-sec" data-sec-id="health" data-sec-label="Подключения и здоровье"><h3>Подключения и здоровье</h3>
-    <p class="hint">Всё, от чего зависит работа Пульта. Щелчок по кнопке на карточке — сразу к делу.</p>
+    <p class="hint">Всё, от чего зависит работа Пульта. Щелчок по кнопке на задаче — сразу к делу.</p>
     <div class="hl-sum">${HL_ORDER.filter(cnt).map(k => `<span><span class="lt-lamp tone-${k === 'idle' ? 'idle' : k}"></span>${HL_TONE[k]}: <b>${cnt(k)}</b></span>`).join('')}<span class="spacer"></span>
       <span class="hint">${healthBusy ? 'проверяем…' : healthAt ? `проверено ${savedAgo(healthAt)}` : ''}</span><button class="btn sm" type="button" data-act="health-check"${healthBusy ? ' disabled' : ''}>Проверить всё</button></div>
     <div class="hl-grid">${list.map(c => `<div class="hl-card hl-${c.st}" data-hl="${c.id}"><div class="hl-top"><span class="lt-lamp tone-${c.st}"></span><b>${esc(c.name)}</b><span class="spacer"></span><span class="chip tone-${c.st === 'idle' ? 'idle' : c.st}">${HL_TONE[c.st]}</span></div>
@@ -1865,9 +1865,9 @@ function dataSectionHtml() {
   const auto = bak?.web ? 'на сервере копии делает Сервер Пульта' : bak?.dir ? `включена: раз в день в «${esc(bak.dir)}»${bak.last ? `, последняя ${esc(cabTime(bak.last))}` : ''}` : 'выключена — копий никто не делает';
   return `<section class="set-sec" data-sec-id="data" data-sec-label="Данные и копии"><h3>Данные и копии</h3>
     ${gip ? `<div class="vm-sec"><span class="vm-h">Копии базы</span>${bak?.web ? '' : row('autobackup', 'Автокопия в папку…', auto)}${row('backup-save', 'Сохранить копию…', 'вся база одним файлом — на флешку или для переноса на другой ПК')}${row('backup-restore', 'Восстановить из копии…', 'текущие данные перед заменой сохраняются в папку backups')}</div>
-      <div class="vm-sec"><span class="vm-h">Перенос</span>${row('import', 'Импорт из Excel или CSV…', 'проекты и карточки из своей таблицы', ' data-close-set')}</div>` : ''}
+      <div class="vm-sec"><span class="vm-h">Перенос</span>${row('import', 'Импорт из Excel или CSV…', 'проекты и задачи из своей таблицы', ' data-close-set')}</div>` : ''}
     <div class="vm-sec"><span class="vm-h">История</span>${row('open-journal', 'Журнал действий', 'что создано, перенесено, оплачено — по дням (Ctrl+J)', ' data-close-set')}${row('open-trash', n ? `Корзина (${n})` : 'Корзина', 'удалённое хранится 30 дней', ' data-close-set')}${api.openDataFolder && !setAbout.web ? row('open-data-folder', 'Папка с данными', 'файл базы и ежедневные копии') : ''}</div>
-    ${gip ? `<details class="set-more"><summary>Дополнительно</summary>${row('delete-all-projects', 'Удалить все проекты…', 'проекты и их карточки — в корзину, 30 дней можно восстановить', ' data-close-set')}</details>` : ''}</section>`;
+    ${gip ? `<details class="set-more"><summary>Дополнительно</summary>${row('delete-all-projects', 'Удалить все проекты…', 'проекты и их задачи — в корзину, 30 дней можно восстановить', ' data-close-set')}</details>` : ''}</section>`;
 }
 
 onAct({
@@ -1958,15 +1958,15 @@ function renderSettings() {
   const top = body.scrollTop;
   const tabs = orderedTabs().filter(t => t.act ? !SOLO : visibleTabs().includes(t));
   body.innerHTML = `<section class="set-sec" data-sec-id="view" data-sec-label="Внешний вид"><h3>Внешний вид</h3>${viewSectionsHtml(true)}<p class="hint">Прозрачность, «поверх окон» и сквозные клики — в меню «Окно» в заголовке.</p></section>
-    <section class="set-sec" data-sec-id="tabs" data-sec-label="Меню"><h3>Меню</h3><div class="vm-sec"><span class="vm-h">Где меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div>${nav.pos === 'left' ? `<label class="chk vm-mini"><input type="checkbox" data-act="nav-mini-chk"${nav.mini ? ' checked' : ''}> Только значки</label>` : ''}</div><p class="hint">Снимите галку — пункт уйдёт из меню (раздел останется доступен по ссылкам и через Ctrl+K). Порядок — стрелками или перетаскиванием прямо в меню. По умолчанию у каждой роли своё короткое меню; Канбан и Гант — виды раздела «Карточки».</p>${tabs.map((x, i) => `<div class="cols-row"><label class="chk"><input type="checkbox" data-act="tab-hide" data-id="${x.id}"${tabHidden(x.id) ? '' : ' checked'}> ${icon(x.act ? 'chat' : x.id)} ${esc(tabLabel(x))}${x.act ? ' <span class="hint">— мессенджер на всё окно</span>' : ''}</label><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="-1"${i ? '' : ' disabled'}>↑</button><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="1"${i < tabs.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}
+    <section class="set-sec" data-sec-id="tabs" data-sec-label="Меню"><h3>Меню</h3><div class="vm-sec"><span class="vm-h">Где меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div>${nav.pos === 'left' ? `<label class="chk vm-mini"><input type="checkbox" data-act="nav-mini-chk"${nav.mini ? ' checked' : ''}> Только значки</label>` : ''}</div><p class="hint">Снимите галку — пункт уйдёт из меню (раздел останется доступен по ссылкам и через Ctrl+K). Порядок — стрелками или перетаскиванием прямо в меню. По умолчанию у каждой роли своё короткое меню; Канбан и Гант — виды раздела «Задачи».</p>${tabs.map((x, i) => `<div class="cols-row"><label class="chk"><input type="checkbox" data-act="tab-hide" data-id="${x.id}"${tabHidden(x.id) ? '' : ' checked'}> ${icon(x.act ? 'chat' : x.id)} ${esc(tabLabel(x))}${x.act ? ' <span class="hint">— мессенджер на всё окно</span>' : ''}</label><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="-1"${i ? '' : ' disabled'}>↑</button><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="1"${i < tabs.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}
       <button class="btn ghostbtn sm" type="button" data-act="tabs-reset">Как для роли</button></section>
-    ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}
+    ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах задач</h3>${colRowsHtml()}</section>`}
     <section class="set-sec" data-sec-id="tips" data-sec-label="Подсказки"><h3>Подсказки</h3>
       <label class="chk"><input type="checkbox" data-act="set-hints"${hintsOn ? ' checked' : ''}> Показывать подсказки: плашки с пояснениями и строки под полями</label>
       <label class="chk"><input type="checkbox" data-act="terms-on"${termsOn ? ' checked' : ''}> Подчёркивать термины пунктиром и объяснять при наведении</label>
       ${tipsClosed.size ? `<div class="cab-row"><span class="hint">Скрыто плашек: ${tipsClosed.size}.</span><button class="btn ghostbtn sm" type="button" data-act="tips-reset">Показать снова</button></div>` : ''}</section>
     <section class="set-sec" data-sec-id="ov" data-sec-label="Сводка"><h3>Панели сводки</h3>${ovRowsHtml()}</section>
-    <section class="set-sec" data-sec-id="game" data-sec-label="Поощрения"><h3>Поощрения</h3><p class="hint">«Принято с первого раза», общая цель проекта и «Спасибо» в обсуждении. Считаются качество и общий результат, а не количество карточек.</p>
+    <section class="set-sec" data-sec-id="game" data-sec-label="Поощрения"><h3>Поощрения</h3><p class="hint">«Принято с первого раза», общая цель проекта и «Спасибо» в обсуждении. Считаются качество и общий результат, а не количество задач.</p>
       <div class="seg"><button class="btn sm ${game ? 'on' : ''}" type="button" data-act="set-game" data-v="1">Показывать</button><button class="btn sm ${game ? '' : 'on'}" type="button" data-act="set-game" data-v="0">Выключить</button></div></section>
     ${checksSectionHtml()}
     ${aiSectionHtml()}
@@ -2072,7 +2072,7 @@ const sideNew = t => {
   const c = (t.comments || []).at(-1);
   const fresh = c && c.ts > (t.seen?.[state.me?.id] || '') && c.userId !== state.me?.id;
   return fresh ? `<div class="due work">${c.kind === 'submit' ? 'сдано на проверку' : 'комментарий'}</div><div class="hint rep-line">${esc(c.user)}: ${esc(c.text)}</div>`
-    : '<div class="due work">поручено вам</div><div class="hint">откройте карточку</div>';
+    : '<div class="due work">поручено вам</div><div class="hint">откройте задачу</div>';
 };
 const sideAbsence = t => {
   const h = absHits(t)[0];
@@ -2161,7 +2161,7 @@ function launchInner() {
   if (!launchInfo || !A.isGip(state.me) || loadLocal('launchHide', false)) return '';
   const steps = launchSteps(), done = steps.filter(s => s.done).length;
   if (!steps.length || done === steps.length) return '';
-  return `<section class="panel launch"><div class="panel-h"><h3>Запуск мастерской</h3><span class="meta">${done} из ${steps.length}</span><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="launch-hide" title="Убрать карточку с «Моего дня»">Скрыть</button></div>
+  return `<section class="panel launch"><div class="panel-h"><h3>Запуск мастерской</h3><span class="meta">${done} из ${steps.length}</span><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="launch-hide" title="Убрать задачу с «Моего дня»">Скрыть</button></div>
     <div class="launch-bar"><i style="width:${Math.round((done / steps.length) * 100)}%"></i></div>
     <ol class="launch-list">${steps.map(s => `<li class="${s.done ? 'done' : ''}"><span class="launch-ic" aria-hidden="true">${s.done ? '✓' : '○'}</span>${s.done ? `<span>${esc(s.label)}</span>` : `<button class="linkbtn" type="button" ${s.act}>${esc(s.label)} →</button>`}<span class="hint">${s.unknown ? 'сервер не ответил — проверим позже' : esc(s.hint)}</span></li>`).join('')}</ol></section>`;
 }
@@ -2210,7 +2210,7 @@ function dayBlocks() {
   const idle = idlePeople(), docs = spec ? [] : dayDocs();
   const kpi = (label, n, tone, act, extra = '') => `<button class="kpi day-kpi" type="button"${act}><span class="hint">${label}</span><b class="num kv-${n ? tone : 'idle'}">${n}</b>${extra}</button>`;
   const kpis = spec
-    ? kpi('Мои карточки', mine.length, 'work', ' data-act="tab" data-id="kanban"') + kpi('Срок на неделе', week.length, 'warn', ' data-act="att-go" data-v="att:week"') + kpi('Срок сорван', overdue.length, 'bad', ' data-act="att-go" data-v="overdue"') + kpi('Новые сообщения', unread, 'work', ' data-act="msg-open-any"')
+    ? kpi('Мои задачи', mine.length, 'work', ' data-act="tab" data-id="kanban"') + kpi('Срок на неделе', week.length, 'warn', ' data-act="att-go" data-v="att:week"') + kpi('Срок сорван', overdue.length, 'bad', ' data-act="att-go" data-v="overdue"') + kpi('Новые сообщения', unread, 'work', ' data-act="msg-open-any"')
     : kpi('Ждёт моей проверки', review.length, 'review', review.length ? ' data-act="review-queue"' : '') + kpi('Срок сорван', overdue.length, 'bad', ' data-act="att-go" data-v="overdue"') + kpi('Новые сообщения', unread, 'work', ' data-act="msg-open-any"') + kpi('Без работы', idle.length, 'warn', ' data-act="tab" data-id="people"', idle.length ? `<span class="hint">${esc(idle.slice(0, 2).map(u => u.name).join(', '))}${idle.length > 2 ? '…' : ''}</span>` : '');
   const row = (tag, tone, t, btn = '') => `<div class="day-row"><span class="chip tone-${tone}">${tag}</span><button class="linkbtn day-t" type="button" data-act="open-task" data-id="${esc(t.id)}">${marksHtml(t)} ${esc(projectOf(t)?.name || '')}<span class="hint"> — ${esc(executorOf(t)?.name || 'нет исполнителя')}</span></button><span class="spacer"></span>${btn}</div>`;
   const first = [
@@ -2218,15 +2218,15 @@ function dayBlocks() {
     ...snoozeDue().map(({ t, d }) => row('напоминание', 'work', t, `<button class="btn ghostbtn sm" type="button" data-act="snooze-done" data-id="${esc(t.id)}" title="Напоминание от ${fmtDate(d)} — убрать отметку">✓</button>`)),
     ...aiProposalRows(), // 4.51: what the team's neural network proposes (MCP) — the project's GIP decides
     ...overdue.slice(0, 6).map(t => row(isDate(t.finish) ? `сорван ${dayNum(state.today) - dayNum(t.finish)} дн.` : 'срок сорван', 'bad', t)),
-    ...(review.length ? [`<div class="day-row"><span class="chip tone-review">на проверке</span><span>${review.length} ${plural(review.length, 'карточка ждёт', 'карточки ждут', 'карточек ждут')} вашего решения</span><span class="spacer"></span><button class="btn primary sm" type="button" data-act="review-queue">Проверить ${review.length > 1 ? 'все ' + review.length : ''}</button></div>`] : []),
+    ...(review.length ? [`<div class="day-row"><span class="chip tone-review">на проверке</span><span>${review.length} ${plural(review.length, 'задача ждёт', 'задачи ждут', 'задач ждут')} вашего решения</span><span class="spacer"></span><button class="btn primary sm" type="button" data-act="review-queue">Проверить ${review.length > 1 ? 'все ' + review.length : ''}</button></div>`] : []),
     ...week.slice(0, 6).map(t => row(`срок ${fmtDate(t.finish).slice(0, 5)}`, 'warn', t)),
     ...docs.slice(0, 4).map(({ p, d, left }) => `<div class="day-row"><span class="chip tone-${left < 0 ? 'bad' : 'warn'}">${left < 0 ? 'документ истёк' : `истекает через ${left} дн.`}</span><button class="linkbtn day-t" type="button" data-act="goto-project" data-id="${esc(p.id)}">${esc(d.title)}<span class="hint"> — ${esc(p.name)}</span></button>${A.canManageCatalog(state.me) && d.id ? (docLetter(p, d.id) ? `<span class="chip tone-work">${esc(letterNo(docLetter(p, d.id)))}</span>` : `<button class="btn ghostbtn sm" type="button" data-act="doc-renew-day" data-id="${esc(p.id)}" data-doc="${esc(d.id)}" title="Письмо на продление по шаблону">${icon('mail')} Запросить</button>`) : ''}</div>`),
   ];
   // 4.83: what the header list «Требует внимания» had besides — new for me, missed milestones, payments due.
   const nNew = tasksArr().filter(t => A.isUnread(t, me?.id)).length, nMs = spec ? 0 : (a.milestones || []).length, nPay = !spec && canMoney() ? (a.pay || []).length : 0;
   const sumRow = (n, tone, tag, text, f) => `<div class="day-row"><span class="chip tone-${tone}">${tag}</span><span>${text}</span><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="counter" data-f="${f}">Показать ${n}</button></div>`;
-  if (nNew) first.push(sumRow(nNew, 'work', 'новое', `${plural(nNew, 'карточка', 'карточки', 'карточек')}: поручено, комментарии, сдачи — вы ещё не открыли`, 'new'));
-  if (nMs) first.push(sumRow(nMs, 'bad', 'КТ сорваны', `контрольные точки в ${plural(nMs, 'карточке', 'карточках', 'карточках')}`, 'att:milestones'));
+  if (nNew) first.push(sumRow(nNew, 'work', 'новое', `${plural(nNew, 'задача', 'задачи', 'задач')}: поручено, комментарии, сдачи — вы ещё не открыли`, 'new'));
+  if (nMs) first.push(sumRow(nMs, 'bad', 'КТ сорваны', `контрольные точки в ${plural(nMs, 'задаче', 'задачах', 'задачах')}`, 'att:milestones'));
   if (nPay) first.push(sumRow(nPay, 'work', 'пора платить', 'подрядчикам по графику', 'att:pay'));
   // 4.15: remarks of the expertise this user answers.
   // 4.16: assignments issued to my sections — accept or return them.
@@ -2244,8 +2244,8 @@ function dayBlocks() {
     ai: () => aiBriefHtml(),
     ...(spec ? {} : { radar: () => radarHtml() }), // 4.60
     first: () => `<section class="panel"><div class="panel-h"><h3>Сначала это</h3></div><div class="day-list">${first.join('') || '<p class="hint day-empty">Ничего срочного — всё по плану.</p>'}</div></section>`,
-    // 4.82: an empty block is not shown — «Мои карточки 0» is in the counters above.
-    mine: () => (todo.length ? `<section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('')}</div></section>` : ''),
+    // 4.82: an empty block is not shown — «Мои задачи 0» is in the counters above.
+    mine: () => (todo.length ? `<section class="panel"><div class="panel-h"><h3>Мои задачи</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('')}</div></section>` : ''),
   };
   return { html, wrap: (blocks, add = '') => `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span>${add}</div>
     ${launchCardHtml()}${favDayHtml()}${blocks}</section>` };
@@ -2314,7 +2314,7 @@ function renderReviewQueue() {
       <div class="lbl">Что сделано</div><div class="rq-note">${sub?.note ? esc(sub.note) : '<span class="hint">Без описания.</span>'}</div>
       ${t.selfCheck ? `<div class="sc-box sc-done">${scSummary(t.selfCheck)}</div>` : ''}
       ${files.length ? `<div class="lbl">Файлы</div><div class="hint">${files.map(f => esc(f.name || f)).join(' · ')}</div>` : ''}
-      <button class="linkbtn" type="button" data-rq="open">Открыть карточку целиком</button></div>
+      <button class="linkbtn" type="button" data-rq="open">Открыть задачу целиком</button></div>
       <div><label class="lbl" for="rq-note">Замечания (обязательно, если вернуть)</label><textarea id="rq-note" rows="7" maxlength="1500" placeholder="Что исправить…"></textarea></div></div>
     <div class="modal-f"><button class="btn primary rq-ok" type="button" data-rq="accept">✓ Принять <span class="kbd">A</span></button><button class="btn" type="button" data-rq="remarks">↩ Вернуть с замечаниями <span class="kbd">R</span></button><span class="spacer"></span>
       <button class="btn ghostbtn" type="button" data-rq="prev"${rq.i ? '' : ' disabled'}>←</button><button class="btn" type="button" data-rq="next">${rq.i < rq.ids.length - 1 ? 'Пропустить →' : 'Готово'}</button></div></div>`;
@@ -2479,7 +2479,7 @@ function radarHtml() {
   }).join('');
   return `<section class="panel radar"><div class="panel-h"><h3>Радар рисков</h3><span class="meta">${list.length ? `${list.length} ${plural(list.length, 'проект', 'проекта', 'проектов')} под угрозой` : 'проекты в порядке'}</span></div>
     <div class="day-list">${body || '<p class="hint day-empty">Сигналов риска нет: заказчики отвечают, сроки держатся, связи не нарушены.</p>'}</div>
-    <p class="hint rd-note">Оценка из сигналов базы: молчание заказчика, сорванные карточки, перегруз исполнителей, переносы за месяц, нарушенные связи, истекающие документы, близкая сдача при отставании.</p></section>`;
+    <p class="hint rd-note">Оценка из сигналов базы: молчание заказчика, сорванные задачи, перегруз исполнителей, переносы за месяц, нарушенные связи, истекающие документы, близкая сдача при отставании.</p></section>`;
 }
 
 onAct({
@@ -2518,7 +2518,7 @@ const FD_KINDS = {
   noact: ['Акт не подписан', 'week', 'warn', '₽'],
   profile: ['Не по профилю', 'week', 'warn', '⚑'],
   new: ['Новое для вас', 'fyi', 'work', '•'],
-  quiet: ['Тишина по карточке', 'fyi', 'idle', '…'],
+  quiet: ['Тишина по задаче', 'fyi', 'idle', '…'],
 };
 const FD_SHELVES = [['today', 'Решить сегодня'], ['week', 'На этой неделе'], ['fyi', 'Для сведения']];
 const fdMoneyKind = k => k === 'pay' || k === 'noact';
@@ -2758,18 +2758,18 @@ function tasksEmpty() {
   const base = { tall: true, limitKey: 'tasks', select: canEditFields() };
   if (!sameFilters(state.filters, EMPTY_FILTERS)) return { ...base, empty: 'Под фильтр ничего не попало.', emptyActs: '<button class="btn sm" type="button" data-act="preset-reset">Сбросить фильтры</button>' };
   const can = A.canCreateTasks(state.me);
-  return { ...base, empty: can ? 'Карточек пока нет. Создайте первую или загрузите список из Excel.' : 'Вам пока не назначено ни одной карточки.',
-    emptyActs: can ? '<button class="btn primary sm" type="button" data-act="new-task">+ Карточка</button><button class="btn sm" type="button" data-act="import">Импорт из Excel</button>' : '' };
+  return { ...base, empty: can ? 'Задач пока нет. Создайте первую или загрузите список из Excel.' : 'Вам пока не назначено ни одной задачи.',
+    emptyActs: can ? '<button class="btn primary sm" type="button" data-act="new-task">+ Задача</button><button class="btn sm" type="button" data-act="import">Импорт из Excel</button>' : '' };
 }
 function emptyState() {
   return `<section class="empty">
     <h2>Здесь пока пусто</h2>
     ${api.serverInfo && !state.remote ? `<div class="empty-srv"><b>Вас пригласили в команду?</b><span class="hint">Подключитесь к Серверу Пульта${srvHome() ? ` мастерской (${esc(srvHome())})` : ''} — общая база появится здесь. Понадобятся приглашение от ГИПа и пароль, который вы придумаете.</span><button class="btn primary" data-act="server" type="button">Подключиться к серверу</button></div>` : ''}
-    <p class="hint">Пульт собирает проекты, карточки работ и подрядчиков в одном окне. Начните так:</p>
+    <p class="hint">Пульт собирает проекты, задачи работ и подрядчиков в одном окне. Начните так:</p>
     <ol>
       <li>Добавьте исполнителей с контактами.</li>
       <li>Заведите проект (объект, шифр, заказчик).</li>
-      <li>Добавьте в проект карточки: выберите разделы из состава проекта (ИОС1, АР, ЭОМ…), назначьте ответственного, подрядчика, сроки и бюджет.</li>
+      <li>Добавьте в проект задачи: выберите разделы из состава проекта (ИОС1, АР, ЭОМ…), назначьте ответственного, подрядчика, сроки и бюджет.</li>
       <li>По мере оплаты вносите платежи — остаток посчитается сам.</li>
     </ol>
     <div class="acts">
@@ -2812,7 +2812,7 @@ const PG_VIEWS = [['plan', 'План и факт'], ['lag', 'Кто отстаё
 const pgNum = v => String(v).replace('.', ',');
 const lagChip = p => `<span class="pg-lag ${lagCls(p)}">${lagText(p)}</span>`;
 // «сорвано N»: for a project — a link to its overdue cards; otherwise plain text.
-const pgLate = (x, cls = 'neg') => !x.p.late ? '' : x.act ? `<button class="linkbtn ${cls}" type="button" data-act="kpi-go" data-f="overdue" data-p="${esc(x.id)}" title="Открыть сорванные карточки проекта">сорвано ${x.p.late}</button>` : `<span class="${cls}">сорвано ${x.p.late}</span>`;
+const pgLate = (x, cls = 'neg') => !x.p.late ? '' : x.act ? `<button class="linkbtn ${cls}" type="button" data-act="kpi-go" data-f="overdue" data-p="${esc(x.id)}" title="Открыть сорванные задачи проекта">сорвано ${x.p.late}</button>` : `<span class="${cls}">сорвано ${x.p.late}</span>`;
 const pgRowAttrs = x => (x.act ? ` data-act="${x.act}" data-id="${esc(x.id)}" title="Открыть проект"` : '');
 function pgViewPlan(items) {
   return `<div class="tablewrap"><table class="pg-t pg-v-plan"><thead><tr><th>Объект</th><th>Готовность <span class="pg-legend"><b class="pg-plan-l"></b>план к сегодня</span></th><th class="r">Готовность</th><th class="r">План</th><th>Разница</th></tr></thead><tbody>
@@ -2852,7 +2852,7 @@ function pgViewMatrix(items) {
   const cell = (k, v) => { if (!v) return '<td class="num z">0</td>'; const a = Math.round(15 + 85 * (v / max)); return `<td class="num pgm-${k}${a > 55 ? ' strong' : ''}" style="--a:${a}%">${v}</td>`; };
   return `<div class="tablewrap"><table class="pg-hm"><thead><tr><th>Объект</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}<th>Всего</th></tr></thead><tbody>
     ${items.map(x => `<tr${x.act ? ' class="row"' : ''}${pgRowAttrs(x)}><td class="nm">${esc(x.label)}</td>${cols.map(c => cell(c[0], c[2](x))).join('')}<td class="num hint">${x.c.count}</td></tr>`).join('')}
-  </tbody></table></div><p class="hint pg-note">Число карточек по статусам; чем гуще цвет, тем больше.</p>`;
+  </tbody></table></div><p class="hint pg-note">Число задач по статусам; чем гуще цвет, тем больше.</p>`;
 }
 const PG_RENDER = { plan: pgViewPlan, lag: pgViewLag, tiles: pgViewTiles, matrix: pgViewMatrix };
 function progressDashboard(list) {
@@ -2874,17 +2874,17 @@ function progressDashboard(list) {
   const seg = (act, cur, opts) => `<span class="seg">${opts.map(([v, label]) => `<button class="btn sm ${v === cur ? 'on' : ''}" type="button" data-act="${act}" data-v="${v}" aria-pressed="${v === cur}">${label}</button>`).join('')}</span>`;
   const f = isFolded('o:progress');
   return `<section class="panel pg${f ? ' folded' : ''}" data-ov="progress"><div class="panel-h">${foldBtn('o:progress', f)}<h3>Выполнение</h3>
-      <span class="meta">${canMoney() ? (wgt === 'budget' ? 'по бюджету' : 'по количеству карточек') : 'по количеству карточек'}</span><span class="spacer"></span>
-      ${canMoney() ? `<span class="seg"><button class="btn sm ${wgt === 'count' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="count">По карточкам</button><button class="btn sm ${wgt === 'budget' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="budget">По бюджету</button></span>` : ''}</div>
+      <span class="meta">${canMoney() ? (wgt === 'budget' ? 'по бюджету' : 'по количеству задач') : 'по количеству задач'}</span><span class="spacer"></span>
+      ${canMoney() ? `<span class="seg"><button class="btn sm ${wgt === 'count' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="count">По задачам</button><button class="btn sm ${wgt === 'budget' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="budget">По бюджету</button></span>` : ''}</div>
     ${f ? '' : `<div class="pg-top">
-      <div class="pg-big"><span class="k">${term('ready', 'Готовность')}</span><b>${pgNum(all.readyPct)}%</b><span class="hint">принято ${pgNum(all.fact)}% · ${wgt === 'budget' ? `${money(all.done)} из ${money(all.total)}` : `${all.done} из ${all.total} карточек`}</span></div>
+      <div class="pg-big"><span class="k">${term('ready', 'Готовность')}</span><b>${pgNum(all.readyPct)}%</b><span class="hint">принято ${pgNum(all.fact)}% · ${wgt === 'budget' ? `${money(all.done)} из ${money(all.total)}` : `${all.done} из ${all.total} задач`}</span></div>
       <div class="pg-big"><span class="k">${term('planToday', 'По плану к сегодня')}</span><b>${pgNum(all.plan)}%</b><span class="hint">срок финиша уже наступил</span></div>
       <div class="pg-big"><span class="k">Разница</span><b class="${lagCls(all)}">${all.lag > 0 ? '−' : all.lag < 0 ? '+' : ''}${pgNum(Math.abs(all.lag))} п.п.</b><span class="hint">${lagText(all)}</span></div>
       <div class="pg-big"><span class="k">Проектов отстают</span><b class="${behind ? 'neg' : 'okv'}">${behind}</b><span class="hint">отставание ≥ 15 п.п.</span></div>
       <div class="pg-wide">${progBar(all)}</div></div>
     ${trendStrip(list)}
     <div class="pg-tools">${seg('pg-by', by[0], BY)}${seg('pg-view', view, PG_VIEWS)}<span class="hint">сначала отстающие</span></div>
-    ${items.length ? PG_RENDER[view](items) : '<p class="hint pg-note">Нет карточек.</p>'}`}</section>`;
+    ${items.length ? PG_RENDER[view](items) : '<p class="hint pg-note">Нет задач.</p>'}`}</section>`;
 }
 
 // 4.58 (35): mini-charts for 8 weeks — accepted (share of the cards that existed), overdue at the week's end, shifts in the week.
@@ -2917,21 +2917,21 @@ function trendStrip(list) {
 function kpiStrip(list) {
   const tt = totals(list);
   if (!canMoney()) return trendStrip(list) + `<div class="kpis">
-    <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти карточки"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
-    <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти карточки"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
-    <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти карточки"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
-    <button type="button" class="kpi ok" data-act="kpi-go" data-f="done" title="Открыть эти карточки"><span class="k">Принято</span><span class="v">${tt.done}</span></button>
-    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Всего карточек</span><span class="v">${tt.count}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти задачи"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
+    <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти задачи"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
+    <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти задачи"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
+    <button type="button" class="kpi ok" data-act="kpi-go" data-f="done" title="Открыть эти задачи"><span class="k">Принято</span><span class="v">${tt.done}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все задачи"><span class="k">Всего задач</span><span class="v">${tt.count}</span></button>
   </div>`;
   const dueNow = list.reduce((a, t) => a + L.cents(L.paymentPlan(t, state.today).dueNow), 0) / 100;
   return trendStrip(list) + `<div class="kpis">
-    <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти карточки"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
-    <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти карточки"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
-    <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти карточки"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
-    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Бюджет</span><span class="v" title="${money(tt.budget)}">${money(tt.budget)}</span></button>
-    <button type="button" class="kpi ok" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Оплачено</span><span class="v" title="${money(tt.paid)}">${money(tt.paid)}</span></button>
-    <button type="button" class="kpi ${dueNow > 0 ? 'warn' : ''}" data-act="kpi-go" data-f="att:pay" title="Открыть эти карточки"><span class="k">Пора платить</span><span class="v" title="${money(dueNow)}">${money(dueNow)}</span></button>
-    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Всего осталось</span><span class="v" title="${money(tt.rest)}">${money(tt.rest)}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти задачи"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
+    <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти задачи"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
+    <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти задачи"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все задачи"><span class="k">Бюджет</span><span class="v" title="${money(tt.budget)}">${money(tt.budget)}</span></button>
+    <button type="button" class="kpi ok" data-act="kpi-go" data-f="" title="Открыть все задачи"><span class="k">Оплачено</span><span class="v" title="${money(tt.paid)}">${money(tt.paid)}</span></button>
+    <button type="button" class="kpi ${dueNow > 0 ? 'warn' : ''}" data-act="kpi-go" data-f="att:pay" title="Открыть эти задачи"><span class="k">Пора платить</span><span class="v" title="${money(dueNow)}">${money(dueNow)}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все задачи"><span class="k">Всего осталось</span><span class="v" title="${money(tt.rest)}">${money(tt.rest)}</span></button>
   </div>`;
 }
 
@@ -2976,8 +2976,8 @@ function anTrend(a) {
     ${card('Кругов замечаний', a.acc ? anF1(a.rounds / a.acc) : '—', a.acc ? 'kv-' + anRoundsTone(a.rounds / a.acc) : '', spark(ser(rOf), 'an-sp-rev'), `в среднем на работу · ${anDelta(rOf(R), rOf(P), 'down', anF1)}`, title('Кругов замечаний на работу', m => (m.acc ? anF1(m.rounds / m.acc) : null)))}
     ${card('Средний перенос', a.shifts ? `${Math.round(a.days / a.shifts)} дн.` : '—', '', spark(ser(sOf), 'an-sp-warn'), a.shifts ? `переносов: ${a.shifts} · ${anDelta(sOf(R), sOf(P), 'down', undefined, ' дн.')}` : 'переносов не было', title('Средний перенос, дн.', sOf))}
     ${card('Переносов финиша', a.shifts, '', spark(M.map(m => m.shifts), 'an-sp-bad'), anDelta(R.shifts || P.shifts ? R.shifts : null, R.shifts || P.shifts ? P.shifts : null, 'down'), title('Переносов', m => m.shifts))}
-    ${card('Часов по «Фокусу»', anHours(a.minutes) || '—', '', spark(M.map(m => anHours(m.minutes)), ''), `по таймеру в карточках · ${anHours(R.minutes)} ч за 3 мес.`, title('Часов', m => anHours(m.minutes)))}
-    ${card('Часов на принятую работу', pw ?? '—', '', '', pw === null ? 'нет принятых карточек с таймером' : `по ${a.doneTimed} принятым с таймером «Фокус»`, '')}
+    ${card('Часов по «Фокусу»', anHours(a.minutes) || '—', '', spark(M.map(m => anHours(m.minutes)), ''), `по таймеру в задачах · ${anHours(R.minutes)} ч за 3 мес.`, title('Часов', m => anHours(m.minutes)))}
+    ${card('Часов на принятую работу', pw ?? '—', '', '', pw === null ? 'нет принятых задач с таймером' : `по ${a.doneTimed} принятым с таймером «Фокус»`, '')}
   </div><p class="hint an-note">Кривая — последние 12 месяцев, сравнение — последние 3 месяца против трёх до них.</p>`;
 }
 function anTable(a) {
@@ -2993,7 +2993,7 @@ function anTable(a) {
   const rows = [...a.groups].filter(g => g.acc || g.shifts || g.minutes).sort((x, y) => (y.acc ? y.ok / y.acc : -1) - (x.acc ? x.ok / x.acc : -1) || y.acc - x.acc);
   return `<div class="tablewrap"><table class="an-sc"><thead><tr><th>Направление</th><th>Принято</th><th>В срок</th><th>С первого раза</th><th>Кругов</th><th>Переносов</th><th>Ср. перенос</th><th>Часов</th><th>Ч / работу</th></tr></thead><tbody>
     ${rows.map(g => row(g)).join('')}${row(a, true)}</tbody></table></div>
-    <p class="hint an-note">Зелёный — хорошо, жёлтый — так себе, красный — плохо. В срок: от 80% / 60–79%; с первого раза: от 60% / 45–59%; кругов: до 0,6 / до 1; переносов на принятую работу: до 0,3 / до 0,6; средний перенос: до 5 / до 7 дн. «Ч / работу» — по принятым карточкам с таймером.</p>`;
+    <p class="hint an-note">Зелёный — хорошо, жёлтый — так себе, красный — плохо. В срок: от 80% / 60–79%; с первого раза: от 60% / 45–59%; кругов: до 0,6 / до 1; переносов на принятую работу: до 0,3 / до 0,6; средний перенос: до 5 / до 7 дн. «Ч / работу» — по принятым задачам с таймером.</p>`;
 }
 function anDays(a, tasks) {
   if (!a.shifts) return '<p class="hint an-note">Переносов не было.</p>';
@@ -3004,7 +3004,7 @@ function anDays(a, tasks) {
       <span class="hint">${a.shifts} ${plural(a.shifts, 'перенос', 'переноса', 'переносов')} · в среднем ${Math.round(a.days / a.shifts)} дн.</span>
       ${ext ? `<p><b>${anPct(ext, a.days)}%</b> дней — из-за заказчика и задержки исходных данных.</p>` : ''}</div>
     <div>${reasons.map(([r, x]) => `<button class="an-go" type="button" data-act="shift-list" data-v="${esc(r)}" title="Список переносов по этой причине"><div class="an-row an-rrow"><span class="an-l">${esc(anReason(r))}</span><span class="an-b"><i class="sr-${SHIFT_TONE[r] || 'o'}" style="width:${Math.round((x.days / max) * 100)}%"></i></span><span class="an-v num"><b>${x.days} дн.</b> · ${x.n} пер.</span></div></button>`).join('')}
-      <h4 class="an-sub">Самые длинные переносы</h4><div class="an-top">${a.longest.map(({ t, h, days }) => `<button class="an-go" type="button" data-act="open-task" data-id="${esc(t.id)}" title="Открыть карточку"><span class="an-tl"><b>${esc(marksText(t))}</b><span>${esc(projectOf(t)?.name || '—')}${h.note ? ` — <span class="hint">«${esc(h.note)}»</span>` : ''}</span><span class="hint">${esc(anReason(h.reason || ''))} · ${fmtDate(h.date)}</span><b class="num neg">+${days} дн.</b></span></button>`).join('')}</div>
+      <h4 class="an-sub">Самые длинные переносы</h4><div class="an-top">${a.longest.map(({ t, h, days }) => `<button class="an-go" type="button" data-act="open-task" data-id="${esc(t.id)}" title="Открыть задачу"><span class="an-tl"><b>${esc(marksText(t))}</b><span>${esc(projectOf(t)?.name || '—')}${h.note ? ` — <span class="hint">«${esc(h.note)}»</span>` : ''}</span><span class="hint">${esc(anReason(h.reason || ''))} · ${fmtDate(h.date)}</span><b class="num neg">+${days} дн.</b></span></button>`).join('')}</div>
       ${shiftMonths(tasks)}</div></div>`;
 }
 // The main points in words; each needs enough data, otherwise it is left out.
@@ -3029,7 +3029,7 @@ function anStoryLines(a) {
     if (ext) lines.push(`<b>${anPct(ext, a.days)}%</b> дней переносов — из-за заказчика и задержки исходных данных.`);
   }
   const pw = anPerWork(a);
-  if (pw !== null) lines.push(`На одну принятую работу уходит в среднем <b>${pw} ч</b> по таймеру «Фокус» (${a.doneTimed} ${plural(a.doneTimed, 'карточка', 'карточки', 'карточек')} с таймером).`);
+  if (pw !== null) lines.push(`На одну принятую работу уходит в среднем <b>${pw} ч</b> по таймеру «Фокус» (${a.doneTimed} ${plural(a.doneTimed, 'задача', 'задачи', 'задач')} с таймером).`);
   return lines;
 }
 function anStory(a) {
@@ -3046,7 +3046,7 @@ function analyticsPanel(tasks) {
   if (!a.acc && !a.shifts && !a.minutes) return '';
   const view = AN_RENDER[anView] ? anView : 'trend';
   const seg = `<span class="seg">${AN_VIEWS.map(([v, label]) => `<button class="btn sm ${v === view ? 'on' : ''}" type="button" data-act="an-view" data-v="${v}" aria-pressed="${v === view}">${label}</button>`).join('')}</span>`;
-  return `<section class="panel an${fold ? ' folded' : ''}" data-an-view="${view}"><div class="panel-h">${foldBtn(key, fold)}<h3>Аналитика</h3><span class="meta">по всем карточкам, что вам видны</span><span class="spacer"></span>${fold ? '' : seg}</div>
+  return `<section class="panel an${fold ? ' folded' : ''}" data-an-view="${view}"><div class="panel-h">${foldBtn(key, fold)}<h3>Аналитика</h3><span class="meta">по всем задачам, что вам видны</span><span class="spacer"></span>${fold ? '' : seg}</div>
     ${fold ? '' : AN_RENDER[view](a, tasks)}</section>`;
 }
 // 4.58 (18): the shifts of the finish by month and reason (6 months), a click — the list of them.
@@ -3164,7 +3164,7 @@ function setDayPrefs(patch) { dayPrefs = { ...dayPrefs, ...patch }; saveLocal('d
 let projBlkPrefs = { order: [], hidden: [], wide: {}, ...loadLocal('projBlocks', {}) };
 function setProjBlkPrefs(patch) { projBlkPrefs = { ...projBlkPrefs, ...patch }; saveLocal('projBlocks', projBlkPrefs); renderNow(); }
 const PROJ_BLK_TITLES = { problems: 'Что мешает проекту', sum: 'Сводка проекта', people: 'Участники', cost: 'Себестоимость' };
-const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', radar: 'Радар рисков', first: 'Сначала это', mine: 'Мои карточки' };
+const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', radar: 'Радар рисков', first: 'Сначала это', mine: 'Мои задачи' };
 const BLK = {
   ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], feedOff: [], wide: {}, layout: {} }), where: 'сводки', defW: 4 },
   day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [...DAY_EXTRA], wide: {}, layout: {} }), where: '«Моего дня»', defW: 6 },
@@ -3425,7 +3425,7 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest?.('#ov-men
 document.addEventListener('click', e => { if (e.target.closest?.('#ov-menu button')) setTimeout(() => document.getElementById('ov-menu')?.remove(), 0); });
 /* ---------- 4.73: «Мой стол» — the blocks of «Мой день» and «Сводка» and the messages on one free layout: each person
    puts together, moves, resizes and hides what he looks at all day (the same tools as the blocks of «Сводка») ---------- */
-const DESK_TITLES = { kpis: 'Счётчики', first: 'Сначала это', mine: 'Мои карточки', radar: 'Радар рисков', ai: 'Обзор ИИ на сегодня', pulse: 'Пульс', feed: 'Лента', projects: 'Проекты', progress: 'Выполнение', msgs: 'Сообщения' };
+const DESK_TITLES = { kpis: 'Счётчики', first: 'Сначала это', mine: 'Мои задачи', radar: 'Радар рисков', ai: 'Обзор ИИ на сегодня', pulse: 'Пульс', feed: 'Лента', projects: 'Проекты', progress: 'Выполнение', msgs: 'Сообщения' };
 const DESK_DEFAULT_HIDDEN = ['kpis', 'radar', 'ai', 'progress', 'feed'];
 let deskPrefs = { order: ['pulse', 'first', 'msgs', 'mine', 'projects'], hidden: [...DESK_DEFAULT_HIDDEN], wide: { pulse: true }, layout: {}, ...loadLocal('deskBlocks', {}) };
 // 4.83: the blocks of «Мой стол» can be added to «Мой день»; they start hidden there (each brings back what he needs).
@@ -3657,8 +3657,8 @@ function viewProjectPage(p) {
   // 4.56: a number with `go` opens its cards (or what it counts); the rest are plain tiles.
   const tile = (num, label, tone = '', go = '') => (go ? `<button type="button" class="pt-kpi go${tone ? ' ' + tone : ''}" ${go} title="Открыть"><b>${num}</b><span>${label}</span></button>` : `<div class="pt-kpi${tone ? ' ' + tone : ''}"><b>${num}</b><span>${label}</span></div>`);
   const goF = f => `data-act="kpi-go" data-f="${f}" data-p="${esc(p.id)}"`;
-  const firstCard = !tasks.length && !p.archived && A.canCreateTasks(state.me) ? `<section class="panel empty-big">${EMPTY_IC}<div><h3>Здесь будут карточки проекта</h3><p class="hint">Разделы, задания смежникам, согласования, сбор исходных данных — всё, что делаем по проекту. Карточку можно сделать из состава проекта или с нуля.</p>
-    <div class="row-in"><button class="btn primary" type="button" data-act="new-task" data-project="${esc(p.id)}">+ Создать первую карточку</button></div></div></section>` : '';
+  const firstCard = !tasks.length && !p.archived && A.canCreateTasks(state.me) ? `<section class="panel empty-big">${EMPTY_IC}<div><h3>Здесь будут задачи проекта</h3><p class="hint">Разделы, задания смежникам, согласования, сбор исходных данных — всё, что делаем по проекту. Задачу можно сделать из состава проекта или с нуля.</p>
+    <div class="row-in"><button class="btn primary" type="button" data-act="new-task" data-project="${esc(p.id)}">+ Создать первую задачу</button></div></div></section>` : '';
   const summary = firstCard + `<section class="panel pt-sum"><div class="pt-kpis">
       ${tile(`${x.done} из ${x.count}`, 'задач сдано', '', goF('done'))}
       ${tile(taskCounts(tasks).idle, 'не начато', '', goF('grp:idle'))}
@@ -3773,9 +3773,9 @@ function ptStripHtml(p, tasks, now, reqOpen) {
   const oldest = reqOpen.map(r => r.createdAt || r.date || '').filter(Boolean).sort()[0];
   return `<div class="pt-strip">${one('Готовность', `${String(pr.readyPct).replace('.', ',')}%`, pr.plan ? `по плану к сегодня ${String(pr.plan).replace('.', ',')}%` : 'план к сегодня — 0%', pr.lag >= 15 ? 'bad' : pr.lag >= 5 ? 'warn' : '', go('sec'))}
     ${one('Ближайшая веха', now.next ? `${now.daysToNext} дн.` : '—', now.next ? `«${esc(now.next.title)}» · ${fmtDate(now.next.date)}` : 'вехи не заданы', '', A.canManageCatalog(state.me) ? `data-act="project-timeline" data-id="${esc(p.id)}"` : go('over'))}
-    ${one('Сорвано сроков', x.overdue, `из ${x.count} карточек`, x.overdue ? 'bad' : '', go('late'))}
+    ${one('Сорвано сроков', x.overdue, `из ${x.count} задач`, x.overdue ? 'bad' : '', go('late'))}
     ${one('Ждём от заказчика', reqOpen.length, reqOpen.length ? (oldest ? `самое старое — ${Math.max(0, dayNum(state.today) - dayNum(String(oldest).slice(0, 10)))} дн.` : 'запросы открыты') : 'запросов нет', reqOpen.length ? 'warn' : '', `data-act="goto-req" data-id="${esc(p.id)}"`)}
-    ${canMoney() ? one('Остаток к оплате', money(x.rest), x.total ? `из ${money(x.total)}` : 'бюджет не задан', '', go(costOn(p) ? 'money' : 'over')) : one('Сдано', `${x.done} из ${x.count}`, 'карточек принято', '', go('sec'))}</div>`;
+    ${canMoney() ? one('Остаток к оплате', money(x.rest), x.total ? `из ${money(x.total)}` : 'бюджет не задан', '', go(costOn(p) ? 'money' : 'over')) : one('Сдано', `${x.done} из ${x.count}`, 'задач принято', '', go('sec'))}</div>`;
 }
 
 /* ---------- «Обзор»: the stages with today and «Что мешает проекту» ---------- */
@@ -3914,7 +3914,7 @@ function projectBrief(p) {
   const html = `<div class="brief"><div class="br-head"><div><span class="hint">Справка по объекту · на ${fmtDate(state.today)}</span><h2>${esc(p.name)}</h2></div></div>
     <div class="br-cols"><div><h4>Объект</h4><table class="br-kv">${rows.map(([a, b]) => `<tr><td class="hint">${a}</td><td>${esc(b)}</td></tr>`).join('') || '<tr><td class="hint">Паспорт объекта не заполнен</td></tr>'}</table></div>
       <div><h4>Сроки и готовность</h4>${now.phases.filter(ph => isDate(ph.start) && isDate(ph.finish)).map(ph => `<div class="br-ph"><b>${esc(ph.label)}</b><span class="hint">${fmtDate(ph.start)} — ${fmtDate(ph.finish)}${ph.state === 'late' ? ` · <span class="neg">отставание ${dayNum(state.today) - dayNum(ph.finish)} дн.</span>` : ph.state === 'done' ? ' · завершён' : ph.state === 'now' ? ' · идёт' : ''}</span></div>`).join('') || '<p class="hint">Этапы не заданы.</p>'}
-        <p>Готовность разделов: <b>${String(pr.readyPct).replace('.', ',')}%</b> при плане к сегодня ${String(pr.plan).replace('.', ',')}%. Сдано карточек: ${x.done} из ${x.count}, сорвано сроков: ${x.overdue}.</p></div></div>
+        <p>Готовность разделов: <b>${String(pr.readyPct).replace('.', ',')}%</b> при плане к сегодня ${String(pr.plan).replace('.', ',')}%. Сдано задач: ${x.done} из ${x.count}, сорвано сроков: ${x.overdue}.</p></div></div>
     <h4>Главные риски</h4>${risks.length ? `<ol>${risks.map(([, a, b]) => `<li><b>${esc(a)}</b> — ${esc(b)}</li>`).join('')}</ol>` : '<p>Существенных рисков не видно.</p>'}
     <h4>Ближайшие вехи</h4>${ms.length ? `<ul>${ms.map(m => `<li><b>${esc(m.title || 'Веха')}</b> — ${fmtDate(m.date)}, через ${dayNum(m.date) - dayNum(state.today)} дн.</li>`).join('')}</ul>` : '<p class="hint">Вехи не заданы.</p>'}</div>`;
   const { root, close } = openModal(`<div class="modal brief-modal" role="dialog" aria-modal="true" aria-label="Справка по объекту">${html}
@@ -4250,7 +4250,7 @@ function openAssignBoard(pid) {
       <div class="ab-tasks">${groups.map((g, gi) => `<div class="ab-group"><div class="ab-gh" data-drop="g:${gi}">${esc(g.title)} <span class="hint">${g.tasks.length} · сюда — всю группу</span></div>
         ${g.tasks.map(t => { const n = nowOf(t), u = state.users.get(n.ownerId), c = n.contractorId && state.contractors.get(n.contractorId), ch = pending.has(t.id);
           return `<div class="ab-task${ch ? ' changed' : ''}${misfit(t) ? ' misfit' : ''}" data-drop="t:${esc(t.id)}"><span class="ab-name">${esc(label(t))}</span><span class="ab-who">${u ? `<span class="pt-ava sm">${esc(initials(u.name))}</span>${esc(u.name)}` : '<span class="hint">не назначен</span>'}${c ? ` <span class="hint">· ${esc(c.name)}</span>` : ''}${misfit(t) ? ' <span class="chip tone-bad" title="Нет нужного направления">не по профилю</span>' : ''}</span>${ch ? `<button class="btn ghostbtn sm" type="button" data-m="undo" data-id="${esc(t.id)}" title="Вернуть как было">↺</button>` : ''}</div>`; }).join('')}</div>`).join('')}</div></div>
-      <div class="modal-f">${bad.length ? `<label class="chk ab-ok"><input type="checkbox" id="ab-force"> Назначить не по профилю (${bad.length})</label>` : ''}<button class="btn primary" type="button" data-m="save"${changed ? '' : ' disabled title="Изменений пока нет — перетащите человека на карточку"'}>Сохранить${changed ? ` (${changed})` : ''}</button><button class="btn" type="button" data-m="close">Отмена</button></div></div>`;
+      <div class="modal-f">${bad.length ? `<label class="chk ab-ok"><input type="checkbox" id="ab-force"> Назначить не по профилю (${bad.length})</label>` : ''}<button class="btn primary" type="button" data-m="save"${changed ? '' : ' disabled title="Изменений пока нет — перетащите человека на задачу"'}>Сохранить${changed ? ` (${changed})` : ''}</button><button class="btn" type="button" data-m="close">Отмена</button></div></div>`;
   };
   const give = (t, kind, id) => {
     const cur = pending.get(t.id) || {};
@@ -4372,7 +4372,7 @@ function msgThreadsBuild() {
       }
       for (const t of projTasks(c.projectId)) {
         unreadN += taskUnreadN(t);
-        const l = taskLast(t); if (l && (!last || l.ts > last.ts)) { last = l; lastFrom = marksText(t) || t.title || 'карточка'; }
+        const l = taskLast(t); if (l && (!last || l.ts > last.ts)) { last = l; lastFrom = marksText(t) || t.title || 'задача'; }
       }
     }
     const inner = c.kind === 'project' && last && !(c.messages || []).includes(last) ? `<span class="mc-sub">${esc(lastFrom || '')}</span> ` : '';
@@ -4385,7 +4385,7 @@ function msgThreadsBuild() {
     if (!last) continue;
     // A card of a project lives inside the project's line; on its own — only in «Задачи», «Ждут ответа».
     const nested = t.projectId && state.projects.has(t.projectId) && A.canChat(state.me, state.projects.get(t.projectId)) ? t.projectId : '';
-    out.push({ key: 't:' + t.id, sec: 'task', nested, title: `${marksText(t) || t.title || 'Карточка'} · ${projectOf(t)?.name || ''}`, icon: '<span class="mc-ic task">✎</span>', last: last.ts, unread: taskUnreadN(t), at: 0, wait: last.userId !== me && taskUnreadN(t) > 0,
+    out.push({ key: 't:' + t.id, sec: 'task', nested, title: `${marksText(t) || t.title || 'Задача'} · ${projectOf(t)?.name || ''}`, icon: '<span class="mc-ic task">✎</span>', last: last.ts, unread: taskUnreadN(t), at: 0, wait: last.userId !== me && taskUnreadN(t) > 0,
       prev: `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(quoteSplit(last.text).rest).slice(0, 80))}` });
   }
   if (cab?.allowed) {
@@ -4477,15 +4477,15 @@ function msgTextPlain(t, c, preview = false) {
   return cardLinks(preview ? plain(t) : msgLinkify(String(t || ''), plain), preview);
 }
 // 12: a card dropped into a chat travels as «[[task:<id>]]»; the reader sees the card and opens it with a click.
-// Someone who may not see that card gets «карточка недоступна».
+// Someone who may not see that card gets «задача недоступна».
 const CARD_TOKEN = /\[\[task:([\w-]{1,64})\]\]/g;
 function cardLinks(html, preview = false) {
   return html.replace(CARD_TOKEN, (all, id) => {
     const t = state.tasks.get(id);
-    if (!t) return '<span class="msg-card off">карточка недоступна</span>';
+    if (!t) return '<span class="msg-card off">задача недоступна</span>';
     const label = `${marksText(t)} · ${projectOf(t)?.name || ''}`;
     return preview ? `<span class="msg-card">${esc(label)}</span>`
-      : `<button class="msg-card" type="button" data-act="open-task" data-id="${esc(id)}" title="Открыть карточку">${icon('tasks')}<span>${esc(label)}</span><span class="hint">${esc(STATUSES[t.status]?.label || '')}</span></button>`;
+      : `<button class="msg-card" type="button" data-act="open-task" data-id="${esc(id)}" title="Открыть задачу">${icon('tasks')}<span>${esc(label)}</span><span class="hint">${esc(STATUSES[t.status]?.label || '')}</span></button>`;
   });
 }
 // 4.37: search of chats by name — over the list, every section (a project's line matches by its topics' names too).
@@ -4513,7 +4513,7 @@ function msgListHtml() {
     <button class="mc-pin${pins.has(t.key) ? ' on' : ''}" type="button" data-act="msg-pin" data-id="${esc(t.key)}" aria-pressed="${pins.has(t.key)}" title="${pins.has(t.key) ? 'Открепить' : 'Закрепить сверху'}">${icon('pin')}</button></div>`;
   const pinned = list.filter(t => pins.has(t.key)), rest = list.filter(t => !pins.has(t.key));
   const withMsg = rest.filter(t => t.last), empty = rest.filter(t => !t.last);
-  const emptyText = { all: 'Сообщений пока нет.', wait: 'Все ответы даны — ждущих вас сообщений нет.', cust: 'От заказчиков сообщений нет.', proj: 'Чатов проектов нет.', task: 'Обсуждений в карточках пока нет. Они появляются, когда в карточке пишут во вкладке «Обсуждение».', other: 'Личных и групповых чатов нет. «+ Новый чат» — создать.' }[msg.filter];
+  const emptyText = { all: 'Сообщений пока нет.', wait: 'Все ответы даны — ждущих вас сообщений нет.', cust: 'От заказчиков сообщений нет.', proj: 'Чатов проектов нет.', task: 'Обсуждений в задачах пока нет. Они появляются, когда в задаче пишут во вкладке «Обсуждение».', other: 'Личных и групповых чатов нет. «+ Новый чат» — создать.' }[msg.filter];
   if (msgQ() && !list.length) return msgSearchBox() + tabs + `<div class="mc-list"><p class="hint mc-empty">Чатов с «${esc(msg.q)}» в названии нет${msg.filter !== 'all' ? ' в этом разделе' : ''}.</p></div>`;
   return msgSearchBox() + tabs + `<div class="mc-list">${pinned.length ? `<div class="mc-sep">Закреплённые</div>${pinned.map(item).join('')}${withMsg.length || empty.length ? '<div class="mc-sep">Остальные</div>' : ''}` : ''}${withMsg.map(item).join('')}${empty.length ? `<div class="mc-sep">Без сообщений</div>${empty.map(item).join('')}` : ''}${list.length ? '' : `<p class="hint mc-empty">${emptyText}</p>`}</div>`;
 }
@@ -4529,21 +4529,21 @@ function msgHubHtml(pid) {
   const mainLine = main ? line(main.id, chatIcon(main), 'Общий чат проекта', (main.messages || []).at(-1), msgUnread(main).length) : '';
   const topicLines = topics.sort((a, b) => String((b.messages || []).at(-1)?.ts || b.createdAt || '').localeCompare(String((a.messages || []).at(-1)?.ts || a.createdAt || ''))).map(c => line(c.id, '<span class="mc-ic grp">#</span>', chatTitle(c), (c.messages || []).at(-1), msgUnread(c).length, 'чат проекта · сообщений нет'));
   const byLast = (a, b) => String(taskLast(b)?.ts || '').localeCompare(String(taskLast(a)?.ts || '')) || (marksText(a) || a.title || '').localeCompare(marksText(b) || b.title || '', 'ru');
-  const taskLine = t => line('t:' + t.id, `<span class="mc-ic task st-${esc(t.status)}">✎</span>`, marksText(t) || t.title || 'Карточка', taskLast(t), taskUnreadN(t), `${STATUSES[t.status]?.label || ''} · сообщений нет`);
+  const taskLine = t => line('t:' + t.id, `<span class="mc-ic task st-${esc(t.status)}">✎</span>`, marksText(t) || t.title || 'Задача', taskLast(t), taskUnreadN(t), `${STATUSES[t.status]?.label || ''} · сообщений нет`);
   const talked = tasks.filter(t => taskLast(t)).sort(byLast);
   const n = { all: msgUnread(main || {}).length + topics.reduce((a, c) => a + msgUnread(c).length, 0) + tasks.reduce((a, t) => a + taskUnreadN(t), 0), tasks: tasks.reduce((a, t) => a + taskUnreadN(t), 0), topics: msgUnread(main || {}).length + topics.reduce((a, c) => a + msgUnread(c).length, 0) };
   const sub = MSG_SUBS.some(([k]) => k === msg.sub) ? msg.sub : 'all';
   const tabs = `<div class="mc-tabs" role="tablist">${MSG_SUBS.map(([k, l]) => `<button class="mc-tab${sub === k ? ' on' : ''}" type="button" role="tab" aria-selected="${sub === k}" data-act="msg-sub" data-v="${k}">${l}${n[k] ? `<i>${n[k]}</i>` : ''}</button>`).join('')}</div>`;
   const newTopic = msg.topicNew
     ? `<div class="mh-new"><input id="mt-title" maxlength="80" placeholder="Название: Экспертиза, Сети, Согласования…" aria-label="Название чата проекта"><button class="btn primary sm" type="button" data-act="msg-topic-create">Создать</button><button class="btn ghostbtn sm" type="button" data-act="msg-topic-new" aria-label="Отмена">✕</button></div>`
-    : `<button class="btn ghostbtn sm mh-add" type="button" data-act="msg-topic-new" title="Чат внутри проекта, не привязанный к карточке — для темы, на которую нужна отдельная переписка">+ Чат проекта</button>`;
+    : `<button class="btn ghostbtn sm mh-add" type="button" data-act="msg-topic-new" title="Чат внутри проекта, не привязанный к задаче — для темы, на которую нужна отдельная переписка">+ Чат проекта</button>`;
   let body;
   if (sub === 'tasks') {
     const quiet = tasks.filter(t => !taskLast(t) && t.status !== 'done').sort(byLast);
-    body = `${talked.map(taskLine).join('')}${quiet.length ? `<div class="mc-sep">Без сообщений</div>${quiet.map(taskLine).join('')}` : ''}${tasks.length ? '' : '<p class="hint mc-empty">В проекте нет карточек.</p>'}`;
+    body = `${talked.map(taskLine).join('')}${quiet.length ? `<div class="mc-sep">Без сообщений</div>${quiet.map(taskLine).join('')}` : ''}${tasks.length ? '' : '<p class="hint mc-empty">В проекте нет задач.</p>'}`;
   } else if (sub === 'topics') body = mainLine + topicLines.join('') + newTopic;
   else body = mainLine + topicLines.join('') + (talked.length ? `<div class="mc-sep">Чаты задач</div>${talked.map(taskLine).join('')}` : '') + newTopic;
-  return `<div class="mh"><div class="mh-head"><button class="btn ghostbtn sm" type="button" data-act="msg-proj-back" title="Ко всем чатам" aria-label="Ко всем чатам">‹</button>${chatIcon({ kind: 'project', projectId: pid })}<span class="mc-ht"><b>${esc(p.name)}</b><span class="hint">${tasks.length} ${plural(tasks.length, 'карточка', 'карточки', 'карточек')} · ${topics.length + 1} ${plural(topics.length + 1, 'чат', 'чата', 'чатов')}</span></span>
+  return `<div class="mh"><div class="mh-head"><button class="btn ghostbtn sm" type="button" data-act="msg-proj-back" title="Ко всем чатам" aria-label="Ко всем чатам">‹</button>${chatIcon({ kind: 'project', projectId: pid })}<span class="mc-ht"><b>${esc(p.name)}</b><span class="hint">${tasks.length} ${plural(tasks.length, 'задача', 'задачи', 'задач')} · ${topics.length + 1} ${plural(topics.length + 1, 'чат', 'чата', 'чатов')}</span></span>
       <button class="btn ghostbtn sm" type="button" data-act="project-page" data-id="${esc(pid)}" title="Открыть страницу проекта">Проект</button></div>${msgSearchBox('Найти чат в проекте…')}${tabs}<div class="mc-list">${body}</div></div>`;
 }
 function msgOpenProject(pid) {
@@ -4592,7 +4592,7 @@ function chatManageHtml(c) {
 }
 function msgChatShell(c, subT, info, rows) {
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку чатов">←</button>' : ''}${c.kind === 'topic' ? '<span class="mc-ic grp">#</span>' : chatIcon(c)}<span class="mc-ht"><b>${esc(chatTitle(c))}</b><span class="hint">${subT}</span></span>
-      ${msgfPanelBtn(c)}${msgFindBtn(c.id)}${msgPinBtn(c.id)}${winBtn('chat', c.id)}${SOLO || docTabs.includes('chat:' + c.id) ? '' : `<button class="btn ghostbtn sm mc-tb" type="button" data-act="ws-chat" data-id="${esc(c.id)}" title="Положить чат во вкладки сверху — рядом с проектами и разделами" aria-label="Во вкладку">${icon('dock')}<span class="mc-lbl">Во вкладку</span></button>`}<button class="btn ghostbtn sm mc-tb" type="button" data-act="msg-info" aria-pressed="${msg.info}" title="${msg.mode === 'full' ? 'Сведения: участники, файлы, карточки' : 'Участники и настройки чата'}" aria-label="Участники">${icon('people')}<span class="mc-lbl">${msg.mode === 'full' ? 'Сведения' : 'Участники'}</span></button></div>${msgFindBar(c.id)}${info}
+      ${msgfPanelBtn(c)}${msgFindBtn(c.id)}${msgPinBtn(c.id)}${winBtn('chat', c.id)}${SOLO || docTabs.includes('chat:' + c.id) ? '' : `<button class="btn ghostbtn sm mc-tb" type="button" data-act="ws-chat" data-id="${esc(c.id)}" title="Положить чат во вкладки сверху — рядом с проектами и разделами" aria-label="Во вкладку">${icon('dock')}<span class="mc-lbl">Во вкладку</span></button>`}<button class="btn ghostbtn sm mc-tb" type="button" data-act="msg-info" aria-pressed="${msg.info}" title="${msg.mode === 'full' ? 'Сведения: участники, файлы, задачи' : 'Участники и настройки чата'}" aria-label="Участники">${icon('people')}<span class="mc-lbl">${msg.mode === 'full' ? 'Сведения' : 'Участники'}</span></button></div>${msgFindBar(c.id)}${info}
     <div class="mc-msgs" id="mc-msgs">${rows || `<p class="hint mc-empty">Напишите первое сообщение. «@» и фамилия — упомянуть коллегу${c.kind !== 'direct' ? ', «@все» — всех' : ''}.</p>`}</div>
     ${msgfPanelHtml(c)}${msgfAttArea(c.id)}${msgReplyBar(c.id)}<div class="mc-compose"><div class="mc-ac" id="mc-ac" hidden></div>${msgfClip(c.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение… Enter — отправить, Shift+Enter — новая строка, @ — упомянуть${msgfCan(c.id) ? ', 📎 или Ctrl+V — файлы' : ''}">${esc(msg.drafts[c.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
 }
@@ -4614,10 +4614,10 @@ function msgTaskHtml(t) {
       ? `<div class="msg-edit"><textarea id="mc-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(msg.edit.text)}</textarea><div class="row-in"><button class="btn primary sm" type="button" data-act="mc-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="mc-edit-cancel">Отмена</button></div></div>`
       : `<div class="chat-text">${(q => (q.quote ? quoteHtml(q.quote) : '') + cardLinks(msgLinkify(q.rest, esc)))(quoteSplit(c.text))}</div>`}${thankBtn(t, c)}${editing ? '' : reactRow('task', t.id, c.id, c.reactions, c.pending)}</div>`;
   }).join('');
-  return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку">←</button>' : ''}<span class="mc-ic task">✎</span><span class="mc-ht"><b>${esc(marksText(t) || t.title || 'Карточка')}</b><span class="hint">обсуждение карточки · ${esc(projectOf(t)?.name || '')}</span></span>
-      <button class="btn ghostbtn sm mc-evbtn${msgTaskEvents() ? ' on' : ''}" type="button" data-act="mc-events" aria-pressed="${msgTaskEvents()}" title="${msgTaskEvents() ? 'События карточки (статусы, переносы сроков) показаны в переписке — скрыть' : 'Показать в переписке события карточки: статусы, переносы сроков'}">События</button>${msgFindBtn('t:' + t.id)}${msgPinBtn('t:' + t.id)}${winBtn('chat', 't:' + t.id)}<button class="btn ghostbtn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку</button>${msg.mode === 'full' ? `<button class="btn ghostbtn sm mc-tb" type="button" data-act="msg-info" title="Карточка рядом с перепиской" aria-label="Карточка">${icon('tasks')}<span class="mc-lbl">Карточка</span></button>` : ''}</div>${msgFindBar('t:' + t.id)}
+  return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку">←</button>' : ''}<span class="mc-ic task">✎</span><span class="mc-ht"><b>${esc(marksText(t) || t.title || 'Задача')}</b><span class="hint">обсуждение задачи · ${esc(projectOf(t)?.name || '')}</span></span>
+      <button class="btn ghostbtn sm mc-evbtn${msgTaskEvents() ? ' on' : ''}" type="button" data-act="mc-events" aria-pressed="${msgTaskEvents()}" title="${msgTaskEvents() ? 'События задачи (статусы, переносы сроков) показаны в переписке — скрыть' : 'Показать в переписке события задачи: статусы, переносы сроков'}">События</button>${msgFindBtn('t:' + t.id)}${msgPinBtn('t:' + t.id)}${winBtn('chat', 't:' + t.id)}<button class="btn ghostbtn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть задачу</button>${msg.mode === 'full' ? `<button class="btn ghostbtn sm mc-tb" type="button" data-act="msg-info" title="Задача рядом с перепиской" aria-label="Задача">${icon('tasks')}<span class="mc-lbl">Задача</span></button>` : ''}</div>${msgFindBar('t:' + t.id)}
     <div class="mc-msgs" id="mc-msgs">${rows || '<p class="hint mc-empty">Сообщений нет.</p>'}</div>
-    ${msgfAttArea('t:' + t.id)}${msgReplyBar('t:' + t.id)}<div class="mc-compose">${msgfClip('t:' + t.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение в обсуждение карточки… Enter — отправить, Shift+Enter — новая строка${msgfCan('t:' + t.id) ? ', 📎 — файлы в карточку' : ''}">${esc(msg.drafts['t:' + t.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
+    ${msgfAttArea('t:' + t.id)}${msgReplyBar('t:' + t.id)}<div class="mc-compose">${msgfClip('t:' + t.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение в обсуждение задачи… Enter — отправить, Shift+Enter — новая строка${msgfCan('t:' + t.id) ? ', 📎 — файлы в задачу' : ''}">${esc(msg.drafts['t:' + t.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
 }
 // Messages from a project's customer (cabinet): read here, answered by the actions in the project.
 // 4.24: the customer chat — the customer writes from the cabinet, the team replies here: the reply goes to the
@@ -4637,7 +4637,7 @@ function msgCustHtml(pid, list) {
     ${m.kind === 'extend' && m.until && canCustReply(pid) ? `<div class="cust-acts"><button class="btn primary xs" type="button" data-act="cust-extend" data-id="${esc(m.id)}" title="Перенести срок запроса и ответить заказчику в чат">Продлить до ${fmtDate(m.until)}</button></div>` : ''}
     ${m.kind === 'invite' && m.invite ? `<div class="hint">Что увидит: ${esc(CUST_SEE.filter(([k]) => m.invite.see.includes(k)).map(x => x[1]).join(', ') || 'только главную')}</div>${canCustReply(pid) ? `<div class="cust-acts"><button class="btn primary xs" type="button" data-act="cust-invite" data-id="${esc(m.id)}" title="Создать вход в кабинет — логин и пароль покажем здесь">Открыть вход</button></div>` : ''}` : ''}
     ${can && api.aiDraft && ['question', 'urgent', 'chat', 'answer', 'call'].includes(m.kind) ? `<div class="cust-acts"><button class="btn xs ai-draft" type="button" data-act="cust-draft" data-id="${esc(m.id)}" title="ИИ напишет черновик ответа по данным проекта — вы поправите и отправите">✦ Черновик ответа от ИИ</button></div>` : ''}
-    ${state.projects.has(pid) ? `<div class="cust-acts"><button class="btn ghostbtn xs" type="button" data-act="cust-fwd" data-id="${esc(m.id)}" title="Переслать в чат проекта — для команды, заказчик его не видит">Во внутренний</button><button class="btn ghostbtn xs" type="button" data-act="cust-card" data-id="${esc(m.id)}" title="Добавить в обсуждение карточки">В карточку</button><button class="btn ghostbtn xs" type="button" data-act="cust-ctl" data-id="${esc(m.id)}" title="Новая карточка с ответственным и сроком">На контроль</button></div>` : ''}</div>`).join('');
+    ${state.projects.has(pid) ? `<div class="cust-acts"><button class="btn ghostbtn xs" type="button" data-act="cust-fwd" data-id="${esc(m.id)}" title="Переслать в чат проекта — для команды, заказчик его не видит">Во внутренний</button><button class="btn ghostbtn xs" type="button" data-act="cust-card" data-id="${esc(m.id)}" title="Добавить в обсуждение задачи">В задачу</button><button class="btn ghostbtn xs" type="button" data-act="cust-ctl" data-id="${esc(m.id)}" title="Новая задача с ответственным и сроком">На контроль</button></div>` : ''}</div>`).join('');
   const name = state.projects.get(pid)?.name || list.at(-1)?.projectName || 'Проект';
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку">←</button>' : ''}<span class="mc-ic cust">З</span><span class="mc-ht"><b>${esc(name)}</b><span class="hint">чат с заказчиком · через кабинет</span></span>
       ${msgFindBtn('c:' + pid)}${msgPinBtn('c:' + pid)}${winBtn('chat', 'c:' + pid)}${state.projects.has(pid) ? `<button class="btn ghostbtn sm" type="button" data-act="msg-cust-project" data-id="${esc(pid)}" title="Открыть проект: принять исходные данные, ответить, перенести встречу">В проект</button>` : ''}</div>
@@ -4694,7 +4694,7 @@ function renderMsg() {
   const pill = `<button class="msg-fab${t.n ? ' has' : ''}" type="button" data-act="msg-open" title="Сообщения: чаты проектов, личные и групповые">${icon('chat')}<span>Сообщения</span>${t.n ? `<i class="mc-n">${t.n}</i>` : ''}${t.at ? `<i class="mc-at" title="Вас упомянули">@${t.at}</i>` : ''}</button>`;
   if (msg.mode === 'pill') { root.innerHTML = pill; return; } // the floating button opens the side panel; «Сообщения» in the menu — the big window
   const head = `<div class="mp-head"><b>Сообщения</b><button class="btn sm" type="button" data-act="msg-new">+ Новый чат</button><span class="spacer"></span>
-    <button class="btn ghostbtn sm msg-stick${msg.stick ? ' on' : ''}" type="button" data-act="msg-stick" aria-pressed="${!!msg.stick}" title="${msg.stick ? 'Окно закреплено: остаётся, пока не закроете. В чат можно перетащить карточку. Нажмите, чтобы открепить' : 'Закрепить окно: не будет сворачиваться при щелчке мимо, в чат можно перетащить карточку'}">${icon('pin')}</button>
+    <button class="btn ghostbtn sm msg-stick${msg.stick ? ' on' : ''}" type="button" data-act="msg-stick" aria-pressed="${!!msg.stick}" title="${msg.stick ? 'Окно закреплено: остаётся, пока не закроете. В чат можно перетащить задачу. Нажмите, чтобы открепить' : 'Закрепить окно: не будет сворачиваться при щелчке мимо, в чат можно перетащить задачу'}">${icon('pin')}</button>
     ${SOLO?.kind === 'msgs' ? `<button class="btn ghostbtn sm" type="button" data-act="win-dock" title="Закрыть это окно — сообщения снова внутри Пульта">${icon('dock')} В Пульт</button>`
       : `${canDetach() ? `<button class="btn ghostbtn sm" type="button" data-act="msg-detach" title="Открепить: сообщения — отдельным окном на рабочем столе">${icon('detach')}</button>` : ''}<button class="btn ghostbtn sm" type="button" data-act="msg-size" title="${msg.mode === 'full' ? 'Свернуть в боковую панель' : 'Открыть окно со всеми чатами'}">${msg.mode === 'full' ? '⇲' : '⤢'}</button><button class="btn ghostbtn sm" type="button" data-act="msg-close" aria-label="Свернуть">✕</button>`}</div>`;
   let right = msg.chatId === 'new' ? msgNewHtml() : c ? msgChatHtml(c) : th?.type === 'task' ? msgTaskHtml(th.t) : th?.type === 'cust' ? msgCustHtml(th.pid, th.list) : msg.mode === 'solo' ? '<div class="mc-chat"><p class="hint mc-empty">Разговор недоступен: его удалили или вы больше в нём не участвуете. Это окно можно закрыть.</p></div>' : '<div class="mc-chat"><p class="hint mc-empty">Выберите разговор слева или создайте новый чат.</p></div>';
@@ -4762,7 +4762,7 @@ function msgAttachCard(id) {
   ta.value = `${before}${before && !/\s$/.test(before) ? ' ' : ''}${tok} ${after}`.slice(0, 2000);
   msg.drafts[msg.chatId] = ta.value;
   ta.focus();
-  toast(`Карточка «${marksText(state.tasks.get(id))}» в сообщении — нажмите «Отправить»`);
+  toast(`Задача «${marksText(state.tasks.get(id))}» в сообщении — нажмите «Отправить»`);
 }
 function msgSeenLater(c) {
   if (msg.mark?.id !== c.id) msg.mark = { id: c.id, since: c.seen?.[state.me?.id] || '' };
@@ -4845,7 +4845,7 @@ async function msgTaskSend() {
     const t = state.tasks.get(id);
     if (!t || !await write(op.update('tasks', id, { files: [...(Array.isArray(t.files) ? t.files : []), ...files] }), `${marksText(t)}: ${files.length === 1 ? `приложен «${files[0].name}»` : `приложено файлов: ${files.length}`}`, { undo: false })) return;
     msgfClear(key);
-    text = `${text}${text ? '\n' : ''}📎 В карточку: ${files.map(f => f.name).join(', ')}`.slice(0, 2000);
+    text = `${text}${text ? '\n' : ''}📎 В задачу: ${files.map(f => f.name).join(', ')}`.slice(0, 2000);
   }
   msg.drafts[key] = ''; ta.value = '';
   const r = await api.addComment(id, withReply(key, text));
@@ -5069,7 +5069,7 @@ onAct({
   'msg-topic-create': () => { msgTopicCreate(); },
   'msg-topic-close': async ({ id }) => { const r = await api.chatUpdate(id, { closed: true }); if (!r?.ok) return toast(r?.message || 'Не удалось', true); await refresh(); msgOpen(projectChatId(msg.proj || chatById(id)?.projectId || '')); toast('Чат закрыт — переписка сохранена'); },
   'msg-full': () => { msgFull(); },
-  'msg-stick': () => { msg.stick = !msg.stick; saveLocal('msgStick', msg.stick); renderMsg(); toast(msg.stick ? 'Окно сообщений закреплено — перетащите карточку в чат, чтобы отправить её' : 'Окно сообщений свернётся при щелчке мимо'); },
+  'msg-stick': () => { msg.stick = !msg.stick; saveLocal('msgStick', msg.stick); renderMsg(); toast(msg.stick ? 'Окно сообщений закреплено — перетащите задачу в чат, чтобы отправить её' : 'Окно сообщений свернётся при щелчке мимо'); },
   'msg-chat': ({ id }) => { msgOpen(id); },
   'msg-back': () => { msg.chatId = ''; renderMsg(); }, // in a project — back to its chats (the hub stays)
   'msg-filter': ({ el }) => { msg.filter = el.dataset.v; renderMsg(); },
@@ -5088,16 +5088,16 @@ onAct({
   'cust-card': ({ id }) => {
     const m = cab?.messages.find(x => x.id === id);
     const list = m ? tasksArr().filter(t => t.projectId === m.projectId && t.kind !== 'assign' && t.status !== 'done').sort(sortByDeadline) : [];
-    if (!list.length) return toast('В проекте нет открытых карточек — поставьте сообщение «На контроль».');
-    const { q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="cc-t" novalidate><h2 id="cc-t">В обсуждение карточки</h2>
-      <p class="hint">${esc(custQuote(m).slice(0, 200))}</p><div class="f"><label for="cc-task">Карточка</label><select id="cc-task">${list.map(t => `<option value="${esc(t.id)}">${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}</option>`).join('')}</select></div>
+    if (!list.length) return toast('В проекте нет открытых задач — поставьте сообщение «На контроль».');
+    const { q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="cc-t" novalidate><h2 id="cc-t">В обсуждение задачи</h2>
+      <p class="hint">${esc(custQuote(m).slice(0, 200))}</p><div class="f"><label for="cc-task">Задача</label><select id="cc-task">${list.map(t => `<option value="${esc(t.id)}">${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}</option>`).join('')}</select></div>
       <div class="modal-f"><button class="btn primary" type="submit">Добавить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
     q('form').addEventListener('submit', async e => {
       e.preventDefault(); e.stopPropagation();
       const tid = q('#cc-task').value; close();
       const r = await api.addComment(tid, `Пишет заказчик — ${custQuote(m)}`.slice(0, 2000));
       if (!r?.ok) return toast(r?.message || 'Не добавлено', true);
-      await refresh(); toast('Добавлено в обсуждение карточки');
+      await refresh(); toast('Добавлено в обсуждение задачи');
     });
   },
   // 4.25: «Нужно время» — move the request's deadline and say so in the chat.
@@ -5344,9 +5344,9 @@ async function msgfToTask(cid, fid) {
   const pid = c.kind === 'project' || c.kind === 'topic' ? c.projectId : '';
   const list = tasksArr().filter(t => (!pid || t.projectId === pid) && t.kind !== 'assign' && t.status !== 'done')
     .sort((a, b) => (projectOf(a)?.name || '').localeCompare(projectOf(b)?.name || '', 'ru') || sortByDeadline(a, b)).slice(0, 400);
-  if (!list.length) return toast(pid ? 'В проекте нет открытых карточек.' : 'Открытых карточек нет.');
-  const { q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="mft-t" novalidate><h2 id="mft-t">Файл в карточку</h2>
-    <p class="hint">${esc(f.name)} · ${fileSize(f.size)}</p><div class="f"><label for="mft-task">Карточка</label><select id="mft-task">${list.map(t => `<option value="${esc(t.id)}">${esc(marksText(t))}${t.title ? ' — ' + esc(t.title) : ''}${pid ? '' : ' · ' + esc(projectOf(t)?.name || '')}</option>`).join('')}</select></div>
+  if (!list.length) return toast(pid ? 'В проекте нет открытых задач.' : 'Открытых задач нет.');
+  const { q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="mft-t" novalidate><h2 id="mft-t">Файл в задачу</h2>
+    <p class="hint">${esc(f.name)} · ${fileSize(f.size)}</p><div class="f"><label for="mft-task">Задача</label><select id="mft-task">${list.map(t => `<option value="${esc(t.id)}">${esc(marksText(t))}${t.title ? ' — ' + esc(t.title) : ''}${pid ? '' : ' · ' + esc(projectOf(t)?.name || '')}</option>`).join('')}</select></div>
     <div class="modal-f"><button class="btn primary" type="submit">Приложить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
   q('form').addEventListener('submit', async e => {
     e.preventDefault(); e.stopPropagation();
@@ -5358,14 +5358,14 @@ async function msgfToTask(cid, fid) {
     const put = await api.attachBytes(t.projectId, f.name, bytesFrom(r.data));
     if (!put?.ok) return toast(put?.message || 'Не приложилось.', true);
     const cur = state.tasks.get(tid);
-    if (await write(op.update('tasks', tid, { files: [...(Array.isArray(cur.files) ? cur.files : []), put.file] }), `${marksText(t)}: приложен «${f.name}» из чата`)) toast(`«${f.name}» — в карточке «${marksText(t)}»`);
+    if (await write(op.update('tasks', tid, { files: [...(Array.isArray(cur.files) ? cur.files : []), put.file] }), `${marksText(t)}: приложен «${f.name}» из чата`)) toast(`«${f.name}» — в задаче «${marksText(t)}»`);
   });
 }
 function msgfMenu(el, x, y) {
   document.getElementById('mf-menu')?.remove();
   const m = document.createElement('div');
   m.className = 'menu card-menu'; m.id = 'mf-menu'; m.setAttribute('role', 'menu');
-  m.innerHTML = `<button type="button" role="menuitem" data-mf="open">Открыть</button><button type="button" role="menuitem" data-mf="task">В карточку задачи…</button>`;
+  m.innerHTML = `<button type="button" role="menuitem" data-mf="open">Открыть</button><button type="button" role="menuitem" data-mf="task">В задачу задачи…</button>`;
   document.body.append(m);
   const r = m.getBoundingClientRect();
   m.style.left = `${Math.max(4, Math.min(x, innerWidth - r.width - 6))}px`;
@@ -5453,7 +5453,7 @@ function quoteSplit(text) {
 const quoteHtml = q => `<div class="mc-quote">${esc(q)}</div>`;
 const replyBtn = m => `<button class="edit-msg reply-msg" type="button" data-act="mc-reply" data-id="${esc(m.id || '')}" title="Ответить с цитатой">↩</button>`;
 // What the quote says: the answer part of the message, one line, no mentions (a quote must not call people again).
-const quoteText = t => String(quoteSplit(t).rest).replace(CARD_TOKEN, '[карточка]').replace(/@/g, '').replace(/\s+/g, ' ').trim();
+const quoteText = t => String(quoteSplit(t).rest).replace(CARD_TOKEN, '[задача]').replace(/@/g, '').replace(/\s+/g, ' ').trim();
 const msgReplyBar = key => (msg.reply?.key === key ? `<div class="mc-replybar"><span>↩ Ответ <b>${esc(msg.reply.who)}</b>: ${esc(msg.reply.text)}</span><button class="btn ghostbtn sm" type="button" data-act="mc-reply-cancel" title="Не цитировать" aria-label="Не цитировать">✕</button></div>` : '');
 function withReply(key, text) {
   if (msg.reply?.key !== key) return text;
@@ -5496,7 +5496,7 @@ function chatSideHtml(c) {
       ${c.kind === 'project' ? '<p class="hint">Участники проекта меняются на его странице.</p>' : `<div class="ms-manage">${chatManageHtml(c)}</div>`}</section>
     <section class="ms-sec"><h4>Файлы и ссылки · ${nFiles}</h4>${files.length ? files.map(f => `<button class="ms-file" type="button" data-act="mc-file" data-chat="${esc(c.id)}" data-fid="${esc(f.id)}" title="${esc(`${f.name} · ${f.by || ''}`)}">${extBadge(f.name, 'mf-ext sm')}<span>${esc(f.name)}</span></button>`).join('') : '<p class="hint">Файлов в чате нет.</p>'}
       ${nFiles ? `<button class="linkbtn" type="button" data-act="mf-panel">${msg.files === c.id ? 'Скрыть список' : 'Все файлы и ссылки'} →</button>` : ''}</section>
-    <section class="ms-sec"><h4>Карточки в разговоре</h4>${cards.length ? `<div class="ms-cards">${cards.map(t => `<button class="msg-card" type="button" data-act="open-task" data-id="${esc(t.id)}" title="${esc(STATUSES[t.status]?.label || '')}">${icon('tasks')}<span>${esc(marksText(t))}</span></button>`).join('')}</div>` : '<p class="hint">Перетащите карточку в переписку — она появится здесь.</p>'}</section>
+    <section class="ms-sec"><h4>Задачи в разговоре</h4>${cards.length ? `<div class="ms-cards">${cards.map(t => `<button class="msg-card" type="button" data-act="open-task" data-id="${esc(t.id)}" title="${esc(STATUSES[t.status]?.label || '')}">${icon('tasks')}<span>${esc(marksText(t))}</span></button>`).join('')}</div>` : '<p class="hint">Перетащите задачу в переписку — она появится здесь.</p>'}</section>
     ${proj ? `<section class="ms-sec"><h4>Проект</h4><button class="linkbtn" type="button" data-act="project-page" data-id="${esc(proj.id)}">${esc(proj.name)} →</button>
       ${c.kind === 'topic' ? `<button class="ms-row" type="button" data-act="msg-chat" data-id="${esc(projectChatId(proj.id))}">Общий чат проекта</button>` : ''}${topics.map(x => `<button class="ms-row" type="button" data-act="msg-chat" data-id="${esc(x.id)}"># ${esc(chatTitle(x))}${msgUnread(x).length ? ` <i class="mc-n">${msgUnread(x).length}</i>` : ''}</button>`).join('')}</section>` : ''}`;
 }
@@ -5506,11 +5506,11 @@ function taskSideHtml(t) {
   const files = Array.isArray(t.files) ? t.files : [];
   const row = (k, v) => (v ? `<span class="hint">${k}</span><span>${v}</span>` : '');
   return `<section class="ms-sec"><div><span class="chip tone-${st.tone}">${esc(st.label)}</span>${tm.overdue ? ' <span class="chip tone-bad">срок сорван</span>' : ''}</div>
-      <h3 class="ms-title">${esc(marksText(t) || t.title || 'Карточка')}</h3>${t.title && marksText(t) ? `<p class="hint">${esc(t.title)}</p>` : ''}<p class="hint">${esc(projectOf(t)?.name || '')}</p>
+      <h3 class="ms-title">${esc(marksText(t) || t.title || 'Задача')}</h3>${t.title && marksText(t) ? `<p class="hint">${esc(t.title)}</p>` : ''}<p class="hint">${esc(projectOf(t)?.name || '')}</p>
       <div class="ms-kv">${row('Исполнитель', esc(executorOf(t)?.name || ''))}${row('Ответственный', esc(ownerOf(t)?.name || ''))}${row('Сроки', `<span class="num">${fmtDate(t.start)} → <b>${fmtDate(t.finish)}</b></span>`)}${row('Задания', a.out.length || a.inc.length ? `↗ ${a.out.length} · ↘ ${a.inc.length}` : '')}</div>
       <div class="ms-ready"><span class="hint">Готовность ${rd}%</span><span class="ms-bar"><i style="width:${rd}%"></i></span></div></section>
-    <section class="ms-sec"><h4>Файлы карточки · ${files.length}</h4>${files.slice(-5).reverse().map(f => `<div class="ms-file">${extBadge(f.name || '', 'mf-ext sm')}<span>${esc(f.name || '')}</span></div>`).join('') || '<p class="hint">Файлов нет.</p>'}</section>
-    <section class="ms-sec"><button class="btn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку</button></section>`;
+    <section class="ms-sec"><h4>Файлы задачи · ${files.length}</h4>${files.slice(-5).reverse().map(f => `<div class="ms-file">${extBadge(f.name || '', 'mf-ext sm')}<span>${esc(f.name || '')}</span></div>`).join('') || '<p class="hint">Файлов нет.</p>'}</section>
+    <section class="ms-sec"><button class="btn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть задачу</button></section>`;
 }
 const msgTaskEvents = () => loadLocal('msgTaskEvents', true) !== false;
 
@@ -5538,10 +5538,10 @@ function msgInboxHtml() {
     return `<article class="ib-item${t.urgent ? ' urgent' : ''}" data-key="${esc(t.key)}"><div class="ib-h">${t.icon}<b>${esc(t.title)}</b><span class="hint">· ${timeOf(t.last)} · ждёт ${ageText(t.last)}</span><span class="spacer"></span>${t.urgent ? '<span class="chip tone-bad">срочно</span>' : t.at ? '<span class="chip tone-review">@ вам</span>' : ''}</div>
       <div class="ib-text">${t.prev}</div>
       ${open ? `<div class="ib-reply"><textarea id="ib-text" rows="2" maxlength="2000" placeholder="Ответ… Enter — отправить, Shift+Enter — новая строка" aria-label="Ответ">${esc(msg.ibDraft?.[t.key] || '')}</textarea><button class="btn primary sm" type="button" data-act="ib-send" data-id="${esc(t.key)}">Ответить</button></div>` : ''}
-      <div class="ib-acts">${open ? '' : `<button class="btn sm" type="button" data-act="ib-reply" data-id="${esc(t.key)}">↩ Ответить</button>`}<button class="btn sm" type="button" data-act="ib-read" data-id="${esc(t.key)}" title="Убрать из «Входящих», пока не придёт новое">✓ Прочитано</button><button class="btn sm" type="button" data-act="ib-snooze" data-id="${esc(t.key)}" title="Убрать до завтра — утром вернётся сюда">⏰ Напомнить завтра</button>${cl ? `<button class="btn sm" type="button" data-act="cust-ctl" data-id="${esc(cl.id)}" title="Новая карточка «на контроль» с этим сообщением">▣ Сделать карточкой</button>` : ''}<button class="btn ghostbtn sm" type="button" data-act="ib-open" data-id="${esc(t.key)}">Открыть разговор →</button></div></article>`;
+      <div class="ib-acts">${open ? '' : `<button class="btn sm" type="button" data-act="ib-reply" data-id="${esc(t.key)}">↩ Ответить</button>`}<button class="btn sm" type="button" data-act="ib-read" data-id="${esc(t.key)}" title="Убрать из «Входящих», пока не придёт новое">✓ Прочитано</button><button class="btn sm" type="button" data-act="ib-snooze" data-id="${esc(t.key)}" title="Убрать до завтра — утром вернётся сюда">⏰ Напомнить завтра</button>${cl ? `<button class="btn sm" type="button" data-act="cust-ctl" data-id="${esc(cl.id)}" title="Новая задача «на контроль» с этим сообщением">▣ Сделать задачей</button>` : ''}<button class="btn ghostbtn sm" type="button" data-act="ib-open" data-id="${esc(t.key)}">Открыть разговор →</button></div></article>`;
   };
   return `<div class="ib"><div class="ib-top"><h3>Входящие</h3><span class="hint">${items.length ? `требуют вас: ${items.length}` : ''}</span></div>
-    ${groups.length ? groups.map(([title, list]) => `<h4 class="ib-g">${title} · ${list.length}</h4>${list.map(item).join('')}`).join('') : '<div class="ib-empty"><b>Всё разобрано.</b><p class="hint">Здесь появится то, что ждёт вас: сообщения заказчиков, упоминания «@», личные сообщения и обсуждения карточек без вашего ответа.</p></div>'}</div>`;
+    ${groups.length ? groups.map(([title, list]) => `<h4 class="ib-g">${title} · ${list.length}</h4>${list.map(item).join('')}`).join('') : '<div class="ib-empty"><b>Всё разобрано.</b><p class="hint">Здесь появится то, что ждёт вас: сообщения заказчиков, упоминания «@», личные сообщения и обсуждения задач без вашего ответа.</p></div>'}</div>`;
 }
 async function inboxSend(key) {
   const ta = document.getElementById('ib-text'), text = String(ta?.value || '').trim().slice(0, 2000);
@@ -5597,7 +5597,7 @@ function msgSearchFind() {
   }
   for (const t of tasksArr()) {
     if (!where(t.projectId || '')) continue;
-    const place = `${marksText(t) || t.title || 'Карточка'} · ${projectOf(t)?.name || ''}`;
+    const place = `${marksText(t) || t.title || 'Задача'} · ${projectOf(t)?.name || ''}`;
     if (!f.files) for (const m of t.comments || []) {
       if ((since && localTs(m.ts).slice(0, 10) < since) || (f.who && m.userId !== f.who)) continue;
       if (msNorm(m.text).includes(q)) out.msgs.push({ key: 't:' + t.id, mid: m.id, who: m.user || '—', ts: m.ts, text: quoteSplit(m.text).rest, place });
@@ -5612,7 +5612,7 @@ function msgSearchFind() {
 }
 // A piece of text around the first match, the matches lit (escaped first, then marked).
 function msSnippet(text, q) {
-  const s = String(text || '').replace(CARD_TOKEN, '[карточка]').replace(/\s+/g, ' ');
+  const s = String(text || '').replace(CARD_TOKEN, '[задача]').replace(/\s+/g, ' ');
   const at = msNorm(s).indexOf(q), from = Math.max(0, at - 60), cut = s.slice(from, from + 220);
   const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/е/g, '[её]'), 'gi');
   return `${from ? '…' : ''}${esc(cut).replace(rx, x => `<mark class="mc-hit">${x}</mark>`)}${from + 220 < s.length ? '…' : ''}`;
@@ -5624,14 +5624,14 @@ function msgSearchHtml() {
   const when = ts => `${fmtDate(localTs(ts).slice(0, 10))} ${localTs(ts).slice(11, 16)}`;
   const head = `<div class="ms-search"><div class="ms-q">${icon('find')}<input id="ms-q" type="search" value="${esc(msg.sq || '')}" placeholder="Что искать: слово, номер ТП, название файла…" aria-label="Поиск по всем сообщениям" autocomplete="off"></div>
     <div class="ms-filters">${sel('ms-where', f.where, [['', 'Где: везде'], ['personal', 'Личные и группы'], ...projs.map(p => [p.id, p.name])], 'Где искать')}${sel('ms-who', f.who, [['', 'Кто: любой'], ...liveUsers().sort(byName).map(u => [u.id, u.name])], 'Кто писал')}${sel('ms-when', f.when, [['', 'Когда: всё время'], ['month', 'за месяц'], ['week', 'за неделю']], 'Когда')}<label class="chk"><input type="checkbox" id="ms-files"${f.files ? ' checked' : ''}> только с файлами</label></div></div>`;
-  if (!r) return `<div class="ms-wrap">${head}<p class="hint ms-empty">Наберите хотя бы два знака — Пульт найдёт их во всех чатах, обсуждениях карточек, файлах и карточках.</p></div>`;
+  if (!r) return `<div class="ms-wrap">${head}<p class="hint ms-empty">Наберите хотя бы два знака — Пульт найдёт их во всех чатах, обсуждениях задач, файлах и задачах.</p></div>`;
   const n = r.msgs.length + r.files.length + r.cards.length;
   return `<div class="ms-wrap">${head}<div class="ms-res">${!n ? `<p class="hint ms-empty">Ничего не нашлось по «${esc(msg.sq)}»${Object.values(f).some(Boolean) ? ' с этими фильтрами' : ''}.</p>` : ''}
     ${r.msgs.length ? `<h4 class="ib-g">Сообщения · ${r.msgs.length}</h4>${r.msgs.slice(0, 60).map(x => `<button class="ms-hit" type="button" data-act="ms-open" data-key="${esc(x.key)}" data-mid="${esc(x.mid || '')}"><span class="hint"><b>${esc(x.who || '—')}</b> · ${esc(x.place)} · ${when(x.ts)}</span><span>${msSnippet(x.text, q)}</span></button>`).join('')}${r.msgs.length > 60 ? `<p class="hint">и ещё ${r.msgs.length - 60} — уточните запрос или фильтры</p>` : ''}` : ''}
     ${r.files.length ? `<h4 class="ib-g">Файлы · ${r.files.length}</h4>${r.files.slice(0, 30).map(x => x.chat
       ? `<button class="ms-hit ms-f" type="button" data-act="mc-file" data-chat="${esc(x.chat)}" data-fid="${esc(x.fid)}">${extBadge(x.name, 'mf-ext sm')}<span><b>${msSnippet(x.name, q)}</b><span class="hint"> · ${esc(x.who || '')} · ${esc(x.place)}</span></span></button>`
-      : `<button class="ms-hit ms-f" type="button" data-act="open-task" data-id="${esc(x.task)}">${extBadge(x.name, 'mf-ext sm')}<span><b>${msSnippet(x.name, q)}</b><span class="hint"> · в карточке ${esc(x.place)}</span></span></button>`).join('')}` : ''}
-    ${r.cards.length ? `<h4 class="ib-g">Карточки · ${r.cards.length}</h4><div class="ms-cards">${r.cards.slice(0, 20).map(t => `<button class="msg-card" type="button" data-act="open-task" data-id="${esc(t.id)}">${icon('tasks')}<span>${esc(marksText(t))} · ${esc(projectOf(t)?.name || '')}</span></button>`).join('')}</div>` : ''}</div></div>`;
+      : `<button class="ms-hit ms-f" type="button" data-act="open-task" data-id="${esc(x.task)}">${extBadge(x.name, 'mf-ext sm')}<span><b>${msSnippet(x.name, q)}</b><span class="hint"> · в задаче ${esc(x.place)}</span></span></button>`).join('')}` : ''}
+    ${r.cards.length ? `<h4 class="ib-g">Задачи · ${r.cards.length}</h4><div class="ms-cards">${r.cards.slice(0, 20).map(t => `<button class="msg-card" type="button" data-act="open-task" data-id="${esc(t.id)}">${icon('tasks')}<span>${esc(marksText(t))} · ${esc(projectOf(t)?.name || '')}</span></button>`).join('')}</div>` : ''}</div></div>`;
 }
 
 /* ---------- events ---------- */
@@ -5845,7 +5845,7 @@ function contractorMoneyHtml(c) {
       <span class="r num">${money(budgetOf(t))}</span><span class="r num">${money(paidOf(t))}</span><span class="r num"><b>${money(budgetOf(t) - paidOf(t))}</b></span></div>`).join('')}</div>
     ${pays.length ? `<div class="cm-pays"><span class="lbl">Оплаты</span>${pays.slice(0, 12).map(({ t, x }) => `<span class="chip tone-idle">${isDate(x.date) ? fmtDate(x.date) : '—'} · ${money(Number(x.amount) || 0)} · ${esc(marksText(t))}</span>`).join(' ')}</div>` : ''}
     <div class="row-in"><button class="btn sm" type="button" data-act="cm-act" data-id="${esc(c.id)}" data-v="docx">Акт сверки (Word)</button><button class="btn ghostbtn sm" type="button" data-act="cm-act" data-id="${esc(c.id)}" data-v="xlsx">Excel</button>
-      <span class="hint">Оплаты вносятся в карточках работ («Оплата и документы»).</span></div></div>`;
+      <span class="hint">Оплаты вносятся в задачах работ («Оплата и документы»).</span></div></div>`;
 }
 async function contractorStatement(id, format) {
   const res = await api.exportReport(format, { type: 'contractor', id });
@@ -6199,10 +6199,10 @@ function projTableHtml(projects, archived) {
   const body = groups.map(([g, gl]) => (g ? `<tr class="pj-gh"><td colspan="${ncol}"><b>${esc(g)}</b><span class="hint"> · ${gl.length} ${plural(gl.length, 'проект', 'проекта', 'проектов')}${gSum(gl)}</span></td></tr>` : '') + gl.map(row).join('')).join('')
     + (arch.length ? `<tr class="pj-gh"><td colspan="${ncol}"><b>Архив</b><span class="hint"> · ${arch.length}</span></td></tr>${projSorted(arch).map(row).join('')}` : '');
   const t = rows.reduce((a, r) => ({ sum: a.sum + (r.m?.sum || 0), got: a.got + (r.m?.got || 0), wait: a.wait + (r.m?.wait || 0), cost: a.cost + (r.m?.cost || 0) }), { sum: 0, got: 0, wait: 0, cost: 0 });
-  const kpis = showMoney && (t.sum || t.cost) ? `<div class="pj-kpis">${t.sum ? `<span><span class="hint">Договоры с заказчиками</span><b class="num">${money(t.sum)}</b></span><span><span class="hint">Получено</span><b class="num pos">${money(t.got)}</b></span><span><span class="hint">Выставлено, ждём</span><b class="num warnv">${money(t.wait)}</b></span>` : ''}<span><span class="hint">Подрядчикам по карточкам</span><b class="num">${money(t.cost)}</b></span>${t.sum ? `<span><span class="hint">Остаётся мастерской</span><b class="num">${money(t.sum - t.cost)}</b></span>` : ''}</div>` : '';
+  const kpis = showMoney && (t.sum || t.cost) ? `<div class="pj-kpis">${t.sum ? `<span><span class="hint">Договоры с заказчиками</span><b class="num">${money(t.sum)}</b></span><span><span class="hint">Получено</span><b class="num pos">${money(t.got)}</b></span><span><span class="hint">Выставлено, ждём</span><b class="num warnv">${money(t.wait)}</b></span>` : ''}<span><span class="hint">Подрядчикам по задачам</span><b class="num">${money(t.cost)}</b></span>${t.sum ? `<span><span class="hint">Остаётся мастерской</span><b class="num">${money(t.sum - t.cost)}</b></span>` : ''}</div>` : '';
   return `${kpis}<div class="tablewrap"><table class="staff-t pj-t"><thead><tr><th class="pj-st"><span class="pj-sr">Мой</span></th>${th('light', '<span class="pj-sr">Светофор</span>', 'pj-lc')}${th('name', 'Проект')}${th('client', 'Заказчик', 'pj-cl')}<th>Стадия · этап</th>${th('fact', 'Принято / план')}${th('late', 'Сорвано')}${th('ms', 'Ближайшая веха')}<th class="pj-tm">Команда</th>${showMoney ? `${th('sum', 'Договор', 'r')}<th class="r">Подрядчики</th>${th('keep', 'Мастерской', 'r')}` : ''}<th></th></tr></thead>
     <tbody>${body}</tbody></table></div>
-    <p class="hint pj-note">Светофор — по тому же правилу, что в «Сводке». Принято — доля принятых разделов; черта — сколько должно быть по срокам.${showMoney ? ' «Мастерской» — договор с заказчиком минус бюджеты карточек, без зарплаты штата.' : ''} ☆ — мои проекты, они всегда сверху.</p>`;
+    <p class="hint pj-note">Светофор — по тому же правилу, что в «Сводке». Принято — доля принятых разделов; черта — сколько должно быть по срокам.${showMoney ? ' «Мастерской» — договор с заказчиком минус бюджеты задач, без зарплаты штата.' : ''} ☆ — мои проекты, они всегда сверху.</p>`;
 }
 
 /* «Лесенка этапов»: every project as the steps from the contract to the field supervision. */
@@ -6239,12 +6239,12 @@ function projLoadHtml(projects) {
   const peak = tot.indexOf(Math.max(...tot)), hi = Math.max(3, Math.round(tmax * 0.85));
   const mLabel = m => PJ_MON[Number(m.slice(5, 7)) - 1] + (m.slice(5, 7) === '01' ? ' ' + m.slice(2, 4) : '');
   const cell = (v, mx) => `<td class="pj-h"><span style="--pj-k:${v ? Math.round(12 + (v / mx) * 70) : 0}%"${v / mx > 0.6 ? ' class="dark"' : ''}>${v || ''}</span></td>`;
-  return `<section class="panel pj-load"><div class="panel-h"><h3>Загрузка по месяцам</h3><span class="meta">карточек в работе</span></div>
+  return `<section class="panel pj-load"><div class="panel-h"><h3>Загрузка по месяцам</h3><span class="meta">задач в работе</span></div>
     <div class="tablewrap"><table class="staff-t pj-heat"><thead><tr><th>Проект</th>${months.map(m => `<th class="c${m === cur ? ' pj-cur' : ''}">${mLabel(m)}${m === cur ? ' ●' : ''}</th>`).join('')}<th>Пик</th></tr></thead><tbody>
       ${rows.map(r => { const pk = Math.max(...r.load); return `<tr class="row" data-act="project-page" data-id="${esc(r.p.id)}"><td>${pjLamp(r.light)} <b>${esc(r.p.name)}</b></td>${r.load.map(v => cell(v, max)).join('')}<td class="hint">${pk ? mLabel(months[r.load.indexOf(pk)]) : '—'}</td></tr>`; }).join('')}
-      <tr class="pj-total"><td><b>Вся мастерская</b><div class="hint">карточек в работе</div></td>${tot.map(v => `<td class="pj-h"><span class="${v >= hi ? 'hi' : ''}">${v}</span></td>`).join('')}<td class="${tot[peak] >= hi ? 'neg' : 'hint'}">${tot[peak] ? mLabel(months[peak]) + ' — пик' : '—'}</td></tr>
+      <tr class="pj-total"><td><b>Вся мастерская</b><div class="hint">задач в работе</div></td>${tot.map(v => `<td class="pj-h"><span class="${v >= hi ? 'hi' : ''}">${v}</span></td>`).join('')}<td class="${tot[peak] >= hi ? 'neg' : 'hint'}">${tot[peak] ? mLabel(months[peak]) + ' — пик' : '—'}</td></tr>
     </tbody></table></div>
-    <p class="hint pj-note">Карточка считается в месяце, если её сроки его задевают. Принятые — только в прошедших месяцах.${noDates ? ` Без сроков (не посчитаны): ${noDates}.` : ''} Красным — месяцы, где мастерская загружена почти до пика.</p></section>`;
+    <p class="hint pj-note">Задача считается в месяце, если её сроки его задевают. Принятые — только в прошедших месяцах.${noDates ? ` Без сроков (не посчитаны): ${noDates}.` : ''} Красным — месяцы, где мастерская загружена почти до пика.</p></section>`;
 }
 
 onAct({
@@ -6275,11 +6275,11 @@ function viewPortfolio(projects) {
   const weeks = []; for (let d = from; d <= to; d = addDays(d, 7)) weeks.push(d);
   const load = weeks.map(w => cards.filter(t => t.start <= addDays(w, 6) && t.finish >= w).length), max = Math.max(1, ...load);
   const hi = Math.max(3, Math.round(max * 0.75));
-  const bars = weeks.map((w, i) => `<span class="pf-load${load[i] >= hi ? ' hi' : ''}" style="left:${x(w)}%;width:${Math.max(0.4, (7 / span) * 100 - 0.25)}%;height:${Math.round((load[i] / max) * 100)}%" title="Неделя с ${fmtDate(w)}: карточек в работе ${load[i]}"></span>`).join('');
+  const bars = weeks.map((w, i) => `<span class="pf-load${load[i] >= hi ? ' hi' : ''}" style="left:${x(w)}%;width:${Math.max(0.4, (7 / span) * 100 - 0.25)}%;height:${Math.round((load[i] / max) * 100)}%" title="Неделя с ${fmtDate(w)}: задач в работе ${load[i]}"></span>`).join('');
   return `<section class="panel pf"><div class="panel-h"><h3>График портфеля</h3><span class="meta">${rows.length} ${plural(rows.length, 'проект', 'проекта', 'проектов')} · ${fmtDate(from)} — ${fmtDate(to)}</span><span class="spacer"></span>
       <span class="pf-legend">${L.PHASES.filter(([k]) => !['contract', 'an'].includes(k)).map(([k]) => `<span class="pf-key pf-${k}"></span>${esc(L.phaseLabel(k).replace('Стадия ', 'стадия '))}`).join(' ')}</span></div>
     <div class="pf-body"><div class="pf-row pf-head"><span class="pf-name"></span><div class="pf-track">${ticks}</div></div>${body}
-      <div class="pf-row pf-loadrow"><span class="pf-name hint">Загрузка<br>карточек в неделю</span><div class="pf-track">${bars}${now}</div></div></div>
+      <div class="pf-row pf-loadrow"><span class="pf-name hint">Загрузка<br>задач в неделю</span><div class="pf-track">${bars}${now}</div></div></div>
     ${noPlan.length ? `<p class="hint pf-noplan">Без сроков этапов (не на графике): ${noPlan.map(p => esc(p.name)).join(', ')}.</p>` : ''}</section>`;
 }
 function viewProjects() {
@@ -6299,14 +6299,14 @@ function viewProjects() {
   const stageCount = k => projects.filter(p => (p.status || '') === k).length;
   const stageBar = `<div class="filters one-row stage-bar"><span class="hint">Стадия:</span><span class="seg"><button class="btn sm ${stage ? '' : 'on'}" type="button" data-act="pstage" data-v="">Все ${projects.length}</button>${Object.entries(L.PROJECT_STATUSES).filter(([k]) => stageCount(k)).map(([k, s]) => `<button class="btn sm ${stage === k ? 'on' : ''}" type="button" data-act="pstage" data-v="${k}">${esc(s.label)} ${stageCount(k)}</button>`).join('')}${stageCount('') && stageCount('') < projects.length ? `<button class="btn sm ${stage === '-' ? 'on' : ''}" type="button" data-act="pstage" data-v="-">Без стадии ${stageCount('')}</button>` : ''}</span></div>`;
   const shownProjects = stage ? projects.filter(p => (p.status || '') === (stage === '-' ? '' : stage)) : projects;
-  const MODES = [['list', 'Список', 'Таблица портфеля: светофор, стадия, принято против плана, вехи, команда'], ['steps', 'Лесенка этапов', 'Каждый проект — этапы от договора до надзора: что пройдено, где сейчас, где застряли'], ['load', 'Загрузка по месяцам', 'Сколько карточек каждый проект держит в работе по месяцам'], ['portfolio', 'График портфеля', 'Все проекты на одной шкале: этапы и загрузка мастерской']];
+  const MODES = [['list', 'Список', 'Таблица портфеля: светофор, стадия, принято против плана, вехи, команда'], ['steps', 'Лесенка этапов', 'Каждый проект — этапы от договора до надзора: что пройдено, где сейчас, где застряли'], ['load', 'Загрузка по месяцам', 'Сколько задач каждый проект держит в работе по месяцам'], ['portfolio', 'График портфеля', 'Все проекты на одной шкале: этапы и загрузка мастерской']];
   const modeSeg = `<span class="seg proj-mode">${MODES.map(([k, l, t]) => `<button class="btn sm ${projMode === k ? 'on' : ''}" type="button" data-act="proj-mode" data-v="${k}" title="${esc(t)}">${l}</button>`).join('')}</span>`;
   const groupSeg = projMode === 'list' && shownProjects.length > 1 ? `<span class="seg pj-group" title="Группы">${[['', 'Без групп'], ['client', 'По заказчику'], ['stage', 'По стадии']].map(([k, l]) => `<button class="btn sm ${projGroup === k ? 'on' : ''}" type="button" data-act="proj-group" data-v="${k}">${l}</button>`).join('')}</span>` : '';
   // 4.77: a project is created right here too (before, only via «Создать» at the bottom of the side panel).
   const addBtn = `<button class="btn primary sm pj-add" data-act="new-project" type="button" title="Новый проект (то же — «Создать» → «Проект»)">＋ Проект</button>`;
   const head = `<div class="proj-top">${modeSeg}${groupSeg}${projects.some(p => p.status) ? stageBar : ''}${addBtn}</div>`;
   if (projMode === 'portfolio') return head + viewPortfolio(shownProjects);
-  if (!shownProjects.length && !(projMode === 'list' && state.showArchive && archived.length)) return head + `<section class="empty"><h2>Активных проектов нет</h2><p class="hint">Заведите проект, затем добавьте в него карточки работ.</p><div class="acts"><button class="btn primary" data-act="new-project" type="button">Добавить проект</button></div></section>` + archToggle;
+  if (!shownProjects.length && !(projMode === 'list' && state.showArchive && archived.length)) return head + `<section class="empty"><h2>Активных проектов нет</h2><p class="hint">Заведите проект, затем добавьте в него задачи работ.</p><div class="acts"><button class="btn primary" data-act="new-project" type="button">Добавить проект</button></div></section>` + archToggle;
   if (projMode === 'steps') return head + projStepsHtml(shownProjects);
   if (projMode === 'load') return head + projLoadHtml(shownProjects);
   return head + projTableHtml(shownProjects, state.showArchive ? archived : [])
@@ -7113,7 +7113,7 @@ function askReassign(t, kind, fromId, toId = '') {
       : contractorsArr().filter(c => c.id !== fromId);
     const nameOf = id => (kind === 'staff' ? state.users.get(id)?.name : state.contractors.get(id)?.name) || 'не назначен';
     const { root, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle" novalidate>
-      <h2 id="mtitle">Передать карточку</h2>
+      <h2 id="mtitle">Передать задачу</h2>
       <p><b>${esc(marksText(t))}</b> · ${esc(projectOf(t)?.name || '')}</p>
       <p class="hint">Сейчас: ${esc(nameOf(fromId))}</p>
       <div class="f"><label class="req" for="m-to">Кому</label><select id="m-to"><option value="">— выберите —</option>${cands.map(x => {
@@ -7167,12 +7167,12 @@ function taskList(ct, kind = '', holderId = '') {
     const role = kind === 'staff' && t.ownerId !== holderId ? (executorOf(t)?.u?.id === holderId ? 'исполнитель' : 'соисполнитель') : '';
     const co = role ? `<span class="chip tone-idle co-chip">${role}</span>` : '';
     return `<div class="ctask" data-act="open-task" data-id="${esc(t.id)}" role="button" tabindex="0"${movable ? ` draggable="true" data-move="${kind}:${esc(holderId)}"` : ''}>
-      ${movable ? `<button class="btn ghostbtn sm ct-move" type="button" data-act="move-task" data-id="${esc(t.id)}" data-kind="${kind}" data-from="${esc(holderId)}" title="Передать другому (или перетащите карточку мышью на другого исполнителя)">⇄</button>` : ''}${co}
+      ${movable ? `<button class="btn ghostbtn sm ct-move" type="button" data-act="move-task" data-id="${esc(t.id)}" data-kind="${kind}" data-from="${esc(holderId)}" title="Передать другому (или перетащите задачу мышью на другого исполнителя)">⇄</button>` : ''}${co}
       <div class="l">${marksHtml(t)}<span class="num">${fmtDate(t.start)} → ${fmtDate(t.finish)}</span></div>
       <div class="r">${statusChip(t)}<span class="due ${tm.cls}">${esc(tm.text)}</span></div>
       <div class="p">${esc(p?.name || '—')}${t.title ? ' · ' + esc(t.title) : ''}</div>
     </div>`;
-  }).join('') + moreBtn(key, all.length, ct.length, 30) : '<div class="none">Карточек не назначено.</div>';
+  }).join('') + moreBtn(key, all.length, ct.length, 30) : '<div class="none">Задач не назначено.</div>';
 }
 // 4.19: a short card — who, what state, the numbers; the click opens the person (profile and their work).
 // Assignments do not count as cards: they show as «ждут заданий» (to this person's cards, not yet issued).
@@ -7194,7 +7194,7 @@ function staffCard(u, list) {
       <span class="hint pc-sub" title="${esc(sub)}">${esc(sub)}</span></div>
       ${writeBtn(u, true)}${A.isGip(state.me) ? `<button class="btn ghostbtn sm only-ic pc-edit" data-act="open-user" data-id="${esc(u.id)}" type="button" title="Изменить: ${esc(u.name)}" aria-label="Изменить: ${esc(u.name)}">${icon('edit')}</button>` : ''}</div>
       <div class="pc-state">${A.isGip(u) ? '' : personStateChip(personState(u))}${ab ? `<span class="chip tone-warn">${esc(A.ABSENCE_KINDS[ab.kind] || 'нет')} ${fmtDate(ab.from)}–${fmtDate(ab.to)}</span>` : ''}${give ? `<span class="chip tone-idle" title="Задания смежникам, которые этот человек ещё не выдал">выдать заданий: ${give}</span>` : ''}</div></div>
-    <div class="stats stats5">${stat('Карточек', x.count)}${stat('В работе', x.active)}${stat('Сорвано', x.overdue, x.overdue ? 'bad' : '')}${stat('На проверке', x.review)}${stat('Ждут заданий', wait, wait ? 'waitv' : '', 'Задания от смежников к карточкам этого человека, ещё не выданные')}</div>
+    <div class="stats stats5">${stat('Задач', x.count)}${stat('В работе', x.active)}${stat('Сорвано', x.overdue, x.overdue ? 'bad' : '')}${stat('На проверке', x.review)}${stat('Ждут заданий', wait, wait ? 'waitv' : '', 'Задания от смежников к задачам этого человека, ещё не выданные')}</div>
     ${game ? gameStats(u, work) : ''}
   </article>`;
 }
@@ -7221,7 +7221,7 @@ function contractorCard(c, list) {
         ${c.note ? `<div class="hint">${esc(c.note)}</div>` : ''}
       </div>
       <div class="stats">
-        <div class="stat"><span class="k">Карточек</span><span class="v">${x.count}</span></div>
+        <div class="stat"><span class="k">Задач</span><span class="v">${x.count}</span></div>
         <div class="stat"><span class="k">В работе</span><span class="v">${x.active}</span></div>
         <div class="stat ${x.overdue ? 'bad' : ''}"><span class="k">Сорвано</span><span class="v">${x.overdue}</span></div>
         ${canMoney() ? `<div class="stat"><span class="k">${dueNow > 0 ? 'Пора платить' : 'К оплате'}</span><span class="v ${dueNow > 0 ? 'warnv' : ''}" title="Всего осталось ${money(x.rest)}">${money(dueNow > 0 ? dueNow : x.rest)}</span></div>`
@@ -7263,17 +7263,44 @@ function contractorsGrouped(people, list) {
   }).join('')}</div>`;
 }
 // Compact list of staff: one line per person.
+// 4.86: the width of a column — by dragging the border of its head (double click — back to auto), remembered;
+// a click on a head sorts by it (again — the other way).
+let pplColW = loadLocal('pplCols', {}), pplSort = loadLocal('pplSort', { k: '', d: 1 });
 function staffList(staff, list) {
-  return `<div class="tablewrap"><table class="staff-t"><thead><tr><th>Сотрудник</th><th>Роль</th><th class="r">В работе</th><th class="r">Сорвано</th><th class="r">На проверке</th><th class="r">Ждут заданий</th>${game ? '<th class="r">С первого раза</th><th class="r">Спасибо</th>' : ''}<th>Отсутствие</th><th></th></tr></thead><tbody>
-    ${staff.map(u => {
-      const ct = ownedBy(u.id).filter(t => t.kind !== 'assign'), x = totals(ct), wait = asgWaitingFor(u.id).length, all = ownedByAll(u.id), ft = L.firstTime(all, state.today), th = L.thanksFor(all, u.id);
-      const ab = upcomingAbsences(u)[0];
-      return `<tr class="row" data-act="person-open" data-id="${esc(u.id)}"${dropAttr(u)} title="Открыть: анкета и чем занят"><td>${avatarHtml(u, 'sm')}<span class="kicons">${userIcons(u)}</span><b>${esc(userLabel(u))}</b></td><td class="hint">${esc(A.roleLabel(u) || '')}${u.chiefId && state.users.get(u.chiefId) ? ` · ${esc(state.users.get(u.chiefId).name)}` : ''}</td>
+  const rows = staff.map(u => {
+    const ct = ownedBy(u.id).filter(t => t.kind !== 'assign'), all = ownedByAll(u.id);
+    return { u, x: totals(ct), wait: asgWaitingFor(u.id).length, ft: L.firstTime(all, state.today), th: L.thanksFor(all, u.id), ab: upcomingAbsences(u)[0] };
+  });
+  const KEY = { name: r => userLabel(r.u), role: r => A.roleLabel(r.u) || '', dirs: r => A.directionLabels(r.u).join(', '), active: r => r.x.active, overdue: r => r.x.overdue, review: r => r.x.review, wait: r => r.wait,
+    first: r => r.ft.pct ?? -1, thanks: r => r.th || 0, away: r => r.ab?.from || '9999' };
+  if (KEY[pplSort.k]) { const f = KEY[pplSort.k]; rows.sort((a, b) => { const x = f(a), y = f(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'ru')) * pplSort.d || byName(a.u, b.u); }); }
+  // a fixed layout: a narrowed column cuts its text with «…» (the full text — on hover); the buttons take what is left
+  const DEF_W = { name: 210, role: 150, dirs: 170, active: 82, overdue: 82, review: 96, wait: 104, first: 110, thanks: 80, away: 140 };
+  const cols = ['name', 'role', 'dirs', 'active', 'overdue', 'review', 'wait', ...(game ? ['first', 'thanks'] : []), 'away'];
+  const wOf = k => pplColW[k] || DEF_W[k], tableW = cols.reduce((a, k) => a + wOf(k), 0) + 120;
+  const th = (k, label, cls = '') => `<th class="${cls}${KEY[k] ? ' sortable' : ''}" data-col="${k}" style="width:${wOf(k)}px"${KEY[k] ? ` data-act="ppl-sort" data-k="${k}" aria-sort="${pplSort.k === k ? (pplSort.d > 0 ? 'ascending' : 'descending') : 'none'}" title="Сортировать"` : ''}>${label}${pplSort.k === k ? `<span class="sort-ar">${pplSort.d > 0 ? '▲' : '▼'}</span>` : ''}<span class="col-rs" data-col-rs="${k}" title="Потяните — ширина; двойной щелчок — по содержимому"></span></th>`;
+  return `<div class="tablewrap"><table class="staff-t fixed" data-col-store="ppl" style="min-width:${tableW}px"><thead><tr>${th('name', 'Сотрудник')}${th('role', 'Роль')}${th('dirs', 'Направления')}${th('active', 'В работе', 'r')}${th('overdue', 'Сорвано', 'r')}${th('review', 'На проверке', 'r')}${th('wait', 'Ждут заданий', 'r')}${game ? th('first', 'С первого раза', 'r') + th('thanks', 'Спасибо', 'r') : ''}${th('away', 'Отсутствие')}<th></th></tr></thead><tbody>
+    ${rows.map(({ u, x, wait, ft, th: thanks, ab }) => `<tr class="row" data-act="person-open" data-id="${esc(u.id)}"${dropAttr(u)} title="Открыть: анкета и чем занят"><td class="ellip" title="${esc(userLabel(u))}">${avatarHtml(u, 'sm')}<span class="kicons">${userIcons(u)}</span><b>${esc(userLabel(u))}</b></td><td class="hint ellip">${esc(A.roleLabel(u) || '')}${u.chiefId && state.users.get(u.chiefId) ? ` · ${esc(state.users.get(u.chiefId).name)}` : ''}</td>
+        <td class="hint ellip" title="${esc(A.directionLabels(u).join(', '))}">${esc(A.directionLabels(u).join(', ')) || '—'}</td>
         <td class="r num">${x.active || '—'}</td><td class="r num ${x.overdue ? 'neg' : ''}">${x.overdue || '—'}</td><td class="r num">${x.review || '—'}</td><td class="r num">${wait || '—'}</td>
-        ${game ? `<td class="r num">${ft.pct === null ? '—' : ft.pct + '%'}</td><td class="r num">${th ? icon('heart') + ' ' + th : '—'}</td>` : ''}
+        ${game ? `<td class="r num">${ft.pct === null ? '—' : ft.pct + '%'}</td><td class="r num">${thanks ? icon('heart') + ' ' + thanks : '—'}</td>` : ''}
         <td>${ab ? `<span class="chip tone-warn">${esc(A.ABSENCE_KINDS[ab.kind] || 'нет')} ${fmtDate(ab.from)}–${fmtDate(ab.to)}</span>` : ''}</td>
-        <td class="nowrap">${writeBtn(u)}${A.canEditAbsences(state.me, u) ? `<button class="btn ghostbtn sm" type="button" data-act="absences" data-id="${esc(u.id)}">Отпуска</button>` : ''}${A.isGip(state.me) ? `<button class="btn ghostbtn sm" data-act="open-user" data-id="${esc(u.id)}" type="button">Изменить</button>` : ''}</td></tr>`;
-    }).join('')}</tbody></table></div>`;
+        <td class="nowrap r ppl-acts">${writeBtn(u, true)}${A.canEditAbsences(state.me, u) ? `<button class="btn ghostbtn sm only-ic" type="button" data-act="absences" data-id="${esc(u.id)}" title="Отпуска и больничные: ${esc(u.name)}" aria-label="Отпуска: ${esc(u.name)}">${icon('day')}</button>` : ''}${A.isGip(state.me) ? `<button class="btn ghostbtn sm only-ic" data-act="open-user" data-id="${esc(u.id)}" type="button" title="Изменить: ${esc(u.name)}" aria-label="Изменить: ${esc(u.name)}">${icon('edit')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+// 4.86: the filters of «Карточки», «Список» and «Загрузка» — role, direction, state; remembered.
+let pplF = { role: '', dir: '', st: '', ...loadLocal('pplF', {}) };
+const PPL_ST = { late: 'Срок сорван', work: 'В работе', review: 'Проверка', free: 'Свободен', away: 'Отсутствует' };
+const pplStateOf = u => ({ late: 'late', work: 'work', idle: 'work', revision: 'work', checking: 'review', carry: 'review', free: 'free', away: 'away' })[personState(u).state] || '';
+const pplFMatch = u => (!pplF.role || (pplF.role === 'gip' ? A.isGip(u) : u.role === pplF.role && !A.isGip(u)))
+  && (!pplF.dir || (u.directions || []).includes(pplF.dir)) && (!pplF.st || pplStateOf(u) === pplF.st);
+const pplFOn = () => !!(pplF.role || pplF.dir || pplF.st);
+function pplFilterBar(all) {
+  const dirs = A.DIRECTIONS.filter(d => all.some(u => (u.directions || []).includes(d.id)));
+  const sel = (k, label, opts) => `<select class="ppl-f" data-f="${k}" aria-label="${label}"${pplF[k] ? ' data-on="1"' : ''}><option value="">${label}</option>${opts.map(([v, l]) => `<option value="${v}"${pplF[k] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  return `<div class="ppl-fbar">${sel('role', 'Все роли', [['gip', 'ГИП и директор'], ['chief', 'Главспецы'], ['specialist', 'Специалисты']])}
+    ${dirs.length ? sel('dir', 'Все направления', dirs.map(d => [d.id, d.label])) : ''}${sel('st', 'Любое состояние', Object.entries(PPL_ST))}
+    ${pplFOn() ? '<button class="btn ghostbtn sm" type="button" data-act="ppl-f-reset">Сбросить</button>' : ''}</div>`;
 }
 // «Люди» (4.1, backlog item 17): the GIP sees all staff and all outside people; a chief — all staff and own outside
 // people (added by him or working on his team's cards); a specialist — staff only.
@@ -7292,18 +7319,20 @@ function peopleOutside() {
 }
 function viewPeople() {
   if (isEmpty()) return emptyState();
-  const list = tasksArr(), allStaff = peopleStaff(), allOut = peopleOutside(), staff = allStaff.filter(pplMatch), people = allOut.filter(pplMatch);
+  const list = tasksArr(), allStaff = peopleStaff(), allOut = peopleOutside(), people = allOut.filter(pplMatch);
+  const flat = ['cards', 'list', 'load'].includes(peopleMode), staff = allStaff.filter(u => pplMatch(u) && (!flat || pplFMatch(u)));
   const gip = A.isGip(state.me);
   const head = (title, hint, btn) => `<div class="people-h"><h2>${title}</h2>${hint}<span class="spacer"></span>${btn}</div>`;
   const mode = ['cards', 'list', 'load', 'tree', 'org'].includes(peopleMode) && !(peopleMode === 'tree' && isSpec()) ? peopleMode : 'cards';
-  const modeSeg = `<span class="seg"><button class="btn sm ${mode === 'cards' ? 'on' : ''}" type="button" data-act="people-mode" data-v="cards" title="Коротко: кто чем занят — щелчок по карточке откроет человека">Карточки</button><button class="btn sm ${mode === 'list' ? 'on' : ''}" type="button" data-act="people-mode" data-v="list" title="Одна строка на человека">Список</button><button class="btn sm ${mode === 'load' ? 'on' : ''}" type="button" data-act="people-mode" data-v="load" title="Сколько карточек у каждого по неделям вперёд и где отпуска (4.58)">Загрузка</button><button class="btn sm ${mode === 'tree' ? 'on' : ''}" type="button" data-act="people-mode" data-v="tree" title="Структура: ГИП → главспецы → специалисты, цифры по группам, доступ к бюджету"${isSpec() ? ' hidden' : ''}>Структура</button><button class="btn sm ${mode === 'org' ? 'on' : ''}" type="button" data-act="people-mode" data-v="org" title="Оргструктура: отделы и группы с руководителями — видна всем штатным">Оргструктура</button></span>`;
+  const modeSeg = `<span class="seg"><button class="btn sm ${mode === 'cards' ? 'on' : ''}" type="button" data-act="people-mode" data-v="cards" title="Коротко: кто чем занят — щелчок по карточке откроет человека">Карточки</button><button class="btn sm ${mode === 'list' ? 'on' : ''}" type="button" data-act="people-mode" data-v="list" title="Одна строка на человека">Список</button><button class="btn sm ${mode === 'load' ? 'on' : ''}" type="button" data-act="people-mode" data-v="load" title="Сколько задач у каждого по неделям вперёд и где отпуска (4.58)">Загрузка</button><button class="btn sm ${mode === 'tree' ? 'on' : ''}" type="button" data-act="people-mode" data-v="tree" title="Структура: ГИП → главспецы → специалисты, цифры по группам, доступ к бюджету"${isSpec() ? ' hidden' : ''}>Структура</button><button class="btn sm ${mode === 'org' ? 'on' : ''}" type="button" data-act="people-mode" data-v="org" title="Оргструктура: отделы и группы с руководителями — видна всем штатным">Оргструктура</button></span>`;
   const searchable = mode !== 'tree' && mode !== 'org', q = pplQ.trim();
   const find = searchable ? `<input id="ppl-q" class="org-q" type="search" placeholder="Найти: фамилия, должность, раздел" value="${esc(pplQ)}" aria-label="Найти человека" title="Enter — написать, если найден один человек">` : '';
-  const cnt = (n, all) => `<span class="cnt">${n}${q && searchable && n !== all ? ` из ${all}` : ''}</span>`;
+  const cnt = (n, all) => `<span class="cnt">${n}${(q || pplFOn()) && searchable && n !== all ? ` из ${all}` : ''}</span>`;
   return head(`Штатные ${cnt(staff.length, allStaff.length)}`, tip('people-staff', 'У каждого штатного свой пульт — войти можно, выбрав имя в заголовке.', 'inline'),
       find + modeSeg + (gip && mode !== 'tree' && mode !== 'org' ? '<button class="btn sm" data-act="new-user" data-role="specialist" type="button">+ Сотрудник</button>' : ''))
+    + (searchable ? pplFilterBar(allStaff) : '')
     + (mode === 'org' ? viewOrg() : mode === 'tree' ? viewTeam()
-      : q && !staff.length ? `<p class="hint people-empty">Среди штатных никого не нашли по «${esc(q)}».</p>`
+      : (q || pplFOn()) && !staff.length ? `<p class="hint people-empty">Никого не нашли${q ? ` по «${esc(q)}»` : ''}${pplFOn() ? ' с такими отборами — <button class="linkbtn" type="button" data-act="ppl-f-reset">сбросить</button>' : ''}.</p>`
       : !staff.length ? `<p class="hint people-empty">${gip ? 'Штатных сотрудников пока нет.' : 'Специалистов в вашей команде пока нет — их добавляет ГИП.'}</p>`
       : mode === 'list' ? staffList(staff, list)
       : mode === 'load' ? loadGrid(staff, list)
@@ -7311,12 +7340,13 @@ function viewPeople() {
     + (isSpec() ? '' : head(`Подрядчики ${cnt(people.length, allOut.length)}`, tip('people-outside', 'Внештатные, без доступа к программе — сроки и оплату по ним ведёт главспец. Сгруппированы по направлениям из специализации.', 'inline'),
       `${people.length ? `<button class="btn ghostbtn sm" type="button" data-act="cg-all" data-on="1">▾ Раскрыть группы</button><button class="btn ghostbtn sm" type="button" data-act="cg-all" data-on="0">▸ Свернуть</button>` : ''}<button class="btn sm" data-act="new-contractor" type="button">+ Подрядчик</button>`)
     + (people.length ? contractorsGrouped(people, list)
-      : `<p class="hint people-empty">${A.isGip(state.me) ? 'Добавьте подрядчиков с контактами — затем их можно будет назначать на карточки.' : 'Здесь — ваши подрядчики: добавленные вами и работающие по карточкам вашей группы.'}</p>`));
+      : `<p class="hint people-empty">${A.isGip(state.me) ? 'Добавьте подрядчиков с контактами — затем их можно будет назначать на задачи.' : 'Здесь — ваши подрядчики: добавленные вами и работающие по задачам вашей группы.'}</p>`));
 }
 
 // 4.58: «Загрузка» — people × the next weeks: how many cards of each run in that week; absences marked.
-const LOAD_WEEKS = 8;
+let loadWeeks = loadLocal('loadWeeks', 8);
 function loadGrid(staff, list) {
+  const LOAD_WEEKS = [4, 8, 12].includes(loadWeeks) ? loadWeeks : 8;
   const mon = (() => { const d = new Date(state.today + 'T00:00:00'); return addDays(state.today, -((d.getDay() + 6) % 7)); })();
   const weeks = Array.from({ length: LOAD_WEEKS }, (_, i) => { const a = addDays(mon, i * 7); return { a, b: addDays(a, 6) }; });
   const weekNo = iso => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - y) / 864e5 - 3 + ((y.getDay() + 6) % 7)) / 7); };
@@ -7332,9 +7362,10 @@ function loadGrid(staff, list) {
     }).join('');
     return `<tr><th scope="row"><button class="linkbtn" type="button" data-act="open-user" data-id="${esc(u.id)}">${esc(u.name)}</button><span class="hint"> · ${esc(A.roleLabel(u) || '')}</span></th>${cells}</tr>`;
   }).join('');
-  return `<section class="panel"><div class="panel-h"><h3>Загрузка по неделям</h3><span class="meta">сколько карточек у человека идёт в эту неделю</span></div>
+  const wseg = `<span class="seg" role="group" aria-label="Сколько недель">${[4, 8, 12].map(n => `<button class="btn sm${n === LOAD_WEEKS ? ' on' : ''}" type="button" data-act="load-weeks" data-v="${n}">${n} нед.</button>`).join('')}</span>`;
+  return `<section class="panel"><div class="panel-h"><h3>Загрузка по неделям</h3><span class="meta">сколько задач у человека идёт в эту неделю</span><span class="spacer"></span>${wseg}</div>
     <div class="tablewrap"><table class="load-t"><thead><tr><th>Кто</th>${weeks.map(w => `<th class="r" title="${fmtDate(w.a)} – ${fmtDate(w.b)}">${weekNo(w.a)}<span class="hint"> · ${fmtDate(w.a).slice(0, 5)}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="tl-legend hint"><span class="ld-key ld-zero"></span>свободен <span class="ld-key ld-lo"></span>1–2 <span class="ld-key ld-mid"></span>3–4 <span class="ld-key ld-hi"></span>5 и больше <span class="ld-key away"></span>отпуск или больничный · щелчок — карточки человека</div></section>`;
+    <div class="tl-legend hint"><span class="ld-key ld-zero"></span>свободен <span class="ld-key ld-lo"></span>1–2 <span class="ld-key ld-mid"></span>3–4 <span class="ld-key ld-hi"></span>5 и больше <span class="ld-key away"></span>отпуск или больничный · щелчок — задачи человека</div></section>`;
 }
 // Staff have their own panel in the program; outside contractors do not and are tracked by the chief.
 function staffArr() {
@@ -7348,10 +7379,20 @@ onAct({
   'set-game': ({ el }) => { game = el.dataset.v === '1'; saveLocal('game', game); renderNow(); },
   'load-cell': ({ id }) => { openCounter('active'); state.filters.owner = id; renderNow(); },
   'people-mode': ({ el }) => { peopleMode = el.dataset.v; saveLocal('peopleMode', peopleMode); renderNow(); },
+  'ppl-sort': ({ el }) => { const k = el.dataset.k; pplSort = { k, d: pplSort.k === k ? -pplSort.d : 1 }; saveLocal('pplSort', pplSort); renderNow(); },
+  'load-weeks': ({ el }) => { loadWeeks = Number(el.dataset.v) || 8; saveLocal('loadWeeks', loadWeeks); renderNow(); },
+  'ppl-f-reset': () => { pplF = { role: '', dir: '', st: '' }; saveLocal('pplF', pplF); renderNow(); },
   'cg-toggle': ({ id }) => { toggleSet(cgOpen, id, 'cgOpen'); },
   'co-toggle': ({ id }) => { toggleSet(coOpen, id, 'coOpen'); },
   'cg-all': ({ el }) => { if (el.dataset.on === '1') CONTRACTOR_GROUPS.forEach(([k]) => cgOpen.add(k || '-')); else cgOpen.clear(); saveLocal('cgOpen', [...cgOpen]); renderNow(); },
   'move-task': ({ e, el, id }) => { e.stopPropagation(); reassign(id, el.dataset.kind, el.dataset.from); },
+});
+
+// 4.86: a filter of «Люди» changed
+document.addEventListener('change', e => {
+  const f = e.target.closest?.('select.ppl-f[data-f]');
+  if (!f) return;
+  pplF = { ...pplF, [f.dataset.f]: f.value }; saveLocal('pplF', pplF); renderNow();
 });
 /* ---------- 4.1: «Оргструктура» — departments and groups top-down, seen by every staff member ----------
    A department: { name, headId, parentId }; people belong by user.deptId. Without departments the tree is built from
@@ -7562,10 +7603,10 @@ function personPopup(uid) {
     ${profileHtml(u)}
     <h3 class="pm-h">Чем занят</h3>
     ${st.cards.length ? `<div class="op-list">${st.cards.map(cardRow).join('')}</div>`
-      : `<div class="none">${st.state === 'away' ? 'Сотрудник отсутствует.' : 'Открытых карточек нет — можно дать работу.'}</div>`}
+      : `<div class="none">${st.state === 'away' ? 'Сотрудник отсутствует.' : 'Открытых задач нет — можно дать работу.'}</div>`}
     ${wait.length ? `<h3 class="pm-h">Ждёт заданий <span class="cnt">${wait.length}</span></h3><div class="op-list">${wait.map(asgRow).join('')}</div>` : ''}
     ${give.length ? `<h3 class="pm-h">Должен выдать задания <span class="cnt">${give.length}</span></h3><div class="op-list">${give.map(asgRow).join('')}</div>` : ''}
-    <div class="modal-f">${uid !== state.me?.id && api.chatDirect ? `<button class="btn" type="button" data-op-write>${icon('chat')} Написать</button>` : ''}<button class="btn" type="button" data-op-all>Все карточки</button>${A.canEditAbsences(state.me, u) ? '<button class="btn ghostbtn" type="button" data-op-abs>Отпуска</button>' : ''}
+    <div class="modal-f">${uid !== state.me?.id && api.chatDirect ? `<button class="btn" type="button" data-op-write>${icon('chat')} Написать</button>` : ''}<button class="btn" type="button" data-op-all>Все задачи</button>${A.canEditAbsences(state.me, u) ? '<button class="btn ghostbtn" type="button" data-op-abs>Отпуска</button>' : ''}
       ${me ? '<button class="btn ghostbtn" type="button" data-op-profile>Моя анкета</button>' : ''}${A.isGip(state.me) ? '<button class="btn ghostbtn" type="button" data-op-edit>Изменить</button>' : ''}
       <span class="spacer"></span><button class="btn primary" type="button" data-m="close">Закрыть</button></div></div>`);
   root.addEventListener('click', e => {
@@ -7685,7 +7726,7 @@ function openNorms(type0) {
   let type = type0 || [...nm.keys()][0] || 'warehouse', area = 5000;
   const { root, q } = openModal(`<div class="modal norms-modal" role="dialog" aria-modal="true" aria-labelledby="nm-t">
     <h2 id="nm-t">Нормы мастерской</h2>
-    <p class="hint">По принятым карточкам закрытых проектов: сколько рабочих дней раздел шёл от старта до приёмки и сколько часов ушло на 1 000 м². Норма появляется, когда принято не меньше ${L.NORM_MIN} карточек раздела у объектов одного типа.</p>
+    <p class="hint">По принятым задачам закрытых проектов: сколько рабочих дней раздел шёл от старта до приёмки и сколько часов ушло на 1 000 м². Норма появляется, когда принято не меньше ${L.NORM_MIN} задач раздела у объектов одного типа.</p>
     <div class="row nm-bar"><label>Тип объекта <select id="nm-type">${L.OBJ_TYPES.map(([k, l]) => `<option value="${k}"${k === type ? ' selected' : ''}>${l}${nm.has(k) ? ` · ${nm.get(k).size}` : ''}</option>`).join('')}</select></label>
       <label>Площадь нового объекта, м² <input id="nm-area" type="number" min="0" step="100" value="${area}"></label></div>
     <div id="nm-body"></div>
@@ -7694,12 +7735,12 @@ function openNorms(type0) {
     const m = nm.get(type);
     if (!m) {
       const typed = liveProjects().filter(p => p.objType === type).length;
-      q('#nm-body').innerHTML = `<div class="empty-mini"><p>Для типа «${esc(L.objTypeLabel(type))}» норм пока нет.</p><p class="hint">${typed ? `Проектов этого типа: ${typed}; принятых карточек одного раздела пока меньше ${L.NORM_MIN}.` : 'Укажите тип объекта у проектов: «Проект → Основное → Тип объекта».'}</p></div>`;
+      q('#nm-body').innerHTML = `<div class="empty-mini"><p>Для типа «${esc(L.objTypeLabel(type))}» норм пока нет.</p><p class="hint">${typed ? `Проектов этого типа: ${typed}; принятых задач одного раздела пока меньше ${L.NORM_MIN}.` : 'Укажите тип объекта у проектов: «Проект → Основное → Тип объекта».'}</p></div>`;
       return;
     }
     const rows = [...m].sort((a, b) => a[0].localeCompare(b[0], 'ru'));
     const total = rows.reduce((s, [, r]) => s + (r.hours ? r.hours * area / 1000 : 0), 0);
-    q('#nm-body').innerHTML = `<div class="tablewrap"><table class="tbl nm-tbl"><thead><tr><th>Раздел</th><th class="r">Срок, р.д.</th><th class="r">Обычно</th><th class="r">Часы на 1 000 м²</th><th class="r">Для ${esc(String(area))} м²</th><th class="r">Карточек</th></tr></thead><tbody>
+    q('#nm-body').innerHTML = `<div class="tablewrap"><table class="tbl nm-tbl"><thead><tr><th>Раздел</th><th class="r">Срок, р.д.</th><th class="r">Обычно</th><th class="r">Часы на 1 000 м²</th><th class="r">Для ${esc(String(area))} м²</th><th class="r">Задач</th></tr></thead><tbody>
       ${rows.map(([k, r]) => `<tr><td><b>${esc(keyTitle(k))}</b></td><td class="r">${r.days}</td><td class="r hint">${r.lo}–${r.hi}</td><td class="r">${r.hours ?? '—'}</td><td class="r">${r.hours ? `${Math.round(r.hours * area / 1000)} ч` : '—'}</td><td class="r hint">${r.n}</td></tr>`).join('')}
       ${total ? `<tr class="nm-total"><td><b>Итого часов</b></td><td></td><td></td><td></td><td class="r"><b>${Math.round(total)} ч</b></td><td></td></tr>` : ''}</tbody></table></div>`;
   };
@@ -7711,7 +7752,7 @@ function openNorms(type0) {
 // A hint in a new card: how long this section usually takes on objects of this type.
 function normHint(p, key) {
   const n = p?.objType && key ? L.normOf(normsNow(), p.objType, key) : null;
-  return n ? `Обычно «${keyTitle(key)}» у объектов «${L.objTypeLabel(p.objType).toLowerCase()}» — ${n.days} ${daysWord(n.days)} (по ${n.n} ${plural(n.n, 'карточке', 'карточкам', 'карточкам')}).` : '';
+  return n ? `Обычно «${keyTitle(key)}» у объектов «${L.objTypeLabel(p.objType).toLowerCase()}» — ${n.days} ${daysWord(n.days)} (по ${n.n} ${plural(n.n, 'задаче', 'задачам', 'задачам')}).` : '';
 }
 
 /* ---------- «Предварительный график» ---------- */
@@ -7858,7 +7899,7 @@ function viewCalendar() {
       <select id="gq-project" aria-label="Проект" class="sm-sel"><option value="">Все проекты</option>${liveProjects().map(p => `<option value="${esc(p.id)}"${gq.project === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
       <div class="seg"><button class="btn sm" type="button" data-act="cal-go" data-v="${prev}" title="Предыдущий месяц">←</button><button class="btn sm" type="button" data-act="cal-go" data-v="">Сегодня</button><button class="btn sm" type="button" data-act="cal-go" data-v="${next}" title="Следующий месяц">→</button></div>
       <span class="spacer"></span>${assignChk('gantt')}
-      <span class="help-dot" tabindex="0" title="Щелчок по сдаче — открыть карточку. Перетащите её на другой день — перенос срока (спросим причину). ◆ — веха проекта, «отп.» — сколько человек отсутствует.">?</span></div>
+      <span class="help-dot" tabindex="0" title="Щелчок по сдаче — открыть задачу. Перетащите её на другой день — перенос срока (спросим причину). ◆ — веха проекта, «отп.» — сколько человек отсутствует.">?</span></div>
     <div class="cal"><div class="cal-wd">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(x => `<span>${x}</span>`).join('')}</div><div class="cal-grid">${cells}</div></div>
     <div class="tl-legend hint"><span class="cal-key t-work"></span>сдача раздела <span class="cal-key t-review"></span>на проверке <span class="cal-key t-bad"></span>сорвано <span class="cal-key t-done"></span>принято <span class="cal-key t-ms"></span>веха проекта</div>
   </section>`;
@@ -7991,7 +8032,7 @@ function baselineCtl(p) {
   const list = baselinesOf(p), cur = baselineOf(p), may = canFixBaseline(p);
   const pick = list.length > 1 ? `<select id="bl-pick" class="sm-sel" aria-label="С каким базовым планом сравнивать" data-pid="${esc(p.id)}">${list.map(b => `<option value="${esc(b.id)}"${b.id === cur?.id ? ' selected' : ''}>${esc(b.name)} · ${fmtDate(String(b.at).slice(0, 10))}</option>`).join('')}</select>`
     : cur ? `<span class="hint bl-one" title="Зафиксирован ${fmtDate(String(cur.at).slice(0, 10))}">${esc(cur.name)}</span>` : '';
-  return `<span class="bl-ctl">${toggle}${pick}${may ? `<button class="btn sm" type="button" data-act="bl-fix" data-id="${esc(p.id)}" title="Сохранить сроки всех карточек проекта как базовый план">${list.length ? 'Зафиксировать новый…' : 'Зафиксировать…'}</button>` : ''}${may && cur ? `<button class="btn ghostbtn sm" type="button" data-act="bl-del" data-id="${esc(p.id)}" title="Удалить базовый план «${esc(cur.name)}»" aria-label="Удалить базовый план">✕</button>` : ''}</span>`;
+  return `<span class="bl-ctl">${toggle}${pick}${may ? `<button class="btn sm" type="button" data-act="bl-fix" data-id="${esc(p.id)}" title="Сохранить сроки всех задач проекта как базовый план">${list.length ? 'Зафиксировать новый…' : 'Зафиксировать…'}</button>` : ''}${may && cur ? `<button class="btn ghostbtn sm" type="button" data-act="bl-del" data-id="${esc(p.id)}" title="Удалить базовый план «${esc(cur.name)}»" aria-label="Удалить базовый план">✕</button>` : ''}</span>`;
 }
 // Over the chart, with one project picked: the hand-over then and now, the counts, the main reason of the shifts.
 function baselineSummary(p) {
@@ -8021,7 +8062,7 @@ function baselinePop(btn) {
     <div class="bl-pop-g"><span class="k">Базовый</span><span>${fmtDate(r.s)} – ${fmtDate(r.f)}</span><span class="k">Сейчас</span><span>${fmtDate(t.start)} – ${fmtDate(t.finish)}</span></div>
     <div class="k">Переносы после фиксации</div>
     ${moves.length ? moves.map(h => { const d = dayNum(h.to) - dayNum(h.from); return `<div class="bl-mv">${fmtDate(h.date || String(h.ts).slice(0, 10)).slice(0, 5)} · ${esc(SHIFT_REASONS[h.reason] || 'причина не указана')}${h.note ? ` · ${esc(h.note)}` : ''} <b class="${d > 0 ? 'neg' : 'pos'}">${d > 0 ? '+' : ''}${d}</b></div>`; }).join('') : '<div class="hint">Не было — сроки изменены без переноса финиша или до фиксации.</div>'}
-    <div class="bl-pop-f"><button class="btn primary sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку</button>${canEditFields() && r.shift !== 0 ? `<button class="btn sm" type="button" data-act="bl-revert" data-id="${esc(t.id)}">Вернуть к базовому…</button>` : ''}</div>`;
+    <div class="bl-pop-f"><button class="btn primary sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть задачу</button>${canEditFields() && r.shift !== 0 ? `<button class="btn sm" type="button" data-act="bl-revert" data-id="${esc(t.id)}">Вернуть к базовому…</button>` : ''}</div>`;
   document.body.append(box);
   const br = btn.getBoundingClientRect();
   box.style.left = `${Math.max(8, Math.min(br.left, innerWidth - box.offsetWidth - 8))}px`;
@@ -8037,11 +8078,11 @@ function fixBaseline(p) {
   if (list.length >= L.BASELINE_MAX) return toast(`У проекта уже ${L.BASELINE_MAX} базовых планов — удалите ненужный (✕ рядом с выбором).`, true);
   const items = L.baselineItems(tasksArr().filter(t => t.projectId === p.id));
   const n = Object.keys(items).length;
-  if (!n) return toast('У карточек проекта нет сроков (старт и финиш) — фиксировать нечего.', true);
+  if (!n) return toast('У задач проекта нет сроков (старт и финиш) — фиксировать нечего.', true);
   const { root, q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="bl-t" novalidate><h2 id="bl-t">Зафиксировать базовый план</h2>
-    <p>${esc(p.name)} · сроки ${n} ${plural(n, 'карточки', 'карточек', 'карточек')} на сегодня.</p>
+    <p>${esc(p.name)} · сроки ${n} ${plural(n, 'задачи', 'задач', 'задач')} на сегодня.</p>
     <div class="f"><label class="req" for="bl-name">Название</label><input id="bl-name" maxlength="120" value="${esc(list.length ? `План от ${fmtDate(state.today)}` : 'Договорной график')}"></div>
-    <p class="hint">Дальше в Ганте под каждой полосой — базовые сроки и на сколько сдвинулся финиш. Карточки, созданные позже, будут «новыми».</p>
+    <p class="hint">Дальше в Ганте под каждой полосой — базовые сроки и на сколько сдвинулся финиш. Задачи, созданные позже, будут «новыми».</p>
     <div class="err" id="bl-err" hidden></div>
     <div class="modal-f"><button class="btn primary" type="submit">Зафиксировать</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
   q('#bl-name').select();
@@ -8197,7 +8238,7 @@ function viewGantt() {
 
   const preset = GANTT_PRESETS.map(([d, l]) => `<button class="btn sm ${g.days === d ? 'on' : ''}" type="button" data-act="g-scale" data-days="${d}">${l}</button>`).join('');
   return `<section class="panel">
-    <div class="panel-h"><h3>Диаграмма Ганта</h3>${ganttModeSeg()}<span class="meta">${fmtDate(from)} — ${fmtDate(to)} · ${span} дн. · незавершённые карточки</span></div>
+    <div class="panel-h"><h3>Диаграмма Ганта</h3>${ganttModeSeg()}<span class="meta">${fmtDate(from)} — ${fmtDate(to)} · ${span} дн. · незавершённые задачи</span></div>
     <div class="gantt-bar one-row">
       <select id="gq-project" aria-label="Проект" class="sm-sel"><option value="">Все проекты</option>${liveProjects().map(p => `<option value="${esc(p.id)}"${gq.project === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
       ${gq.project && state.projects.has(gq.project) ? `<button class="btn ghostbtn sm" type="button" data-act="goto-project" data-id="${esc(gq.project)}" title="Открыть страницу проекта">← к проекту</button>` : ''}
@@ -8223,7 +8264,7 @@ function viewGantt() {
     </div>
     ${crit && gq.project && state.projects.get(gq.project) ? `<div class="g-cp">${cpSummary(state.projects.get(gq.project))}</div>` : ''}
     ${baselineSummary(gq.project ? state.projects.get(gq.project) : null)}
-    <div class="tablewrap"><div class="tl" id="gantt" style="--tl-name:${g.nameW}px">${head}${rows || `<div class="none">${gq.project || gq.mark ? 'Под выбранный проект и раздел незавершённых карточек нет — сбросьте фильтр над диаграммой.' : 'Нет незавершённых карточек. Когда у карточек появятся старт и финиш, здесь будет видно, кто чем занят и где пересекаются сроки.'}</div>`}</div></div>
+    <div class="tablewrap"><div class="tl" id="gantt" style="--tl-name:${g.nameW}px">${head}${rows || `<div class="none">${gq.project || gq.mark ? 'Под выбранный проект и раздел незавершённых задач нет — сбросьте фильтр над диаграммой.' : 'Нет незавершённых задач. Когда у задач появятся старт и финиш, здесь будет видно, кто чем занят и где пересекаются сроки.'}</div>`}</div></div>
     <div class="tl-legend hint"><span class="tl-key tone-work"></span>в работе <span class="tl-key tone-idle"></span>не начат <span class="tl-key tone-review"></span>на проверке
       <span class="tl-key tone-warn"></span>на доработке <span class="tl-key tone-bad"></span>срок сорван <span class="tq-ms"></span>контрольная точка
       <span class="tl-arrow"></span>зависимость${state.showAssign.gantt ? ' <span class="tl-asg legend"></span>задание' : ''}${showBase ? ' <span class="tl-key tl-key-base"></span>базовый план' : ''} <span class="tl-key tl-key-hol"></span>выходные и праздники ${NOEXEC_ICON}нет исполнителя
@@ -8272,12 +8313,12 @@ function viewVacations() {
     <div class="gantt-bar one-row"><div class="seg" role="group" aria-label="Масштаб">${preset}</div>
       <div class="seg"><button class="btn sm" type="button" data-act="g-shift" data-dir="-1" title="Назад">←</button><button class="btn sm" type="button" data-act="g-today">Сегодня</button><button class="btn sm" type="button" data-act="g-shift" data-dir="1" title="Вперёд">→</button></div>
       <label class="chk"><input type="checkbox" data-act="vac-only"${only ? ' checked' : ''}> Только отсутствующие</label>
-      <span class="help-dot" tabindex="0" title="Отпуска и больничные штатных. Красная риска — финиш карточки во время отсутствия. Строка «Отсутствуют» — сколько человек нет одновременно. «＋» у имени — добавить отпуск.">?</span></div>
+      <span class="help-dot" tabindex="0" title="Отпуска и больничные штатных. Красная риска — финиш задачи во время отсутствия. Строка «Отсутствуют» — сколько человек нет одновременно. «＋» у имени — добавить отпуск.">?</span></div>
     <div class="tablewrap"><div class="tl vac" style="--tl-name:${g.nameW}px">
       <div class="tl-row tl-head"><div class="tl-name">Сотрудник</div><div class="tl-track">${ganttMonths(from, span, pos)}${ticks.map(tk => `<span class="tl-tick ${tk.major ? 'major' : ''}" style="left:${pos(tk.iso)}%">${esc(tk.label)}</span>`).join('')}${nowIn ? `<span class="tl-today" style="left:${pos(state.today) + dayW / 2}%"><b>сегодня</b></span>` : ''}</div></div>
       <div class="tl-row vac-sum"><div class="tl-name" title="Сколько штатных отсутствует одновременно"><b>Отсутствуют</b></div><div class="tl-track" style="height:20px">${grid}${cells.join('')}</div></div>
       ${rows || `<div class="none">${only && all.length ? 'В этот период никто не отсутствует.' : 'Штатных сотрудников пока нет.'}</div>`}</div></div>
-    <div class="tl-legend hint"><span class="vac-key k-vacation"></span>отпуск <span class="vac-key k-sick"></span>больничный <span class="vac-key k-other"></span>другое <span class="vac-hit legend"></span>финиш карточки на отсутствие</div>
+    <div class="tl-legend hint"><span class="vac-key k-vacation"></span>отпуск <span class="vac-key k-sick"></span>больничный <span class="vac-key k-other"></span>другое <span class="vac-hit legend"></span>финиш задачи на отсутствие</div>
   </section>`;
 }
 
@@ -8483,7 +8524,7 @@ function showDragHint(e, d) {
     const dl = projDeadline(f.p), late = dl && f.end1 > dl ? dayNum(f.end1) - dayNum(dl) : 0;
     const more = document.createElement('div');
     more.className = 'dh-more';
-    more.innerHTML = `сдвинутся ещё ${f.moved.size} ${plural(f.moved.size, 'карточка', 'карточки', 'карточек')}${f.end1 !== f.end0 ? `<br>сдача проекта ${fmtDate(f.end0)} → <b>${fmtDate(f.end1)}</b>` : ''}${late ? `<br><b class="neg">позже договора на ${late} дн.</b>` : ''}`;
+    more.innerHTML = `сдвинутся ещё ${f.moved.size} ${plural(f.moved.size, 'задача', 'задачи', 'задач')}${f.end1 !== f.end0 ? `<br>сдача проекта ${fmtDate(f.end0)} → <b>${fmtDate(f.end1)}</b>` : ''}${late ? `<br><b class="neg">позже договора на ${late} дн.</b>` : ''}`;
     hint.append(more);
   }
   hint.style.left = e.clientX + 14 + 'px';
@@ -8659,8 +8700,8 @@ const movesList = (dates, max = 6) => {
 function stayReason(t, o, plan) {
   if (o.soft) return 'связь мягкая — только предупреждает';
   if (plan.mode === 'off') return 'в проекте выбрано «Не трогать»';
-  if (t.status === 'done') return 'карточка принята';
-  if (plan.keepStarted && t.status !== 'not_started') return 'карточка уже в работе';
+  if (t.status === 'done') return 'задача принята';
+  if (plan.keepStarted && t.status !== 'not_started') return 'задача уже в работе';
   return '';
 }
 
@@ -8705,7 +8746,7 @@ function openLinkDialog(fromId, toId, { isNew = false, draft = false } = {}) {
     root.querySelectorAll('[name="lk-soft"]').forEach(x => { x.checked = x.value === (o.soft ? '1' : '0'); });
     q('#lk-say').innerHTML = linkSentence(a, b, o);
     const e = effect();
-    if (draft) { q('#lk-prev').innerHTML = '<span class="hint">Сохранится вместе с карточкой. Перестроить график по связям — в окне «Связи…» над диаграммой.</span>'; return; }
+    if (draft) { q('#lk-prev').innerHTML = '<span class="hint">Сохранится вместе с задачей. Перестроить график по связям — в окне «Связи…» над диаграммой.</span>'; return; }
     const after = e.list.map(t => (e.dates.has(t.id) ? { ...t, ...e.dates.get(t.id) } : t));
     const end0 = linkEnd(linkTasksOf(b.projectId)), end1 = linkEnd(after);
     const bad = e.res.broken.find(x => x.from === a.id && x.to === b.id);
@@ -8784,7 +8825,7 @@ function openProjectLinks(pid, mount = null) {
     <div class="pl-prev" id="pl-prev"></div><div class="pl-table" id="pl-table"></div>
     <div class="pl-foot"><span class="vm-h">График сам</span>
       <div class="seg" role="group" aria-label="Как график следует связям">${LINK_MODES.map(([k, l]) => `<button class="btn sm" type="button" data-pm="${k}"${may ? '' : ' disabled'}>${l}</button>`).join('')}</div>
-      <label class="chk"><input type="checkbox" id="pl-keep"${may ? '' : ' disabled'}> не двигать карточки «в работе»</label>
+      <label class="chk"><input type="checkbox" id="pl-keep"${may ? '' : ' disabled'}> не двигать задачи «в работе»</label>
       <span class="spacer"></span><button class="btn" type="button" data-pl="cancel">${may ? 'Отмена' : 'Закрыть'}</button>${may ? '<button class="btn primary" type="button" data-pl="ok">Подтвердить график</button>' : ''}</div>`;
   let root, q, close;
   if (page) {
@@ -8966,7 +9007,7 @@ function renderLinksPage() {
 function linksPreviewSvg(all, res, { num = null, marks = null } = {}) {
   const rows = all.map(t => ({ t, x: { ...t, ...(res.dates.get(t.id) || {}) } })).filter(r => isDate(r.x.start) && isDate(r.x.finish))
     .sort((a, b) => String(a.x.start).localeCompare(String(b.x.start)) || String(a.x.finish).localeCompare(String(b.x.finish)));
-  if (!rows.length) return '<p class="hint">У карточек проекта нет дат — показать график нечего.</p>';
+  if (!rows.length) return '<p class="hint">У задач проекта нет дат — показать график нечего.</p>';
   const dates = rows.flatMap(r => [r.t.start, r.t.finish, r.x.start, r.x.finish]).filter(isDate);
   const from = addDays(dates.reduce((m, d) => (d < m ? d : m)), -2), to = addDays(dates.reduce((m, d) => (d > m ? d : m)), 3);
   const days = dayNum(to) - dayNum(from) + 1;
@@ -9125,7 +9166,7 @@ function openWhatif() {
             <button class="btn sm primary" type="button" data-wi="add-person">Добавить</button></div></details></section>
         <section class="wi-card"><h3>Что будет</h3><div id="wi-out"></div></section>
       </div></div>
-    <div class="modal-f"><span class="hint">Загрузка — рабочие дни карточек штатных исполнителей над рабочими днями людей направления; внештатники не считаются.</span><span class="spacer"></span>
+    <div class="modal-f"><span class="hint">Загрузка — рабочие дни задач штатных исполнителей над рабочими днями людей направления; внештатники не считаются.</span><span class="spacer"></span>
       <button class="btn" type="button" data-m="cancel">Закрыть</button><button class="btn primary" type="button" data-wi="apply" id="wi-apply">Применить сдвиги</button></div></div>`);
   const cell = (v, was) => {
     const cls = v === null ? 'wi-na' : v > 100 ? 'wi-over' : v > 90 ? 'wi-high' : '';
@@ -9185,7 +9226,7 @@ function openWhatif() {
       for (const t of tasksArr()) { const x = byId.get(t.id); if (x && (x.start !== t.start || x.finish !== t.finish)) dates.set(t.id, { start: x.start, finish: x.finish }); }
       close();
       if (!dates.size) return toast('Сдвигать нечего.');
-      write(linkWriteOps(new Map(), dates, 'сценарий «что если»'), `Сценарий применён: сдвинуто ${dates.size} ${plural(dates.size, 'карточка', 'карточки', 'карточек')}`);
+      write(linkWriteOps(new Map(), dates, 'сценарий «что если»'), `Сценарий применён: сдвинуто ${dates.size} ${plural(dates.size, 'задача', 'задачи', 'задач')}`);
       return;
     }
     e.target.closest('details')?.removeAttribute('open');
@@ -9201,7 +9242,7 @@ const KANBAN_DONE_LIMIT = 15;
 const KB_SHOW = [['proj', 'Проект и название'], ['who', 'Исполнитель'], ['due', 'Сроки'], ['flags', 'Оплаты и контрольные точки']];
 function kbViewMenu() {
   const on = KB_SHOW.filter(([k]) => state.kbShow[k]).length;
-  return `<details class="kb-view"><summary class="btn sm" title="Что показывать на карточках">Вид карточек${on < KB_SHOW.length ? ` · ${on}/${KB_SHOW.length}` : ''}</summary>
+  return `<details class="kb-view"><summary class="btn sm" title="Что показывать на задачах">Вид задач${on < KB_SHOW.length ? ` · ${on}/${KB_SHOW.length}` : ''}</summary>
     <div class="kb-view-m">${KB_SHOW.map(([k, l]) => `<label class="chk"><input type="checkbox" data-act="kb-show" data-v="${k}"${state.kbShow[k] ? ' checked' : ''}> ${l}</label>`).join('')}
     <div class="row-in"><button class="btn sm" type="button" data-act="kb-show-all" data-v="0">Кратко</button><button class="btn sm" type="button" data-act="kb-show-all" data-v="1">Подробно</button></div></div></details>`;
 }
@@ -9214,8 +9255,8 @@ function kanbanCard(t) {
   // 4.58 (33): the sections big on top, the project small under them, the bottom line — who (initials) and the date.
   const who = c || (ownerOf(t) ? { name: ownerOf(t).name } : null);
   return `<article class="kb-card ${c ? '' : 'noexec'} ${tm.overdue ? 'late' : ''}" draggable="true" data-kb-id="${esc(t.id)}" data-act="open-task" data-id="${esc(t.id)}" role="button" tabindex="0"
-      title="${esc(p?.name || '')}${t.title ? ' · ' + esc(t.title) : ''}\n${c ? '' : 'Исполнитель не назначен. '}Перетащите карточку в другую колонку, чтобы сменить статус">
-    <div class="kb-top"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с карточкой (или правый щелчок)" aria-label="Действия с карточкой"></button>${marksHtml(t)}${wait.length ? `<span class="chip tone-warn kb-wait" title="Ждёт исходные данные: ${esc(irdWaitText(wait))}">ждёт ИД</span>` : ''}</div>
+      title="${esc(p?.name || '')}${t.title ? ' · ' + esc(t.title) : ''}\n${c ? '' : 'Исполнитель не назначен. '}Перетащите задачу в другую колонку, чтобы сменить статус">
+    <div class="kb-top"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с задачей (или правый щелчок)" aria-label="Действия с задачей"></button>${marksHtml(t)}${wait.length ? `<span class="chip tone-warn kb-wait" title="Ждёт исходные данные: ${esc(irdWaitText(wait))}">ждёт ИД</span>` : ''}</div>
     ${v.proj ? `<div class="kb-proj">${esc(p?.name || '—')}${t.title ? ` · ${esc(t.title)}` : ''}</div>` : ''}
     ${v.who && !c ? `<div class="kb-who"><span class="kb-noexec">○ нет исполнителя</span>${canEditFields() ? `<button class="linkbtn kb-assign" type="button" data-act="cm-assign" data-id="${esc(t.id)}">Назначить</button>` : ''}</div>` : ''}
     ${v.due || (v.who && c) ? `<div class="kb-foot">${v.who && who ? `<span class="kb-ava" title="${esc(c ? `Исполнитель: ${c.name}` : `Ответственный: ${who.name}`)}">${esc(initials(who.name))}</span><span class="kb-name">${esc(atSurname(who.name))}</span>` : ''}<span class="spacer"></span>${v.due ? `<span class="kb-date ${tm.overdue ? 'bad' : tm.cls}" title="${esc(tm.text)}">${fmtDate(t.finish).slice(0, 5)}${tm.overdue ? ' · сорван' : ''}</span>` : ''}</div>` : ''}
@@ -9231,7 +9272,7 @@ function fitKanban() {
   kb.style.height = ''; kb.style.minHeight = `${Math.max(320, room)}px`; // a floor, not a cap: long columns make the page scroll
 }
 window.addEventListener('resize', () => { if (state.tab === 'kanban') fitKanban(); });
-// «Вид карточек» sits in a horizontally scrolling filter row, which clips anything dropping out of it (4.1-1):
+// «Вид задач» sits in a horizontally scrolling filter row, which clips anything dropping out of it (4.1-1):
 // the open list is placed over the window (position: fixed) under its button; a click outside closes it.
 function placeKbView(d) {
   const m = d?.querySelector('.kb-view-m'), r = d?.querySelector('summary')?.getBoundingClientRect();
@@ -9264,9 +9305,9 @@ function viewKanban() {
     items = items.slice(0, colLim);
     return `<section class="kb-col tone-col-${STATUSES[st].tone}" data-kb-col="${st}">
       <header class="kb-col-h"><span class="dot"></span>${stIcon(st)}<b>${STATUSES[st].label}</b><span class="cnt">${colAll + hidden}</span>${canMoney() ? `<span class="hint num">${money(sum)}</span>` : ''}</header>
-      <div class="kb-list">${items.map(kanbanCard).join('') || `<div class="kb-empty">${lane ? '—' : 'Перетащите карточку сюда'}</div>`}
-      ${!lane && (st === 'not_started' || st === 'in_progress') && A.canCreateTasks(state.me) && !isSpec() ? `<div class="kb-add"><input class="kb-add-in" data-st="${st}" placeholder="+ карточка" title="Раздел, #проект, !срок, @ответственный — например «ЭОМ #Склад !пт @Орлов». Enter — создать" aria-label="Новая карточка в колонке «${STATUSES[st].label}»"></div>` : ''}
-      ${moreBtn(colKey, colAll, items.length, 50)}${hidden ? `<div class="hint kb-more">Ещё ${hidden} принятых — см. «Все карточки»</div>` : ''}</div>
+      <div class="kb-list">${items.map(kanbanCard).join('') || `<div class="kb-empty">${lane ? '—' : 'Перетащите задачу сюда'}</div>`}
+      ${!lane && (st === 'not_started' || st === 'in_progress') && A.canCreateTasks(state.me) && !isSpec() ? `<div class="kb-add"><input class="kb-add-in" data-st="${st}" placeholder="+ задача" title="Раздел, #проект, !срок, @ответственный — например «ЭОМ #Склад !пт @Орлов». Enter — создать" aria-label="Новая задача в колонке «${STATUSES[st].label}»"></div>` : ''}
+      ${moreBtn(colKey, colAll, items.length, 50)}${hidden ? `<div class="hint kb-more">Ещё ${hidden} принятых — см. «Все задачи»</div>` : ''}</div>
     </section>`;
   }).join('');
   // Swimlanes: one row of columns per responsible person (by the main owner, so a card appears once).
@@ -9284,8 +9325,8 @@ function viewKanban() {
       <select id="kb-contractor" aria-label="Исполнитель">${execFilterOpts(opt, f.contractor)}</select>
       ${isSpec() ? '' : `<span class="seg"><button class="btn sm ${lanes ? '' : 'on'}" type="button" data-act="kb-lanes" data-v="">Одной доской</button><button class="btn sm ${lanes ? 'on' : ''}" type="button" data-act="kb-lanes" data-v="owner">По ответственным</button></span>`}
       ${assignChk('kanban')}${kbViewMenu()}
-      ${noExec ? `<button class="kb-warn${state.kanban.hlNoExec ? ' on' : ''}" type="button" data-act="kb-hl-noexec" aria-pressed="${!!state.kanban.hlNoExec}" title="Подсветить карточки без исполнителя">Без исполнителя: <b>${noExec}</b></button>` : ''}
-      <span class="help-dot" tabindex="0" title="Перетаскивайте карточки между колонками, чтобы менять статус: можно только туда, куда ведут кнопки карточки (например, «В работе» → «На проверке»).">?</span>
+      ${noExec ? `<button class="kb-warn${state.kanban.hlNoExec ? ' on' : ''}" type="button" data-act="kb-hl-noexec" aria-pressed="${!!state.kanban.hlNoExec}" title="Подсветить задачи без исполнителя">Без исполнителя: <b>${noExec}</b></button>` : ''}
+      <span class="help-dot" tabindex="0" title="Перетаскивайте задачи между колонками, чтобы менять статус: можно только туда, куда ведут кнопки задачи (например, «В работе» → «На проверке»).">?</span>
     </div>
     ${body}`;
 }
@@ -9307,8 +9348,8 @@ async function changeStatus(id, to, note = 'перенесено на канба
     toast(`Из «${STATUSES[t.status].label}» сразу в «${STATUSES[to].label}» нельзя${can ? `: доступно ${can}` : ''}.`, true);
     return renderNow();
   }
-  if (q === 'submit' && isSpec()) { toast('Чтобы сдать на проверку, откройте карточку и опишите, что сделано.', true); renderNow(); return openTask(id); }
-  if (q === 'submit' && selfCheckBlocks(t)) { toast('У раздела есть самопроверка — отметьте пункты в карточке и сдайте оттуда.', true); renderNow(); return openTask(id); }
+  if (q === 'submit' && isSpec()) { toast('Чтобы сдать на проверку, откройте задачу и опишите, что сделано.', true); renderNow(); return openTask(id); }
+  if (q === 'submit' && selfCheckBlocks(t)) { toast('У раздела есть самопроверка — отметьте пункты в задаче и сдайте оттуда.', true); renderNow(); return openTask(id); }
   const now = new Date();
   const history = [...(Array.isArray(t.history) ? t.history : []), { ts: now.toISOString(), date: todayStr(now), type: 'status', from: t.status, to, note }];
   if (await write(op.update('tasks', id, { status: to, history }), `${marksText(t)}: ${STATUSES[to].label.toLowerCase()}`) && q === 'accept') { celebrateAccept(id); afterAccept(id); }
@@ -9344,7 +9385,7 @@ onAct({
   'kb-show-all': ({ el }) => { for (const [k] of KB_SHOW) state.kbShow[k] = el.dataset.v === '1'; saveLocal('kbShow', state.kbShow); renderKeepMenu('.kb-view'); },
 });
 
-// 4.58 (5): «+ карточка» at the bottom of a column — the quick-entry line of Ctrl+K, the status of that column.
+// 4.58 (5): «+ задача» at the bottom of a column — the quick-entry line of Ctrl+K, the status of that column.
 document.addEventListener('keydown', async e => {
   const inp = e.target.closest?.('.kb-add-in');
   if (!inp || e.key !== 'Enter' || !inp.value.trim()) return;
@@ -9356,7 +9397,7 @@ document.addEventListener('keydown', async e => {
   await quickCreate(q, false, st);
 }, true);
 onAct({ 'kb-hl-noexec': () => { state.kanban.hlNoExec = !state.kanban.hlNoExec; renderNow(); } });
-/* ---------- 4.66: «Все карточки» — views, a line of conditions and three modes ----------
+/* ---------- 4.66: «Все задачи» — views, a line of conditions and three modes ----------
    Views: the ready and saved filters as tabs with their counts. Conditions: the filter fields (state.filters) as chips over
    one input — typing searches the text and offers conditions («сорв» → статус: Срок сорван). Modes: «Просмотр» (cards by
    project, a section's assignments inside it), «Правка» (cells edited in place, saved together by «Сохранить»),
@@ -9366,7 +9407,7 @@ onAct({ 'kb-hl-noexec': () => { state.kanban.hlNoExec = !state.kanban.hlNoExec; 
 function tlViewsHtml() {
   const on = presetOn(), empty = sameFilters(state.filters, EMPTY_FILTERS);
   const tab = (act, id, name, n, cur) => `<button class="lc-v${cur ? ' on' : ''}" type="button" role="tab" aria-selected="${cur}" data-act="${act}"${id ? ` data-id="${esc(id)}"` : ''}>${esc(name)}<i class="num">${n}</i></button>`;
-  return `<div class="lc-views" role="tablist" aria-label="Виды карточек">${tab('preset-reset', '', 'Все', tasksArr().length, empty)}${viewPresets().map(p => tab('preset', p.id, p.name, filterTasks({ ...EMPTY_FILTERS, ...p.f }).length, on?.id === p.id)
+  return `<div class="lc-views" role="tablist" aria-label="Виды задач">${tab('preset-reset', '', 'Все', tasksArr().length, empty)}${viewPresets().map(p => tab('preset', p.id, p.name, filterTasks({ ...EMPTY_FILTERS, ...p.f }).length, on?.id === p.id)
     + (on?.id === p.id && !p.id.startsWith('b-') ? `<button class="lc-v-del" type="button" data-act="preset-del" data-id="${esc(p.id)}" title="Удалить этот вид" aria-label="Удалить вид">✕</button>` : '')).join('')}${empty || on ? '' : '<button class="lc-v add" type="button" data-act="preset-save" title="Сохранить текущие условия вкладкой">+ сохранить вид</button>'}</div>`;
 }
 
@@ -9375,7 +9416,7 @@ const TL_KEYS = [['project', 'проект'], ['owner', 'ответственн�
 const tlStatusOpts = () => [['overdue', 'Срок сорван'], ['active', 'Незавершённые'], ['grp:work', 'В работе и на доработке'], ['grp:idle', 'Не начато и пауза'], ['new', 'Новое для меня'], ['att:week', 'Сдача ≤ 7 дней'], ['att:milestones', 'Сорваны КТ'], ...(canMoney() ? [['att:pay', 'Пора платить']] : []), ['quiet', 'Тишина'], ...Object.entries(STATUSES).map(([k, s]) => [k, s.label])];
 function tlOptions(key) {
   if (key === 'project') return liveProjects().map(p => [p.id, p.name]);
-  if (key === 'owner') return isSpec() ? [] : [['me', 'мои карточки'], ...liveUsers().sort(byName).map(u => [u.id, u.name])];
+  if (key === 'owner') return isSpec() ? [] : [['me', 'мои задачи'], ...liveUsers().sort(byName).map(u => [u.id, u.name])];
   if (key === 'contractor') return [['__none', 'без исполнителя'], ...execStaff().map(u => ['u:' + u.id, u.name]), ...contractorsArr().map(c => [c.id, c.name])];
   if (key === 'status') return tlStatusOpts();
   return normalizeMarks(tasksArr().flatMap(sectionsOf)).map(m => [m, m]);
@@ -9420,7 +9461,7 @@ const tlModeNow = () => (tlModesOk() && ['edit', 'triage'].includes(tlMode) ? tl
 function tlModesHtml() {
   if (!tlModesOk()) return '';
   const m = tlModeNow(), b = (k, l, t) => `<button class="btn sm${m === k ? ' on' : ''}" type="button" data-act="lc-mode" data-v="${k}" aria-pressed="${m === k}" title="${t}">${l}</button>`;
-  return `<span class="seg lc-modes" role="group" aria-label="Режим таблицы">${b('view', 'Просмотр', 'По проектам; задания — внутри своего раздела')}${b('edit', `Правка${tlEd.size ? ` <b class="num lc-ed-n">${tlEd.size}</b>` : ''}`, tlEd.size ? `Не сохранено карточек: ${tlEd.size}` : 'Править прямо в ячейках и сохранить разом')}${b('triage', 'Разбор', 'Что ждёт решения: проверить, перенести срок, назначить')}</span>`;
+  return `<span class="seg lc-modes" role="group" aria-label="Режим таблицы">${b('view', 'Просмотр', 'По проектам; задания — внутри своего раздела')}${b('edit', `Правка${tlEd.size ? ` <b class="num lc-ed-n">${tlEd.size}</b>` : ''}`, tlEd.size ? `Не сохранено задач: ${tlEd.size}` : 'Править прямо в ячейках и сохранить разом')}${b('triage', 'Разбор', 'Что ждёт решения: проверить, перенести срок, назначить')}</span>`;
 }
 
 /* ---------- «Просмотр»: projects with totals, assignments inside their section ---------- */
@@ -9458,7 +9499,7 @@ function tlHeadRow(x, span) {
   const p = state.projects.get(x.head), l = x.list, late = l.filter(t => timing(t).overdue).length, rev = l.filter(t => t.status === 'review').length;
   const rd = l.length ? Math.round(l.reduce((s, t) => s + L.readiness(t), 0) / l.length) : 0, tt = canMoney() ? totals(l) : null;
   return `<tr class="lc-gh" data-act="lc-fold" data-id="${esc(x.head)}"><td colspan="${span}"><span class="lc-tw" aria-hidden="true">${x.fold ? '▸' : '▾'}</span>${p?.code ? `<span class="num lc-code">${esc(p.code)}</span> ` : ''}<b>${esc(p?.name || '— без проекта —')}</b>
-    <span class="lc-agg">${l.length} ${plural(l.length, 'карточка', 'карточки', 'карточек')}${late ? ` · <span class="bad">сорвано ${late}</span>` : ''}${rev ? ` · на проверке ${rev}` : ''} · средняя готовность ${rd}%${tt?.budget ? ` · бюджет ${money(tt.budget)}, остаток ${money(tt.rest)}` : ''}</span>${p ? `<button class="linkbtn lc-pgo" type="button" data-act="goto-project" data-id="${esc(p.id)}">страница проекта</button>` : ''}</td></tr>`;
+    <span class="lc-agg">${l.length} ${plural(l.length, 'задача', 'задачи', 'задач')}${late ? ` · <span class="bad">сорвано ${late}</span>` : ''}${rev ? ` · на проверке ${rev}` : ''} · средняя готовность ${rd}%${tt?.budget ? ` · бюджет ${money(tt.budget)}, остаток ${money(tt.rest)}` : ''}</span>${p ? `<button class="linkbtn lc-pgo" type="button" data-act="goto-project" data-id="${esc(p.id)}">страница проекта</button>` : ''}</td></tr>`;
 }
 const tlAsgChip = asg => { const late = asg.filter(t => timing(t).overdue).length; return `<span class="chip tone-idle lc-asg" title="Задания этого раздела смежникам">${asg.length} зад.${late ? ` · <b class="bad">${late} сорв.</b>` : ''}</span>`; };
 // One-line cells: the real status (lateness stands by the date), readiness without «не задано» under it, icons for the extras.
@@ -9521,7 +9562,7 @@ function tlErr(t) {
   if ('status' in e && e.status !== t.status) {
     const q = quickFor(t.status, e.status);
     if (!q) out.status = `Из «${STATUSES[t.status]?.label}» сразу в «${STATUSES[e.status]?.label}» нельзя`;
-    else if (q === 'submit' && selfCheckBlocks(t)) out.status = 'У раздела есть самопроверка — сдайте из карточки';
+    else if (q === 'submit' && selfCheckBlocks(t)) out.status = 'У раздела есть самопроверка — сдайте из задачи';
   }
   if ('ready' in e && e.ready !== '' && L.readinessManual(x.status)) {
     const n = Number(e.ready);
@@ -9542,7 +9583,7 @@ function tlEditRow(t, i, execOpts) {
   return `<tr class="lc-er${tlPick.has(t.id) ? ' picked' : ''}${e ? ' lc-changed' : ''}" data-id="${id}">
     <td class="bulk-c"><input type="checkbox" data-lcpick="${id}"${tlPick.has(t.id) ? ' checked' : ''} aria-label="Отметить"></td>
     <td class="lc-n">${e ? `<button class="lc-tw" type="button" data-act="lc-undo" data-id="${id}" title="Вернуть строку как было" aria-label="Вернуть строку">↺</button>` : i + 1}</td>
-    <td><div class="sec">${marksHtml(t)}${t.title ? `<span class="t" title="${esc(t.title)}">${esc(t.title)}</span>` : ''}<button class="linkbtn lc-open" type="button" data-act="open-task" data-id="${id}" title="Открыть карточку" aria-label="Открыть карточку">↗</button>${tlLeaves(t) ? '<span class="chip tone-idle" title="После сохранения карточка выйдет из этого отбора">уйдёт из вида</span>' : ''}</div></td>
+    <td><div class="sec">${marksHtml(t)}${t.title ? `<span class="t" title="${esc(t.title)}">${esc(t.title)}</span>` : ''}<button class="linkbtn lc-open" type="button" data-act="open-task" data-id="${id}" title="Открыть задачу" aria-label="Открыть задачу">↗</button>${tlLeaves(t) ? '<span class="chip tone-idle" title="После сохранения задача выйдет из этого отбора">уйдёт из вида</span>' : ''}</div></td>
     <td class="hint lc-p">${esc(projectOf(t)?.name || '')}</td>
     ${td('owner', `<select data-ed="${id}|owner" aria-label="Ответственный">${own ? '' : '<option value="" selected>— не назначен —</option>'}${ownerOptions(own, sectionsOf(t))}</select>`)}
     ${td('exec', `<select data-ed="${id}|exec" aria-label="Исполнитель">${tlSel(execOpts, tlVal(t, 'exec'))}</select>`)}
@@ -9559,9 +9600,9 @@ function tlEditHtml(list) {
   const errs = [...tlEd.keys()].filter(id => state.tasks.get(id) && Object.keys(tlErr(state.tasks.get(id))).length).length;
   const out = [...tlEd.keys()].filter(id => !rows.some(t => t.id === id)).length, leave = rows.filter(tlLeaves).length;
   const bar = tlEd.size
-    ? `<div class="lc-ebar"><span class="chip tone-warn">изменено полей: ${cells} в ${tlEd.size} ${plural(tlEd.size, 'карточке', 'карточках', 'карточках')}</span>${errs ? `<span class="chip tone-bad">с ошибками: ${errs} — наведите на красную ячейку</span>` : ''}${leave ? `<span class="hint">после сохранения из вида выйдут: ${leave}</span>` : ''}${out ? `<span class="hint">ещё ${out} изменённых — вне этого вида, сохранятся тоже</span>` : ''}<span class="spacer"></span><button class="btn primary sm" type="button" data-act="lc-save"${errs ? ' disabled title="Сначала исправьте красные ячейки"' : ''}>Сохранить</button><button class="btn ghostbtn sm" type="button" data-act="lc-drop">Отменить всё</button></div>`
+    ? `<div class="lc-ebar"><span class="chip tone-warn">изменено полей: ${cells} в ${tlEd.size} ${plural(tlEd.size, 'задаче', 'задачах', 'задачах')}</span>${errs ? `<span class="chip tone-bad">с ошибками: ${errs} — наведите на красную ячейку</span>` : ''}${leave ? `<span class="hint">после сохранения из вида выйдут: ${leave}</span>` : ''}${out ? `<span class="hint">ещё ${out} изменённых — вне этого вида, сохранятся тоже</span>` : ''}<span class="spacer"></span><button class="btn primary sm" type="button" data-act="lc-save"${errs ? ' disabled title="Сначала исправьте красные ячейки"' : ''}>Сохранить</button><button class="btn ghostbtn sm" type="button" data-act="lc-drop">Отменить всё</button></div>`
     : '<div class="lc-ebar hint">Правьте прямо в ячейках: изменённое подсветится и уйдёт на сервер только по «Сохранить». Enter — вниз по столбцу. Галка в заголовке — отметить все строки; снизу появятся действия для отмеченных.</div>';
-  if (!rows.length) return `${bar}<div class="empty-mini">${EMPTY_IC}<span class="em-t">Под эти условия карточек нет.</span></div>`;
+  if (!rows.length) return `${bar}<div class="empty-mini">${EMPTY_IC}<span class="em-t">Под эти условия задач нет.</span></div>`;
   const all = shown.every(t => tlPick.has(t.id));
   const head = `<tr><th class="bulk-c"><input type="checkbox" data-lcpick="*"${all ? ' checked' : ''} aria-label="Отметить все показанные"></th><th class="lc-n">#</th>${sortTh('marks', 'Разделы')}${sortTh('project', 'Проект')}${sortTh('owner', 'Ответственный')}${sortTh('contractor', 'Исполнитель')}${sortTh('start', 'Старт')}${sortTh('finish', 'Финиш')}<th>Срок</th>${sortTh('status', 'Статус')}${sortTh('ready', 'Готовность')}</tr>`;
   const more = moreBtn('tasks-ed', rows.length, shown.length, 100);
@@ -9622,7 +9663,7 @@ async function tlSave() {
     if (Object.keys(data).length) ops.push(op.update('tasks', t.id, data));
   }
   if (!ops.length) { tlEd.clear(); return renderNow(); }
-  if (!(await write(ops, `Сохранено карточек: ${ops.length}`))) return;
+  if (!(await write(ops, `Сохранено задач: ${ops.length}`))) return;
   tlEd.clear(); tlPick.clear();
   renderNow();
   if (accepted.length) celebrateAccept(accepted[0]);
@@ -9648,7 +9689,7 @@ function tlTriageHtml(list) {
     return `<section class="lc-bk lc-bk-${k}"><h4><b class="num">${l.length}</b> ${title} <span class="hint">— ${hint}</span></h4>${l.slice(0, lim).map(t => tlTriRow(t, k, execOpts)).join('')}${moreBtn('tr:' + k, l.length, Math.min(lim, l.length), 30)}</section>`;
   }).join('');
   const rest = list.filter(t => !used.has(t.id));
-  return `<div class="lc-tri"><div class="lc-tri-h"><b>Разобрать: ${used.size}</b><span class="hint">Каждая карточка — в первой подходящей корзине сверху. Сделали — она уходит из корзины сама.</span></div>
+  return `<div class="lc-tri"><div class="lc-tri-h"><b>Разобрать: ${used.size}</b><span class="hint">Каждая задача — в первой подходящей корзине сверху. Сделали — она уходит из корзины сама.</span></div>
     ${parts || `<div class="empty-mini">${EMPTY_IC}<span class="em-t">Разбирать нечего: всё идёт по плану.</span></div>`}
     <section class="lc-bk lc-bk-rest"><h4><button class="linkbtn" type="button" data-act="lc-rest" aria-expanded="${tlRestOpen}"><b class="num">${rest.length}</b> идут по плану или приняты — ${tlRestOpen ? 'свернуть' : 'показать'}</button></h4>${tlRestOpen ? rest.slice(0, 80).map(t => tlTriRow(t, '', '')).join('') : ''}</section></div>`;
 }
@@ -9728,7 +9769,7 @@ onAct({
   'lc-sec': ({ el, id }) => { tlOpen.set(id, el.getAttribute('aria-expanded') !== 'true'); renderNow(); },
   'lc-fold': ({ id }) => { if (tlFold.has(id)) tlFold.delete(id); else tlFold.add(id); saveLocal('tlFold', [...tlFold]); renderNow(); },
   'lc-undo': ({ id }) => { tlEd.delete(id); renderNow(); },
-  'lc-drop': async () => { if (tlEd.size > 1 && !(await confirmBox(`Отменить правки в ${tlEd.size} карточках? Они ещё не сохранены.`, 'Отменить правки', 'Оставить'))) return; tlEd.clear(); toast('Правки отменены'); renderNow(); },
+  'lc-drop': async () => { if (tlEd.size > 1 && !(await confirmBox(`Отменить правки в ${tlEd.size} задачах? Они ещё не сохранены.`, 'Отменить правки', 'Оставить'))) return; tlEd.clear(); toast('Правки отменены'); renderNow(); },
   'lc-save': () => { tlSave(); },
   'lc-shift': ({ el }) => { tlBulk('shift', el.dataset.v); },
   'lc-setfin': () => { const v = $('#lc-bfin')?.value; if (!isDate(v)) return pageErr('Выберите дату финиша.', '#lc-bfin'); tlBulk('finish', v); },
@@ -9741,9 +9782,9 @@ onAct({
 });
 // 4.58 (38): an empty list says what will be here and offers the next step, with a small drawing.
 const EMPTY_IC = '<svg class="em-ic" viewBox="0 0 48 40" aria-hidden="true"><rect x="4" y="8" width="30" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 16h18M10 22h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="18" y="4" width="26" height="20" rx="3" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/><path d="M24 12h14M24 17h9" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></svg>';
-// `tree` (4.66, «Все карточки» → «Просмотр»): cards by project under a header with totals, a section's assignments inside it,
+// `tree` (4.66, «Все задачи» → «Просмотр»): cards by project under a header with totals, a section's assignments inside it,
 // one line per card; the money columns step aside when every card shown has none.
-function taskTable(list, { showProject = true, showContractor = true, empty = 'Карточек пока нет.', emptyActs = '', tall = false, limitKey = 'table', select = false, tree = false } = {}) {
+function taskTable(list, { showProject = true, showContractor = true, empty = 'Задач пока нет.', emptyActs = '', tall = false, limitKey = 'table', select = false, tree = false } = {}) {
   // 4.36: assignments of one section to one direction — one row
   const src = list, entries = tree ? tlTreeEntries(list) : sortTasks(asgCompact(list)).map(t => ({ t }));
   list = entries.filter(x => x.t && !x.ctx).map(x => x.t); // the cards on screen (a folded project's are not)
@@ -9788,10 +9829,10 @@ function taskTable(list, { showProject = true, showContractor = true, empty = '�
   const span = cols.length + 1 + (pick ? 1 : 0);
   const rows = src.length ? shownE.map(x => { const t = x.t;
     if (x.head !== undefined) return tlHeadRow(x, span);
-    return `<tr class="row${pick && state.bulk.has(t.id) ? ' picked' : ''}${x.depth ? ' lc-kid-r' : ''}${x.ctx ? ' lc-ctx' : ''}" data-act="open-task" data-id="${esc(t.id)}">${pick ? `<td class="bulk-c">${x.ctx ? '' : `<input type="checkbox" data-act="bulk-pick" data-id="${esc(t.id)}"${state.bulk.has(t.id) ? ' checked' : ''} aria-label="Выбрать">`}</td>` : ''}${cols.map(c => CELL[c.id](t, x)).join('')}<td class="more-c"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с карточкой (или правый щелчок)" aria-label="Действия с карточкой"></button></td></tr>`; }).join('')
+    return `<tr class="row${pick && state.bulk.has(t.id) ? ' picked' : ''}${x.depth ? ' lc-kid-r' : ''}${x.ctx ? ' lc-ctx' : ''}" data-act="open-task" data-id="${esc(t.id)}">${pick ? `<td class="bulk-c">${x.ctx ? '' : `<input type="checkbox" data-act="bulk-pick" data-id="${esc(t.id)}"${state.bulk.has(t.id) ? ' checked' : ''} aria-label="Выбрать">`}</td>` : ''}${cols.map(c => CELL[c.id](t, x)).join('')}<td class="more-c"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с задачей (или правый щелчок)" aria-label="Действия с задачей"></button></td></tr>`; }).join('')
     : `<tr class="empty-row"><td colspan="${cols.length + 1 + (pick ? 1 : 0)}"><div class="empty-mini">${EMPTY_IC}<span class="em-t">${esc(empty)}</span>${emptyActs ? `<span class="empty-acts">${emptyActs}</span>` : ''}</div></td></tr>`;
   const more = moreBtn(limitKey, entries.length, shownE.length, tall ? 300 : 100);
-  return `<div class="tablewrap${tall ? ' tall sticky1' : ''}${tree ? ' lc-tree' : ''}"><table><thead>${head}</thead><tbody>${rows}</tbody>${list.length ? foot : ''}</table>${more ? `<div class="more-row">${more}</div>` : ''}</div>${noMoney && canMoney() && src.length ? '<div class="hint lc-note">Столбцы денег скрыты: у показанных карточек бюджета и оплат нет.</div>' : ''}`;
+  return `<div class="tablewrap${tall ? ' tall sticky1' : ''}${tree ? ' lc-tree' : ''}"><table><thead>${head}</thead><tbody>${rows}</tbody>${list.length ? foot : ''}</table>${more ? `<div class="more-row">${more}</div>` : ''}</div>${noMoney && canMoney() && src.length ? '<div class="hint lc-note">Столбцы денег скрыты: у показанных задач бюджета и оплат нет.</div>' : ''}`;
 }
 // 4.58 (17): dragging a column border.
 let colRs = null;
@@ -9806,15 +9847,20 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('pointermove', e => { if (colRs) colRs.th.style.width = `${Math.max(48, Math.round(colRs.w + e.clientX - colRs.x))}px`; });
 document.addEventListener('pointerup', () => {
   if (!colRs) return;
-  const w = Math.round(colRs.th.getBoundingClientRect().width);
-  colPrefs.w = { ...(colPrefs.w || {}), [colRs.id]: w };
+  const w = Math.round(colRs.th.getBoundingClientRect().width), store = colRs.th.closest('[data-col-store]')?.dataset.colStore;
+  // 4.86: «Люди → Список» keeps its own widths
+  if (store === 'ppl') { pplColW = { ...pplColW, [colRs.id]: w }; saveLocal('pplCols', pplColW); } else { colPrefs.w = { ...(colPrefs.w || {}), [colRs.id]: w }; saveLocal('cols', colPrefs); }
   colRs = null;
-  document.body.classList.remove('col-resizing');
-  saveLocal('cols', colPrefs);
+  setTimeout(() => document.body.classList.remove('col-resizing'), 0); // the click after the drag does not sort
 });
-document.addEventListener('dblclick', e => { const h = e.target.closest?.('.col-rs[data-col-rs]'); if (!h) return; e.preventDefault(); e.stopPropagation(); const w = { ...(colPrefs.w || {}) }; delete w[h.dataset.colRs]; setColPrefs({ w }); }, true);
+document.addEventListener('dblclick', e => {
+  const h = e.target.closest?.('.col-rs[data-col-rs]'); if (!h) return;
+  e.preventDefault(); e.stopPropagation();
+  if (h.closest('[data-col-store]')?.dataset.colStore === 'ppl') { pplColW = { ...pplColW }; delete pplColW[h.dataset.colRs]; saveLocal('pplCols', pplColW); renderNow(); return; }
+  const w = { ...(colPrefs.w || {}) }; delete w[h.dataset.colRs]; setColPrefs({ w });
+}, true);
 document.addEventListener('dragstart', e => { if (e.target.closest?.('.col-rs') || document.body.classList.contains('col-resizing')) e.preventDefault(); }, true);
-// The filter of «Все карточки»: `f` — the filter fields, `att` — the ids of an «att:…» list (the header counters).
+// The filter of «Все задачи»: `f` — the filter fields, `att` — the ids of an «att:…» list (the header counters).
 // 4.66: also counts the views and tells which edited card would leave the view.
 function taskMatch(t, f, att = null) {
   if (f.project && t.projectId !== f.project) return false;
@@ -9838,7 +9884,7 @@ function viewTasks() {
   if (isEmpty()) return emptyState();
   const list = filterTasks(), tt = totals(list), mode = tlModeNow();
   return `${tlViewsHtml()}${tlQueryHtml()}
-    <section class="panel lc-panel"><div class="panel-h"><h3>Карточки</h3><span class="meta">${tt.count}${canMoney() ? ` · бюджет ${money(tt.budget)} · оплачено ${money(tt.paid)} · остаток ${money(tt.rest)}` : ''}</span>${tlModesHtml()}<span class="spacer"></span>${mode === 'view' ? `${canEditFields() ? `<button class="btn ghostbtn sm${state.bulk ? ' on' : ''}" type="button" data-act="bulk-toggle" title="Отметить несколько карточек и изменить их разом">${state.bulk ? 'Готово' : 'Выбрать несколько'}</button>` : ''}${colsMenu()}` : ''}</div>
+    <section class="panel lc-panel"><div class="panel-h"><h3>Задачи</h3><span class="meta">${tt.count}${canMoney() ? ` · бюджет ${money(tt.budget)} · оплачено ${money(tt.paid)} · остаток ${money(tt.rest)}` : ''}</span>${tlModesHtml()}<span class="spacer"></span>${mode === 'view' ? `${canEditFields() ? `<button class="btn ghostbtn sm${state.bulk ? ' on' : ''}" type="button" data-act="bulk-toggle" title="Отметить несколько задач и изменить их разом">${state.bulk ? 'Готово' : 'Выбрать несколько'}</button>` : ''}${colsMenu()}` : ''}</div>
     ${mode === 'edit' ? tlEditHtml(list) : mode === 'triage' ? tlTriageHtml(list)
     : `${state.bulk ? bulkBar() : ''}${taskTable(list, list.length ? { tall: true, limitKey: 'tasks', select: canEditFields(), tree: true } : tasksEmpty())}`}</section>`;
 }
@@ -9848,7 +9894,7 @@ function compactRow(t, side = '') {
   return `<button class="cw-row" type="button" data-act="open-task" data-id="${esc(t.id)}">${marksHtml(t)}<span class="cw-p">${esc(p?.name || '—')}</span><span class="cw-d due ${tm.cls}">${side || esc(tm.text)}</span></button>`;
 }
 function viewCompact() {
-  if (isEmpty()) return `<div class="none">Данных пока нет. Разверните окно, чтобы добавить проекты и карточки.</div>`;
+  if (isEmpty()) return `<div class="none">Данных пока нет. Разверните окно, чтобы добавить проекты и задачи.</div>`;
   const a = attention(), fresh = tasksArr().filter(unread);
   const mine = [...new Map([...a.review, ...fresh].map(t => [t.id, t])).values()];
   const group = (title, items, tone, side) => items.length ? `<section class="cw-g"><h4 class="tone-${tone}">${title} <b class="num">${items.length}</b></h4>${items.slice(0, 6).map(t => compactRow(t, side?.(t))).join('')}${items.length > 6 ? `<div class="hint cw-more">и ещё ${items.length - 6}</div>` : ''}</section>` : '';
@@ -9865,7 +9911,7 @@ function viewCompact() {
 }
 /* ---------- saved filters ---------- */
 const EMPTY_FILTERS = { project: '', contractor: '', status: '', mark: '', q: '', owner: '' };
-// 4.66: the views of «Все карточки» — tabs with counts (the one-press filters of 4.58 joined them).
+// 4.66: the views of «Все задачи» — tabs with counts (the one-press filters of 4.58 joined them).
 const BUILTIN_PRESETS = [
   { id: 'b-mine', name: 'Мои', f: { owner: 'me' } },
   { id: 'b-overdue', name: 'Сорвано', f: { status: 'overdue' } },
@@ -9909,15 +9955,15 @@ function track(key) {
 // Features worth judging; anything else counted is listed under «Прочее».
 const FEATURES = [
   ['tab:overview', 'Вкладка «Сводка»'], ['tab:projects', 'Вкладка «Проекты»'], ['tab:people', 'Вкладка «Люди»'], ['tab:gantt', 'Вкладка «Диаграмма Ганта»'],
-  ['tab:kanban', 'Вкладка «Канбан»'], ['tab:tasks', 'Вкладка «Все карточки»'], ['act:people-mode', 'Люди: «Структура / Карточки»'],
-  ['act:open-task', 'Открыть карточку'], ['act:new-task', 'Новая карточка'], ['act:quick', 'Быстрые действия (сдал / принять / замечания)'], ['edit:cell', 'Правка прямо в таблице'],
-  ['act:task-step', 'Соседняя карточка ‹ ›'], ['act:drawer-wide', 'Карточка на всё окно'], ['act:talk-send', 'Сообщение в обсуждении'], ['act:msg-copy', 'Текст для исполнителя (копировать)'],
-  ['act:msg-send', 'Текст для подрядчика (отправить)'], ['act:move-task', 'Передать карточку (кнопка)'], ['drop:move', 'Передать карточку (перетаскиванием)'],
+  ['tab:kanban', 'Вкладка «Канбан»'], ['tab:tasks', 'Вкладка «Все задачи»'], ['act:people-mode', 'Люди: «Структура / Карточки»'],
+  ['act:open-task', 'Открыть задачу'], ['act:new-task', 'Новая задача'], ['act:quick', 'Быстрые действия (сдал / принять / замечания)'], ['edit:cell', 'Правка прямо в таблице'],
+  ['act:task-step', 'Соседняя задача ‹ ›'], ['act:drawer-wide', 'Задача на всё окно'], ['act:talk-send', 'Сообщение в обсуждении'], ['act:msg-copy', 'Текст для исполнителя (копировать)'],
+  ['act:msg-send', 'Текст для подрядчика (отправить)'], ['act:move-task', 'Передать задачу (кнопка)'], ['drop:move', 'Передать задачу (перетаскиванием)'],
   ['act:absences', 'Отпуска и больничные'], ['act:counter', 'Счётчики в заголовке'], ['act:preset', 'Готовые и свои фильтры'], ['act:preset-save', 'Сохранить свой фильтр'],
   ['act:weekly', 'Сводка за неделю'], ['act:export', 'Отчёт Excel / Word'], ['act:import', 'Импорт из Excel / CSV'], ['act:open-journal', 'Журнал действий'],
   ['act:open-search', 'Поиск (кнопка)'], ['key:search', 'Поиск (Ctrl+K)'], ['key:undo', 'Отменить (Ctrl+Z)'], ['act:open-trash', 'Корзина'],
   ['act:g-group', 'Ганта: группировка'], ['act:g-scale', 'Ганта: масштаб'], ['drag:gantt', 'Ганта: перетаскивание полосок'], ['act:kb-lanes', 'Канбан: дорожки по ответственным'],
-  ['drop:kanban', 'Канбан: перетаскивание'], ['act:fold', 'Свернуть / развернуть блок'], ['act:fold-all', 'Свернуть / развернуть все'], ['act:prog-weight', 'Дашборд: по карточкам / по бюджету'], ['act:pg-view', 'Выполнение: вид'], ['act:pg-by', 'Выполнение: по проектам / направлениям / группам'], ['act:an-view', 'Аналитика: вид'], ['act:an-copy', 'Аналитика: скопировать выводы'],
+  ['drop:kanban', 'Канбан: перетаскивание'], ['act:fold', 'Свернуть / развернуть блок'], ['act:fold-all', 'Свернуть / развернуть все'], ['act:prog-weight', 'Дашборд: по задачам / по бюджету'], ['act:pg-view', 'Выполнение: вид'], ['act:pg-by', 'Выполнение: по проектам / направлениям / группам'], ['act:an-view', 'Аналитика: вид'], ['act:an-copy', 'Аналитика: скопировать выводы'],
   ['act:toggle-compact', 'Компактный режим'], ['act:ghost-on', 'Сквозные клики'], ['act:toggle-max', 'На весь экран'], ['act:settings', 'Окно «Настройки»'], ['key:help', 'Справка F1'],
 ];
 function openUsage() {
@@ -9945,18 +9991,18 @@ function openUsage() {
 
 /* ---------- keyboard help (F1) ---------- */
 const HOTKEYS = [
-  ['Общие', [['Ctrl+K или Ctrl+F', 'поиск по карточкам, проектам, людям'], ['Ctrl+N', 'новая карточка'], ['Ctrl+Z', 'отменить последнее действие'], ['Ctrl+J', 'журнал действий'],
+  ['Общие', [['Ctrl+K или Ctrl+F', 'поиск по задачам, проектам, людям'], ['Ctrl+N', 'новая задача'], ['Ctrl+Z', 'отменить последнее действие'], ['Ctrl+J', 'журнал действий'],
     ['Alt+1…9', 'вкладки по порядку (зажмите Alt — подсказки на экране)'], ['F11 или двойной щелчок по заголовку', 'окно на весь экран / обратно'], ['Ctrl+Alt+G', 'сквозные клики вкл/выкл (работает и из других программ)'],
     ['Ctrl+щелчок или средняя кнопка по разделу', 'открыть раздел вкладкой — со своими фильтрами'], ['Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+W', 'следующая / предыдущая вкладка, закрыть вкладку'],
-    ['Ctrl+Alt+N', 'быстрая карточка из любой программы: «+ ЭОМ #шифр !15.12 @Орлов», Enter — и Пульт снова в трее'],
-    ['Alt+← / Alt+→, боковые кнопки мыши', 'назад / вперёд по экранам: проект, Гант проекта, карточка (4.56)'],
+    ['Ctrl+Alt+N', 'быстрая задача из любой программы: «+ ЭОМ #шифр !15.12 @Орлов», Enter — и Пульт снова в трее'],
+    ['Alt+← / Alt+→, боковые кнопки мыши', 'назад / вперёд по экранам: проект, Гант проекта, задача (4.56)'],
     ['Ctrl + = / − / 0', 'масштаб интерфейса'], ['F1 или ?', 'эта подсказка']]],
   ['Таблицы и списки', [['Двойной щелчок по ячейке или «✎»', 'правка прямо в таблице: статус, ответственный, исполнитель, даты, готовность, бюджет; Enter — сохранить, Esc — отменить'], ['Щелчок по заголовку столбца', 'сортировка'],
-    ['Любая цифра «Сводки» и страницы проекта («сорвано 2», «на проверке»…)', 'открыть эти карточки списком'],
-    ['↑ ↓ или J K', 'по строкам таблицы карточек (4.57)'], ['Enter', 'открыть выделенную карточку'], ['S / D / A', 'сменить статус / финиш / исполнителя прямо в строке'],
+    ['Любая цифра «Сводки» и страницы проекта («сорвано 2», «на проверке»…)', 'открыть эти задачи списком'],
+    ['↑ ↓ или J K', 'по строкам таблицы задач (4.57)'], ['Enter', 'открыть выделенную задачу'], ['S / D / A', 'сменить статус / финиш / исполнителя прямо в строке'],
     ['X', 'отметить строку для массовых действий'], ['Esc', 'снять выделение строки']]],
-  ['Канбан и Гант', [['Обвести мышью пустое место Канбана, в Ганте — с Shift', 'выделить несколько карточек; снизу — панель массовых действий (4.57)']]],
-  ['Открытая карточка', [['Alt+↑ / Alt+↓', 'предыдущая / следующая карточка списка'], ['Ctrl+Enter в обсуждении', 'отправить сообщение'], ['Esc', 'закрыть (спросит про несохранённое)']]],
+  ['Канбан и Гант', [['Обвести мышью пустое место Канбана, в Ганте — с Shift', 'выделить несколько задач; снизу — панель массовых действий (4.57)']]],
+  ['Открытая задача', [['Alt+↑ / Alt+↓', 'предыдущая / следующая задача списка'], ['Ctrl+Enter в обсуждении', 'отправить сообщение'], ['Esc', 'закрыть (спросит про несохранённое)']]],
   ['Диаграмма Ганта и Канбан', [['Shift + колесо', 'прокрутка вбок'], ['Тянуть фон', 'прокрутка по датам (Гант)'], ['Ctrl + колесо', 'масштаб (Гант)'], ['Тянуть полоску / её край', 'сдвинуть работу / изменить старт или финиш']]],
 ];
 function openHelp() {
@@ -9995,13 +10041,13 @@ onAct({
 function bulkBar() {
   const ids = [...state.bulk].filter(id => state.tasks.has(id)), n = ids.length;
   const owners = A.assignableOwners(state.me, liveUsers()).sort(byName);
-  const dis = n ? '' : ' disabled title="Сначала отметьте карточки галочками в таблице"';
+  const dis = n ? '' : ' disabled title="Сначала отметьте задачи галочками в таблице"';
   return `<div class="bulk-bar"><b>Выбрано: ${n}</b>
     <span class="bulk-g"><select id="bulk-owner"${dis}><option value="">— ответственный —</option>${owners.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><button class="btn sm" type="button" data-act="bulk-owner"${dis}>Назначить</button></span>
     <span class="bulk-g"><select id="bulk-contr"${dis}><option value="">— подрядчик —</option><option value="__none">снять подрядчика</option>${contractorsArr().map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn sm" type="button" data-act="bulk-contr"${dis}>Назначить</button></span>
     <span class="bulk-g">Сдвинуть сроки на <input id="bulk-days" type="number" value="7" step="1" min="-365" max="365"${dis}> дн. <button class="btn sm" type="button" data-act="bulk-shift"${dis}>Сдвинуть</button></span>
     <span class="bulk-g"><button class="btn sm" type="button" data-act="bulk-start"${dis || ' title="Только не начатые и приостановленные"'}>В работу</button><button class="btn danger sm" type="button" data-act="bulk-trash"${dis}>В корзину</button></span>
-    ${n ? '<button class="btn ghostbtn sm" type="button" data-act="bulk-clear">Снять выбор</button>' : '<span class="hint">Отметьте карточки галочками в таблице.</span>'}</div>`;
+    ${n ? '<button class="btn ghostbtn sm" type="button" data-act="bulk-clear">Снять выбор</button>' : '<span class="hint">Отметьте задачи галочками в таблице.</span>'}</div>`;
 }
 async function bulkDo(kind) {
   const list = [...state.bulk].map(id => state.tasks.get(id)).filter(Boolean);
@@ -10014,17 +10060,17 @@ async function bulkDo(kind) {
     const misfit = list.filter(t => A.profileGaps(u, t).length);
     if (misfit.length && !(await confirmBox(`${u.name} не по профилю для: ${misfit.map(marksText).join(', ')}. Всё равно назначить?`, 'Назначить'))) return;
     ops = list.map(t => op.update('tasks', t.id, { ownerId: uid, coOwnerIds: (t.coOwnerIds || []).filter(x => x !== uid), profileOk: misfit.includes(t) }));
-    msg = `${u.name}: назначено карточек ${list.length}`;
+    msg = `${u.name}: назначено задач ${list.length}`;
   } else if (kind === 'contr') {
     const cid = $('#bulk-contr').value;
     if (!cid) return pageErr('Выберите подрядчика.', '#bulk-contr');
     ops = list.map(t => op.update('tasks', t.id, { contractorId: cid === '__none' ? '' : cid }));
-    msg = cid === '__none' ? `Подрядчик снят: ${list.length}` : `${state.contractors.get(cid)?.name}: карточек ${list.length}`;
+    msg = cid === '__none' ? `Подрядчик снят: ${list.length}` : `${state.contractors.get(cid)?.name}: задач ${list.length}`;
   } else if (kind === 'shift') {
     const d = Math.round(Number($('#bulk-days').value));
     if (!d || Math.abs(d) > 365) return pageErr('Укажите сдвиг в днях, например 7 или −3.', '#bulk-days');
     const dated = list.filter(t => isDate(t.finish) || isDate(t.start));
-    if (!dated.length) return toast('У выбранных карточек нет сроков.');
+    if (!dated.length) return toast('У выбранных задач нет сроков.');
     const first = dated.find(t => isDate(t.finish));
     const r = first ? await askShiftReason(first, first.finish, addDays(first.finish, d)) : { reason: '', note: '' };
     if (!r) return;
@@ -10092,7 +10138,7 @@ function kbMove(d) {
 }
 function kbCell(field) {
   const td = kbRows().find(x => x.dataset.id === kbRow)?.querySelector(`td[data-edit="${field}"]`);
-  if (!td) { toast(field === 'status' ? 'Статус этой карточки здесь не меняется.' : 'Этот столбец скрыт или вам его не изменить. «⚙ Столбцы» — показать.', true); return; }
+  if (!td) { toast(field === 'status' ? 'Статус этой задачи здесь не меняется.' : 'Этот столбец скрыт или вам его не изменить. «⚙ Столбцы» — показать.', true); return; }
   startCellEdit(td);
 }
 document.addEventListener('keydown', e => {
@@ -10300,7 +10346,7 @@ function applyDrawerSize() {
   document.body.classList.toggle('drawer-pinned', pin);
   $('#drawer-root')?.classList.toggle('pinned', pin);
   const pb = $('[data-act="drawer-pin"]');
-  if (pb) { pb.setAttribute('aria-pressed', String(pin)); pb.title = pin ? 'Открепить: карточка поверх списка' : 'Закрепить справа — список слева не затемняется, щелчок по строке меняет карточку'; }
+  if (pb) { pb.setAttribute('aria-pressed', String(pin)); pb.title = pin ? 'Открепить: задача поверх списка' : 'Закрепить справа — список слева не затемняется, щелчок по строке меняет задачу'; }
   const setW = () => document.documentElement.style.setProperty('--drawer-w', `${Math.round(d.getBoundingClientRect().width)}px`);
   setW();
   if (pin && !d._ro) { d._ro = new ResizeObserver(setW); d._ro.observe(d); }
@@ -10398,7 +10444,7 @@ let stepping = false;
 function stepTask(dir) {
   const ids = state.navIds || [], i = ids.indexOf(state.drawer?.id), next = ids[i + dir];
   if (!next) return;
-  if (state.dirtyBase && formSnapshot() !== state.dirtyBase) return toast('Сначала сохраните или отмените изменения в карточке.', true);
+  if (state.dirtyBase && formSnapshot() !== state.dirtyBase) return toast('Сначала сохраните или отмените изменения в задаче.', true);
   stepping = true;
   try { openTask(next, {}, state.drawer.tab === 'msg' ? 'main' : state.drawer.tab); } finally { stepping = false; }
 }
@@ -10408,7 +10454,7 @@ function openTask(id, preset = {}, tab = 'main') {
   if (drawerPrefs.pin && state.drawer && state.drawer.id !== id && state.dirtyBase && formSnapshot() !== state.dirtyBase) { requestClose(); return; }
   if (tab === 'msg') tab = 'talk'; // the message composer lives inside «Обсуждение» since 2.5
   const saved = id ? state.tasks.get(id) : null;
-  if (id && !saved) return toast('Карточка не найдена — возможно, её удалили.', true);
+  if (id && !saved) return toast('Задача не найдена — возможно, её удалили.', true);
   noteRecent('task', id);
   const t = saved || { status: 'not_started', projectId: preset.projectId || (state.tab === 'tasks' ? state.filters.project : '') || '', start: todayStr(), ...(preset.draft || {}) };
   const isNew = !saved;
@@ -10416,7 +10462,7 @@ function openTask(id, preset = {}, tab = 'main') {
   // Prev/next: the cards of the list the card was opened from, in screen order.
   if (!stepping) state.navIds = [...new Set($$('#app [data-act="open-task"][data-id]').map(el => el.dataset.id))];
   const navAt = id ? (state.navIds || []).indexOf(id) : -1;
-  const navHtml = navAt >= 0 && state.navIds.length > 1 ? `<span class="d-nav"><button class="icon" type="button" data-act="task-step" data-dir="-1"${navAt ? '' : ' disabled'} title="Предыдущая карточка списка (Alt+↑)">‹</button><span class="hint num">${navAt + 1}/${state.navIds.length}</span><button class="icon" type="button" data-act="task-step" data-dir="1"${navAt < state.navIds.length - 1 ? '' : ' disabled'} title="Следующая карточка (Alt+↓)">›</button></span>` : '';
+  const navHtml = navAt >= 0 && state.navIds.length > 1 ? `<span class="d-nav"><button class="icon" type="button" data-act="task-step" data-dir="-1"${navAt ? '' : ' disabled'} title="Предыдущая задача списка (Alt+↑)">‹</button><span class="hint num">${navAt + 1}/${state.navIds.length}</span><button class="icon" type="button" data-act="task-step" data-dir="1"${navAt < state.navIds.length - 1 ? '' : ' disabled'} title="Следующая задача (Alt+↓)">›</button></span>` : '';
   state.draft = { milestones: clone(t.milestones || []), plan: clone(t.plan || []), dependsOn: [...L.depsOf(t)], depOpts: clone(t.depOpts || {}), revisions: clone(t.revisions || []) };
   // 4.47: «Часы» — the plan of hours, the time logged and (with the budget) the payback of the section.
   const hoursTab = !isNew && t.kind !== 'assign';
@@ -10435,11 +10481,11 @@ function openTask(id, preset = {}, tab = 'main') {
     return '';
   };
   drawerShell({
-    title: isNew ? 'Новая карточка' : `${t.kind === 'assign' ? esc(t.title) : `Карточка ${esc(marksText(t))}`}${favStar('t', t.id)}`,
+    title: isNew ? 'Новая задача' : `${t.kind === 'assign' ? esc(t.title) : `Задача ${esc(marksText(t))}`}${favStar('t', t.id)}`,
     wide: true,
     nav: navHtml,
     head: isNew ? '' : taskStrip(t),
-    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" ${k === 'more' ? 'data-act="dtab-more" data-top="more"' : `data-act="dtab" data-id="${k}" data-top="${k}"`} aria-selected="${k === top}">${l}${badge(k)}</button>`).join('')}<button class="fold-subs" type="button" data-act="card-fold-all" title="Свернуть блоки карточки" aria-label="Свернуть блоки карточки"></button></div>
+    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" ${k === 'more' ? 'data-act="dtab-more" data-top="more"' : `data-act="dtab" data-id="${k}" data-top="${k}"`} aria-selected="${k === top}">${l}${badge(k)}</button>`).join('')}<button class="fold-subs" type="button" data-act="card-fold-all" title="Свернуть блоки задачи" aria-label="Свернуть блоки задачи"></button></div>
       <div class="dsubs seg"${top === 'more' ? '' : ' hidden'}>${subsDef.map(([k, l]) => `<button class="btn sm dsub${k === tab ? ' on' : ''}" type="button" data-act="dtab" data-id="${k}" aria-pressed="${k === tab}">${l}${badge(k)}</button>`).join('')}</div>
       <div class="dpanel" data-panel="main" ${tab === 'main' ? '' : 'hidden'}>${taskMainPanel(t, isNew)}</div>
       <div class="dpanel" data-panel="time" ${tab === 'time' ? '' : 'hidden'}>${taskTimePanel(t, isNew)}</div>
@@ -10480,7 +10526,7 @@ function lockForSpecialist() {
   $$('#dform [data-act="ms-add"], #dform [data-act="ms-del"], #dform [data-act="dep-del"], #dep-add, #dform [data-act="pick-task-folder"], #dform [data-act="suggest-task-folder"], #dform [data-act="rev-add"], #dform [data-act="rev-del"]').forEach(el => { el.hidden = true; });
   $$('#rev-box input').forEach(el => { el.disabled = true; });
   const note = $('#t-status')?.closest('.f')?.querySelector('.hint');
-  if (note) note.textContent = 'Сдать на проверку — кнопкой в шапке карточки.';
+  if (note) note.textContent = 'Сдать на проверку — кнопкой в шапке задачи.';
 }
 
 function setDrawerTab(k) {
@@ -10551,7 +10597,7 @@ async function loadTaskLog(id) {
         ${e.changes.length ? `<ul class="jr-ch">${e.changes.map(c => `<li><span class="hint">${esc(c.label)}:</span> ${c.from !== undefined ? `${esc(c.from)} → ` : ''}<b>${esc(c.to ?? '')}</b>${histExtra(c.h)}</li>`).join('')}</ul>` : ''}
       </div></div>`;
   }).join('')}</div>`
-    : '<div class="hint">По этой карточке изменений пока нет. Здесь видны правки карточки: сроки с причинами переносов, статусы с комментариями, исполнители, поля, оплаты.</div>';
+    : '<div class="hint">По этой задаче изменений пока нет. Здесь видны правки задачи: сроки с причинами переносов, статусы с комментариями, исполнители, поля, оплаты.</div>';
 }
 
 // Readiness field: editable (1…90) only while the card is in work or paused and only by the chief/GIP.
@@ -10723,7 +10769,7 @@ async function submitTask(quick = null, { stay = false } = {}) {
     if (comp) ops.push(op.update('projects', data.projectId, { composition: comp }));
     if (old && old.projectId !== data.projectId) { const back = compWithLink(old.projectId, savedId, ''); if (back) ops.push(op.update('projects', old.projectId, { composition: back })); }
   }
-  const ok = await write(ops.length > 1 ? ops : taskOp, old ? (quick ? QUICK[quick].okMsg : 'Карточка сохранена') : 'Карточка добавлена');
+  const ok = await write(ops.length > 1 ? ops : taskOp, old ? (quick ? QUICK[quick].okMsg : 'Задача сохранена') : 'Задача добавлена');
   if (!ok) return false;
   dropTaskDraft(old ? id : 'new');
   if (quick === 'accept' && old) { celebrateAccept(id); setTimeout(() => afterAccept(id), 300); }
@@ -10790,7 +10836,7 @@ document.addEventListener('input', e => { if (e.target.id === 't-start' || e.tar
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'drawer-wide': () => { setDrawerFull(!drawerPrefs.full); },
-  'drawer-pin': () => { drawerPrefs.pin = !drawerPrefs.pin; if (drawerPrefs.pin) drawerPrefs.full = false; saveLocal('drawer', drawerPrefs); applyDrawerSize(); toast(drawerPrefs.pin ? 'Карточка закреплена справа: список слева работает, щелчок по строке открывает другую' : 'Карточка снова поверх списка'); },
+  'drawer-pin': () => { drawerPrefs.pin = !drawerPrefs.pin; if (drawerPrefs.pin) drawerPrefs.full = false; saveLocal('drawer', drawerPrefs); applyDrawerSize(); toast(drawerPrefs.pin ? 'Задача закреплена справа: список слева работает, щелчок по строке открывает другую' : 'Задача снова поверх списка'); },
   'task-step': ({ el }) => { stepTask(Number(el.dataset.dir)); },
   'new-task': ({ el }) => { setCreateMenu(false); openTask(null, { projectId: el.dataset.project }); },
   'dtab': ({ id }) => { setDrawerTab(id); },
@@ -10878,8 +10924,8 @@ function renderPresence() {
   box.hidden = !list.length;
   if (!list.length) { box.innerHTML = ''; return; }
   const edit = list.filter(x => x.editing);
-  box.innerHTML = `<span class="pr-l">Сейчас открыто у</span>${list.map(x => `<span class="pr-who${x.editing ? ' editing' : ''}" title="${esc(x.editing ? `${x.name} меняет эту карточку и ещё не сохранил` : `${x.name} смотрит эту карточку`)}"><i class="pr-av" aria-hidden="true">${esc(initials(x.name))}</i>${esc(x.name)}${x.editing ? ' — <b>редактирует</b>' : ''}</span>`).join('')}
-    ${edit.length ? `<div class="pr-warn">${esc(edit.map(x => x.name).join(', '))} ${edit.length > 1 ? 'сейчас меняют' : 'сейчас меняет'} эту карточку. Ваши правки сохранятся, но могут пересечься — Пульт спросит, чьё оставить.
+  box.innerHTML = `<span class="pr-l">Сейчас открыто у</span>${list.map(x => `<span class="pr-who${x.editing ? ' editing' : ''}" title="${esc(x.editing ? `${x.name} меняет эту задачу и ещё не сохранил` : `${x.name} смотрит эту задачу`)}"><i class="pr-av" aria-hidden="true">${esc(initials(x.name))}</i>${esc(x.name)}${x.editing ? ' — <b>редактирует</b>' : ''}</span>`).join('')}
+    ${edit.length ? `<div class="pr-warn">${esc(edit.map(x => x.name).join(', '))} ${edit.length > 1 ? 'сейчас меняют' : 'сейчас меняет'} эту задачу. Ваши правки сохранятся, но могут пересечься — Пульт спросит, чьё оставить.
       <button class="btn xs" type="button" data-act="msg-direct" data-id="${esc(edit[0].userId)}">Написать ${edit.length > 1 ? esc(edit[0].name) : 'ему'}</button></div>` : ''}`;
 }
 /* ---------- 4.58: recurring cards — a monthly report of the author's supervision, a weekly meeting ----------
@@ -10927,7 +10973,7 @@ const coExecRefOf = t => (t.coExecRef !== undefined ? t.coExecRef : (() => { con
 function legacyExtra(t) { const l = legacyCo(t); return t.contractorId ? l.slice(1) : l.slice(2); }
 function legacyCoHtml(t) {
   const extra = legacyExtra(t).map(id => state.users.get(id)).filter(Boolean);
-  return extra.length ? `<div class="hint legacy-co" data-ids="${esc(extra.map(u => u.id).join(','))}">Ещё работают по карточке (из прежней версии): ${esc(extra.map(u => u.name).join(', '))}</div>` : '';
+  return extra.length ? `<div class="hint legacy-co" data-ids="${esc(extra.map(u => u.id).join(','))}">Ещё работают по задаче (из прежней версии): ${esc(extra.map(u => u.name).join(', '))}</div>` : '';
 }
 // Executor of a card for lists and the Gantt: { kind: 'staff'|'contractor', name, phone } or null.
 function executorOf(t) {
@@ -11085,8 +11131,8 @@ function docFieldHtml(projectId, t, typed = null) {
   const vols = Composition.volumes(comp, p.code || ''), rds = Composition.rdRows(comp, p.code || '');
   const cur = place?.ref || (marks.length ? 'free' : '');
   const opt = (v, l, dis = false) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}${dis ? ' disabled' : ''}>${esc(l)}</option>`;
-  const pdOpts = vols.map(v => { const n = comp.nodes.find(x => x.id === v.id); return opt('pd:' + v.id, `${v.abbr || v.code} · ${v.title}${taken(n?.taskId) ? ' — уже есть карточка' : ''}`, taken(n?.taskId)); }).join('');
-  const rdOpts = rds.map(r => opt('rd:' + r.id, `${r.mark} · ${r.title}${taken(r.item.taskId) ? ' — уже есть карточка' : ''}`, taken(r.item.taskId))).join('');
+  const pdOpts = vols.map(v => { const n = comp.nodes.find(x => x.id === v.id); return opt('pd:' + v.id, `${v.abbr || v.code} · ${v.title}${taken(n?.taskId) ? ' — уже есть задача' : ''}`, taken(n?.taskId)); }).join('');
+  const rdOpts = rds.map(r => opt('rd:' + r.id, `${r.mark} · ${r.title}${taken(r.item.taskId) ? ' — уже есть задача' : ''}`, taken(r.item.taskId))).join('');
   return `<label for="t-doc">Раздел</label>
     <select id="t-doc" name="docRef">${opt('', '— без раздела: задача (согласование, сбор ИРД…)')}
       ${pdOpts ? `<optgroup label="Проектная документация · стадия П">${pdOpts}</optgroup>` : ''}${rdOpts ? `<optgroup label="Рабочая документация · стадия Р">${rdOpts}</optgroup>` : ''}
@@ -11155,7 +11201,7 @@ function renderTalk() {
       <div class="msg-h"><b>${esc(c.user || '—')}</b>${c.kind === 'submit' ? '<span class="chip tone-review">сдал на проверку</span>' : ''}<span class="hint">${when(c.ts)}${c.editedAt ? ' · изменено' : ''}</span>${c.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : c.userId === state.me?.id && talkEdit?.cid !== c.id ? `<button class="edit-msg" type="button" data-act="talk-edit" data-cid="${esc(c.id)}" title="Исправить сообщение">✎</button>` : ''}</div>
       ${talkEdit?.cid === c.id ? `<div class="msg-edit"><textarea id="talk-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(talkEdit.text)}</textarea>
         <div class="row-in"><button class="btn primary sm" type="button" data-act="talk-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="talk-edit-cancel">Отмена</button><span class="hint">Ctrl+Enter — сохранить, Esc — отмена</span></div></div>`
-        : `<div class="msg-t">${esc(c.text)}</div>`}${thankBtn(t, c)}${talkEdit?.cid === c.id ? '' : reactRow('task', t.id, c.id, c.reactions, c.pending)}</div>`).join('') : '<div class="hint">Обсуждения пока нет. Здесь видят друг друга ответственные по карточке и их руководители.</div>'}</div>
+        : `<div class="msg-t">${esc(c.text)}</div>`}${thankBtn(t, c)}${talkEdit?.cid === c.id ? '' : reactRow('task', t.id, c.id, c.reactions, c.pending)}</div>`).join('') : '<div class="hint">Обсуждения пока нет. Здесь видят друг друга ответственные по задаче и их руководители.</div>'}</div>
     <div class="talk-new"><textarea id="talk-text" rows="2" maxlength="2000" placeholder="Написать… «@» и фамилия — позвать коллегу (Ctrl+Enter — отправить)">${esc(draft)}</textarea>
       <button class="btn primary" type="button" data-act="talk-send">Отправить</button></div>`;
   const tl = box.querySelector('.talk'); tl.scrollTop = tl.scrollHeight;
@@ -11213,13 +11259,13 @@ function talkEditCancel() { talkEdit = null; renderTalk(); }
 
 // Status changes are actions (buttons in the card header, the status cell, the kanban), not a free list.
 const QUICK = {
-  start: { to: 'in_progress', label: 'Начать работу', okMsg: 'Карточка в работе' },
+  start: { to: 'in_progress', label: 'Начать работу', okMsg: 'Задача в работе' },
   submit: { to: 'review', label: 'Сдал на проверку', okMsg: 'Отмечено: сдано на проверку' },
-  remarks: { to: 'revision', label: 'Выдать замечания', okMsg: 'Замечания выданы — карточка на доработке' },
+  remarks: { to: 'revision', label: 'Выдать замечания', okMsg: 'Замечания выданы — задача на доработке' },
   accept: { to: 'done', label: 'Принять работу', okMsg: 'Работа принята' },
-  pause: { to: 'paused', label: 'Приостановить', okMsg: 'Карточка приостановлена' },
+  pause: { to: 'paused', label: 'Приостановить', okMsg: 'Задача приостановлена' },
   resume: { to: 'in_progress', label: 'Возобновить', okMsg: 'Работа возобновлена' },
-  reopen: { to: 'in_progress', label: 'Вернуть в работу', okMsg: 'Карточка снова в работе' },
+  reopen: { to: 'in_progress', label: 'Вернуть в работу', okMsg: 'Задача снова в работе' },
 };
 // Which actions a status offers. A specialist only submits own work.
 function quickKeys(status) {
@@ -11240,7 +11286,7 @@ function taskMainPanel(t, isNew) {
         <div class="f wide"><label for="t-folder">Папка раздела</label>
           <div class="row-in"><input id="t-folder" name="folder" value="${esc(t.folder || '')}" placeholder="\\\\server\\Проекты\\0425-24\\ЭОМ" maxlength="400">
             <button class="btn" data-act="pick-task-folder" type="button">Выбрать…</button>${projectOf(t)?.folder ? '<button class="btn ghostbtn" data-act="suggest-task-folder" type="button" title="Папка проекта + раздел">Из папки проекта</button>' : ''}</div>
-          <span class="hint">Чертежи и файлы раздела. Кнопка «Папка» в шапке карточки откроет её в Проводнике.</span></div>`;
+          <span class="hint">Чертежи и файлы раздела. Кнопка «Папка» в шапке задачи откроет её в Проводнике.</span></div>`;
   const note = `<div class="f wide"><label for="t-note">Примечание</label><textarea id="t-note" name="note" maxlength="2000">${esc(t.note || '')}</textarea></div>`;
   // 4.84: readiness, budget and repeat — the rare ones — under «Ещё поля» too (a new card shows them).
   const rare = `${canEditFields() && t.kind !== 'assign' ? repeatField(t) : ''}
@@ -11251,12 +11297,12 @@ function taskMainPanel(t, isNew) {
       ${taskMoneyOn(t) ? `<div class="f"><label for="t-budget">Бюджет, ₽</label><input id="t-budget" name="budget" inputmode="decimal" value="${t.budget ? esc(String(t.budget).replace('.', ',')) : ''}" placeholder="150 000"></div>` : ''}`;
   const moreOpen = !t.projectId || !marks.length || !!loadLocal('cardMore', false);
   return `
-    ${!projects.length ? '<div class="note-box">Сначала добавьте проект — карточка всегда относится к проекту.</div>' : ''}
+    ${!projects.length ? '<div class="note-box">Сначала добавьте проект — задача всегда относится к проекту.</div>' : ''}
     <div class="fgrid">
       ${isNew ? where : ''}
       <fieldset class="f wide who-box"><legend>Кто делает</legend>
         <div class="who-grid">
-          <div class="f"><label class="req" for="t-owner" title="${A.isGip(state.me) ? 'ГИП может спустить карточку любому главспецу или специалисту.' : A.isChief(state.me) ? 'Главспец спускает карточки только своим специалистам.' : 'Карточку спустил вам руководитель.'}">Ответственный в команде</label><select id="t-owner" name="ownerId">${ownerOptions(t.ownerId || state.me?.id, marks)}</select></div>
+          <div class="f"><label class="req" for="t-owner" title="${A.isGip(state.me) ? 'ГИП может спустить задачу любому главспецу или специалисту.' : A.isChief(state.me) ? 'Главспец спускает задачи только своим специалистам.' : 'Задачу спустил вам руководитель.'}">Ответственный в команде</label><select id="t-owner" name="ownerId">${ownerOptions(t.ownerId || state.me?.id, marks)}</select></div>
           ${execPickerHtml('exec', 'Исполнитель', 'штатный или внештатный', execRefOf(t))}
           ${execPickerHtml('coexec', 'Соисполнитель', 'необязательно', coExecRefOf(t))}
         </div>
@@ -11277,7 +11323,7 @@ function taskMainPanel(t, isNew) {
         <span class="hint">Переносы по вине исполнителя не сдвигают его контрольный срок и учитываются в надёжности.</span>
       </div>
       <div class="f"><span class="lbl">Статус</span>${isNew ? `<label class="chk"><input type="checkbox" id="t-start-now" name="startNow"> Сразу в работу</label><input type="hidden" id="t-status" name="status" value="not_started">`
-        : `<div class="status-ro">${statusChip(t)}<input type="hidden" id="t-status" name="status" value="${esc(t.status)}"></div><span class="hint">Меняется кнопками в шапке карточки. «Срок сорван» ставится сам.</span>`}</div>
+        : `<div class="status-ro">${statusChip(t)}<input type="hidden" id="t-status" name="status" value="${esc(t.status)}"></div><span class="hint">Меняется кнопками в шапке задачи. «Срок сорван» ставится сам.</span>`}</div>
       ${isNew ? rare : ''}
       ${isNew ? `<details class="f wide more"${t.title || t.note || t.folder ? ' open' : ''}><summary>Дополнительно: уточнение, папка раздела, примечание</summary><div class="fgrid">${extra}${note}</div></details>`
         : `${note}<details class="f wide more more-fields"${moreOpen ? ' open' : ''}><summary>Ещё поля: проект, раздел, уточнение, папка, готовность, бюджет, повтор</summary><div class="fgrid">${where}${extra}${rare}</div></details>`}
@@ -11297,7 +11343,7 @@ function renderMessage(kind) {
   const signature = loadLocal('signature', '');
   const msg = M.build(kind, { task: t, project: projectOf(t), contractor: c, signature, today: state.today });
   const can = { mail: !!c?.email, whatsapp: !!(c?.phone || /whatsapp/i.test(c?.messenger || '')), telegram: !!(c?.phone || /@|t\.me/.test(c?.messenger || '')) };
-  box.innerHTML = `${c ? '' : '<div class="note-box">У карточки нет подрядчика — текст можно скопировать, но отправить некому.</div>'}
+  box.innerHTML = `${c ? '' : '<div class="note-box">У задачи нет подрядчика — текст можно скопировать, но отправить некому.</div>'}
     <div class="tpl-row">${M.TEMPLATES.map(x => `<button class="btn sm ${x.id === kind ? 'on' : ''}" type="button" data-act="msg-kind" data-kind="${x.id}">${esc(x.label)}</button>`).join('')}</div>
     <div class="f"><label for="msg-subject">Тема (для почты)</label><input id="msg-subject" value="${esc(msg.subject)}" maxlength="200"></div>
     <div class="f"><label for="msg-text">Текст — можно поправить перед отправкой</label><textarea id="msg-text" rows="11">${esc(msg.text)}</textarea></div>
@@ -11440,8 +11486,8 @@ function taskFilesHtml(t) {
   if (!canFiles()) return '';
   const files = Array.isArray(t.files) ? t.files : [];
   return `<div class="f wide tf" id="tf-box"><span class="lbl">Файлы${files.length ? ` <span class="hint">${files.length}</span>` : ''}</span>
-    <div class="tf-list">${files.map(f => `<span class="aq-file tf-file">${fileThumb(t.projectId, f, icon('file'), 'tf-open')}<button class="linkbtn" type="button" data-act="tf-open" data-fid="${esc(f.id)}" title="Открыть">${esc(f.name)}</button> <span class="hint">${fileSize(f.size)}</span>${issueTag(t, f)}<button class="btn ghostbtn sm" type="button" data-act="tf-del" data-fid="${esc(f.id)}" title="Убрать из карточки" aria-label="Убрать">×</button></span>`).join('')}</div>
-    <div class="tf-drop">${t.id ? 'Перетащите сюда файлы из Проводника или нажмите <b>Ctrl+V</b>, чтобы вставить скриншот' : 'Сохраните карточку — потом сюда можно будет перетаскивать файлы'}</div>${t.kind === 'assign' ? '' : issuesHtml(t)}</div>`;
+    <div class="tf-list">${files.map(f => `<span class="aq-file tf-file">${fileThumb(t.projectId, f, icon('file'), 'tf-open')}<button class="linkbtn" type="button" data-act="tf-open" data-fid="${esc(f.id)}" title="Открыть">${esc(f.name)}</button> <span class="hint">${fileSize(f.size)}</span>${issueTag(t, f)}<button class="btn ghostbtn sm" type="button" data-act="tf-del" data-fid="${esc(f.id)}" title="Убрать из задачи" aria-label="Убрать">×</button></span>`).join('')}</div>
+    <div class="tf-drop">${t.id ? 'Перетащите сюда файлы из Проводника или нажмите <b>Ctrl+V</b>, чтобы вставить скриншот' : 'Сохраните задачу — потом сюда можно будет перетаскивать файлы'}</div>${t.kind === 'assign' ? '' : issuesHtml(t)}</div>`;
 }
 async function attachToTask(taskId, fileList) {
   const t = state.tasks.get(taskId);
@@ -11496,7 +11542,7 @@ function historyLine(h) {
     return `<b>Срок перенесён</b> ${fmtDate(h.from)} → ${fmtDate(h.to)} (${d >= 0 ? '+' : ''}${d} дн.) · ${esc(SHIFT_REASONS[h.reason] || SHIFT_REASONS.other)}${h.note ? ` · «${esc(h.note)}»` : ''}`;
   }
   const lbl = s => (s ? STATUSES[s]?.label || s : 'создана');
-  return h.from ? `<b>${esc(lbl(h.to))}</b> <span class="hint">(было: ${esc(lbl(h.from))})</span>${h.note ? ` · «${esc(h.note)}»` : ''}` : `<b>Карточка создана</b> · ${esc(lbl(h.to))}`;
+  return h.from ? `<b>${esc(lbl(h.to))}</b> <span class="hint">(было: ${esc(lbl(h.from))})</span>${h.note ? ` · «${esc(h.note)}»` : ''}` : `<b>Задача создана</b> · ${esc(lbl(h.to))}`;
 }
 function taskTimePanel(t, isNew) {
   const summary = isNew ? '' : (() => {
@@ -11518,13 +11564,13 @@ function taskTimePanel(t, isNew) {
     <div class="sub"><h3>Зависит от (смежные разделы)</h3>
       ${issues.length ? `<div class="err">${issues.map(i => esc(i.text)).join('<br>')}</div>` : ''}
       <div id="dep-box"></div>
-      <span class="hint">Например: СС ждёт задание от ЭОМ. На диаграмме Ганта связь показана стрелкой; если смежник срывает срок, карточка попадёт в «Под угрозой».</span></div>
+      <span class="hint">Например: СС ждёт задание от ЭОМ. На диаграмме Ганта связь показана стрелкой; если смежник срывает срок, задача попадёт в «Под угрозой».</span></div>
     <div class="sub"><h3>Контрольные точки</h3><div id="ms-box"></div>
       <button class="btn sm" data-act="ms-add" type="button">+ Контрольная точка</button>
       <span class="hint">Например: выдача заданий смежникам, промежуточная сдача, согласование с заказчиком.</span></div>
     <div class="sub"><h3>Изменения (ревизии)</h3><div id="rev-box"></div>
       <button class="btn sm" data-act="rev-add" type="button">+ Изменение</button>
-      <span class="hint">Учёт выпусков: «Изм. 1 — по замечаниям экспертизы». Последнее изменение видно в штампе карточки и на странице для заказчика.</span></div>
+      <span class="hint">Учёт выпусков: «Изм. 1 — по замечаниям экспертизы». Последнее изменение видно в штампе задачи и на странице для заказчика.</span></div>
     <p class="hint">Переносы сроков с причинами, сдачи и возвраты с комментариями — во вкладке «Журнал».</p>`;
 }
 // Candidates: other cards of the same project that would not create a loop.
@@ -11546,8 +11592,8 @@ function renderDeps() {
         ${state.drawer.id ? `<button class="chip lchip" type="button" data-act="dep-opt" data-id="${esc(id)}" title="Тип связи, сдвиг в днях, двигать или только предупреждать">${esc(L.linkLabel(L.linkOpts({ depOpts: state.draft.depOpts }, id)))}${L.linkOpts({ depOpts: state.draft.depOpts }, id).soft ? ' · мягкая' : ''}</button>` : ''}
         <button class="btn ghostbtn sm" data-act="dep-del" data-id="${esc(id)}" type="button" aria-label="Убрать зависимость">✕</button></div>`;
     }).join('')}</div>` : '<div class="hint">Зависимостей нет.</div>'}
-    ${options.length ? `<select id="dep-add" data-transient aria-label="Добавить зависимость"><option value="">+ Добавить: эта карточка ждёт…</option>${options.map(x => `<option value="${esc(x.id)}">${esc(label(x))}</option>`).join('')}</select>`
-      : `<div class="hint">${projectId ? 'В проекте нет других карточек, от которых можно зависеть.' : 'Сначала выберите проект.'}</div>`}`;
+    ${options.length ? `<select id="dep-add" data-transient aria-label="Добавить зависимость"><option value="">+ Добавить: эта задача ждёт…</option>${options.map(x => `<option value="${esc(x.id)}">${esc(label(x))}</option>`).join('')}</select>`
+      : `<div class="hint">${projectId ? 'В проекте нет других задач, от которых можно зависеть.' : 'Сначала выберите проект.'}</div>`}`;
 }
 
 function renderMilestones() {
@@ -11641,7 +11687,7 @@ function taskMoneyPanel(t, isNew) {
       <button class="btn sm" data-act="plan-add" type="button">+ Платёж в график</button>
       <div id="plan-preview"></div>
     </div>
-    ${isNew ? '<p class="hint">Фактические платежи можно будет вносить после сохранения карточки.</p>' : '<div class="sub" id="payments"></div>'}`;
+    ${isNew ? '<p class="hint">Фактические платежи можно будет вносить после сохранения задачи.</p>' : '<div class="sub" id="payments"></div>'}`;
 }
 const planValue = r => (r.pct !== null && r.pct !== undefined && r.pct !== '' ? `${String(r.pct).replace('.', ',')}%` : r.amount ? String(r.amount).replace('.', ',') : '');
 function renderPlanRows() {
@@ -11708,7 +11754,7 @@ onAct({
   'rev-del': ({ el }) => { state.draft.revisions.splice(Number(el.dataset.i), 1); renderRevisions(); },
   'dep-del': ({ id }) => { state.draft.dependsOn = state.draft.dependsOn.filter(x => x !== id); renderDeps(); },
   'tf-open': ({ el }) => { const t = state.tasks.get(state.drawer?.id); if (t) openFile(t.projectId, el.dataset.fid, t.files || []); },
-  'tf-del': ({ el }) => { const t = state.tasks.get(state.drawer?.id); if (t) write(op.update('tasks', t.id, { files: (t.files || []).filter(f => f.id !== el.dataset.fid) }), 'Файл убран из карточки').then(refreshTaskFiles); },
+  'tf-del': ({ el }) => { const t = state.tasks.get(state.drawer?.id); if (t) write(op.update('tasks', t.id, { files: (t.files || []).filter(f => f.id !== el.dataset.fid) }), 'Файл убран из задачи').then(refreshTaskFiles); },
   'ms-add': ({ id }) => { state.draft.milestones.push({ id: newId(), title: '', date: '', done: false }); renderMilestones(); $$('#ms-box [data-k="title"]').at(-1)?.focus(); },
   'ms-del': ({ el }) => { state.draft.milestones.splice(Number(el.dataset.i), 1); renderMilestones(); },
   'plan-add': ({ id }) => { state.draft.plan.push({ id: newId(), title: '', amount: 0, trigger: 'accepted' }); renderPlanRows(); renderPlanPreview(); },
@@ -11730,7 +11776,7 @@ function applyCardFolds() {
   }
   const all = document.querySelectorAll('.drawer .sub > h3');
   const btn = document.querySelector('.drawer .fold-subs');
-  if (btn) { const folded = [...all].every(h => cardFolded.has(subTitle(h))); btn.hidden = !all.length; btn.classList.toggle('on', folded); btn.title = folded ? 'Развернуть блоки карточки' : 'Свернуть блоки карточки'; btn.setAttribute('aria-label', btn.title); }
+  if (btn) { const folded = [...all].every(h => cardFolded.has(subTitle(h))); btn.hidden = !all.length; btn.classList.toggle('on', folded); btn.title = folded ? 'Развернуть блоки задачи' : 'Свернуть блоки задачи'; btn.setAttribute('aria-label', btn.title); }
 }
 new MutationObserver(() => { if (!foldQueued) { foldQueued = true; requestAnimationFrame(applyCardFolds); } }).observe(document.body, { childList: true, subtree: true });
 function toggleSub(h) {
@@ -11911,7 +11957,7 @@ function renderEcon() {
     ${e.lab.rows.length ? `<table class="econ-t"><thead><tr><th>Кто</th><th class="num">Часы</th>${m ? '<th class="num">Ставка</th><th class="num">Сумма</th>' : ''}</tr></thead><tbody>
       ${e.lab.rows.sort((a, b) => b.min - a.min).map(r => `<tr><td>${esc(name(r.userId))}</td><td class="num">${hrs(r.hours)}</td>${m ? `<td class="num">${r.rates?.length > 1 ? `<span title="Часы разных дней — по ставкам этих дней: ${esc(r.rates.map(x => rub(x)).join(', '))}">${rub(r.rates[0])}–${rub(r.rates[r.rates.length - 1])}/ч</span>` : r.rate ? `${rub(r.rate)}/ч` : '<span class="hint">нет ставки</span>'}</td><td class="num">${rub(r.cost)}</td>` : ''}</tr>`).join('')}
       <tr class="tot"><td>Итого</td><td class="num">${hrs(e.factH)}</td>${m ? `<td></td><td class="num">${rub(e.lab.cost)}</td>` : ''}</tr></tbody></table>`
-      : '<p class="hint">Часов пока нет. Они копятся по таймеру «Фокус» в карточке, или добавьте их вручную.</p>'}
+      : '<p class="hint">Часов пока нет. Они копятся по таймеру «Фокус» в задаче, или добавьте их вручную.</p>'}
     <div class="row-in"><button class="btn sm" type="button" data-act="hours-add" data-id="${esc(t.id)}">+ часы вручную</button><span class="hint">Часы сохраняются сразу.</span></div>`;
 }
 
@@ -11919,7 +11965,7 @@ function renderEcon() {
 function addHoursDialog(t) {
   const editor = canEditFields();
   const people = editor ? staffArr().sort(byName) : [state.me];
-  const { root, q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="hh-t" novalidate><h2 id="hh-t">Часы по карточке</h2>
+  const { root, q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="hh-t" novalidate><h2 id="hh-t">Часы по задаче</h2>
     <p>${esc(marksText(t))} · ${esc(projectOf(t)?.name || '')}</p>
     <div class="fgrid">
       <div class="f"><label for="hh-who">Кто работал</label><select id="hh-who"${editor ? '' : ' disabled'}>${people.map(u => `<option value="${esc(u.id)}"${u.id === state.me.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
@@ -11970,7 +12016,7 @@ function costBlock(p) {
       ${x.contract ? `<div><span class="k">Договор с заказчиком</span><b>${rub(x.contract)}</b>${share}</div>` : `<div><span class="k">${term('share', 'Доли разделов')}</span><b>${rub(x.share)}</b></div>`}
       <div><span class="k">${term('costNow', 'Себестоимость сейчас')}</span><b>${rub(x.now)}</b></div>
       <div><span class="k">${term('costFc', 'Прогноз себестоимости')}</span><b>${rub(x.fc)}</b></div>
-      <div class="main"><span class="k">${term('margin', 'Маржа (прогноз)')}</span><b class="${x.margin !== null && x.margin < 0 ? 'neg' : x.pct !== null && x.pct < L.MARGIN_MIN ? 'warn' : ''}">${x.margin === null ? '—' : `${rub(x.margin)} · ${pctTxt(x.pct)}`}</b>${x.share ? '' : '<span class="hint">укажите доли разделов в карточках</span>'}</div>
+      <div class="main"><span class="k">${term('margin', 'Маржа (прогноз)')}</span><b class="${x.margin !== null && x.margin < 0 ? 'neg' : x.pct !== null && x.pct < L.MARGIN_MIN ? 'warn' : ''}">${x.margin === null ? '—' : `${rub(x.margin)} · ${pctTxt(x.pct)}`}</b>${x.share ? '' : '<span class="hint">укажите доли разделов в задачах</span>'}</div>
     </div>
     <div class="row-in"><span class="seg"><button class="btn sm ${costLowOnly ? '' : 'on'}" type="button" data-act="cost-low" data-v="0">Все</button><button class="btn sm ${costLowOnly ? 'on' : ''}" type="button" data-act="cost-low" data-v="1">Маржа ниже ${L.MARGIN_MIN}%</button></span>
       <span class="hint">Прогноз: часы ÷ готовность; до 25% готовности — по плану часов.</span><span class="spacer"></span>
@@ -12021,7 +12067,7 @@ function issuesHtml(t) {
 }
 function issueDialog(t) {
   const files = Array.isArray(t.files) ? t.files : [];
-  if (!files.length) return toast('В карточке нет файлов — приложите их, потом выпускайте.', true);
+  if (!files.length) return toast('В задаче нет файлов — приложите их, потом выпускайте.', true);
   const n = Math.max(0, ...issuesOf(t).map(x => Number(x.n) || 0)) + 1;
   const p = projectOf(t);
   const { root, q, $$q = s => [...root.querySelectorAll(s)], close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="is-t" novalidate><h2 id="is-t">Выпуск № ${n} · ${esc(marksText(t))}</h2>
@@ -12197,7 +12243,7 @@ onAct({
 // GIP: «Принять» writes it through the usual rules, «Отклонить» drops it.
 let mcpFresh = null; // { name, token } — a new key, shown once until the section is redrawn
 const aiProposals = () => state.remote?.server?.mcp?.proposals || [];
-const AI_PROP_KIND = { task: 'новая карточка', deadline: 'новый срок', comment: 'комментарий' };
+const AI_PROP_KIND = { task: 'новая задача', deadline: 'новый срок', comment: 'комментарий' };
 function aiProposalRows() {
   return aiProposals().slice(0, 8).map(x => `<div class="day-row ai-prop"><span class="chip tone-review">ИИ: ${esc(AI_PROP_KIND[x.kind] || 'предложение')}</span>
     <button class="linkbtn day-t" type="button" data-act="${x.taskId ? 'open-task' : 'project-page'}" data-id="${esc(x.taskId || x.projectId)}" title="${esc(x.why ? 'Зачем: ' + x.why : '')}">${esc(x.text)}<span class="hint"> — ${esc(x.by)} через «${esc(x.via)}»${x.why ? ` · ${esc(x.why.slice(0, 120))}` : ''}</span></button><span class="spacer"></span>
@@ -12207,7 +12253,7 @@ function aiProposalRows() {
 function mcpSectionHtml() {
   if (!api.mcpCall || !state.remote) return '';
   return `<section class="set-sec" data-sec-id="mcp" data-sec-label="ИИ по MCP"><h3>Своя нейросеть по MCP</h3>
-    <p class="hint">Программа с нейросетью (например, LM Studio) подключается к Серверу Пульта по протоколу MCP и видит проекты и карточки так же, как вы: ваши права, без денег, если их нет у вас. Сама она ничего не меняет — предлагает новую карточку, перенос срока или комментарий, а принимает их ГИП проекта в «Моём дне».</p>
+    <p class="hint">Программа с нейросетью (например, LM Studio) подключается к Серверу Пульта по протоколу MCP и видит проекты и задачи так же, как вы: ваши права, без денег, если их нет у вас. Сама она ничего не меняет — предлагает новую задачу, перенос срока или комментарий, а принимает их ГИП проекта в «Моём дне».</p>
     <div id="mcp-box"><p class="hint">Загружаем…</p></div></section>`;
 }
 const mcpAgo = iso => (iso ? `был на связи ${aiAgo(iso)}` : 'ещё не подключался');
@@ -12279,7 +12325,7 @@ function rolesSectionHtml() {
     return `<td class="rt-c"><input type="checkbox" data-act="role-perm" data-id="${esc(c.id)}" data-key="${p.key}"${perms[c.id][p.key] ? ' checked' : ''} aria-label="${esc(c.label)}: ${esc(p.label)}"></td>`;
   }).join('')}</tr>`).join('');
   return `<section class="set-sec" data-sec-id="roles" data-sec-label="Права"><h3>Права ролей</h3>
-    <p class="hint">Роль решает, что человек видит (свои проекты, свою группу, свои карточки), а галки — что он может делать. Изменение действует сразу у всех с этой ролью; сервер проверяет его сам. Роль человеку назначают в «Люди» → «Изменить».</p>
+    <p class="hint">Роль решает, что человек видит (свои проекты, свою группу, свои задачи), а галки — что он может делать. Изменение действует сразу у всех с этой ролью; сервер проверяет его сам. Роль человеку назначают в «Люди» → «Изменить».</p>
     <div class="rt-wrap"><table class="rt"><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
     <div class="rt-foot"><button class="btn sm" type="button" data-act="role-new">+ Новая роль</button><span class="hint">Например, «Зам ГИПа» на основе ГИПа — без людей и денег.</span></div></section>`;
 }
@@ -12290,7 +12336,7 @@ function roleNameDialog(title, value = '', base = '') {
     const { root, q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="rn-t" novalidate><h2 id="rn-t">${esc(title)}</h2>
       <div class="f"><label for="rn-name">Название</label><input id="rn-name" maxlength="60" value="${esc(value)}" placeholder="Зам ГИПа"></div>
       ${base ? '' : `<div class="f"><label for="rn-base">На основе</label><select id="rn-base">${A.ROLE_BASES.map(b => `<option value="${b}">${esc(ROLE_BASE_LABEL[b])}</option>`).join('')}</select>
-        <span class="hint">Основа решает, что человек видит: ГИП — проекты; главспец — свою группу; специалист — свои карточки. Права сначала копируются с основы.</span></div>`}
+        <span class="hint">Основа решает, что человек видит: ГИП — проекты; главспец — свою группу; специалист — свои задачи. Права сначала копируются с основы.</span></div>`}
       <div class="err" id="rn-err" hidden></div><div class="modal-f"><button class="btn primary" type="submit">Сохранить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`, { onClose: resolve, dismissed: null });
     q('#rn-name').focus();
     q('form').addEventListener('submit', e => {
@@ -12379,7 +12425,7 @@ function setUserMenu(open) {
     if (state.remote) {
       menu.innerHTML = `<div class="menu-h">${esc(state.me?.name || '')}</div><p class="role-hint">${esc(userTag(state.me || {}))} · общая база ${esc(state.remote.url || '')}, вход «${esc(state.remote.login || '')}»</p>
         <button role="menuitem" type="button" data-act="my-profile"><b>Моя анкета</b><small>Фото, о себе, контакты, программы</small></button>
-        ${PHONE_MQ?.matches && document.documentElement.classList.contains('web') && loadLocal('phoneOff', false) ? '<button role="menuitem" type="button" data-act="ph-phone"><b>Версия для телефона</b><small>Свои экраны: Мой день, проверка, карточки, проекты</small></button>' : ''}`; // 4.82: the server window — from the status line and «Настройки → Подключения»
+        ${PHONE_MQ?.matches && document.documentElement.classList.contains('web') && loadLocal('phoneOff', false) ? '<button role="menuitem" type="button" data-act="ph-phone"><b>Версия для телефона</b><small>Свои экраны: Мой день, проверка, задачи, проекты</small></button>' : ''}`; // 4.82: the server window — from the status line and «Настройки → Подключения»
       menu.hidden = !open; $('#btn-user').setAttribute('aria-expanded', String(open)); return;
     }
     menu.innerHTML = [['director', 'Директор'], ['gip', 'ГИП'], ['chief', 'Главспецы'], ['specialist', 'Специалисты']]
@@ -12478,8 +12524,8 @@ function viewTeam() {
     <div class="tablewrap"><table class="tree-tbl"><thead><tr><th>Сотрудник</th><th>Роль и направления</th><th class="r">В работе</th><th class="r">Сорвано</th><th class="r">На проверке</th><th>Бюджет</th><th></th></tr></thead>
     <tbody>${body}</tbody></table></div>
     ${visible.some(u => u.role === 'specialist') ? '' : `<div class="empty-hint">${gip
-      ? '<b>Специалистов пока нет.</b> Нажмите «+ Сотрудник» или «+ специалист» в строке главспеца — каждому сразу создаётся свой пульт. Затем карточки можно спускать им, а здесь будет видна загрузка группы.'
-      : '<b>В вашей группе пока нет специалистов.</b> Их добавляет ГИП; после этого вы сможете спускать им карточки и видеть их работу здесь.'}</div>`}</section>`;
+      ? '<b>Специалистов пока нет.</b> Нажмите «+ Сотрудник» или «+ специалист» в строке главспеца — каждому сразу создаётся свой пульт. Затем задачи можно спускать им, а здесь будет видна загрузка группы.'
+      : '<b>В вашей группе пока нет специалистов.</b> Их добавляет ГИП; после этого вы сможете спускать им задачи и видеть их работу здесь.'}</div>`}</section>`;
 }
 async function toggleBudget(id, on) {
   const u = state.users.get(id);
@@ -12511,7 +12557,7 @@ function openUser(id, role = 'specialist', chiefId = '') {
       <div class="f wide" data-for-role="chief specialist"><span class="lbl">Направления</span><div class="chk-row">
         ${A.DIRECTIONS.map(d => `<label class="chk"><input type="checkbox" name="dir" value="${d.id}"${(u.directions || []).includes(d.id) ? ' checked' : ''}> ${esc(d.label)}</label>`).join('')}</div></div>
       <div class="f wide" data-for-role="chief"><label class="chk"><input type="checkbox" name="canSeeContacts"${u.canSeeContacts ? ' checked' : ''}> Видит заказчиков и их контакты (кабинет заказчика)</label></div>
-      <div class="f wide" data-for-role="chief"><label class="chk"><input type="checkbox" name="canSeeBudget"${u.canSeeBudget ? ' checked' : ''}> Видит бюджет и оплаты своих карточек</label></div>
+      <div class="f wide" data-for-role="chief"><label class="chk"><input type="checkbox" name="canSeeBudget"${u.canSeeBudget ? ' checked' : ''}> Видит бюджет и оплаты своих задач</label></div>
       <div class="f"><label for="u-phone">Телефон</label><input id="u-phone" name="phone" type="tel" value="${esc(u.phone || '')}" maxlength="40"></div>
       <div class="f"><label for="u-email">Почта</label><input id="u-email" name="email" type="email" value="${esc(u.email || '')}" maxlength="120"></div>
       <div class="f"><label for="u-msg">Мессенджер</label><input id="u-msg" name="messenger" value="${esc(u.messenger || '')}" maxlength="120"></div>
@@ -12523,7 +12569,7 @@ function openUser(id, role = 'specialist', chiefId = '') {
     ${id ? '<p class="hint">Фото, «о себе» и программы сотрудник заполняет сам — «Моя анкета» в меню под своим именем.</p>' : ''}
     <p class="hint">${id ? 'Пульт сотрудника' : 'Пульт для сотрудника создаётся автоматически'}: войти в него — щелчок по имени в заголовке программы.</p>
     <div class="err" id="form-err" hidden></div>
-    ${id ? `<p class="hint">Карточек на сотруднике: ${owned}.</p>` : ''}`,
+    ${id ? `<p class="hint">Задач на сотруднике: ${owned}.</p>` : ''}`,
     footer: `<button class="btn primary" type="submit">${id ? 'Сохранить' : 'Добавить'}</button>
       <button class="btn" data-act="discard" type="button">Отмена</button>
       <span class="spacer"></span>
@@ -12609,7 +12655,7 @@ async function submitUser() {
   if (id && role !== 'chief' && state.users.get(id)?.role === 'chief' && usersByRole('specialist').some(s => s.chiefId === id))
     return formError('У этого главспеца есть специалисты — сначала переведите их к другому главспецу.');
   const left = id ? [...state.tasks.values()].filter(t => hasOwner(t, id) && t.status !== 'done' && A.profileGaps({ ...state.users.get(id), ...data }, t).length).length : 0;
-  const ok = id ? await write(op.update('users', id, data), left ? `Сохранено. Внимание: карточек не по профилю — ${left}, они в сводке` : 'Сотрудник сохранён')
+  const ok = id ? await write(op.update('users', id, data), left ? `Сохранено. Внимание: задач не по профилю — ${left}, они в сводке` : 'Сотрудник сохранён')
     : await write(op.set('users', newId(), { ...data, createdAt: new Date().toISOString() }), `${data.name}: штатный сотрудник добавлен, пульт создан`);
   if (ok) closeDrawer();
   return ok;
@@ -12674,7 +12720,7 @@ function openAbsences(uid) {
   };
   const { root, close } = openModal(`<form class="modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="mtitle" novalidate>
     <h2 id="mtitle">Отсутствия: ${esc(u.name)}</h2>
-    <p class="hint">Отпуска и больничные. Программа предупредит, если срок карточки сотрудника попадает на эти дни, и покажет их на диаграмме Ганта.</p>
+    <p class="hint">Отпуска и больничные. Программа предупредит, если срок задачи сотрудника попадает на эти дни, и покажет их на диаграмме Ганта.</p>
     <div id="abs-rows"></div>
     <button class="btn sm" type="button" data-m="add">+ Добавить период</button>
     <div class="err" id="m-err" hidden></div>
@@ -12713,7 +12759,7 @@ const spentOf = (t, userId = null) => (Array.isArray(t?.timeLog) ? t.timeLog : [
 function focusBtn(t) {
   const mine = focus?.taskId === t.id, spent = spentOf(t);
   const can = ['in_progress', 'revision'].includes(t.status);
-  return `<span id="focus-slot" class="focus-slot">${can ? `<button class="btn sm ${mine ? 'on' : ''}" type="button" data-act="${mine ? 'focus-stop' : 'focus-start'}" data-id="${esc(t.id)}" title="${mine ? 'Остановить таймер' : 'Таймер работы над карточкой; время сохранится в карточке'}">${mine ? 'Пауза' : '▶ Фокус'}</button>` : ''}${spent ? `<span class="hint" title="Время по таймеру «Фокус»">затрачено ${fmtSpent(spent)}</span>` : ''}</span>`;
+  return `<span id="focus-slot" class="focus-slot">${can ? `<button class="btn sm ${mine ? 'on' : ''}" type="button" data-act="${mine ? 'focus-stop' : 'focus-start'}" data-id="${esc(t.id)}" title="${mine ? 'Остановить таймер' : 'Таймер работы над задачей; время сохранится в задаче'}">${mine ? 'Пауза' : '▶ Фокус'}</button>` : ''}${spent ? `<span class="hint" title="Время по таймеру «Фокус»">затрачено ${fmtSpent(spent)}</span>` : ''}</span>`;
 }
 // The card stays as it is (unsaved edits too): only its focus button is redrawn.
 function refreshFocusSlot() { const slot = $('#focus-slot'), t = state.drawer?.kind === 'task' && state.tasks.get(state.drawer.id); if (slot && t) slot.outerHTML = focusBtn(t); }
@@ -12722,20 +12768,20 @@ function refreshFocusSlot() { const slot = $('#focus-slot'), t = state.drawer?.k
 // in the menu shows it again. A hint whose element is not on the screen is skipped.
 function tourSteps() {
   const me = state.me, gip = A.isGip(me), chief = A.isChief(me);
-  const search = { sel: '[data-act="open-search"]', title: 'Поиск — Ctrl+K', text: A.canCreateTasks(me) ? 'Ищет проекты, карточки и людей. Начните с «+», чтобы сразу завести карточку: «+ ЭОМ Корпус 3 до 15.12 @Орлов».' : 'Ищет проекты, карточки и людей. Недавно открытое — первым.' };
+  const search = { sel: '[data-act="open-search"]', title: 'Поиск — Ctrl+K', text: A.canCreateTasks(me) ? 'Ищет проекты, задачи и людей. Начните с «+», чтобы сразу завести задачу: «+ ЭОМ Корпус 3 до 15.12 @Орлов».' : 'Ищет проекты, задачи и людей. Недавно открытое — первым.' };
   const msgs = { sel: '[data-act="msg-open"], [data-act="msg-full"]', title: 'Сообщения', text: 'Чаты проектов, личные и групповые. Сразу уведомляем только о том, где нужны вы.' };
   if (gip) return [
     { sel: '#tabs [data-id="day"]', tab: 'day', title: 'Мой день', text: 'С него удобно начинать: что ждёт вашей проверки, что просрочено, кто остался без работы.' },
-    { sel: '[data-act="review-queue"]', tab: 'day', title: 'Очередь проверки', text: 'Карточки «на проверке» подряд: «Принять» или «Вернуть с замечанием», клавиши A и R.' },
+    { sel: '[data-act="review-queue"]', tab: 'day', title: 'Очередь проверки', text: 'Задачи «на проверке» подряд: «Принять» или «Вернуть с замечанием», клавиши A и R.' },
     { sel: '#tabs [data-id="projects"]', title: 'Проекты', text: 'Страница проекта: сроки этапов, состав, исходные данные и письма. В Ганте — критический путь.' },
     search, msgs];
   if (chief) return [
     { sel: '#tabs [data-id="day"]', tab: 'day', title: 'Мой день', text: 'Ваша группа: что ждёт проверки, что горит, кто свободен.' },
-    { sel: '#tabs [data-id="tasks"]', title: 'Карточки', text: 'Наверху — Список, Канбан и Гант. В Канбане перетаскивайте карточки между статусами; «Вид карточек» — что показывать на карточке.' },
+    { sel: '#tabs [data-id="tasks"]', title: 'Задачи', text: 'Наверху — Список, Канбан и Гант. В Канбане перетаскивайте задачи между статусами; «Вид задач» — что показывать на задаче.' },
     search, msgs];
   return [
-    { sel: '#tabs [data-id="day"]', tab: 'day', title: 'Мой день', text: 'Ваши карточки на сегодня. «Начать» — и карточка в работе.' },
-    { sel: '#tabs [data-id="tasks"]', title: 'Мои карточки', text: 'Наверху — Список, Канбан и Гант. В карточке — «Начать работу», готовность и «Сдать на проверку». Несохранённое не потеряется: предложим восстановить.' },
+    { sel: '#tabs [data-id="day"]', tab: 'day', title: 'Мой день', text: 'Ваши задачи на сегодня. «Начать» — и задача в работе.' },
+    { sel: '#tabs [data-id="tasks"]', title: 'Мои задачи', text: 'Наверху — Список, Канбан и Гант. В задаче — «Начать работу», готовность и «Сдать на проверку». Несохранённое не потеряется: предложим восстановить.' },
     search, msgs];
 }
 let tour = null;
@@ -12841,9 +12887,9 @@ function renderFocus() {
   const t = focus && state.tasks.get(focus.taskId);
   if (!t || SOLO) { el?.remove(); clearInterval(renderFocus.tick); return; }
   if (!el) { el = document.createElement('div'); el.id = 'focus-bar'; el.className = 'focus-bar'; el.setAttribute('role', 'status'); document.body.append(el); }
-  el.innerHTML = `<span class="fb-dot"></span><button class="fb-t" type="button" data-act="open-task" data-id="${esc(t.id)}" title="Открыть карточку"><b>${esc(marksText(t))}</b> <span class="hint">${esc(projectOf(t)?.name || '')}</span></button>
+  el.innerHTML = `<span class="fb-dot"></span><button class="fb-t" type="button" data-act="open-task" data-id="${esc(t.id)}" title="Открыть задачу"><b>${esc(marksText(t))}</b> <span class="hint">${esc(projectOf(t)?.name || '')}</span></button>
     <span class="fb-time num" id="fb-time"></span>
-    <button class="btn sm" type="button" data-act="focus-stop" title="Остановить таймер, время сохранится в карточке">Пауза</button>${state.win.compact ? '' : '<button class="btn ghostbtn sm" type="button" data-act="toggle-compact" title="Свернуть Пульт в маленький виджет поверх окон — таймер останется на виду">Свернуть</button>'}`;
+    <button class="btn sm" type="button" data-act="focus-stop" title="Остановить таймер, время сохранится в задаче">Пауза</button>${state.win.compact ? '' : '<button class="btn ghostbtn sm" type="button" data-act="toggle-compact" title="Свернуть Пульт в маленький виджет поверх окон — таймер останется на виду">Свернуть</button>'}`;
   el.classList.toggle('in-compact', !!state.win.compact);
   const tick = () => { const s = Math.max(0, Math.floor((Date.now() - Date.parse(focus?.since || Date.now())) / 1000)); const n = document.getElementById('fb-time'); if (n) n.textContent = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   tick(); clearInterval(renderFocus.tick); renderFocus.tick = setInterval(tick, 1000);
@@ -13005,7 +13051,7 @@ function renderCustomer() {
     <div class="sub" data-cs="ird"><h3>Исходные данные</h3><p class="hint">Что нужно для проектирования и в каком оно состоянии — вкладка «Исходные данные» у заказчика. «Запросить» ставит строку в «Нужно от вас»: заказчик отвечает прямо со страницы, ответ приходит сюда — его можно принять или вернуть с замечанием.</p>${list('ird', (x, i) => { const rq = irdRequest(x);
         const sug = L.irdSuggestFor(x.title).join(', ');
         return `<td>${pdSel(`ird.${i}.kind`, IRD_KINDS, x.kind || irdKindOf(x.title))}</td><td class="grow">${pdIn(`ird.${i}.title`, x.title, 'placeholder="ТУ на электроснабжение 630 кВт" maxlength="160"')}</td><td>${pdIn(`ird.${i}.who`, x.who, 'placeholder="Заказчик" maxlength="60" list="ird-who"')}</td>
-        <td>${pdIn(`ird.${i}.for`, Array.isArray(x.for) ? x.for.join(', ') : (x.for || ''), `class="ird-for" placeholder="${esc(sug || 'КР, ОВ')}" maxlength="80" title="Каким разделам нужен документ: пока он не принят, карточки этих разделов помечены «ждёт ИД»"`)}</td>
+        <td>${pdIn(`ird.${i}.for`, Array.isArray(x.for) ? x.for.join(', ') : (x.for || ''), `class="ird-for" placeholder="${esc(sug || 'КР, ОВ')}" maxlength="80" title="Каким разделам нужен документ: пока он не принят, задачи этих разделов помечены «ждёт ИД»"`)}</td>
         <td>${pdSel(`ird.${i}.status`, IRD_STATUS, x.status)}</td><td>${pdDate(`ird.${i}.due`, x.due)}</td><td class="grow">${pdIn(`ird.${i}.note`, x.note, 'placeholder="Примечание для заказчика" maxlength="200"')}</td>
         <td class="nowrap">${rq ? `<span class="chip tone-work" title="${esc(rq.title)}">запрошено${rq.due ? ' до ' + fmtDate(rq.due).slice(0, 5) : ''}</span>` : ['accepted', 'done'].includes(x.status) ? '' : `<button class="btn sm" type="button" data-act="ird-request" data-i="${i}">Запросить</button>`}</td>`; }, ['Тип', 'Что нужно', 'Кто готовит', 'Нужно для разделов', 'Статус', 'Срок', 'Примечание', ''], 'Задание на проектирование, ГПЗУ, ТУ, письма, согласования…')}
       <div class="row-in">${irdAskable().length ? `<button class="btn sm" type="button" data-act="ird-request-all">Запросить у заказчика всё недостающее (${irdAskable().length})</button>` : ''}${(d.requests || []).some(r => !r.done && r.title) ? '<button class="btn ghostbtn sm" type="button" data-act="ird-letter">Текст письма-запроса</button>' : ''}</div>
@@ -13207,7 +13253,7 @@ function rdChip(pdId, mark) {
   const comp = state.draft.composition, list = comp.rd || (comp.rd = []);
   const mine = list.filter(x => x.pdId === pdId && Composition.markBase(x.mark) === mark);
   if (mine.length) {
-    if (mine.some(x => x.taskId && state.tasks.has(x.taskId))) return toast(`У раздела ${mark} есть карточка — уберите строку крестиком в таблице (карточка останется).`);
+    if (mine.some(x => x.taskId && state.tasks.has(x.taskId))) return toast(`У раздела ${mark} есть задача — уберите строку крестиком в таблице (задача останется).`);
     comp.rd = list.filter(x => !mine.includes(x));
   } else rdInsert(rdNew(pdId, mark, Composition.RD_MARKS[mark]?.[0] || ''));
   renderComposition();
@@ -13221,7 +13267,7 @@ function rdAdd(pdId) {
 function rdDel(id) {
   const x = rdItem(id);
   if (!x) return;
-  if (x.taskId && state.tasks.has(x.taskId) && confirmCompDel !== id) { confirmCompDel = id; return toast('У раздела есть карточка — карточка останется. Нажмите ✕ ещё раз, чтобы убрать раздел из состава.'); }
+  if (x.taskId && state.tasks.has(x.taskId) && confirmCompDel !== id) { confirmCompDel = id; return toast('У раздела есть задача — задача останется. Нажмите ✕ ещё раз, чтобы убрать раздел из состава.'); }
   confirmCompDel = null;
   state.draft.composition.rd = state.draft.composition.rd.filter(y => y.id !== id);
   renderComposition();
@@ -13251,7 +13297,7 @@ function compDel(id) {
   const nodes = state.draft.composition.nodes, drop = new Set([id]);
   let grew = true;
   while (grew) { grew = false; for (const n of nodes) if (!drop.has(n.id) && drop.has(n.parentId)) { drop.add(n.id); grew = true; } }
-  if ([...drop].some(x => compNode(x)?.taskId && state.tasks.has(compNode(x).taskId)) && !confirmCompDel) { confirmCompDel = id; return toast('У строки есть карточка — карточка останется. Нажмите ✕ ещё раз, чтобы убрать строку из состава.'); }
+  if ([...drop].some(x => compNode(x)?.taskId && state.tasks.has(compNode(x).taskId)) && !confirmCompDel) { confirmCompDel = id; return toast('У строки есть задача — задача останется. Нажмите ✕ ещё раз, чтобы убрать строку из состава.'); }
   confirmCompDel = null;
   state.draft.composition.nodes = nodes.filter(n => !drop.has(n.id));
   renderComposition();
@@ -13699,7 +13745,7 @@ function openProject(id, tab = 'main') {
     </div>
     ${id ? `<div class="sub"><h3>Состав проекта</h3><p class="hint">${p.composition ? `Проектная документация: томов ${Composition.volumes(p.composition, p.code || '').length} · рабочая документация: разделов ${Composition.rdRows(p.composition, p.code || '').length}.` : 'Ещё не сформирован. Генератор предложит разделы по ПП РФ № 87 и разделы рабочей документации к ним.'}</p>
       <div><button class="btn primary" type="button" data-act="dtab" data-id="comp">Открыть генератор состава (ПД и РД)</button></div></div>` : ''}
-    ${id ? `<p class="hint">Карточек в проекте: ${n}.${p.archived ? ' Проект в архиве: его карточки не видны в сводке, загрузке и уведомлениях.' : ''}</p>` : ''}</div>
+    ${id ? `<p class="hint">Задач в проекте: ${n}.${p.archived ? ' Проект в архиве: его задачи не видны в сводке, загрузке и уведомлениях.' : ''}</p>` : ''}</div>
     ${id ? `<div class="dpanel" data-panel="comp"${ptab === 'comp' ? '' : ' hidden'}><div id="comp-box"></div></div>
     <div class="dpanel" data-panel="cust"${ptab === 'cust' ? '' : ' hidden'}><div id="cab-box"></div><div id="cust-box"></div></div>` : ''}
     <div class="err" id="form-err" hidden></div>`,
@@ -13732,7 +13778,7 @@ function openContractor(id) {
     body: `${id ? '' : kindSwitch('outside')}<div class="fgrid">
       <div class="f wide"><label class="req" for="c-name">ФИО или название</label><input id="c-name" name="name" value="${esc(c.name || '')}" placeholder="Петров Алексей Сергеевич" maxlength="160"></div>
       <div class="f wide"><label for="c-spec">Специализация (разделы)</label><input id="c-spec" name="specialty" value="${esc(c.specialty || '')}" placeholder="ЭОМ, ЭС, ЭН" maxlength="160">
-        <span class="hint">Перечислите разделы через запятую — по ним подрядчик будет предлагаться в карточках.</span></div>
+        <span class="hint">Перечислите разделы через запятую — по ним подрядчик будет предлагаться в задачах.</span></div>
       <div class="f"><label for="c-phone">Телефон</label><input id="c-phone" name="phone" type="tel" value="${esc(c.phone || '')}" placeholder="+7 900 123-45-67" maxlength="40"></div>
       <div class="f"><label for="c-email">Почта</label><input id="c-email" name="email" type="email" value="${esc(c.email || '')}" maxlength="120"></div>
       <div class="f wide"><label for="c-msg">Мессенджер</label><input id="c-msg" name="messenger" value="${esc(c.messenger || '')}" placeholder="Telegram @petrov_eom" maxlength="120"></div>
@@ -13767,7 +13813,7 @@ async function irdReceivedNotify(pid, before, after) {
     const r = await api.addComment(t.id, `Исходные данные получены: ${hit.map(x => `«${x.title}»`).join(', ')}. Можно работать.`).catch(() => null);
     if (r?.ok !== false) n++;
   }
-  if (n) toast(`Исходные данные получены — сообщили в ${n} ${plural(n, 'карточку', 'карточки', 'карточек')}.`);
+  if (n) toast(`Исходные данные получены — сообщили в ${n} ${plural(n, 'задачу', 'задачи', 'задач')}.`);
 }
 async function submitSimple(keepOpen = false) {
   const { kind, id } = state.drawer;
@@ -13783,7 +13829,7 @@ async function submitSimple(keepOpen = false) {
       // Every section of the composition is a task: missing ones are made (or linked) in the same batch.
       const made = compTaskOps(state.draft.composition, id, data.code);
       const extra = projectDraftData();
-      const parts = [made.created ? `задач по разделам: ${made.created}` : '', made.linked ? `привязано карточек: ${made.linked}` : '', made.assigns ? `заданий смежникам: ${made.assigns}` : ''].filter(Boolean);
+      const parts = [made.created ? `задач по разделам: ${made.created}` : '', made.linked ? `привязано задач: ${made.linked}` : '', made.assigns ? `заданий смежникам: ${made.assigns}` : ''].filter(Boolean);
       const wasCustomer = state.projects.get(id)?.customerId || '';
       const irdBefore = clone(state.projects.get(id)?.ird || []);
       ok = await write([...made.ops, op.update('projects', id, { ...data, ...extra.data })], parts.length ? `Проект сохранён: ${parts.join(', ')}` : 'Проект сохранён');
@@ -13820,10 +13866,10 @@ async function submitSimple(keepOpen = false) {
 function askDelete() {
   const { kind, id } = state.drawer;
   let text, blocked = false;
-  if (kind === 'task') text = 'Переместить карточку в корзину? Её можно будет восстановить в течение 30 дней.';
+  if (kind === 'task') text = 'Переместить задачу в корзину? Её можно будет восстановить в течение 30 дней.';
   else if (kind === 'project') {
     const n = [...state.tasks.values()].filter(t => t.projectId === id).length;
-    text = n ? `Переместить проект и его карточки (${n}) в корзину? Восстановить можно в течение 30 дней.` : 'Переместить проект в корзину?';
+    text = n ? `Переместить проект и его задачи (${n}) в корзину? Восстановить можно в течение 30 дней.` : 'Переместить проект в корзину?';
   } else if (kind === 'org') {
     if ((state.orgs.get(id)?.contacts || []).some(k => k.cabinetId && cabCustomer(k.cabinetId) && !cabCustomer(k.cabinetId).disabled)) { blocked = true; text = 'У контактных лиц организации открыт вход в кабинет заказчика. Сначала закройте вход (в карточке, «Кабинет заказчика»).'; }
   } else if (kind === 'user') {
@@ -13832,7 +13878,7 @@ function askDelete() {
     text = 'Удалить сотрудника из команды?';
   } else {
     const n = [...state.tasks.values()].filter(t => t.contractorId === id).length;
-    if (n) { blocked = true; text = `На подрядчике карточек: ${n}. Сначала переназначьте их или снимите исполнителя.`; }
+    if (n) { blocked = true; text = `На подрядчике задач: ${n}. Сначала переназначьте их или снимите исполнителя.`; }
     else text = 'Переместить исполнителя в корзину?';
   }
   // 46: the trash can be undone (10 s plate, Ctrl+Z, the trash itself) — no «are you sure?» before it.
@@ -13863,9 +13909,9 @@ function handOverAndDelete(id) {
   const chiefs = usersByRole('chief').filter(u => u.id !== id).sort(byName);
   const opts = (t, role) => `${role === 'owner' ? '<option value="">— выберите —</option>' : `<option value="">— ${role === 'exec' ? 'снять исполнителя' : 'убрать'} —</option>`}${people.map(u => `<option value="${esc(u.id)}">${esc(u.name)}${A.profileGaps(u, t).length ? ' — не по специальности' : ''}</option>`).join('')}`;
   const { root, q, close } = openModal(`<form class="modal wide-m" role="dialog" aria-modal="true" aria-labelledby="ho-t" novalidate><h2 id="ho-t">Перераспределите задачи · ${esc(who?.name || '')}</h2>
-    <p class="hint">Прежде чем удалить сотрудника, передайте его текущие карточки другим — чтобы ничего не потерялось. Принятые карточки остаются за ним в истории.</p>
+    <p class="hint">Прежде чем удалить сотрудника, передайте его текущие задачи другим — чтобы ничего не потерялось. Принятые задачи остаются за ним в истории.</p>
     ${rows.length ? `<div class="ho-all"><label for="ho-all">Всем сразу</label><select id="ho-all"><option value="">— выберите —</option>${people.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><button class="btn sm" type="button" data-all>Подставить во все строки</button></div>
-    <div class="ho-list"><table class="ho-t"><thead><tr><th>Карточка</th><th>Он в ней</th><th>Кому передать</th></tr></thead><tbody>
+    <div class="ho-list"><table class="ho-t"><thead><tr><th>Задача</th><th>Он в ней</th><th>Кому передать</th></tr></thead><tbody>
       ${rows.map((r, i) => `<tr><td><b>${esc(marksText(r.t))}</b> <span class="hint">${esc(projectOf(r.t)?.name || '')} · ${esc(STATUSES[r.t.status]?.label || '')}${r.t.finish ? ` · до ${fmtDate(r.t.finish)}` : ''}</span></td><td>${HAND_ROLE[r.role]}</td>
         <td><select data-i="${i}" aria-label="Кому передать">${opts(r.t, r.role)}</select></td></tr>`).join('')}</tbody></table></div>` : ''}
     ${subs.length ? `<div class="f"><label class="req" for="ho-chief">Его специалистов (${subs.length}: ${esc(subs.map(u => u.name).join(', '))}) перевести к главспецу</label><select id="ho-chief"><option value="">— выберите —</option><option value="-">без главспеца — назначить позже</option>${chiefs.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></div>` : ''}
@@ -13881,7 +13927,7 @@ function handOverAndDelete(id) {
   q('form').addEventListener('submit', async e => {
     e.preventDefault(); e.stopPropagation();
     const miss = sels.find(s => !s.value && rows[Number(s.dataset.i)].role === 'owner');
-    if (miss) return modalErr(root, '#ho-err', 'У каждой карточки должен быть ответственный — выберите, кому её передать.', `select[data-i="${miss.dataset.i}"]`);
+    if (miss) return modalErr(root, '#ho-err', 'У каждой задачи должен быть ответственный — выберите, кому её передать.', `select[data-i="${miss.dataset.i}"]`);
     if (subs.length && !q('#ho-chief').value) return modalErr(root, '#ho-err', 'Выберите главспеца для его специалистов.', '#ho-chief');
     if (misfit() && !q('#ho-force').checked) return modalErr(root, '#ho-err', 'Кто-то из выбранных не подходит по специальности — отметьте «Всё равно назначить» или выберите другого.', '#ho-force');
     // One update per card, all its rows together.
@@ -13903,7 +13949,7 @@ function handOverAndDelete(id) {
     close();
     if (await write(ops, null, { undoLabel: 'Сотрудник — в корзину' })) {
       closeDrawer();
-      toast(`${who?.name || 'Сотрудник'} удалён из команды${byTask.size ? `, карточек передано: ${byTask.size}` : ''}`, false, { label: 'Отменить', run: () => undoLast() });
+      toast(`${who?.name || 'Сотрудник'} удалён из команды${byTask.size ? `, задач передано: ${byTask.size}` : ''}`, false, { label: 'Отменить', run: () => undoLast() });
     }
   });
 }
@@ -13918,10 +13964,10 @@ async function doDelete() {
   } else if (kind === 'user') ops = [op.update('users', id, { deletedAt: at })];
   else if (kind === 'org') ops = [op.update('orgs', id, { deletedAt: at })];
   else ops = [op.update('contractors', id, { deletedAt: at })];
-  const what = kind === 'task' ? 'Карточка' : kind === 'project' ? 'Проект' : kind === 'user' ? 'Сотрудник' : kind === 'org' ? 'Контрагент' : 'Исполнитель';
+  const what = kind === 'task' ? 'Задача' : kind === 'project' ? 'Проект' : kind === 'user' ? 'Сотрудник' : kind === 'org' ? 'Контрагент' : 'Исполнитель';
   if (await write(ops, null, { undoLabel: `${what} — в корзину` })) {
     closeDrawer();
-    toast(kind === 'user' ? 'Сотрудник удалён из команды' : `${what}${kind === 'project' && ops.length > 1 ? ` и карточки (${ops.length - 1})` : ''} — в корзине`, false, { label: 'Отменить', run: () => restoreItem(kind === 'task' ? 'tasks' : kind + 's', id) });
+    toast(kind === 'user' ? 'Сотрудник удалён из команды' : `${what}${kind === 'project' && ops.length > 1 ? ` и задачи (${ops.length - 1})` : ''} — в корзине`, false, { label: 'Отменить', run: () => restoreItem(kind === 'task' ? 'tasks' : kind + 's', id) });
   }
 }
 
@@ -13939,10 +13985,10 @@ function renderTrash() {
     <button class="btn sm" data-act="restore" data-col="${col}" data-id="${esc(x.id)}" type="button">Восстановить</button>
     <button class="btn ghostbtn sm danger" data-act="purge" data-col="${col}" data-id="${esc(x.id)}" type="button">Удалить навсегда</button>
   </div>`;
-  const projs = state.trash.projects.map(p => item('projects', p, esc(p.name), `проект${p.code ? ' ' + esc(p.code) : ''}, карточек: ${state.trash.tasks.filter(t => t.deletedWith === p.id).length}`));
+  const projs = state.trash.projects.map(p => item('projects', p, esc(p.name), `проект${p.code ? ' ' + esc(p.code) : ''}, задач: ${state.trash.tasks.filter(t => t.deletedWith === p.id).length}`));
   const people = state.trash.contractors.map(c => item('contractors', c, esc(c.name), 'исполнитель'))
     .concat(state.trash.orgs.map(o => item('orgs', o, esc(o.name), `контрагент${A.orgRoles(o).length ? ' · ' + A.orgRoles(o).map(r => A.ORG_ROLES[r].toLowerCase()).join(', ') : ''}`)));
-  const cards = state.trash.tasks.filter(t => !t.deletedWith).map(t => item('tasks', t, esc(marksText(t)), `карточка · ${esc(state.projects.get(t.projectId)?.name || 'проект удалён')}`));
+  const cards = state.trash.tasks.filter(t => !t.deletedWith).map(t => item('tasks', t, esc(marksText(t)), `задача · ${esc(state.projects.get(t.projectId)?.name || 'проект удалён')}`));
   const all = [...projs, ...people, ...cards];
   box.innerHTML = all.length ? `<p class="hint">Удалённое хранится ${TRASH_DAYS} дней, затем стирается при запуске программы.</p><div class="tr-list">${all.join('')}</div>`
     : '<div class="none">Корзина пуста.</div>';
@@ -14005,7 +14051,7 @@ async function deleteAllProjects() {
   const list = [...state.projects.values()];
   if (!list.length) return toast('Проектов нет');
   const n = [...state.tasks.values()].filter(t => state.projects.has(t.projectId)).length;
-  const sure = await confirmBox(`Переместить в корзину все проекты (${list.length}) и их карточки (${n})? 30 дней их можно восстановить из корзины.`, 'Удалить все');
+  const sure = await confirmBox(`Переместить в корзину все проекты (${list.length}) и их задачи (${n})? 30 дней их можно восстановить из корзины.`, 'Удалить все');
   if (!sure) return;
   const at = new Date().toISOString(), ops = [];
   for (const p of list) {
@@ -14013,7 +14059,7 @@ async function deleteAllProjects() {
     ops.push(op.update('projects', p.id, { deletedAt: at }));
   }
   state.openProjectId = null;
-  await write(ops, `В корзину: проектов ${list.length}, карточек ${n}`);
+  await write(ops, `В корзину: проектов ${list.length}, задач ${n}`);
 }
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
@@ -14077,7 +14123,7 @@ function updateScopeLabels() {
     return;
   }
   $('#word-title').textContent = c ? 'Акт сверки (Word)' : 'Word';
-  $('#word-sub').textContent = c ? 'Карточки подрядчика, начисления и платежи, итог взаиморасчётов, места для подписей'
+  $('#word-sub').textContent = c ? 'Задачи подрядчика, начисления и платежи, итог взаиморасчётов, места для подписей'
     : 'Отчёт для печати: что требует внимания, таблицы по проектам и исполнителям';
 }
 function scopeObj() {
@@ -14133,7 +14179,7 @@ async function startImport() {
   if (!res.ok) return toast(res.message, true);
   const sheets = res.sheets.filter(s => s.rows.length);
   if (!sheets.length) return toast('В файле нет данных.', true);
-  // Prefer the sheet whose header is recognised best (our own export has «Карточки»).
+  // Prefer the sheet whose header is recognised best (our own export has «Задачи»).
   const scored = sheets.map((s, i) => ({ i, d: window.Importer.detect(s.rows) })).sort((a, b) => b.d.score - a.d.score);
   const best = scored[0];
   state.importData = { name: res.name, sheets, sheet: best.i, headerRow: best.d.headerRow, mapping: best.d.mapping };
@@ -14155,7 +14201,7 @@ function openImport() {
   drawerShell({
     title: 'Импорт из таблицы',
     wide: true,
-    body: `<p class="hint">Файл: <b>${esc(d.name)}</b>. Одна строка таблицы — одна карточка. Проекты и подрядчики с совпадающими названиями будут связаны с уже существующими.</p>
+    body: `<p class="hint">Файл: <b>${esc(d.name)}</b>. Одна строка таблицы — одна задача. Проекты и подрядчики с совпадающими названиями будут связаны с уже существующими.</p>
       <div class="fgrid">
         ${d.sheets.length > 1 ? `<div class="f"><label for="im-sheet">Лист</label><select id="im-sheet" data-transient>${d.sheets.map((s, i) => `<option value="${i}"${i === d.sheet ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>` : ''}
         <div class="f"><label for="im-header">Строка с заголовками</label><select id="im-header" data-transient>${rows.slice(0, 15).map((r, i) => `<option value="${i}"${i === d.headerRow ? ' selected' : ''}>${i + 1}: ${esc(r.filter(v => v !== '' && v != null).slice(0, 4).join(' | ').slice(0, 60))}</option>`).join('')}</select></div>
@@ -14176,7 +14222,7 @@ function renderImportPreview() {
   const r = importPreview();
   const sample = r.tasks.slice(0, 8);
   box.innerHTML = `<h3>Что будет добавлено</h3>
-    <div class="kv"><div><span class="k">Карточек</span><span class="v">${r.tasks.length}</span></div>
+    <div class="kv"><div><span class="k">Задач</span><span class="v">${r.tasks.length}</span></div>
       <div><span class="k">Новых проектов</span><span class="v">${r.projects.length}</span></div>
       <div><span class="k">Новых подрядчиков</span><span class="v">${r.contractors.length}</span></div>
       <div><span class="k">Пропущено строк</span><span class="v ${r.skipped.length ? 'warnv' : ''}">${r.skipped.length}</span></div></div>
@@ -14199,7 +14245,7 @@ async function doImport() {
     ...r.tasks.map(t => op.set('tasks', t.id, { ...t, createdAt: now, imported: true,
       history: [{ ts: now, date: todayStr(), type: 'status', from: null, to: t.status, note: 'импорт из таблицы' }] })),
   ];
-  if (await write(ops, `Импортировано карточек: ${r.tasks.length}`)) { closeDrawer(); state.tab = 'projects'; renderNow(); }
+  if (await write(ops, `Импортировано задач: ${r.tasks.length}`)) { closeDrawer(); state.tab = 'projects'; renderNow(); }
 }
 
 /* ---------- «Вид»: theme, interface scale, window position ---------- */
@@ -14278,7 +14324,7 @@ function stepZoom(dir) {
 
 /* ---------- action journal ---------- */
 const JOURNAL_PERIODS = [['1', 'Сегодня'], ['7', 'Неделя'], ['31', 'Месяц'], ['all', 'Всё время']];
-const JOURNAL_TYPES = [['all', 'Всё'], ['tasks', 'Карточки'], ['payments', 'Оплаты'], ['dates', 'Сроки'], ['projects', 'Проекты'], ['contractors', 'Исполнители']];
+const JOURNAL_TYPES = [['all', 'Всё'], ['tasks', 'Задачи'], ['payments', 'Оплаты'], ['dates', 'Сроки'], ['projects', 'Проекты'], ['contractors', 'Исполнители']];
 const KIND_LABEL = { create: 'создано', update: 'изменено', trash: 'в корзину', restore: 'восстановлено', delete: 'удалено навсегда', 'restore-backup': 'восстановление' };
 
 async function autoBackupMenu() {
@@ -14298,7 +14344,7 @@ async function backupSave() {
   const res = await api.backupSave();
   if (res.canceled) return;
   if (!res.ok) return toast(res.message, true);
-  toast(`Копия сохранена: ${res.name} (карточек ${res.counts.tasks}, проектов ${res.counts.projects}, подрядчиков ${res.counts.contractors})`);
+  toast(`Копия сохранена: ${res.name} (задач ${res.counts.tasks}, проектов ${res.counts.projects}, подрядчиков ${res.counts.contractors})`);
 }
 async function backupRestore() {
   setFileMenu(false);
@@ -14366,7 +14412,7 @@ function journalSummary(entries) {
   const pays = today.flatMap(e => (e.changes || []).filter(c => c.label === 'Платёж внесён'));
   const sum = pays.reduce((a, c) => a + (parseMoney(String(c.to).split(' ₽')[0]) || 0), 0);
   const bits = [
-    [count(e => e.kind === 'create' && e.col === 'tasks'), n => plural(n, 'новая карточка', 'новые карточки', 'новых карточек')],
+    [count(e => e.kind === 'create' && e.col === 'tasks'), n => plural(n, 'новая задача', 'новые задачи', 'новых задач')],
     [count(e => (e.changes || []).some(c => c.f === 'finish')), n => plural(n, 'перенос срока', 'переноса срока', 'переносов срока')],
     [count(e => (e.changes || []).some(c => c.f === 'status' && c.to === 'Принят')), n => plural(n, 'работа принята', 'работы приняты', 'работ принято')],
     [pays.length, n => `${plural(n, 'платёж', 'платежа', 'платежей')} на ${money(sum)}`],
@@ -14393,7 +14439,7 @@ function renderJournal() {
   const entryHtml = e => {
     const live = e.col === 'tasks' ? state.tasks.has(e.id) : e.col === 'projects' ? state.projects.has(e.id) : e.col === 'contractors' ? state.contractors.has(e.id) : false;
     const act = e.col === 'tasks' ? 'open-task' : e.col === 'projects' ? 'open-project' : e.col === 'contractors' ? 'open-contractor' : '';
-    const colLabel = { tasks: 'карточка', projects: 'проект', contractors: 'подрядчик', users: 'сотрудник', orgs: 'контрагент', remarks: 'экспертиза', letters: 'письмо', all: 'база' }[e.col] || '';
+    const colLabel = { tasks: 'задача', projects: 'проект', contractors: 'подрядчик', users: 'сотрудник', orgs: 'контрагент', remarks: 'экспертиза', letters: 'письмо', all: 'база' }[e.col] || '';
     return `<div class="jr-item">
       <span class="num hint jr-time">${time(e.ts)}</span>
       <div class="jr-main">
@@ -14424,7 +14470,7 @@ onAct({
 });
 /* ---------- 4.58: commands in Ctrl+K — «перенести ОВ склад на пт», «назначить Белову ВК», «гант склад», «тёмная тема» ----------
    A line that starts with a command word (or «>») shows what will be done; Enter does it. */
-const CMD_WORDS = /^(?:>\s*)?(перенести|перенеси|сдвинуть|назначить|назначь|гант|открыть|открой|проект|тема|календарь|канбан|карточки|сводка|мой день|люди|тёмная тема|темная тема|светлая тема)(?=\s|$)/i; // not \b: it does not see Cyrillic letters
+const CMD_WORDS = /^(?:>\s*)?(перенести|перенеси|сдвинуть|назначить|назначь|гант|открыть|открой|проект|тема|календарь|канбан|задачи|карточки|сводка|мой день|люди|тёмная тема|темная тема|светлая тема)(?=\s|$)/i; // not \b: it does not see Cyrillic letters
 function cmdTask(words) {
   const q = words.filter(Boolean).join(' ').trim();
   if (!q) return null;
@@ -14453,11 +14499,11 @@ function paletteCommands(text) {
     const hit = cmdTask(i >= 0 ? words.slice(0, i) : words.slice(0, -1));
     const t = hit && state.tasks.get(hit.id);
     if (t && isDate(iso)) out.push({ kind: 'cmd', title: `↻ Перенести срок: ${marksText(t)} · ${projectOf(t)?.name || ''} → ${fmtDate(iso)}`, sub: `сейчас ${fmtDate(t.finish)} · причину спросим`, run: () => commitDates(t.id, { finish: iso }) });
-    else out.push({ kind: 'cmd', title: 'Перенести срок: «перенести ОВ склад на пт»', sub: t ? 'не понял дату — 15.12, пт, завтра, +3' : 'не нашёл карточку — раздел и проект', run: () => {} , off: true });
+    else out.push({ kind: 'cmd', title: 'Перенести срок: «перенести ОВ склад на пт»', sub: t ? 'не понял дату — 15.12, пт, завтра, +3' : 'не нашёл задачу — раздел и проект', run: () => {} , off: true });
   } else if (/^(назначить|назначь)$/.test(verb)) {
     const u = cmdUser(words[0]), hit = cmdTask(words.slice(1)), t = hit && state.tasks.get(hit.id);
     if (u && t && canEditFields()) out.push({ kind: 'cmd', title: `Назначить ответственным: ${u.name} → ${marksText(t)} · ${projectOf(t)?.name || ''}`, sub: `сейчас ${ownerOf(t)?.name || 'никто'}`, run: () => (A.profileGaps(u, t).length ? reassign(t.id, 'staff', t.ownerId || '', u.id) : write(op.update('tasks', t.id, { ownerId: u.id, coOwnerIds: (t.coOwnerIds || []).filter(x => x !== u.id) }), `${marksText(t)}: ответственный ${u.name}`)) });
-    else out.push({ kind: 'cmd', title: 'Назначить: «назначить Белову ВК склад»', sub: !u ? 'не нашёл человека' : !t ? 'не нашёл карточку' : 'вам это не доступно', run: () => {}, off: true });
+    else out.push({ kind: 'cmd', title: 'Назначить: «назначить Белову ВК склад»', sub: !u ? 'не нашёл человека' : !t ? 'не нашёл задачу' : 'вам это не доступно', run: () => {}, off: true });
   } else if (verb === 'гант') {
     const p = cmdProject(words);
     out.push(p ? { kind: 'cmd', title: `Открыть: Гант проекта «${p.title}»`, sub: 'диаграмма Ганта', run: () => ACTIONS.get('project-gantt')({ e: {}, id: p.id }) } : { kind: 'cmd', title: 'Открыть: Диаграмма Ганта', sub: 'раздел', run: () => ACTIONS.get('tab')({ e: {}, id: 'gantt' }) });
@@ -14466,7 +14512,7 @@ function paletteCommands(text) {
     if (p) out.push({ kind: 'cmd', title: `Открыть проект «${p.title}»`, sub: 'страница проекта', run: () => openProjectPage(p.id) });
   } else if (verb === 'календарь') out.push({ kind: 'cmd', title: 'Открыть: Календарь сдач', sub: 'Гант → Календарь', run: () => { state.gantt.mode = 'cal'; ACTIONS.get('tab')({ e: {}, id: 'gantt' }); } });
   else if (verb === 'канбан') tab('kanban', 'Канбан');
-  else if (verb === 'карточки') tab('tasks', 'Карточки');
+  else if (verb === 'задачи' || verb === 'карточки') tab('tasks', 'Задачи'); // the old word still works
   else if (verb === 'сводка') tab('overview', 'Сводка');
   else if (verb === 'мой день') tab('day', 'Мой день');
   else if (verb === 'люди') tab('people', 'Люди');
@@ -14487,7 +14533,7 @@ function placeList() {
   const run = (act, data = {}) => () => ACTIONS.get(act)?.({ e: {}, el: { dataset: data, checked: false }, id: data.id || '', act });
   for (const t of orderedTabs()) {
     if (t.act ? SOLO : !visibleTabs().includes(t)) continue;
-    out.push({ title: tabLabel(t), sub: tabHidden(t.id) ? 'раздел · не в меню' : 'раздел', tag: 'раздел', words: t.id === 'gantt' ? 'гант график сроки' : t.id === 'tasks' ? 'карточки список' : '', run: t.act ? run(t.act) : run('tab', { id: t.id }) });
+    out.push({ title: tabLabel(t), sub: tabHidden(t.id) ? 'раздел · не в меню' : 'раздел', tag: 'раздел', words: t.id === 'gantt' ? 'гант график сроки' : t.id === 'tasks' ? 'задачи список' : '', run: t.act ? run(t.act) : run('tab', { id: t.id }) });
   }
   const setOk = { cols: !spec, roles: !!A.canEditRoles?.(state.me, liveUsers()), checks: !!(A.canManageCatalog?.(state.me) ?? canEditFields()), cab: !!cab?.allowed, ai: !!api.aiInfo && A.isGip(state.me) };
   for (const [id, label, words] of SET_PLACES) if (setOk[id] ?? true) out.push({ title: label, sub: 'Настройки', tag: 'настройка', words, run: () => openSettings(id) });
@@ -14634,7 +14680,7 @@ async function quickCreate(q, full, status = 'not_started') {
   const now = new Date();
   const ok = await write(op.set('tasks', newId(), { projectId: q.projectId, ...draft, contractorId: '', start: todayStr(), status, budget: 0, note: '', coOwnerIds: [], profileOk: false,
     milestones: [], plan: [], payments: [], dependsOn: [], history: [{ ts: now.toISOString(), date: todayStr(now), type: 'status', from: null, to: status, note: 'быстрый ввод' }], createdAt: now.toISOString() }),
-    `Карточка добавлена: ${marksText(draft)} · ${state.projects.get(q.projectId)?.name || ''}`);
+    `Задача добавлена: ${marksText(draft)} · ${state.projects.get(q.projectId)?.name || ''}`);
   return ok;
 }
 // opts.quick: 41 — opened by Ctrl+Alt+N from another program: the line starts with «+ », and if the window was not
@@ -14645,14 +14691,14 @@ function openPalette(opts = {}) {
   const root = document.createElement('div');
   root.className = 'palette-back';
   root.innerHTML = `<div class="palette" role="dialog" aria-modal="true" aria-label="Поиск">
-    <input id="pal-q" placeholder="Поиск: раздел, объект, подрядчик… · «+ ЭОМ #Корпус3 !15.12 @Орлов» — новая карточка" autocomplete="off" spellcheck="false">
+    <input id="pal-q" placeholder="Поиск: раздел, объект, подрядчик… · «+ ЭОМ #Корпус3 !15.12 @Орлов» — новая задача" autocomplete="off" spellcheck="false">
     <div class="pal-list" id="pal-list" role="listbox"></div>
-    <div class="pal-foot hint">↑↓ — выбор · Enter — открыть · «+» — новая карточка · команды: «перенести ОВ склад на пт», «назначить Белову ВК», «гант склад» · находит и разделы, настройки, «копия», «импорт»</div>
+    <div class="pal-foot hint">↑↓ — выбор · Enter — открыть · «+» — новая задача · команды: «перенести ОВ склад на пт», «назначить Белову ВК», «гант склад» · находит и разделы, настройки, «копия», «импорт»</div>
   </div>`;
   document.body.append(root);
   const input = root.querySelector('#pal-q'), list = root.querySelector('#pal-list');
   let items = [], sel = 0;
-  const kindLabel = { task: 'карточка', project: 'проект', contractor: 'подрядчик', org: 'контрагент', cmd: 'команда' };
+  const kindLabel = { task: 'задача', project: 'проект', contractor: 'подрядчик', org: 'контрагент', cmd: 'команда' };
   const draw = () => {
     if (/^\s*\+/.test(input.value)) {
       const q = parseQuick(input.value), pr = state.projects.get(q.projectId);
@@ -14660,7 +14706,7 @@ function openPalette(opts = {}) {
       sel = 0;
       list.innerHTML = `<div class="pal-item sel pal-quick" data-i="0"><span class="pal-kind">новая</span><span class="pal-t">${esc(q.marks.join(', ') || q.title || '…')}${q.marks.length && q.title ? ' · ' + esc(q.title) : ''}</span>
         <span class="pal-s hint">${esc(pr?.name || 'проект?')}${q.finish ? ' · до ' + fmtDate(q.finish) : ''}${q.ownerId ? ' · ' + esc(state.users.get(q.ownerId)?.name || '') : ''}</span></div>
-        ${q.problems.length ? `<div class="hint pal-warn">${esc(q.problems.join('; '))} — Enter откроет карточку, чтобы дописать</div>` : '<div class="hint pal-warn">Enter — создать сразу, Shift+Enter — открыть карточку</div>'}`;
+        ${q.problems.length ? `<div class="hint pal-warn">${esc(q.problems.join('; '))} — Enter откроет задачу, чтобы дописать</div>` : '<div class="hint pal-warn">Enter — создать сразу, Shift+Enter — открыть задачу</div>'}`;
       return;
     }
     const empty = !input.value.trim();
@@ -14875,7 +14921,7 @@ const PHONE_MQ = window.matchMedia?.('(max-width: 700px)');
 const phoneOn = () => !SOLO && !!PHONE_MQ?.matches && document.documentElement.classList.contains('web') && !loadLocal('phoneOff', false);
 PHONE_MQ?.addEventListener?.('change', () => render());
 let ph = { v: 'day', pid: '', proj: '', rq: 0, cpAll: false, scroll: {} };
-const PH_TABS = [['day', 'Мой день'], ['cards', 'Карточки'], ['msgs', 'Сообщения'], ['projs', 'Проекты'], ['more', 'Ещё']];
+const PH_TABS = [['day', 'Мой день'], ['cards', 'Задачи'], ['msgs', 'Сообщения'], ['projs', 'Проекты'], ['more', 'Ещё']];
 const PH_PARENT = { review: 'day', list: 'day', proj: 'projs', letters: 'more', people: 'more' };
 const PH_NAV = { review: 'day', list: 'day', proj: 'projs', letters: 'more', people: 'more' };
 const PH_ICON = {
@@ -14910,7 +14956,7 @@ function phDay() {
   const name = me?.name ? me.name.split(' ').slice(1).join(' ') || me.name : '';
   const kpi = (n, label, cls, act) => `<button class="ph-kpi ${n ? cls : ''}" type="button" ${act}><b class="num">${n}</b><span>${label}</span></button>`;
   const kpis = spec
-    ? kpi(mine.length, 'мои карточки', '', 'data-act="ph-go" data-v="cards"') + kpi(overdue.length, 'срок сорван', 'r', 'data-act="ph-go" data-v="list" data-id="overdue"')
+    ? kpi(mine.length, 'мои задачи', '', 'data-act="ph-go" data-v="cards"') + kpi(overdue.length, 'срок сорван', 'r', 'data-act="ph-go" data-v="list" data-id="overdue"')
     : kpi(review.length, 'на проверке у вас', 'o', 'data-act="ph-go" data-v="review"') + kpi(overdue.length, 'срок сорван', 'r', 'data-act="ph-go" data-v="list" data-id="overdue"');
   const kpis2 = kpi(mt.n + cust, cust ? `сообщений · ${cust} от заказчиков` : 'новых сообщений', '', 'data-act="ph-msgs"') + kpi(soon.length, 'сдать сегодня–завтра', '', 'data-act="ph-go" data-v="list" data-id="soon"');
   const first = [];
@@ -14919,7 +14965,7 @@ function phDay() {
     const mins = Math.max(0, Math.round((Date.now() - Date.parse(m.ts)) / 60000));
     first.push(phFirst('r', 'fire', `Горящий вопрос заказчика`, `${esc(state.projects.get(m.projectId)?.name || m.projectName || '')} · ${esc(m.customerName || '')}${m.text ? ' · ' + esc(m.text.slice(0, 60)) : ''}`, mins < 600 ? `${mins} мин` : '', `data-act="ph-msgs" data-id="c:${esc(m.projectId)}"`));
   }
-  if (review.length) first.push(phFirst('', 'ok', `Проверить ${review.length} ${plural(review.length, 'карточку', 'карточки', 'карточек')}`, esc(review.slice(0, 3).map(t => marksText(t)).join(', ')), '→', 'data-act="ph-go" data-v="review"'));
+  if (review.length) first.push(phFirst('', 'ok', `Проверить ${review.length} ${plural(review.length, 'задачу', 'задачи', 'задач')}`, esc(review.slice(0, 3).map(t => marksText(t)).join(', ')), '→', 'data-act="ph-go" data-v="review"'));
   for (const t of overdue.slice(0, 5)) {
     const late = dayNum(state.today) - dayNum(t.finish), crit = cpOf(t.projectId).critical.has(t.id);
     first.push(phFirst('r', 'clock', `${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}`, `${esc(projectOf(t)?.name || '')} · ${esc(phWho(t))}${crit ? ' · на критическом пути' : ''}`, `−${late} дн`, `data-act="open-task" data-id="${esc(t.id)}"`));
@@ -14937,7 +14983,7 @@ function phDay() {
     <div class="ph-h2">${hello}${name ? `, <em>${esc(name)}</em>` : ''}</div>
     <div class="ph-kpis">${kpis}${kpis2}</div>
     <div class="ph-h3">Сначала это</div>${first.join('') || '<p class="ph-empty">Ничего срочного — всё по плану.</p>'}
-    ${work.length ? `<div class="ph-h3">Мои карточки <span>${mine.length}</span></div><div class="ph-card ph-rows">${work.map(workRow).join('')}</div>` : ''}
+    ${work.length ? `<div class="ph-h3">Мои задачи <span>${mine.length}</span></div><div class="ph-card ph-rows">${work.map(workRow).join('')}</div>` : ''}
     ${idle.length ? `<div class="ph-h3">Свободны или без задач</div><div class="ph-people">${idle.slice(0, 12).map(u => `<button class="ph-pp" type="button" data-act="ph-assign" data-id="${esc(u.id)}">${avatarHtml(u, 'sm')}<b>${esc(surnameOf(u.name))}</b><small>${esc(A.directionLabels(u).join(', ') || A.roleLabel(u) || '')}</small></button>`).join('')}</div>` : ''}` };
 }
 
@@ -14956,7 +15002,7 @@ function phReview() {
       <div class="ph-xs">${esc(phWho(t))} · ${esc(p?.name || '')} · срок ${fmtDate(t.finish)}</div>
       <div class="ph-lbl">Что сделано</div><div class="ph-note">${sub?.note ? esc(sub.note) : '<span class="ph-xs">Без описания.</span>'}</div>
       ${files.length ? `<div class="ph-lbl">Файлы</div>${files.map(f => `<div class="ph-file"><span class="ext">${esc(String(f.name || f).split('.').pop().slice(0, 4).toUpperCase())}</span><span>${esc(f.name || f)}</span></div>`).join('')}` : ''}
-      <button class="ph-link" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку целиком</button></div>
+      <button class="ph-link" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть задачу целиком</button></div>
     <label class="ph-lbl" for="ph-rq-note">Замечание — обязательно, если вернуть</label><textarea id="ph-rq-note" class="ph-ta" rows="3" maxlength="1500" placeholder="Что исправить…"></textarea>
     <div class="ph-act2"><button class="ph-btn back" type="button" data-act="ph-rq" data-v="back">${phI('back')}Вернуть</button><button class="ph-btn ok" type="button" data-act="ph-rq" data-v="ok">${phI('ok')}Принять</button></div>
     <div class="ph-act2 thin"><button class="ph-btn ghost" type="button" data-act="ph-rq" data-v="prev"${ph.rq ? '' : ' disabled'}>← Назад</button><button class="ph-btn ghost" type="button" data-act="ph-rq" data-v="next"${ph.rq < ids.length - 1 ? '' : ' disabled'}>Пропустить →</button></div>` };
@@ -14980,15 +15026,15 @@ function phList() {
     soon: ['Сдать сегодня–завтра', (spec ? mine : tasksArr().filter(t => ACTIVE.has(t.status))).filter(t => !timing(t).overdue && isDate(t.finish) && phDays(t.finish) <= 1)],
   };
   const [title, list] = lists[ph.pid] || lists.overdue;
-  return { title, sub: `${list.length} ${plural(list.length, 'карточка', 'карточки', 'карточек')}`, body: list.length ? list.sort(sortByDeadline).map(phKc).join('') : '<p class="ph-empty">Здесь пусто.</p>' };
+  return { title, sub: `${list.length} ${plural(list.length, 'задача', 'задачи', 'задач')}`, body: list.length ? list.sort(sortByDeadline).map(phKc).join('') : '<p class="ph-empty">Здесь пусто.</p>' };
 }
 
-/* ---- Карточки: the board, a column per screen, swiped sideways ---- */
+/* ---- Задачи: the board, a column per screen, swiped sideways ---- */
 const PH_COLS = [['Очередь', ['not_started', 'paused'], ''], ['В работе', ['in_progress', 'revision'], 'w'], ['На проверке', ['review'], 'r'], ['Готово', ['done'], 'd']];
 function phKc(t) {
   const ex = executorOf(t) || (ownerOf(t) ? { u: ownerOf(t), name: ownerOf(t).name } : null), tm = timing(t), crit = t.status !== 'done' && cpOf(t.projectId).critical.has(t.id);
   return `<button class="ph-kc${crit ? ' cp' : ''}" type="button" data-act="open-task" data-id="${esc(t.id)}"><span class="p">${esc(projectOf(t)?.name || '')} · ${esc(sectionsOf(t).join(', ') || '—')}</span>
-    <span class="n">${esc(t.title || marksText(t) || 'Карточка')}</span>
+    <span class="n">${esc(t.title || marksText(t) || 'Задача')}</span>
     <span class="f">${ex?.u ? avatarHtml(ex.u, 'xs') : ex ? `<span class="ava xs">${esc(initials(ex.name))}</span>` : '<span class="chip tone-bad">нет исполнителя</span>'}${t.status === 'revision' ? '<span class="chip tone-warn">доработка</span>' : ''}${crit ? '<span class="chip tone-bad">крит. путь</span>' : ''}<span class="d ${tm.cls}">${t.status === 'done' ? fmtDate(t.finish).slice(0, 5) : esc(tm.text)}</span></span></button>`;
 }
 function phCards() {
@@ -15000,8 +15046,8 @@ function phCards() {
     list = cls === 'd' ? list.sort((a, b) => String(b.finish || '').localeCompare(String(a.finish || ''))).slice(0, 15) : list.sort(sortByDeadline);
     return `<div class="ph-col ${cls}"><div class="ch"><span>${label}</span><span class="chip tone-idle">${all.filter(t => sts.includes(t.status)).length}</span></div>${list.map(phKc).join('') || '<p class="ph-empty">Пусто</p>'}</div>`;
   }).join('');
-  return { title: 'Карточки', sub: ph.proj ? state.projects.get(ph.proj)?.name || '' : 'все проекты', body: `${chips}<div class="ph-kb" id="ph-kb">${cols}</div>
-    <div class="ph-dots" id="ph-dots">${PH_COLS.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div><p class="ph-hint">Листайте колонки влево-вправо · карточка открывается целиком</p>` };
+  return { title: 'Задачи', sub: ph.proj ? state.projects.get(ph.proj)?.name || '' : 'все проекты', body: `${chips}<div class="ph-kb" id="ph-kb">${cols}</div>
+    <div class="ph-dots" id="ph-dots">${PH_COLS.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div><p class="ph-hint">Листайте колонки влево-вправо · задача открывается целиком</p>` };
 }
 
 /* ---- Проекты: the portfolio, then a project — critical path, moving a deadline, what it waits for ---- */
@@ -15036,7 +15082,7 @@ function phLoad() {
   }
   const max = Math.max(...out.map(x => x.n), staff);
   return `<div class="ph-card"><div class="ph-wl">${out.map(x => `<i class="${x.n > staff * 1.5 ? 'over' : x.n > staff ? 'hi' : ''}" style="height:${Math.max(4, (x.n / max) * 100)}%" title="${fmtDate(x.a)}: ${x.n}"></i>`).join('')}</div>
-    <div class="ph-tll"><span>${fmtDate(out[0].a).slice(0, 5)}</span><span>карточек в работе на неделе · людей ${staff}</span><span>${fmtDate(out.at(-1).a).slice(0, 5)}</span></div></div>`;
+    <div class="ph-tll"><span>${fmtDate(out[0].a).slice(0, 5)}</span><span>задач в работе на неделе · людей ${staff}</span><span>${fmtDate(out.at(-1).a).slice(0, 5)}</span></div></div>`;
 }
 function phProjs() {
   const ps = liveProjects();
@@ -15076,7 +15122,7 @@ function phShift(pid) {
   const act = tasksArr().filter(t => t.projectId === pid && t.kind !== 'assign' && t.status !== 'done' && isDate(t.finish)).sort((a, b) => a.finish.localeCompare(b.finish));
   const cp = cpOf(pid);
   const { root, q, close } = openModal(`<form class="modal ph-sheet" role="dialog" aria-modal="true" aria-labelledby="phs-t" novalidate><h2 id="phs-t">Перенести срок</h2>
-    <div class="f"><label for="phs-task">Карточка</label><select id="phs-task">${act.map(t => `<option value="${esc(t.id)}">${cp.critical.has(t.id) ? '◆ ' : ''}${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''} — ${fmtDate(t.finish)}</option>`).join('')}</select></div>
+    <div class="f"><label for="phs-task">Задача</label><select id="phs-task">${act.map(t => `<option value="${esc(t.id)}">${cp.critical.has(t.id) ? '◆ ' : ''}${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''} — ${fmtDate(t.finish)}</option>`).join('')}</select></div>
     <div class="f"><label for="phs-date">Новый срок</label><input id="phs-date" type="date"></div>
     <div class="hint2" id="phs-eff"></div><div class="err" id="phs-err" hidden></div>
     <div class="modal-f"><button class="btn primary" type="submit">Дальше</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
@@ -15087,7 +15133,7 @@ function phShift(pid) {
     const all = tasksArr().filter(x => x.projectId === pid), moved = linkPlanOf(state.projects.get(pid)).mode === 'off' ? new Map([[t.id, next]]) : L.shiftFollowers(all, t.id, next, { ...linkPlanOf(state.projects.get(pid)), today: state.today });
     moved.delete(t.id);
     const end1 = L.criticalPath(all.map(x => (x.id === t.id ? { ...x, ...next } : moved.has(x.id) ? { ...x, ...moved.get(x.id) } : x))).end;
-    q('#phs-eff').innerHTML = `<b>Последствия:</b> ${moved.size ? `сдвинутся ещё ${moved.size} ${plural(moved.size, 'карточка', 'карточки', 'карточек')}` : 'другие карточки не сдвигаются'}${cp.end && end1 && end1 !== cp.end ? `; конец работ ${fmtDate(cp.end)} → <b>${fmtDate(end1)}</b>` : ''}.`;
+    q('#phs-eff').innerHTML = `<b>Последствия:</b> ${moved.size ? `сдвинутся ещё ${moved.size} ${plural(moved.size, 'задача', 'задачи', 'задач')}` : 'другие задачи не сдвигаются'}${cp.end && end1 && end1 !== cp.end ? `; конец работ ${fmtDate(cp.end)} → <b>${fmtDate(end1)}</b>` : ''}.`;
     return { t, next, moved };
   };
   const pickDefault = () => { const t = state.tasks.get(q('#phs-task').value); q('#phs-date').value = t ? nextWorkDay(t.finish) : ''; effect(); };
@@ -15139,7 +15185,7 @@ function renderPhone() {
   root.dataset.v = ph.v;
   root.innerHTML = `<header class="ph-hdr">${parent ? `<button class="ph-hb" type="button" data-act="ph-go" data-v="${parent}" aria-label="Назад">${phI('back')}</button>` : `<span class="ph-logo">${phI('day')}</span>`}
       <div class="tt"><b>${esc(v.title)}</b><small>${esc(v.sub || '')}</small></div>
-      ${A.canCreateTasks?.(state.me) ? `<button class="ph-hb" type="button" data-act="new-task" aria-label="Новая карточка">${phI('plus')}</button>` : ''}
+      ${A.canCreateTasks?.(state.me) ? `<button class="ph-hb" type="button" data-act="new-task" aria-label="Новая задача">${phI('plus')}</button>` : ''}
       <button class="ph-hb" type="button" data-act="ph-go" data-v="day" aria-label="Что требует внимания">${phI('bell')}${badge.day ? '<span class="dot"></span>' : ''}</button></header>
     <main class="ph-body">${v.body}</main>
     <nav class="ph-nav">${PH_TABS.map(([k, l]) => `<button type="button" class="${navOn === k ? 'on' : ''}" data-act="${k === 'msgs' ? 'ph-msgs' : 'ph-go'}" data-v="${k}">${phI(k)}${l}${phCnt(badge[k])}</button>`).join('')}</nav>`;
@@ -15171,9 +15217,9 @@ onAct({
   'ph-assign': ({ id }) => {
     // A free person: give one of the cards nobody does yet.
     const free = tasksArr().filter(t => t.kind !== 'assign' && ['not_started', 'in_progress'].includes(t.status) && !executorOf(t)).sort(sortByDeadline);
-    if (!free.length) return toast('Карточек без исполнителя нет — назначьте с компьютера или создайте новую.');
+    if (!free.length) return toast('Задач без исполнителя нет — назначьте с компьютера или создайте новую.');
     const { q, close } = openModal(`<form class="modal ph-sheet" role="dialog" aria-modal="true" aria-labelledby="pha-t" novalidate><h2 id="pha-t">Назначить: ${esc(state.users.get(id)?.name || '')}</h2>
-      <p class="hint">Карточки без исполнителя, по сроку</p><div class="ph-pick">${free.slice(0, 12).map((t, i) => `<label class="ph-opt"><input type="radio" name="pha" value="${esc(t.id)}"${i ? '' : ' checked'}><span><b>${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}</b><small>${esc(projectOf(t)?.name || '')} · ${isDate(t.finish) ? 'до ' + fmtDate(t.finish) : 'без срока'}</small></span></label>`).join('')}</div>
+      <p class="hint">Задачи без исполнителя, по сроку</p><div class="ph-pick">${free.slice(0, 12).map((t, i) => `<label class="ph-opt"><input type="radio" name="pha" value="${esc(t.id)}"${i ? '' : ' checked'}><span><b>${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}</b><small>${esc(projectOf(t)?.name || '')} · ${isDate(t.finish) ? 'до ' + fmtDate(t.finish) : 'без срока'}</small></span></label>`).join('')}</div>
       <div class="modal-f"><button class="btn primary" type="submit">Назначить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
     q('form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); const tid = q('input[name="pha"]:checked')?.value; close(); if (tid) reassign(tid, 'staff', '', id); });
   },
@@ -15207,6 +15253,7 @@ onAct({
 });
 document.addEventListener('click', e => {
   if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
+  if (e.target.closest?.('.col-rs') || document.body.classList.contains('col-resizing')) return; // 4.86: a column border is not a sort
   if (e.target.closest('.cell-edit')) return;
   if (!$('#view-menu').hidden && !e.target.closest('.view-wrap')) setViewMenu(false);
   if (!$('#file-menu').hidden && !e.target.closest('.file-wrap')) setFileMenu(false);
@@ -15630,7 +15677,7 @@ function navProjects() {
 }
 // A pinned thread: a chat, a card's discussion («t:<id>») or a customer's messages («c:<project>»).
 function navChatItem(key) {
-  if (key.startsWith('t:')) { const t = state.tasks.get(key.slice(2)); return t ? { title: `${marksText(t) || t.title || 'Карточка'} · ${projectOf(t)?.name || ''}`, n: taskUnreadN(t) } : null; }
+  if (key.startsWith('t:')) { const t = state.tasks.get(key.slice(2)); return t ? { title: `${marksText(t) || t.title || 'Задача'} · ${projectOf(t)?.name || ''}`, n: taskUnreadN(t) } : null; }
   if (key.startsWith('c:')) { const pid = key.slice(2), list = (cab?.messages || []).filter(m => m.projectId === pid); return list.length || state.projects.has(pid) ? { title: `Заказчик · ${state.projects.get(pid)?.name || 'проект'}`, n: list.filter(m => !m.read).length } : null; }
   const c = chatById(key);
   return c ? { title: chatTitle(c), n: msgUnread(c).length } : null;

@@ -44,7 +44,7 @@ app.on('browser-window-created', (_e, win) => {
       await step('4.64 (1): «Сведения» beside a project chat', async () => {
         await act('msg-chat', { id: pchat }); await wait(500);
         const side = await txt('.mc-side');
-        check('participants, files, cards, the project', /Участники/.test(side) && /Файлы и ссылки/.test(side) && /Карточки в разговоре/.test(side) && /Проект/.test(side), side.slice(0, 200));
+        check('participants, files, cards, the project', /Участники/.test(side) && /Файлы и ссылки/.test(side) && /Задачи в разговоре/.test(side) && /Проект/.test(side), side.slice(0, 200));
         await click('.mc-head [data-act="msg-info"]'); await wait(300);
         check('«Сведения» hides and is remembered', !(await js(`!!document.querySelector('.mc-side')`)) && await js(`localStorage.getItem('glavspec.msgSide') === 'false'`));
         await click('.mc-head [data-act="msg-info"]'); await wait(300);
@@ -69,7 +69,7 @@ app.on('browser-window-created', (_e, win) => {
         await W([{ type: 'update', col: 'tasks', id: 'demo-t7', data: { comments: [...(t.comments || []), { id: 'c464', ts: iso(now - 3600e3), userId: 'demo-u2', user: 'Пример: Белова Н.А.', text: 'Готовлю схему' }],
           history: [...(t.history || []), { ts: iso(now - 1800e3), date: iso(now).slice(0, 10), type: 'finish', from: t.finish, to: t.finish, reason: 'input', note: 'ждём ТУ' }] } }]); await wait(600);
         await act('msg-chat', { id: 't:demo-t7' }); await wait(500);
-        check('the card beside: status, dates, readiness', /Готовность/.test(await txt('.mc-side')) && /Открыть карточку/.test(await txt('.mc-side')));
+        check('the card beside: status, dates, readiness', /Готовность/.test(await txt('.mc-side')) && /Открыть задачу/.test(await txt('.mc-side')));
         check('its event among the messages', await js(`document.querySelectorAll('#mc-msgs .mc-sys').length`) >= 1);
         await shot('464-02-card');
         await click('[data-act="mc-events"]'); await wait(300);

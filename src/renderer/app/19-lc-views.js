@@ -1,4 +1,4 @@
-/* ---------- 4.66: «Все карточки» — views, a line of conditions and three modes ----------
+/* ---------- 4.66: «Все задачи» — views, a line of conditions and three modes ----------
    Views: the ready and saved filters as tabs with their counts. Conditions: the filter fields (state.filters) as chips over
    one input — typing searches the text and offers conditions («сорв» → статус: Срок сорван). Modes: «Просмотр» (cards by
    project, a section's assignments inside it), «Правка» (cells edited in place, saved together by «Сохранить»),
@@ -8,7 +8,7 @@
 function tlViewsHtml() {
   const on = presetOn(), empty = sameFilters(state.filters, EMPTY_FILTERS);
   const tab = (act, id, name, n, cur) => `<button class="lc-v${cur ? ' on' : ''}" type="button" role="tab" aria-selected="${cur}" data-act="${act}"${id ? ` data-id="${esc(id)}"` : ''}>${esc(name)}<i class="num">${n}</i></button>`;
-  return `<div class="lc-views" role="tablist" aria-label="Виды карточек">${tab('preset-reset', '', 'Все', tasksArr().length, empty)}${viewPresets().map(p => tab('preset', p.id, p.name, filterTasks({ ...EMPTY_FILTERS, ...p.f }).length, on?.id === p.id)
+  return `<div class="lc-views" role="tablist" aria-label="Виды задач">${tab('preset-reset', '', 'Все', tasksArr().length, empty)}${viewPresets().map(p => tab('preset', p.id, p.name, filterTasks({ ...EMPTY_FILTERS, ...p.f }).length, on?.id === p.id)
     + (on?.id === p.id && !p.id.startsWith('b-') ? `<button class="lc-v-del" type="button" data-act="preset-del" data-id="${esc(p.id)}" title="Удалить этот вид" aria-label="Удалить вид">✕</button>` : '')).join('')}${empty || on ? '' : '<button class="lc-v add" type="button" data-act="preset-save" title="Сохранить текущие условия вкладкой">+ сохранить вид</button>'}</div>`;
 }
 
@@ -17,7 +17,7 @@ const TL_KEYS = [['project', 'проект'], ['owner', 'ответственн�
 const tlStatusOpts = () => [['overdue', 'Срок сорван'], ['active', 'Незавершённые'], ['grp:work', 'В работе и на доработке'], ['grp:idle', 'Не начато и пауза'], ['new', 'Новое для меня'], ['att:week', 'Сдача ≤ 7 дней'], ['att:milestones', 'Сорваны КТ'], ...(canMoney() ? [['att:pay', 'Пора платить']] : []), ['quiet', 'Тишина'], ...Object.entries(STATUSES).map(([k, s]) => [k, s.label])];
 function tlOptions(key) {
   if (key === 'project') return liveProjects().map(p => [p.id, p.name]);
-  if (key === 'owner') return isSpec() ? [] : [['me', 'мои карточки'], ...liveUsers().sort(byName).map(u => [u.id, u.name])];
+  if (key === 'owner') return isSpec() ? [] : [['me', 'мои задачи'], ...liveUsers().sort(byName).map(u => [u.id, u.name])];
   if (key === 'contractor') return [['__none', 'без исполнителя'], ...execStaff().map(u => ['u:' + u.id, u.name]), ...contractorsArr().map(c => [c.id, c.name])];
   if (key === 'status') return tlStatusOpts();
   return normalizeMarks(tasksArr().flatMap(sectionsOf)).map(m => [m, m]);
@@ -62,7 +62,7 @@ const tlModeNow = () => (tlModesOk() && ['edit', 'triage'].includes(tlMode) ? tl
 function tlModesHtml() {
   if (!tlModesOk()) return '';
   const m = tlModeNow(), b = (k, l, t) => `<button class="btn sm${m === k ? ' on' : ''}" type="button" data-act="lc-mode" data-v="${k}" aria-pressed="${m === k}" title="${t}">${l}</button>`;
-  return `<span class="seg lc-modes" role="group" aria-label="Режим таблицы">${b('view', 'Просмотр', 'По проектам; задания — внутри своего раздела')}${b('edit', `Правка${tlEd.size ? ` <b class="num lc-ed-n">${tlEd.size}</b>` : ''}`, tlEd.size ? `Не сохранено карточек: ${tlEd.size}` : 'Править прямо в ячейках и сохранить разом')}${b('triage', 'Разбор', 'Что ждёт решения: проверить, перенести срок, назначить')}</span>`;
+  return `<span class="seg lc-modes" role="group" aria-label="Режим таблицы">${b('view', 'Просмотр', 'По проектам; задания — внутри своего раздела')}${b('edit', `Правка${tlEd.size ? ` <b class="num lc-ed-n">${tlEd.size}</b>` : ''}`, tlEd.size ? `Не сохранено задач: ${tlEd.size}` : 'Править прямо в ячейках и сохранить разом')}${b('triage', 'Разбор', 'Что ждёт решения: проверить, перенести срок, назначить')}</span>`;
 }
 
 /* ---------- «Просмотр»: projects with totals, assignments inside their section ---------- */
@@ -100,7 +100,7 @@ function tlHeadRow(x, span) {
   const p = state.projects.get(x.head), l = x.list, late = l.filter(t => timing(t).overdue).length, rev = l.filter(t => t.status === 'review').length;
   const rd = l.length ? Math.round(l.reduce((s, t) => s + L.readiness(t), 0) / l.length) : 0, tt = canMoney() ? totals(l) : null;
   return `<tr class="lc-gh" data-act="lc-fold" data-id="${esc(x.head)}"><td colspan="${span}"><span class="lc-tw" aria-hidden="true">${x.fold ? '▸' : '▾'}</span>${p?.code ? `<span class="num lc-code">${esc(p.code)}</span> ` : ''}<b>${esc(p?.name || '— без проекта —')}</b>
-    <span class="lc-agg">${l.length} ${plural(l.length, 'карточка', 'карточки', 'карточек')}${late ? ` · <span class="bad">сорвано ${late}</span>` : ''}${rev ? ` · на проверке ${rev}` : ''} · средняя готовность ${rd}%${tt?.budget ? ` · бюджет ${money(tt.budget)}, остаток ${money(tt.rest)}` : ''}</span>${p ? `<button class="linkbtn lc-pgo" type="button" data-act="goto-project" data-id="${esc(p.id)}">страница проекта</button>` : ''}</td></tr>`;
+    <span class="lc-agg">${l.length} ${plural(l.length, 'задача', 'задачи', 'задач')}${late ? ` · <span class="bad">сорвано ${late}</span>` : ''}${rev ? ` · на проверке ${rev}` : ''} · средняя готовность ${rd}%${tt?.budget ? ` · бюджет ${money(tt.budget)}, остаток ${money(tt.rest)}` : ''}</span>${p ? `<button class="linkbtn lc-pgo" type="button" data-act="goto-project" data-id="${esc(p.id)}">страница проекта</button>` : ''}</td></tr>`;
 }
 const tlAsgChip = asg => { const late = asg.filter(t => timing(t).overdue).length; return `<span class="chip tone-idle lc-asg" title="Задания этого раздела смежникам">${asg.length} зад.${late ? ` · <b class="bad">${late} сорв.</b>` : ''}</span>`; };
 // One-line cells: the real status (lateness stands by the date), readiness without «не задано» under it, icons for the extras.
@@ -163,7 +163,7 @@ function tlErr(t) {
   if ('status' in e && e.status !== t.status) {
     const q = quickFor(t.status, e.status);
     if (!q) out.status = `Из «${STATUSES[t.status]?.label}» сразу в «${STATUSES[e.status]?.label}» нельзя`;
-    else if (q === 'submit' && selfCheckBlocks(t)) out.status = 'У раздела есть самопроверка — сдайте из карточки';
+    else if (q === 'submit' && selfCheckBlocks(t)) out.status = 'У раздела есть самопроверка — сдайте из задачи';
   }
   if ('ready' in e && e.ready !== '' && L.readinessManual(x.status)) {
     const n = Number(e.ready);
@@ -184,7 +184,7 @@ function tlEditRow(t, i, execOpts) {
   return `<tr class="lc-er${tlPick.has(t.id) ? ' picked' : ''}${e ? ' lc-changed' : ''}" data-id="${id}">
     <td class="bulk-c"><input type="checkbox" data-lcpick="${id}"${tlPick.has(t.id) ? ' checked' : ''} aria-label="Отметить"></td>
     <td class="lc-n">${e ? `<button class="lc-tw" type="button" data-act="lc-undo" data-id="${id}" title="Вернуть строку как было" aria-label="Вернуть строку">↺</button>` : i + 1}</td>
-    <td><div class="sec">${marksHtml(t)}${t.title ? `<span class="t" title="${esc(t.title)}">${esc(t.title)}</span>` : ''}<button class="linkbtn lc-open" type="button" data-act="open-task" data-id="${id}" title="Открыть карточку" aria-label="Открыть карточку">↗</button>${tlLeaves(t) ? '<span class="chip tone-idle" title="После сохранения карточка выйдет из этого отбора">уйдёт из вида</span>' : ''}</div></td>
+    <td><div class="sec">${marksHtml(t)}${t.title ? `<span class="t" title="${esc(t.title)}">${esc(t.title)}</span>` : ''}<button class="linkbtn lc-open" type="button" data-act="open-task" data-id="${id}" title="Открыть задачу" aria-label="Открыть задачу">↗</button>${tlLeaves(t) ? '<span class="chip tone-idle" title="После сохранения задача выйдет из этого отбора">уйдёт из вида</span>' : ''}</div></td>
     <td class="hint lc-p">${esc(projectOf(t)?.name || '')}</td>
     ${td('owner', `<select data-ed="${id}|owner" aria-label="Ответственный">${own ? '' : '<option value="" selected>— не назначен —</option>'}${ownerOptions(own, sectionsOf(t))}</select>`)}
     ${td('exec', `<select data-ed="${id}|exec" aria-label="Исполнитель">${tlSel(execOpts, tlVal(t, 'exec'))}</select>`)}
@@ -201,9 +201,9 @@ function tlEditHtml(list) {
   const errs = [...tlEd.keys()].filter(id => state.tasks.get(id) && Object.keys(tlErr(state.tasks.get(id))).length).length;
   const out = [...tlEd.keys()].filter(id => !rows.some(t => t.id === id)).length, leave = rows.filter(tlLeaves).length;
   const bar = tlEd.size
-    ? `<div class="lc-ebar"><span class="chip tone-warn">изменено полей: ${cells} в ${tlEd.size} ${plural(tlEd.size, 'карточке', 'карточках', 'карточках')}</span>${errs ? `<span class="chip tone-bad">с ошибками: ${errs} — наведите на красную ячейку</span>` : ''}${leave ? `<span class="hint">после сохранения из вида выйдут: ${leave}</span>` : ''}${out ? `<span class="hint">ещё ${out} изменённых — вне этого вида, сохранятся тоже</span>` : ''}<span class="spacer"></span><button class="btn primary sm" type="button" data-act="lc-save"${errs ? ' disabled title="Сначала исправьте красные ячейки"' : ''}>Сохранить</button><button class="btn ghostbtn sm" type="button" data-act="lc-drop">Отменить всё</button></div>`
+    ? `<div class="lc-ebar"><span class="chip tone-warn">изменено полей: ${cells} в ${tlEd.size} ${plural(tlEd.size, 'задаче', 'задачах', 'задачах')}</span>${errs ? `<span class="chip tone-bad">с ошибками: ${errs} — наведите на красную ячейку</span>` : ''}${leave ? `<span class="hint">после сохранения из вида выйдут: ${leave}</span>` : ''}${out ? `<span class="hint">ещё ${out} изменённых — вне этого вида, сохранятся тоже</span>` : ''}<span class="spacer"></span><button class="btn primary sm" type="button" data-act="lc-save"${errs ? ' disabled title="Сначала исправьте красные ячейки"' : ''}>Сохранить</button><button class="btn ghostbtn sm" type="button" data-act="lc-drop">Отменить всё</button></div>`
     : '<div class="lc-ebar hint">Правьте прямо в ячейках: изменённое подсветится и уйдёт на сервер только по «Сохранить». Enter — вниз по столбцу. Галка в заголовке — отметить все строки; снизу появятся действия для отмеченных.</div>';
-  if (!rows.length) return `${bar}<div class="empty-mini">${EMPTY_IC}<span class="em-t">Под эти условия карточек нет.</span></div>`;
+  if (!rows.length) return `${bar}<div class="empty-mini">${EMPTY_IC}<span class="em-t">Под эти условия задач нет.</span></div>`;
   const all = shown.every(t => tlPick.has(t.id));
   const head = `<tr><th class="bulk-c"><input type="checkbox" data-lcpick="*"${all ? ' checked' : ''} aria-label="Отметить все показанные"></th><th class="lc-n">#</th>${sortTh('marks', 'Разделы')}${sortTh('project', 'Проект')}${sortTh('owner', 'Ответственный')}${sortTh('contractor', 'Исполнитель')}${sortTh('start', 'Старт')}${sortTh('finish', 'Финиш')}<th>Срок</th>${sortTh('status', 'Статус')}${sortTh('ready', 'Готовность')}</tr>`;
   const more = moreBtn('tasks-ed', rows.length, shown.length, 100);
@@ -264,7 +264,7 @@ async function tlSave() {
     if (Object.keys(data).length) ops.push(op.update('tasks', t.id, data));
   }
   if (!ops.length) { tlEd.clear(); return renderNow(); }
-  if (!(await write(ops, `Сохранено карточек: ${ops.length}`))) return;
+  if (!(await write(ops, `Сохранено задач: ${ops.length}`))) return;
   tlEd.clear(); tlPick.clear();
   renderNow();
   if (accepted.length) celebrateAccept(accepted[0]);
@@ -290,7 +290,7 @@ function tlTriageHtml(list) {
     return `<section class="lc-bk lc-bk-${k}"><h4><b class="num">${l.length}</b> ${title} <span class="hint">— ${hint}</span></h4>${l.slice(0, lim).map(t => tlTriRow(t, k, execOpts)).join('')}${moreBtn('tr:' + k, l.length, Math.min(lim, l.length), 30)}</section>`;
   }).join('');
   const rest = list.filter(t => !used.has(t.id));
-  return `<div class="lc-tri"><div class="lc-tri-h"><b>Разобрать: ${used.size}</b><span class="hint">Каждая карточка — в первой подходящей корзине сверху. Сделали — она уходит из корзины сама.</span></div>
+  return `<div class="lc-tri"><div class="lc-tri-h"><b>Разобрать: ${used.size}</b><span class="hint">Каждая задача — в первой подходящей корзине сверху. Сделали — она уходит из корзины сама.</span></div>
     ${parts || `<div class="empty-mini">${EMPTY_IC}<span class="em-t">Разбирать нечего: всё идёт по плану.</span></div>`}
     <section class="lc-bk lc-bk-rest"><h4><button class="linkbtn" type="button" data-act="lc-rest" aria-expanded="${tlRestOpen}"><b class="num">${rest.length}</b> идут по плану или приняты — ${tlRestOpen ? 'свернуть' : 'показать'}</button></h4>${tlRestOpen ? rest.slice(0, 80).map(t => tlTriRow(t, '', '')).join('') : ''}</section></div>`;
 }
@@ -370,7 +370,7 @@ onAct({
   'lc-sec': ({ el, id }) => { tlOpen.set(id, el.getAttribute('aria-expanded') !== 'true'); renderNow(); },
   'lc-fold': ({ id }) => { if (tlFold.has(id)) tlFold.delete(id); else tlFold.add(id); saveLocal('tlFold', [...tlFold]); renderNow(); },
   'lc-undo': ({ id }) => { tlEd.delete(id); renderNow(); },
-  'lc-drop': async () => { if (tlEd.size > 1 && !(await confirmBox(`Отменить правки в ${tlEd.size} карточках? Они ещё не сохранены.`, 'Отменить правки', 'Оставить'))) return; tlEd.clear(); toast('Правки отменены'); renderNow(); },
+  'lc-drop': async () => { if (tlEd.size > 1 && !(await confirmBox(`Отменить правки в ${tlEd.size} задачах? Они ещё не сохранены.`, 'Отменить правки', 'Оставить'))) return; tlEd.clear(); toast('Правки отменены'); renderNow(); },
   'lc-save': () => { tlSave(); },
   'lc-shift': ({ el }) => { tlBulk('shift', el.dataset.v); },
   'lc-setfin': () => { const v = $('#lc-bfin')?.value; if (!isDate(v)) return pageErr('Выберите дату финиша.', '#lc-bfin'); tlBulk('finish', v); },

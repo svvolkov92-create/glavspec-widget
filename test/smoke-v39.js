@@ -52,7 +52,7 @@ app.on('browser-window-created', (_e, win) => {
       });
 
       await step('card journal', async () => {
-        const r = await js(`window.api.write([{ type: 'update', col: 'tasks', id: 'demo-t3', data: { note: 'Проверка журнала карточки' } }], { action: 'Примечание' })`);
+        const r = await js(`window.api.write([{ type: 'update', col: 'tasks', id: 'demo-t3', data: { note: 'Проверка журнала задачи' } }], { action: 'Примечание' })`);
         check('edit saved', r && r.ok);
         await openTask('demo-t3');
         await click('.dsub[data-id="log"]'); /* 4.84: inside «Ещё» */ await wait(600);
@@ -113,7 +113,7 @@ app.on('browser-window-created', (_e, win) => {
         const keys = await js(`[...document.querySelectorAll('.mc-list [data-act="msg-chat"]')].map(b => b.dataset.id)`);
         check('«Задачи» lists card discussions', keys.length >= 1 && keys.every(k => k.startsWith('t:')) && keys.includes('t:demo-t3'), keys.join());
         await click('[data-act="msg-chat"][data-id="t:demo-t3"]'); await wait(300);
-        check('card thread shows the discussion', /Проверка опечатки/.test(await text('#mc-msgs')) && /обсуждение карточки/.test(await text('.mc-head')));
+        check('card thread shows the discussion', /Проверка опечатки/.test(await text('#mc-msgs')) && /обсуждение задачи/.test(await text('.mc-head')));
         await setVal('#msg-text', 'Ответ из мессенджера');
         await js(`document.querySelector('#msg-text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`); await wait(800);
         check('message goes to the card discussion, field empty', data().tasks['demo-t3'].comments.at(-1).text === 'Ответ из мессенджера' && (await js(`document.querySelector('#msg-text').value`)) === '');

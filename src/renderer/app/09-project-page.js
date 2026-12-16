@@ -190,8 +190,8 @@ function viewProjectPage(p) {
   // 4.56: a number with `go` opens its cards (or what it counts); the rest are plain tiles.
   const tile = (num, label, tone = '', go = '') => (go ? `<button type="button" class="pt-kpi go${tone ? ' ' + tone : ''}" ${go} title="Открыть"><b>${num}</b><span>${label}</span></button>` : `<div class="pt-kpi${tone ? ' ' + tone : ''}"><b>${num}</b><span>${label}</span></div>`);
   const goF = f => `data-act="kpi-go" data-f="${f}" data-p="${esc(p.id)}"`;
-  const firstCard = !tasks.length && !p.archived && A.canCreateTasks(state.me) ? `<section class="panel empty-big">${EMPTY_IC}<div><h3>Здесь будут карточки проекта</h3><p class="hint">Разделы, задания смежникам, согласования, сбор исходных данных — всё, что делаем по проекту. Карточку можно сделать из состава проекта или с нуля.</p>
-    <div class="row-in"><button class="btn primary" type="button" data-act="new-task" data-project="${esc(p.id)}">+ Создать первую карточку</button></div></div></section>` : '';
+  const firstCard = !tasks.length && !p.archived && A.canCreateTasks(state.me) ? `<section class="panel empty-big">${EMPTY_IC}<div><h3>Здесь будут задачи проекта</h3><p class="hint">Разделы, задания смежникам, согласования, сбор исходных данных — всё, что делаем по проекту. Задачу можно сделать из состава проекта или с нуля.</p>
+    <div class="row-in"><button class="btn primary" type="button" data-act="new-task" data-project="${esc(p.id)}">+ Создать первую задачу</button></div></div></section>` : '';
   const summary = firstCard + `<section class="panel pt-sum"><div class="pt-kpis">
       ${tile(`${x.done} из ${x.count}`, 'задач сдано', '', goF('done'))}
       ${tile(taskCounts(tasks).idle, 'не начато', '', goF('grp:idle'))}

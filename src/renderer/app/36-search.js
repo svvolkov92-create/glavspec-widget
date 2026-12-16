@@ -116,7 +116,7 @@ async function quickCreate(q, full, status = 'not_started') {
   const now = new Date();
   const ok = await write(op.set('tasks', newId(), { projectId: q.projectId, ...draft, contractorId: '', start: todayStr(), status, budget: 0, note: '', coOwnerIds: [], profileOk: false,
     milestones: [], plan: [], payments: [], dependsOn: [], history: [{ ts: now.toISOString(), date: todayStr(now), type: 'status', from: null, to: status, note: 'быстрый ввод' }], createdAt: now.toISOString() }),
-    `Карточка добавлена: ${marksText(draft)} · ${state.projects.get(q.projectId)?.name || ''}`);
+    `Задача добавлена: ${marksText(draft)} · ${state.projects.get(q.projectId)?.name || ''}`);
   return ok;
 }
 // opts.quick: 41 — opened by Ctrl+Alt+N from another program: the line starts with «+ », and if the window was not
@@ -127,14 +127,14 @@ function openPalette(opts = {}) {
   const root = document.createElement('div');
   root.className = 'palette-back';
   root.innerHTML = `<div class="palette" role="dialog" aria-modal="true" aria-label="Поиск">
-    <input id="pal-q" placeholder="Поиск: раздел, объект, подрядчик… · «+ ЭОМ #Корпус3 !15.12 @Орлов» — новая карточка" autocomplete="off" spellcheck="false">
+    <input id="pal-q" placeholder="Поиск: раздел, объект, подрядчик… · «+ ЭОМ #Корпус3 !15.12 @Орлов» — новая задача" autocomplete="off" spellcheck="false">
     <div class="pal-list" id="pal-list" role="listbox"></div>
-    <div class="pal-foot hint">↑↓ — выбор · Enter — открыть · «+» — новая карточка · команды: «перенести ОВ склад на пт», «назначить Белову ВК», «гант склад» · находит и разделы, настройки, «копия», «импорт»</div>
+    <div class="pal-foot hint">↑↓ — выбор · Enter — открыть · «+» — новая задача · команды: «перенести ОВ склад на пт», «назначить Белову ВК», «гант склад» · находит и разделы, настройки, «копия», «импорт»</div>
   </div>`;
   document.body.append(root);
   const input = root.querySelector('#pal-q'), list = root.querySelector('#pal-list');
   let items = [], sel = 0;
-  const kindLabel = { task: 'карточка', project: 'проект', contractor: 'подрядчик', org: 'контрагент', cmd: 'команда' };
+  const kindLabel = { task: 'задача', project: 'проект', contractor: 'подрядчик', org: 'контрагент', cmd: 'команда' };
   const draw = () => {
     if (/^\s*\+/.test(input.value)) {
       const q = parseQuick(input.value), pr = state.projects.get(q.projectId);
@@ -142,7 +142,7 @@ function openPalette(opts = {}) {
       sel = 0;
       list.innerHTML = `<div class="pal-item sel pal-quick" data-i="0"><span class="pal-kind">новая</span><span class="pal-t">${esc(q.marks.join(', ') || q.title || '…')}${q.marks.length && q.title ? ' · ' + esc(q.title) : ''}</span>
         <span class="pal-s hint">${esc(pr?.name || 'проект?')}${q.finish ? ' · до ' + fmtDate(q.finish) : ''}${q.ownerId ? ' · ' + esc(state.users.get(q.ownerId)?.name || '') : ''}</span></div>
-        ${q.problems.length ? `<div class="hint pal-warn">${esc(q.problems.join('; '))} — Enter откроет карточку, чтобы дописать</div>` : '<div class="hint pal-warn">Enter — создать сразу, Shift+Enter — открыть карточку</div>'}`;
+        ${q.problems.length ? `<div class="hint pal-warn">${esc(q.problems.join('; '))} — Enter откроет задачу, чтобы дописать</div>` : '<div class="hint pal-warn">Enter — создать сразу, Shift+Enter — открыть задачу</div>'}`;
       return;
     }
     const empty = !input.value.trim();

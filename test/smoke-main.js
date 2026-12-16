@@ -66,7 +66,7 @@ app.on('browser-window-created', (_e, win) => {
       });
       await step('gantt', async () => {
         await click('[data-act="tab"][data-id="gantt"]'); await wait(300);
-        check('gantt view in «Карточки»', /Гант/.test(await js(`document.querySelector('.cv-bar [data-act="tab"][data-id="gantt"]').textContent`)) && /Диаграмма Ганта/.test(await js(`document.querySelector('#app .panel-h h3')?.textContent || ''`))); // 4.83
+        check('gantt view in «Задачи»', /Гант/.test(await js(`document.querySelector('.cv-bar [data-act="tab"][data-id="gantt"]').textContent`)) && /Диаграмма Ганта/.test(await js(`document.querySelector('#app .panel-h h3')?.textContent || ''`))); // 4.83
         check('gantt bars', await js(`document.querySelectorAll('.tl-bar').length`) >= 5);
         await shot('03-gantt');
         const meta = () => js(`document.querySelector('.panel-h .meta').textContent`);
@@ -663,7 +663,7 @@ app.on('browser-window-created', (_e, win) => {
         await shot('35-drop');
         await js(`document.querySelector('[data-m="cancel"]').click()`); await wait(150);
         await click('[data-act="tab"][data-id="projects"]'); await wait(300);
-        check('projects as one table, no «+ Карточка»', (await js(`!!document.querySelector('tr#p-demo-p1.pj-row')`)) && !(await js(`!!document.querySelector('.pj-t [data-act="new-task"]')`)));
+        check('projects as one table, no «+ Задача»', (await js(`!!document.querySelector('tr#p-demo-p1.pj-row')`)) && !(await js(`!!document.querySelector('.pj-t [data-act="new-task"]')`)));
         await click('[data-act="project-page"][data-id="demo-p1"]'); await wait(300);
         check('project page opens', await js(`!!document.querySelector('.pt-page .pt-kpis')`));
         await shot('36-project-page');
@@ -850,7 +850,7 @@ app.on('browser-window-created', (_e, win) => {
       await step('usage statistics', async () => {
         await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'about'; document.body.append(b); b.click(); b.remove(); })()`); await wait(400); await click('.set-sec[data-sec-id="about"] [data-act="usage"]'); await wait(300);
         const txt = await js(`document.querySelector('.usage-modal').textContent`);
-        check('usage window', /Пользуетесь/.test(txt) && /Вкладка «Сводка»/.test(txt) && /Открыть карточку/.test(txt), '');
+        check('usage window', /Пользуетесь/.test(txt) && /Вкладка «Сводка»/.test(txt) && /Открыть задачу/.test(txt), '');
         await shot('54-usage');
         await js(`document.querySelector('.usage-modal [data-m="close"], .usage-modal [data-m="cancel"]')?.click()`); await wait(100);
       });

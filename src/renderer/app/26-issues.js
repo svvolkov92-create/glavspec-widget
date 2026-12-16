@@ -24,7 +24,7 @@ function issuesHtml(t) {
 }
 function issueDialog(t) {
   const files = Array.isArray(t.files) ? t.files : [];
-  if (!files.length) return toast('В карточке нет файлов — приложите их, потом выпускайте.', true);
+  if (!files.length) return toast('В задаче нет файлов — приложите их, потом выпускайте.', true);
   const n = Math.max(0, ...issuesOf(t).map(x => Number(x.n) || 0)) + 1;
   const p = projectOf(t);
   const { root, q, $$q = s => [...root.querySelectorAll(s)], close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="is-t" novalidate><h2 id="is-t">Выпуск № ${n} · ${esc(marksText(t))}</h2>

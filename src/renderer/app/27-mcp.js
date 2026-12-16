@@ -4,7 +4,7 @@
 // GIP: «Принять» writes it through the usual rules, «Отклонить» drops it.
 let mcpFresh = null; // { name, token } — a new key, shown once until the section is redrawn
 const aiProposals = () => state.remote?.server?.mcp?.proposals || [];
-const AI_PROP_KIND = { task: 'новая карточка', deadline: 'новый срок', comment: 'комментарий' };
+const AI_PROP_KIND = { task: 'новая задача', deadline: 'новый срок', comment: 'комментарий' };
 function aiProposalRows() {
   return aiProposals().slice(0, 8).map(x => `<div class="day-row ai-prop"><span class="chip tone-review">ИИ: ${esc(AI_PROP_KIND[x.kind] || 'предложение')}</span>
     <button class="linkbtn day-t" type="button" data-act="${x.taskId ? 'open-task' : 'project-page'}" data-id="${esc(x.taskId || x.projectId)}" title="${esc(x.why ? 'Зачем: ' + x.why : '')}">${esc(x.text)}<span class="hint"> — ${esc(x.by)} через «${esc(x.via)}»${x.why ? ` · ${esc(x.why.slice(0, 120))}` : ''}</span></button><span class="spacer"></span>
@@ -14,7 +14,7 @@ function aiProposalRows() {
 function mcpSectionHtml() {
   if (!api.mcpCall || !state.remote) return '';
   return `<section class="set-sec" data-sec-id="mcp" data-sec-label="ИИ по MCP"><h3>Своя нейросеть по MCP</h3>
-    <p class="hint">Программа с нейросетью (например, LM Studio) подключается к Серверу Пульта по протоколу MCP и видит проекты и карточки так же, как вы: ваши права, без денег, если их нет у вас. Сама она ничего не меняет — предлагает новую карточку, перенос срока или комментарий, а принимает их ГИП проекта в «Моём дне».</p>
+    <p class="hint">Программа с нейросетью (например, LM Studio) подключается к Серверу Пульта по протоколу MCP и видит проекты и задачи так же, как вы: ваши права, без денег, если их нет у вас. Сама она ничего не меняет — предлагает новую задачу, перенос срока или комментарий, а принимает их ГИП проекта в «Моём дне».</p>
     <div id="mcp-box"><p class="hint">Загружаем…</p></div></section>`;
 }
 const mcpAgo = iso => (iso ? `был на связи ${aiAgo(iso)}` : 'ещё не подключался');

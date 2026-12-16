@@ -16,7 +16,7 @@ function navProjects() {
 }
 // A pinned thread: a chat, a card's discussion («t:<id>») or a customer's messages («c:<project>»).
 function navChatItem(key) {
-  if (key.startsWith('t:')) { const t = state.tasks.get(key.slice(2)); return t ? { title: `${marksText(t) || t.title || 'Карточка'} · ${projectOf(t)?.name || ''}`, n: taskUnreadN(t) } : null; }
+  if (key.startsWith('t:')) { const t = state.tasks.get(key.slice(2)); return t ? { title: `${marksText(t) || t.title || 'Задача'} · ${projectOf(t)?.name || ''}`, n: taskUnreadN(t) } : null; }
   if (key.startsWith('c:')) { const pid = key.slice(2), list = (cab?.messages || []).filter(m => m.projectId === pid); return list.length || state.projects.has(pid) ? { title: `Заказчик · ${state.projects.get(pid)?.name || 'проект'}`, n: list.filter(m => !m.read).length } : null; }
   const c = chatById(key);
   return c ? { title: chatTitle(c), n: msgUnread(c).length } : null;

@@ -45,7 +45,7 @@ app.on('browser-window-created', (_e, win) => {
         await click('[data-act="people-mode"][data-v="cards"]'); await wait(300);
         const n = await js(`document.querySelectorAll('.pplcard').length`);
         check('people as short cards, no task rows', n >= 3 && !(await js(`!!document.querySelector('.pplcard .ctask')`)), `cards ${n}`);
-        check('five numbers, «Ждут заданий» among them', await js(`[...document.querySelectorAll('.pplcard[data-id="demo-u1"] .stat .k')].map(x => x.textContent).join('|')`) === 'Карточек|В работе|Сорвано|На проверке|Ждут заданий');
+        check('five numbers, «Ждут заданий» among them', await js(`[...document.querySelectorAll('.pplcard[data-id="demo-u1"] .stat .k')].map(x => x.textContent).join('|')`) === 'Задач|В работе|Сорвано|На проверке|Ждут заданий');
         check('«ждут заданий: 1» on the recipient', (await text('.pplcard[data-id="demo-u1"] .stat.waitv .v')) === '1');
         check('«выдать заданий: 1» on the issuer, not counted as a card', (await text('.pplcard[data-id="demo-u2"] .pc-state')).includes('выдать заданий: 1')
           && (await text('.pplcard[data-id="demo-u2"] .stat .v')) === String(await js(`[...window.AppBridge.state.tasks.values()].filter(t => !t.deletedAt && t.kind !== 'assign' && (t.ownerId === 'demo-u2' || (t.coOwnerIds || []).includes('demo-u2'))).length`)));

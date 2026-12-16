@@ -95,7 +95,7 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('a file of the chat into a card (right click)', async () => {
         await js(`(() => { const el = [...document.querySelectorAll('.mc-msgs .mf-file')].find(b => /dwg/.test(b.textContent)); const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 10, clientY: r.top + 10 })); })()`); await wait(200);
-        check('the menu offers «В карточку задачи…»', await js(`/В карточку задачи/.test(document.getElementById('mf-menu')?.textContent || '')`));
+        check('the menu offers «В задачу задачи…»', await js(`/В задачу задачи/.test(document.getElementById('mf-menu')?.textContent || '')`));
         await click('#mf-menu [data-mf="task"]'); await wait(300);
         await js(`(() => { const s = document.getElementById('mft-task'); s.value = ${JSON.stringify(task)}; document.querySelector('.modal form, form.modal').requestSubmit(); })()`); await wait(1200);
         const t = data().tasks[task];
@@ -111,7 +111,7 @@ app.on('browser-window-created', (_e, win) => {
         await click('.mp-right [data-act="mc-send"]'); await wait(900);
         const t = data().tasks[task];
         check('the card has the file from its discussion', (t.files || []).some(f => f.name === 'Ведомость.xlsx'), JSON.stringify((t.files || []).map(f => f.name)));
-        check('the discussion says which file went in', (t.comments || []).some(c => /Вот ведомость\n📎 В карточку: Ведомость\.xlsx/.test(c.text)), JSON.stringify((t.comments || []).at(-1)?.text));
+        check('the discussion says which file went in', (t.comments || []).some(c => /Вот ведомость\n📎 В задачу: Ведомость\.xlsx/.test(c.text)), JSON.stringify((t.comments || []).at(-1)?.text));
       });
 
       await step('a message with only a file (no text) goes too', async () => {

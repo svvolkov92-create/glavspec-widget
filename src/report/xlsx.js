@@ -143,11 +143,11 @@ function stripCols(sh, idxs, { dropTotals = false } = {}) {
 
 /* ---------- sheets ---------- */
 function tasksSheet(rep) {
-  const sh = new Sheet('Карточки', [32, 11, 16, 20, 24, 17, 16, 11, 12, 15, 10, 9, 9, 10, 14, 14, 14, 14, 9, 9, 32]);
+  const sh = new Sheet('Задачи', [32, 11, 16, 20, 24, 17, 16, 11, 12, 15, 10, 9, 9, 10, 14, 14, 14, 14, 9, 9, 32]);
   sh.add(['Проект', 'Шифр', 'Разделы', 'Уточнение', 'Подрядчик', 'Телефон', 'Договор', 'Старт', 'Плановый финиш', 'Статус',
     'Просрочка, дн.', 'Переносов', 'Сдвиг, дн.', 'Кругов замечаний', 'Бюджет', 'Оплачено', 'Остаток', 'Пора платить', 'Счёт', 'Акт', 'Примечание'].map(h => txt(h, S.header)), 32);
   sh.freezeRow = 1;
-  if (!rep.rows.length) { sh.add([txt('Карточек нет')]); return sh; }
+  if (!rep.rows.length) { sh.add([txt('Задач нет')]); return sh; }
   const yes = (v, need) => (v ? txt('есть', S.ok) : need ? txt('нет', S.warn) : txt('нет'));
   for (const r of rep.rows) {
     const n = sh.next;
@@ -174,7 +174,7 @@ function tasksSheet(rep) {
 
 function contractorsSheet(rep) {
   const sh = new Sheet('Исполнители', [28, 22, 17, 24, 24, 10, 10, 10, 10, 12, 12, 14, 14, 14, 14]);
-  sh.add(['ФИО / название', 'Специализация', 'Телефон', 'Почта', 'Мессенджер', 'Карточек', 'В работе', 'Сорвано',
+  sh.add(['ФИО / название', 'Специализация', 'Телефон', 'Почта', 'Мессенджер', 'Задач', 'В работе', 'Сорвано',
     'В срок, %', 'Ср. просрочка, дн.', 'Замечаний на работу', 'Бюджет', 'Оплачено', 'К оплате', 'Пора платить'].map(h => txt(h, S.header)), 32);
   sh.freezeRow = 1;
   if (!rep.contractors.length) { sh.add([txt('Подрядчиков нет')]); return sh; }
@@ -218,7 +218,7 @@ function summarySheet(rep, generatedAt) {
   const t = rep.totals;
   sh.add([txt('Показатели', S.heading)]);
   const kpis = [
-    ['Карточек всего', int(t.count)], ['В работе', int(t.active)],
+    ['Задач всего', int(t.count)], ['В работе', int(t.active)],
     ['Срок сорван', t.overdue ? int(t.overdue, S.intBad) : int(0)], ['На проверке', int(t.review)], ['Принято', int(t.done)],
     ['Бюджет', num(t.budget)], ['Оплачено', num(t.paid)], ['Пора платить', rep.dueNow > 0 ? num(rep.dueNow, S.moneyWarn) : num(0)], ['Всего осталось оплатить', num(t.rest)],
   ];
@@ -226,7 +226,7 @@ function summarySheet(rep, generatedAt) {
   sh.blank();
 
   sh.add([txt('По проектам', S.heading)]);
-  sh.add(['Проект', 'Шифр', 'Заказчик / ГИП', 'Карточек', 'Принято', 'Сорвано', 'На проверке', 'Бюджет', 'Оплачено', 'Остаток'].slice(0, rep.money === false ? 7 : 10).map(h => txt(h, S.header)), 32);
+  sh.add(['Проект', 'Шифр', 'Заказчик / ГИП', 'Задач', 'Принято', 'Сорвано', 'На проверке', 'Бюджет', 'Оплачено', 'Остаток'].slice(0, rep.money === false ? 7 : 10).map(h => txt(h, S.header)), 32);
   if (rep.projects.length) {
     const first = sh.next;
     for (const p of rep.projects) {
@@ -252,7 +252,7 @@ function summarySheet(rep, generatedAt) {
       sh.add([txt(r.project), txt(r.section), txt(r.contractor || 'не назначен'), txt(r.phone), date(r.finish), int(r.overdueDays, S.intBad)]);
     }
   } else {
-    sh.add([txt('Просроченных карточек нет.')]);
+    sh.add([txt('Просроченных задач нет.')]);
   }
   if (rep.money !== false && rep.attention.pay.length) {
     sh.blank();

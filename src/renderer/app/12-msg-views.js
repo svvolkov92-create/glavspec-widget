@@ -14,7 +14,7 @@ function quoteSplit(text) {
 const quoteHtml = q => `<div class="mc-quote">${esc(q)}</div>`;
 const replyBtn = m => `<button class="edit-msg reply-msg" type="button" data-act="mc-reply" data-id="${esc(m.id || '')}" title="Ответить с цитатой">↩</button>`;
 // What the quote says: the answer part of the message, one line, no mentions (a quote must not call people again).
-const quoteText = t => String(quoteSplit(t).rest).replace(CARD_TOKEN, '[карточка]').replace(/@/g, '').replace(/\s+/g, ' ').trim();
+const quoteText = t => String(quoteSplit(t).rest).replace(CARD_TOKEN, '[задача]').replace(/@/g, '').replace(/\s+/g, ' ').trim();
 const msgReplyBar = key => (msg.reply?.key === key ? `<div class="mc-replybar"><span>↩ Ответ <b>${esc(msg.reply.who)}</b>: ${esc(msg.reply.text)}</span><button class="btn ghostbtn sm" type="button" data-act="mc-reply-cancel" title="Не цитировать" aria-label="Не цитировать">✕</button></div>` : '');
 function withReply(key, text) {
   if (msg.reply?.key !== key) return text;
@@ -57,7 +57,7 @@ function chatSideHtml(c) {
       ${c.kind === 'project' ? '<p class="hint">Участники проекта меняются на его странице.</p>' : `<div class="ms-manage">${chatManageHtml(c)}</div>`}</section>
     <section class="ms-sec"><h4>Файлы и ссылки · ${nFiles}</h4>${files.length ? files.map(f => `<button class="ms-file" type="button" data-act="mc-file" data-chat="${esc(c.id)}" data-fid="${esc(f.id)}" title="${esc(`${f.name} · ${f.by || ''}`)}">${extBadge(f.name, 'mf-ext sm')}<span>${esc(f.name)}</span></button>`).join('') : '<p class="hint">Файлов в чате нет.</p>'}
       ${nFiles ? `<button class="linkbtn" type="button" data-act="mf-panel">${msg.files === c.id ? 'Скрыть список' : 'Все файлы и ссылки'} →</button>` : ''}</section>
-    <section class="ms-sec"><h4>Карточки в разговоре</h4>${cards.length ? `<div class="ms-cards">${cards.map(t => `<button class="msg-card" type="button" data-act="open-task" data-id="${esc(t.id)}" title="${esc(STATUSES[t.status]?.label || '')}">${icon('tasks')}<span>${esc(marksText(t))}</span></button>`).join('')}</div>` : '<p class="hint">Перетащите карточку в переписку — она появится здесь.</p>'}</section>
+    <section class="ms-sec"><h4>Задачи в разговоре</h4>${cards.length ? `<div class="ms-cards">${cards.map(t => `<button class="msg-card" type="button" data-act="open-task" data-id="${esc(t.id)}" title="${esc(STATUSES[t.status]?.label || '')}">${icon('tasks')}<span>${esc(marksText(t))}</span></button>`).join('')}</div>` : '<p class="hint">Перетащите задачу в переписку — она появится здесь.</p>'}</section>
     ${proj ? `<section class="ms-sec"><h4>Проект</h4><button class="linkbtn" type="button" data-act="project-page" data-id="${esc(proj.id)}">${esc(proj.name)} →</button>
       ${c.kind === 'topic' ? `<button class="ms-row" type="button" data-act="msg-chat" data-id="${esc(projectChatId(proj.id))}">Общий чат проекта</button>` : ''}${topics.map(x => `<button class="ms-row" type="button" data-act="msg-chat" data-id="${esc(x.id)}"># ${esc(chatTitle(x))}${msgUnread(x).length ? ` <i class="mc-n">${msgUnread(x).length}</i>` : ''}</button>`).join('')}</section>` : ''}`;
 }
@@ -67,11 +67,11 @@ function taskSideHtml(t) {
   const files = Array.isArray(t.files) ? t.files : [];
   const row = (k, v) => (v ? `<span class="hint">${k}</span><span>${v}</span>` : '');
   return `<section class="ms-sec"><div><span class="chip tone-${st.tone}">${esc(st.label)}</span>${tm.overdue ? ' <span class="chip tone-bad">срок сорван</span>' : ''}</div>
-      <h3 class="ms-title">${esc(marksText(t) || t.title || 'Карточка')}</h3>${t.title && marksText(t) ? `<p class="hint">${esc(t.title)}</p>` : ''}<p class="hint">${esc(projectOf(t)?.name || '')}</p>
+      <h3 class="ms-title">${esc(marksText(t) || t.title || 'Задача')}</h3>${t.title && marksText(t) ? `<p class="hint">${esc(t.title)}</p>` : ''}<p class="hint">${esc(projectOf(t)?.name || '')}</p>
       <div class="ms-kv">${row('Исполнитель', esc(executorOf(t)?.name || ''))}${row('Ответственный', esc(ownerOf(t)?.name || ''))}${row('Сроки', `<span class="num">${fmtDate(t.start)} → <b>${fmtDate(t.finish)}</b></span>`)}${row('Задания', a.out.length || a.inc.length ? `↗ ${a.out.length} · ↘ ${a.inc.length}` : '')}</div>
       <div class="ms-ready"><span class="hint">Готовность ${rd}%</span><span class="ms-bar"><i style="width:${rd}%"></i></span></div></section>
-    <section class="ms-sec"><h4>Файлы карточки · ${files.length}</h4>${files.slice(-5).reverse().map(f => `<div class="ms-file">${extBadge(f.name || '', 'mf-ext sm')}<span>${esc(f.name || '')}</span></div>`).join('') || '<p class="hint">Файлов нет.</p>'}</section>
-    <section class="ms-sec"><button class="btn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку</button></section>`;
+    <section class="ms-sec"><h4>Файлы задачи · ${files.length}</h4>${files.slice(-5).reverse().map(f => `<div class="ms-file">${extBadge(f.name || '', 'mf-ext sm')}<span>${esc(f.name || '')}</span></div>`).join('') || '<p class="hint">Файлов нет.</p>'}</section>
+    <section class="ms-sec"><button class="btn sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть задачу</button></section>`;
 }
 const msgTaskEvents = () => loadLocal('msgTaskEvents', true) !== false;
 
@@ -99,10 +99,10 @@ function msgInboxHtml() {
     return `<article class="ib-item${t.urgent ? ' urgent' : ''}" data-key="${esc(t.key)}"><div class="ib-h">${t.icon}<b>${esc(t.title)}</b><span class="hint">· ${timeOf(t.last)} · ждёт ${ageText(t.last)}</span><span class="spacer"></span>${t.urgent ? '<span class="chip tone-bad">срочно</span>' : t.at ? '<span class="chip tone-review">@ вам</span>' : ''}</div>
       <div class="ib-text">${t.prev}</div>
       ${open ? `<div class="ib-reply"><textarea id="ib-text" rows="2" maxlength="2000" placeholder="Ответ… Enter — отправить, Shift+Enter — новая строка" aria-label="Ответ">${esc(msg.ibDraft?.[t.key] || '')}</textarea><button class="btn primary sm" type="button" data-act="ib-send" data-id="${esc(t.key)}">Ответить</button></div>` : ''}
-      <div class="ib-acts">${open ? '' : `<button class="btn sm" type="button" data-act="ib-reply" data-id="${esc(t.key)}">↩ Ответить</button>`}<button class="btn sm" type="button" data-act="ib-read" data-id="${esc(t.key)}" title="Убрать из «Входящих», пока не придёт новое">✓ Прочитано</button><button class="btn sm" type="button" data-act="ib-snooze" data-id="${esc(t.key)}" title="Убрать до завтра — утром вернётся сюда">⏰ Напомнить завтра</button>${cl ? `<button class="btn sm" type="button" data-act="cust-ctl" data-id="${esc(cl.id)}" title="Новая карточка «на контроль» с этим сообщением">▣ Сделать карточкой</button>` : ''}<button class="btn ghostbtn sm" type="button" data-act="ib-open" data-id="${esc(t.key)}">Открыть разговор →</button></div></article>`;
+      <div class="ib-acts">${open ? '' : `<button class="btn sm" type="button" data-act="ib-reply" data-id="${esc(t.key)}">↩ Ответить</button>`}<button class="btn sm" type="button" data-act="ib-read" data-id="${esc(t.key)}" title="Убрать из «Входящих», пока не придёт новое">✓ Прочитано</button><button class="btn sm" type="button" data-act="ib-snooze" data-id="${esc(t.key)}" title="Убрать до завтра — утром вернётся сюда">⏰ Напомнить завтра</button>${cl ? `<button class="btn sm" type="button" data-act="cust-ctl" data-id="${esc(cl.id)}" title="Новая задача «на контроль» с этим сообщением">▣ Сделать задачей</button>` : ''}<button class="btn ghostbtn sm" type="button" data-act="ib-open" data-id="${esc(t.key)}">Открыть разговор →</button></div></article>`;
   };
   return `<div class="ib"><div class="ib-top"><h3>Входящие</h3><span class="hint">${items.length ? `требуют вас: ${items.length}` : ''}</span></div>
-    ${groups.length ? groups.map(([title, list]) => `<h4 class="ib-g">${title} · ${list.length}</h4>${list.map(item).join('')}`).join('') : '<div class="ib-empty"><b>Всё разобрано.</b><p class="hint">Здесь появится то, что ждёт вас: сообщения заказчиков, упоминания «@», личные сообщения и обсуждения карточек без вашего ответа.</p></div>'}</div>`;
+    ${groups.length ? groups.map(([title, list]) => `<h4 class="ib-g">${title} · ${list.length}</h4>${list.map(item).join('')}`).join('') : '<div class="ib-empty"><b>Всё разобрано.</b><p class="hint">Здесь появится то, что ждёт вас: сообщения заказчиков, упоминания «@», личные сообщения и обсуждения задач без вашего ответа.</p></div>'}</div>`;
 }
 async function inboxSend(key) {
   const ta = document.getElementById('ib-text'), text = String(ta?.value || '').trim().slice(0, 2000);
@@ -158,7 +158,7 @@ function msgSearchFind() {
   }
   for (const t of tasksArr()) {
     if (!where(t.projectId || '')) continue;
-    const place = `${marksText(t) || t.title || 'Карточка'} · ${projectOf(t)?.name || ''}`;
+    const place = `${marksText(t) || t.title || 'Задача'} · ${projectOf(t)?.name || ''}`;
     if (!f.files) for (const m of t.comments || []) {
       if ((since && localTs(m.ts).slice(0, 10) < since) || (f.who && m.userId !== f.who)) continue;
       if (msNorm(m.text).includes(q)) out.msgs.push({ key: 't:' + t.id, mid: m.id, who: m.user || '—', ts: m.ts, text: quoteSplit(m.text).rest, place });
@@ -173,7 +173,7 @@ function msgSearchFind() {
 }
 // A piece of text around the first match, the matches lit (escaped first, then marked).
 function msSnippet(text, q) {
-  const s = String(text || '').replace(CARD_TOKEN, '[карточка]').replace(/\s+/g, ' ');
+  const s = String(text || '').replace(CARD_TOKEN, '[задача]').replace(/\s+/g, ' ');
   const at = msNorm(s).indexOf(q), from = Math.max(0, at - 60), cut = s.slice(from, from + 220);
   const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/е/g, '[её]'), 'gi');
   return `${from ? '…' : ''}${esc(cut).replace(rx, x => `<mark class="mc-hit">${x}</mark>`)}${from + 220 < s.length ? '…' : ''}`;
@@ -185,14 +185,14 @@ function msgSearchHtml() {
   const when = ts => `${fmtDate(localTs(ts).slice(0, 10))} ${localTs(ts).slice(11, 16)}`;
   const head = `<div class="ms-search"><div class="ms-q">${icon('find')}<input id="ms-q" type="search" value="${esc(msg.sq || '')}" placeholder="Что искать: слово, номер ТП, название файла…" aria-label="Поиск по всем сообщениям" autocomplete="off"></div>
     <div class="ms-filters">${sel('ms-where', f.where, [['', 'Где: везде'], ['personal', 'Личные и группы'], ...projs.map(p => [p.id, p.name])], 'Где искать')}${sel('ms-who', f.who, [['', 'Кто: любой'], ...liveUsers().sort(byName).map(u => [u.id, u.name])], 'Кто писал')}${sel('ms-when', f.when, [['', 'Когда: всё время'], ['month', 'за месяц'], ['week', 'за неделю']], 'Когда')}<label class="chk"><input type="checkbox" id="ms-files"${f.files ? ' checked' : ''}> только с файлами</label></div></div>`;
-  if (!r) return `<div class="ms-wrap">${head}<p class="hint ms-empty">Наберите хотя бы два знака — Пульт найдёт их во всех чатах, обсуждениях карточек, файлах и карточках.</p></div>`;
+  if (!r) return `<div class="ms-wrap">${head}<p class="hint ms-empty">Наберите хотя бы два знака — Пульт найдёт их во всех чатах, обсуждениях задач, файлах и задачах.</p></div>`;
   const n = r.msgs.length + r.files.length + r.cards.length;
   return `<div class="ms-wrap">${head}<div class="ms-res">${!n ? `<p class="hint ms-empty">Ничего не нашлось по «${esc(msg.sq)}»${Object.values(f).some(Boolean) ? ' с этими фильтрами' : ''}.</p>` : ''}
     ${r.msgs.length ? `<h4 class="ib-g">Сообщения · ${r.msgs.length}</h4>${r.msgs.slice(0, 60).map(x => `<button class="ms-hit" type="button" data-act="ms-open" data-key="${esc(x.key)}" data-mid="${esc(x.mid || '')}"><span class="hint"><b>${esc(x.who || '—')}</b> · ${esc(x.place)} · ${when(x.ts)}</span><span>${msSnippet(x.text, q)}</span></button>`).join('')}${r.msgs.length > 60 ? `<p class="hint">и ещё ${r.msgs.length - 60} — уточните запрос или фильтры</p>` : ''}` : ''}
     ${r.files.length ? `<h4 class="ib-g">Файлы · ${r.files.length}</h4>${r.files.slice(0, 30).map(x => x.chat
       ? `<button class="ms-hit ms-f" type="button" data-act="mc-file" data-chat="${esc(x.chat)}" data-fid="${esc(x.fid)}">${extBadge(x.name, 'mf-ext sm')}<span><b>${msSnippet(x.name, q)}</b><span class="hint"> · ${esc(x.who || '')} · ${esc(x.place)}</span></span></button>`
-      : `<button class="ms-hit ms-f" type="button" data-act="open-task" data-id="${esc(x.task)}">${extBadge(x.name, 'mf-ext sm')}<span><b>${msSnippet(x.name, q)}</b><span class="hint"> · в карточке ${esc(x.place)}</span></span></button>`).join('')}` : ''}
-    ${r.cards.length ? `<h4 class="ib-g">Карточки · ${r.cards.length}</h4><div class="ms-cards">${r.cards.slice(0, 20).map(t => `<button class="msg-card" type="button" data-act="open-task" data-id="${esc(t.id)}">${icon('tasks')}<span>${esc(marksText(t))} · ${esc(projectOf(t)?.name || '')}</span></button>`).join('')}</div>` : ''}</div></div>`;
+      : `<button class="ms-hit ms-f" type="button" data-act="open-task" data-id="${esc(x.task)}">${extBadge(x.name, 'mf-ext sm')}<span><b>${msSnippet(x.name, q)}</b><span class="hint"> · в задаче ${esc(x.place)}</span></span></button>`).join('')}` : ''}
+    ${r.cards.length ? `<h4 class="ib-g">Задачи · ${r.cards.length}</h4><div class="ms-cards">${r.cards.slice(0, 20).map(t => `<button class="msg-card" type="button" data-act="open-task" data-id="${esc(t.id)}">${icon('tasks')}<span>${esc(marksText(t))} · ${esc(projectOf(t)?.name || '')}</span></button>`).join('')}</div>` : ''}</div></div>`;
 }
 
 /* ---------- events ---------- */

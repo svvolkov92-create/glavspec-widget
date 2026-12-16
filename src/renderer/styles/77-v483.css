@@ -1,4 +1,4 @@
-/* ---------- 4.83: «Карточки» — Список · Канбан · Гант; «Подсказки» off; settings pages ---------- */
+/* ---------- 4.83: «Задачи» — Список · Канбан · Гант; «Подсказки» off; settings pages ---------- */
 .cv-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 10px }
 .cv-bar .seg .btn { display: inline-flex; align-items: center; gap: 6px }
 .cv-bar .seg .btn .ico { width: 14px; height: 14px }

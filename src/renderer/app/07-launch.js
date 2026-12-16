@@ -46,7 +46,7 @@ function launchInner() {
   if (!launchInfo || !A.isGip(state.me) || loadLocal('launchHide', false)) return '';
   const steps = launchSteps(), done = steps.filter(s => s.done).length;
   if (!steps.length || done === steps.length) return '';
-  return `<section class="panel launch"><div class="panel-h"><h3>Запуск мастерской</h3><span class="meta">${done} из ${steps.length}</span><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="launch-hide" title="Убрать карточку с «Моего дня»">Скрыть</button></div>
+  return `<section class="panel launch"><div class="panel-h"><h3>Запуск мастерской</h3><span class="meta">${done} из ${steps.length}</span><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="launch-hide" title="Убрать задачу с «Моего дня»">Скрыть</button></div>
     <div class="launch-bar"><i style="width:${Math.round((done / steps.length) * 100)}%"></i></div>
     <ol class="launch-list">${steps.map(s => `<li class="${s.done ? 'done' : ''}"><span class="launch-ic" aria-hidden="true">${s.done ? '✓' : '○'}</span>${s.done ? `<span>${esc(s.label)}</span>` : `<button class="linkbtn" type="button" ${s.act}>${esc(s.label)} →</button>`}<span class="hint">${s.unknown ? 'сервер не ответил — проверим позже' : esc(s.hint)}</span></li>`).join('')}</ol></section>`;
 }

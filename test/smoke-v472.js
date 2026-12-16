@@ -53,8 +53,8 @@ app.on('browser-window-created', (_e, win) => {
       await step('the menu leads the open tab, like a browser', async () => {
         await act('tab', { id: 'tasks' }); await wait(400);
         const s = await strip();
-        check('the tab became «Все карточки» in its place, the main tab untouched', s.includes('*tab:tasks') && !s.includes('tab:overview~2') && s[0] === 'main:Сводка', s.join(' | '));
-        check('the screen is «Все карточки»', (await js(`window.AppBridge.state.tab`)) === 'tasks');
+        check('the tab became «Все задачи» in its place, the main tab untouched', s.includes('*tab:tasks') && !s.includes('tab:overview~2') && s[0] === 'main:Сводка', s.join(' | '));
+        check('the screen is «Все задачи»', (await js(`window.AppBridge.state.tab`)) === 'tasks');
         await click('.doc-tabs .dtab.main'); await wait(400);
         check('the main tab brings back «Сводка»', (await js(`window.AppBridge.state.tab`)) === 'overview' && (await strip())[0] === '*main:Сводка');
         await act('tab', { id: 'people' }); await wait(400);

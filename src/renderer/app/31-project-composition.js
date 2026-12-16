@@ -84,7 +84,7 @@ function rdChip(pdId, mark) {
   const comp = state.draft.composition, list = comp.rd || (comp.rd = []);
   const mine = list.filter(x => x.pdId === pdId && Composition.markBase(x.mark) === mark);
   if (mine.length) {
-    if (mine.some(x => x.taskId && state.tasks.has(x.taskId))) return toast(`У раздела ${mark} есть карточка — уберите строку крестиком в таблице (карточка останется).`);
+    if (mine.some(x => x.taskId && state.tasks.has(x.taskId))) return toast(`У раздела ${mark} есть задача — уберите строку крестиком в таблице (задача останется).`);
     comp.rd = list.filter(x => !mine.includes(x));
   } else rdInsert(rdNew(pdId, mark, Composition.RD_MARKS[mark]?.[0] || ''));
   renderComposition();
@@ -98,7 +98,7 @@ function rdAdd(pdId) {
 function rdDel(id) {
   const x = rdItem(id);
   if (!x) return;
-  if (x.taskId && state.tasks.has(x.taskId) && confirmCompDel !== id) { confirmCompDel = id; return toast('У раздела есть карточка — карточка останется. Нажмите ✕ ещё раз, чтобы убрать раздел из состава.'); }
+  if (x.taskId && state.tasks.has(x.taskId) && confirmCompDel !== id) { confirmCompDel = id; return toast('У раздела есть задача — задача останется. Нажмите ✕ ещё раз, чтобы убрать раздел из состава.'); }
   confirmCompDel = null;
   state.draft.composition.rd = state.draft.composition.rd.filter(y => y.id !== id);
   renderComposition();
@@ -128,7 +128,7 @@ function compDel(id) {
   const nodes = state.draft.composition.nodes, drop = new Set([id]);
   let grew = true;
   while (grew) { grew = false; for (const n of nodes) if (!drop.has(n.id) && drop.has(n.parentId)) { drop.add(n.id); grew = true; } }
-  if ([...drop].some(x => compNode(x)?.taskId && state.tasks.has(compNode(x).taskId)) && !confirmCompDel) { confirmCompDel = id; return toast('У строки есть карточка — карточка останется. Нажмите ✕ ещё раз, чтобы убрать строку из состава.'); }
+  if ([...drop].some(x => compNode(x)?.taskId && state.tasks.has(compNode(x).taskId)) && !confirmCompDel) { confirmCompDel = id; return toast('У строки есть задача — задача останется. Нажмите ✕ ещё раз, чтобы убрать строку из состава.'); }
   confirmCompDel = null;
   state.draft.composition.nodes = nodes.filter(n => !drop.has(n.id));
   renderComposition();

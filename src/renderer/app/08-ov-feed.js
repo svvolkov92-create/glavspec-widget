@@ -19,7 +19,7 @@ const FD_KINDS = {
   noact: ['Акт не подписан', 'week', 'warn', '₽'],
   profile: ['Не по профилю', 'week', 'warn', '⚑'],
   new: ['Новое для вас', 'fyi', 'work', '•'],
-  quiet: ['Тишина по карточке', 'fyi', 'idle', '…'],
+  quiet: ['Тишина по задаче', 'fyi', 'idle', '…'],
 };
 const FD_SHELVES = [['today', 'Решить сегодня'], ['week', 'На этой неделе'], ['fyi', 'Для сведения']];
 const fdMoneyKind = k => k === 'pay' || k === 'noact';

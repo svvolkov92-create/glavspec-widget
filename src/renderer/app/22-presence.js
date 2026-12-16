@@ -34,7 +34,7 @@ function renderPresence() {
   box.hidden = !list.length;
   if (!list.length) { box.innerHTML = ''; return; }
   const edit = list.filter(x => x.editing);
-  box.innerHTML = `<span class="pr-l">Сейчас открыто у</span>${list.map(x => `<span class="pr-who${x.editing ? ' editing' : ''}" title="${esc(x.editing ? `${x.name} меняет эту карточку и ещё не сохранил` : `${x.name} смотрит эту карточку`)}"><i class="pr-av" aria-hidden="true">${esc(initials(x.name))}</i>${esc(x.name)}${x.editing ? ' — <b>редактирует</b>' : ''}</span>`).join('')}
-    ${edit.length ? `<div class="pr-warn">${esc(edit.map(x => x.name).join(', '))} ${edit.length > 1 ? 'сейчас меняют' : 'сейчас меняет'} эту карточку. Ваши правки сохранятся, но могут пересечься — Пульт спросит, чьё оставить.
+  box.innerHTML = `<span class="pr-l">Сейчас открыто у</span>${list.map(x => `<span class="pr-who${x.editing ? ' editing' : ''}" title="${esc(x.editing ? `${x.name} меняет эту задачу и ещё не сохранил` : `${x.name} смотрит эту задачу`)}"><i class="pr-av" aria-hidden="true">${esc(initials(x.name))}</i>${esc(x.name)}${x.editing ? ' — <b>редактирует</b>' : ''}</span>`).join('')}
+    ${edit.length ? `<div class="pr-warn">${esc(edit.map(x => x.name).join(', '))} ${edit.length > 1 ? 'сейчас меняют' : 'сейчас меняет'} эту задачу. Ваши правки сохранятся, но могут пересечься — Пульт спросит, чьё оставить.
       <button class="btn xs" type="button" data-act="msg-direct" data-id="${esc(edit[0].userId)}">Написать ${edit.length > 1 ? esc(edit[0].name) : 'ему'}</button></div>` : ''}`;
 }

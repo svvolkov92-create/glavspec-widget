@@ -36,9 +36,9 @@ function ptStripHtml(p, tasks, now, reqOpen) {
   const oldest = reqOpen.map(r => r.createdAt || r.date || '').filter(Boolean).sort()[0];
   return `<div class="pt-strip">${one('Готовность', `${String(pr.readyPct).replace('.', ',')}%`, pr.plan ? `по плану к сегодня ${String(pr.plan).replace('.', ',')}%` : 'план к сегодня — 0%', pr.lag >= 15 ? 'bad' : pr.lag >= 5 ? 'warn' : '', go('sec'))}
     ${one('Ближайшая веха', now.next ? `${now.daysToNext} дн.` : '—', now.next ? `«${esc(now.next.title)}» · ${fmtDate(now.next.date)}` : 'вехи не заданы', '', A.canManageCatalog(state.me) ? `data-act="project-timeline" data-id="${esc(p.id)}"` : go('over'))}
-    ${one('Сорвано сроков', x.overdue, `из ${x.count} карточек`, x.overdue ? 'bad' : '', go('late'))}
+    ${one('Сорвано сроков', x.overdue, `из ${x.count} задач`, x.overdue ? 'bad' : '', go('late'))}
     ${one('Ждём от заказчика', reqOpen.length, reqOpen.length ? (oldest ? `самое старое — ${Math.max(0, dayNum(state.today) - dayNum(String(oldest).slice(0, 10)))} дн.` : 'запросы открыты') : 'запросов нет', reqOpen.length ? 'warn' : '', `data-act="goto-req" data-id="${esc(p.id)}"`)}
-    ${canMoney() ? one('Остаток к оплате', money(x.rest), x.total ? `из ${money(x.total)}` : 'бюджет не задан', '', go(costOn(p) ? 'money' : 'over')) : one('Сдано', `${x.done} из ${x.count}`, 'карточек принято', '', go('sec'))}</div>`;
+    ${canMoney() ? one('Остаток к оплате', money(x.rest), x.total ? `из ${money(x.total)}` : 'бюджет не задан', '', go(costOn(p) ? 'money' : 'over')) : one('Сдано', `${x.done} из ${x.count}`, 'задач принято', '', go('sec'))}</div>`;
 }
 
 /* ---------- «Обзор»: the stages with today and «Что мешает проекту» ---------- */
@@ -177,7 +177,7 @@ function projectBrief(p) {
   const html = `<div class="brief"><div class="br-head"><div><span class="hint">Справка по объекту · на ${fmtDate(state.today)}</span><h2>${esc(p.name)}</h2></div></div>
     <div class="br-cols"><div><h4>Объект</h4><table class="br-kv">${rows.map(([a, b]) => `<tr><td class="hint">${a}</td><td>${esc(b)}</td></tr>`).join('') || '<tr><td class="hint">Паспорт объекта не заполнен</td></tr>'}</table></div>
       <div><h4>Сроки и готовность</h4>${now.phases.filter(ph => isDate(ph.start) && isDate(ph.finish)).map(ph => `<div class="br-ph"><b>${esc(ph.label)}</b><span class="hint">${fmtDate(ph.start)} — ${fmtDate(ph.finish)}${ph.state === 'late' ? ` · <span class="neg">отставание ${dayNum(state.today) - dayNum(ph.finish)} дн.</span>` : ph.state === 'done' ? ' · завершён' : ph.state === 'now' ? ' · идёт' : ''}</span></div>`).join('') || '<p class="hint">Этапы не заданы.</p>'}
-        <p>Готовность разделов: <b>${String(pr.readyPct).replace('.', ',')}%</b> при плане к сегодня ${String(pr.plan).replace('.', ',')}%. Сдано карточек: ${x.done} из ${x.count}, сорвано сроков: ${x.overdue}.</p></div></div>
+        <p>Готовность разделов: <b>${String(pr.readyPct).replace('.', ',')}%</b> при плане к сегодня ${String(pr.plan).replace('.', ',')}%. Сдано задач: ${x.done} из ${x.count}, сорвано сроков: ${x.overdue}.</p></div></div>
     <h4>Главные риски</h4>${risks.length ? `<ol>${risks.map(([, a, b]) => `<li><b>${esc(a)}</b> — ${esc(b)}</li>`).join('')}</ol>` : '<p>Существенных рисков не видно.</p>'}
     <h4>Ближайшие вехи</h4>${ms.length ? `<ul>${ms.map(m => `<li><b>${esc(m.title || 'Веха')}</b> — ${fmtDate(m.date)}, через ${dayNum(m.date) - dayNum(state.today)} дн.</li>`).join('')}</ul>` : '<p class="hint">Вехи не заданы.</p>'}</div>`;
   const { root, close } = openModal(`<div class="modal brief-modal" role="dialog" aria-modal="true" aria-label="Справка по объекту">${html}

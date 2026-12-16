@@ -7,7 +7,7 @@ const PHONE_MQ = window.matchMedia?.('(max-width: 700px)');
 const phoneOn = () => !SOLO && !!PHONE_MQ?.matches && document.documentElement.classList.contains('web') && !loadLocal('phoneOff', false);
 PHONE_MQ?.addEventListener?.('change', () => render());
 let ph = { v: 'day', pid: '', proj: '', rq: 0, cpAll: false, scroll: {} };
-const PH_TABS = [['day', 'Мой день'], ['cards', 'Карточки'], ['msgs', 'Сообщения'], ['projs', 'Проекты'], ['more', 'Ещё']];
+const PH_TABS = [['day', 'Мой день'], ['cards', 'Задачи'], ['msgs', 'Сообщения'], ['projs', 'Проекты'], ['more', 'Ещё']];
 const PH_PARENT = { review: 'day', list: 'day', proj: 'projs', letters: 'more', people: 'more' };
 const PH_NAV = { review: 'day', list: 'day', proj: 'projs', letters: 'more', people: 'more' };
 const PH_ICON = {
@@ -42,7 +42,7 @@ function phDay() {
   const name = me?.name ? me.name.split(' ').slice(1).join(' ') || me.name : '';
   const kpi = (n, label, cls, act) => `<button class="ph-kpi ${n ? cls : ''}" type="button" ${act}><b class="num">${n}</b><span>${label}</span></button>`;
   const kpis = spec
-    ? kpi(mine.length, 'мои карточки', '', 'data-act="ph-go" data-v="cards"') + kpi(overdue.length, 'срок сорван', 'r', 'data-act="ph-go" data-v="list" data-id="overdue"')
+    ? kpi(mine.length, 'мои задачи', '', 'data-act="ph-go" data-v="cards"') + kpi(overdue.length, 'срок сорван', 'r', 'data-act="ph-go" data-v="list" data-id="overdue"')
     : kpi(review.length, 'на проверке у вас', 'o', 'data-act="ph-go" data-v="review"') + kpi(overdue.length, 'срок сорван', 'r', 'data-act="ph-go" data-v="list" data-id="overdue"');
   const kpis2 = kpi(mt.n + cust, cust ? `сообщений · ${cust} от заказчиков` : 'новых сообщений', '', 'data-act="ph-msgs"') + kpi(soon.length, 'сдать сегодня–завтра', '', 'data-act="ph-go" data-v="list" data-id="soon"');
   const first = [];
@@ -51,7 +51,7 @@ function phDay() {
     const mins = Math.max(0, Math.round((Date.now() - Date.parse(m.ts)) / 60000));
     first.push(phFirst('r', 'fire', `Горящий вопрос заказчика`, `${esc(state.projects.get(m.projectId)?.name || m.projectName || '')} · ${esc(m.customerName || '')}${m.text ? ' · ' + esc(m.text.slice(0, 60)) : ''}`, mins < 600 ? `${mins} мин` : '', `data-act="ph-msgs" data-id="c:${esc(m.projectId)}"`));
   }
-  if (review.length) first.push(phFirst('', 'ok', `Проверить ${review.length} ${plural(review.length, 'карточку', 'карточки', 'карточек')}`, esc(review.slice(0, 3).map(t => marksText(t)).join(', ')), '→', 'data-act="ph-go" data-v="review"'));
+  if (review.length) first.push(phFirst('', 'ok', `Проверить ${review.length} ${plural(review.length, 'задачу', 'задачи', 'задач')}`, esc(review.slice(0, 3).map(t => marksText(t)).join(', ')), '→', 'data-act="ph-go" data-v="review"'));
   for (const t of overdue.slice(0, 5)) {
     const late = dayNum(state.today) - dayNum(t.finish), crit = cpOf(t.projectId).critical.has(t.id);
     first.push(phFirst('r', 'clock', `${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}`, `${esc(projectOf(t)?.name || '')} · ${esc(phWho(t))}${crit ? ' · на критическом пути' : ''}`, `−${late} дн`, `data-act="open-task" data-id="${esc(t.id)}"`));
@@ -69,7 +69,7 @@ function phDay() {
     <div class="ph-h2">${hello}${name ? `, <em>${esc(name)}</em>` : ''}</div>
     <div class="ph-kpis">${kpis}${kpis2}</div>
     <div class="ph-h3">Сначала это</div>${first.join('') || '<p class="ph-empty">Ничего срочного — всё по плану.</p>'}
-    ${work.length ? `<div class="ph-h3">Мои карточки <span>${mine.length}</span></div><div class="ph-card ph-rows">${work.map(workRow).join('')}</div>` : ''}
+    ${work.length ? `<div class="ph-h3">Мои задачи <span>${mine.length}</span></div><div class="ph-card ph-rows">${work.map(workRow).join('')}</div>` : ''}
     ${idle.length ? `<div class="ph-h3">Свободны или без задач</div><div class="ph-people">${idle.slice(0, 12).map(u => `<button class="ph-pp" type="button" data-act="ph-assign" data-id="${esc(u.id)}">${avatarHtml(u, 'sm')}<b>${esc(surnameOf(u.name))}</b><small>${esc(A.directionLabels(u).join(', ') || A.roleLabel(u) || '')}</small></button>`).join('')}</div>` : ''}` };
 }
 
@@ -88,7 +88,7 @@ function phReview() {
       <div class="ph-xs">${esc(phWho(t))} · ${esc(p?.name || '')} · срок ${fmtDate(t.finish)}</div>
       <div class="ph-lbl">Что сделано</div><div class="ph-note">${sub?.note ? esc(sub.note) : '<span class="ph-xs">Без описания.</span>'}</div>
       ${files.length ? `<div class="ph-lbl">Файлы</div>${files.map(f => `<div class="ph-file"><span class="ext">${esc(String(f.name || f).split('.').pop().slice(0, 4).toUpperCase())}</span><span>${esc(f.name || f)}</span></div>`).join('')}` : ''}
-      <button class="ph-link" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку целиком</button></div>
+      <button class="ph-link" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть задачу целиком</button></div>
     <label class="ph-lbl" for="ph-rq-note">Замечание — обязательно, если вернуть</label><textarea id="ph-rq-note" class="ph-ta" rows="3" maxlength="1500" placeholder="Что исправить…"></textarea>
     <div class="ph-act2"><button class="ph-btn back" type="button" data-act="ph-rq" data-v="back">${phI('back')}Вернуть</button><button class="ph-btn ok" type="button" data-act="ph-rq" data-v="ok">${phI('ok')}Принять</button></div>
     <div class="ph-act2 thin"><button class="ph-btn ghost" type="button" data-act="ph-rq" data-v="prev"${ph.rq ? '' : ' disabled'}>← Назад</button><button class="ph-btn ghost" type="button" data-act="ph-rq" data-v="next"${ph.rq < ids.length - 1 ? '' : ' disabled'}>Пропустить →</button></div>` };
@@ -112,15 +112,15 @@ function phList() {
     soon: ['Сдать сегодня–завтра', (spec ? mine : tasksArr().filter(t => ACTIVE.has(t.status))).filter(t => !timing(t).overdue && isDate(t.finish) && phDays(t.finish) <= 1)],
   };
   const [title, list] = lists[ph.pid] || lists.overdue;
-  return { title, sub: `${list.length} ${plural(list.length, 'карточка', 'карточки', 'карточек')}`, body: list.length ? list.sort(sortByDeadline).map(phKc).join('') : '<p class="ph-empty">Здесь пусто.</p>' };
+  return { title, sub: `${list.length} ${plural(list.length, 'задача', 'задачи', 'задач')}`, body: list.length ? list.sort(sortByDeadline).map(phKc).join('') : '<p class="ph-empty">Здесь пусто.</p>' };
 }
 
-/* ---- Карточки: the board, a column per screen, swiped sideways ---- */
+/* ---- Задачи: the board, a column per screen, swiped sideways ---- */
 const PH_COLS = [['Очередь', ['not_started', 'paused'], ''], ['В работе', ['in_progress', 'revision'], 'w'], ['На проверке', ['review'], 'r'], ['Готово', ['done'], 'd']];
 function phKc(t) {
   const ex = executorOf(t) || (ownerOf(t) ? { u: ownerOf(t), name: ownerOf(t).name } : null), tm = timing(t), crit = t.status !== 'done' && cpOf(t.projectId).critical.has(t.id);
   return `<button class="ph-kc${crit ? ' cp' : ''}" type="button" data-act="open-task" data-id="${esc(t.id)}"><span class="p">${esc(projectOf(t)?.name || '')} · ${esc(sectionsOf(t).join(', ') || '—')}</span>
-    <span class="n">${esc(t.title || marksText(t) || 'Карточка')}</span>
+    <span class="n">${esc(t.title || marksText(t) || 'Задача')}</span>
     <span class="f">${ex?.u ? avatarHtml(ex.u, 'xs') : ex ? `<span class="ava xs">${esc(initials(ex.name))}</span>` : '<span class="chip tone-bad">нет исполнителя</span>'}${t.status === 'revision' ? '<span class="chip tone-warn">доработка</span>' : ''}${crit ? '<span class="chip tone-bad">крит. путь</span>' : ''}<span class="d ${tm.cls}">${t.status === 'done' ? fmtDate(t.finish).slice(0, 5) : esc(tm.text)}</span></span></button>`;
 }
 function phCards() {
@@ -132,8 +132,8 @@ function phCards() {
     list = cls === 'd' ? list.sort((a, b) => String(b.finish || '').localeCompare(String(a.finish || ''))).slice(0, 15) : list.sort(sortByDeadline);
     return `<div class="ph-col ${cls}"><div class="ch"><span>${label}</span><span class="chip tone-idle">${all.filter(t => sts.includes(t.status)).length}</span></div>${list.map(phKc).join('') || '<p class="ph-empty">Пусто</p>'}</div>`;
   }).join('');
-  return { title: 'Карточки', sub: ph.proj ? state.projects.get(ph.proj)?.name || '' : 'все проекты', body: `${chips}<div class="ph-kb" id="ph-kb">${cols}</div>
-    <div class="ph-dots" id="ph-dots">${PH_COLS.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div><p class="ph-hint">Листайте колонки влево-вправо · карточка открывается целиком</p>` };
+  return { title: 'Задачи', sub: ph.proj ? state.projects.get(ph.proj)?.name || '' : 'все проекты', body: `${chips}<div class="ph-kb" id="ph-kb">${cols}</div>
+    <div class="ph-dots" id="ph-dots">${PH_COLS.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div><p class="ph-hint">Листайте колонки влево-вправо · задача открывается целиком</p>` };
 }
 
 /* ---- Проекты: the portfolio, then a project — critical path, moving a deadline, what it waits for ---- */
@@ -168,7 +168,7 @@ function phLoad() {
   }
   const max = Math.max(...out.map(x => x.n), staff);
   return `<div class="ph-card"><div class="ph-wl">${out.map(x => `<i class="${x.n > staff * 1.5 ? 'over' : x.n > staff ? 'hi' : ''}" style="height:${Math.max(4, (x.n / max) * 100)}%" title="${fmtDate(x.a)}: ${x.n}"></i>`).join('')}</div>
-    <div class="ph-tll"><span>${fmtDate(out[0].a).slice(0, 5)}</span><span>карточек в работе на неделе · людей ${staff}</span><span>${fmtDate(out.at(-1).a).slice(0, 5)}</span></div></div>`;
+    <div class="ph-tll"><span>${fmtDate(out[0].a).slice(0, 5)}</span><span>задач в работе на неделе · людей ${staff}</span><span>${fmtDate(out.at(-1).a).slice(0, 5)}</span></div></div>`;
 }
 function phProjs() {
   const ps = liveProjects();
@@ -208,7 +208,7 @@ function phShift(pid) {
   const act = tasksArr().filter(t => t.projectId === pid && t.kind !== 'assign' && t.status !== 'done' && isDate(t.finish)).sort((a, b) => a.finish.localeCompare(b.finish));
   const cp = cpOf(pid);
   const { root, q, close } = openModal(`<form class="modal ph-sheet" role="dialog" aria-modal="true" aria-labelledby="phs-t" novalidate><h2 id="phs-t">Перенести срок</h2>
-    <div class="f"><label for="phs-task">Карточка</label><select id="phs-task">${act.map(t => `<option value="${esc(t.id)}">${cp.critical.has(t.id) ? '◆ ' : ''}${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''} — ${fmtDate(t.finish)}</option>`).join('')}</select></div>
+    <div class="f"><label for="phs-task">Задача</label><select id="phs-task">${act.map(t => `<option value="${esc(t.id)}">${cp.critical.has(t.id) ? '◆ ' : ''}${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''} — ${fmtDate(t.finish)}</option>`).join('')}</select></div>
     <div class="f"><label for="phs-date">Новый срок</label><input id="phs-date" type="date"></div>
     <div class="hint2" id="phs-eff"></div><div class="err" id="phs-err" hidden></div>
     <div class="modal-f"><button class="btn primary" type="submit">Дальше</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
@@ -219,7 +219,7 @@ function phShift(pid) {
     const all = tasksArr().filter(x => x.projectId === pid), moved = linkPlanOf(state.projects.get(pid)).mode === 'off' ? new Map([[t.id, next]]) : L.shiftFollowers(all, t.id, next, { ...linkPlanOf(state.projects.get(pid)), today: state.today });
     moved.delete(t.id);
     const end1 = L.criticalPath(all.map(x => (x.id === t.id ? { ...x, ...next } : moved.has(x.id) ? { ...x, ...moved.get(x.id) } : x))).end;
-    q('#phs-eff').innerHTML = `<b>Последствия:</b> ${moved.size ? `сдвинутся ещё ${moved.size} ${plural(moved.size, 'карточка', 'карточки', 'карточек')}` : 'другие карточки не сдвигаются'}${cp.end && end1 && end1 !== cp.end ? `; конец работ ${fmtDate(cp.end)} → <b>${fmtDate(end1)}</b>` : ''}.`;
+    q('#phs-eff').innerHTML = `<b>Последствия:</b> ${moved.size ? `сдвинутся ещё ${moved.size} ${plural(moved.size, 'задача', 'задачи', 'задач')}` : 'другие задачи не сдвигаются'}${cp.end && end1 && end1 !== cp.end ? `; конец работ ${fmtDate(cp.end)} → <b>${fmtDate(end1)}</b>` : ''}.`;
     return { t, next, moved };
   };
   const pickDefault = () => { const t = state.tasks.get(q('#phs-task').value); q('#phs-date').value = t ? nextWorkDay(t.finish) : ''; effect(); };
@@ -271,7 +271,7 @@ function renderPhone() {
   root.dataset.v = ph.v;
   root.innerHTML = `<header class="ph-hdr">${parent ? `<button class="ph-hb" type="button" data-act="ph-go" data-v="${parent}" aria-label="Назад">${phI('back')}</button>` : `<span class="ph-logo">${phI('day')}</span>`}
       <div class="tt"><b>${esc(v.title)}</b><small>${esc(v.sub || '')}</small></div>
-      ${A.canCreateTasks?.(state.me) ? `<button class="ph-hb" type="button" data-act="new-task" aria-label="Новая карточка">${phI('plus')}</button>` : ''}
+      ${A.canCreateTasks?.(state.me) ? `<button class="ph-hb" type="button" data-act="new-task" aria-label="Новая задача">${phI('plus')}</button>` : ''}
       <button class="ph-hb" type="button" data-act="ph-go" data-v="day" aria-label="Что требует внимания">${phI('bell')}${badge.day ? '<span class="dot"></span>' : ''}</button></header>
     <main class="ph-body">${v.body}</main>
     <nav class="ph-nav">${PH_TABS.map(([k, l]) => `<button type="button" class="${navOn === k ? 'on' : ''}" data-act="${k === 'msgs' ? 'ph-msgs' : 'ph-go'}" data-v="${k}">${phI(k)}${l}${phCnt(badge[k])}</button>`).join('')}</nav>`;
@@ -303,9 +303,9 @@ onAct({
   'ph-assign': ({ id }) => {
     // A free person: give one of the cards nobody does yet.
     const free = tasksArr().filter(t => t.kind !== 'assign' && ['not_started', 'in_progress'].includes(t.status) && !executorOf(t)).sort(sortByDeadline);
-    if (!free.length) return toast('Карточек без исполнителя нет — назначьте с компьютера или создайте новую.');
+    if (!free.length) return toast('Задач без исполнителя нет — назначьте с компьютера или создайте новую.');
     const { q, close } = openModal(`<form class="modal ph-sheet" role="dialog" aria-modal="true" aria-labelledby="pha-t" novalidate><h2 id="pha-t">Назначить: ${esc(state.users.get(id)?.name || '')}</h2>
-      <p class="hint">Карточки без исполнителя, по сроку</p><div class="ph-pick">${free.slice(0, 12).map((t, i) => `<label class="ph-opt"><input type="radio" name="pha" value="${esc(t.id)}"${i ? '' : ' checked'}><span><b>${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}</b><small>${esc(projectOf(t)?.name || '')} · ${isDate(t.finish) ? 'до ' + fmtDate(t.finish) : 'без срока'}</small></span></label>`).join('')}</div>
+      <p class="hint">Задачи без исполнителя, по сроку</p><div class="ph-pick">${free.slice(0, 12).map((t, i) => `<label class="ph-opt"><input type="radio" name="pha" value="${esc(t.id)}"${i ? '' : ' checked'}><span><b>${esc(marksText(t))}${t.title ? ' · ' + esc(t.title) : ''}</b><small>${esc(projectOf(t)?.name || '')} · ${isDate(t.finish) ? 'до ' + fmtDate(t.finish) : 'без срока'}</small></span></label>`).join('')}</div>
       <div class="modal-f"><button class="btn primary" type="submit">Назначить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
     q('form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); const tid = q('input[name="pha"]:checked')?.value; close(); if (tid) reassign(tid, 'staff', '', id); });
   },

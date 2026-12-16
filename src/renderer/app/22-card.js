@@ -128,7 +128,7 @@ function applyDrawerSize() {
   document.body.classList.toggle('drawer-pinned', pin);
   $('#drawer-root')?.classList.toggle('pinned', pin);
   const pb = $('[data-act="drawer-pin"]');
-  if (pb) { pb.setAttribute('aria-pressed', String(pin)); pb.title = pin ? 'Открепить: карточка поверх списка' : 'Закрепить справа — список слева не затемняется, щелчок по строке меняет карточку'; }
+  if (pb) { pb.setAttribute('aria-pressed', String(pin)); pb.title = pin ? 'Открепить: задача поверх списка' : 'Закрепить справа — список слева не затемняется, щелчок по строке меняет задачу'; }
   const setW = () => document.documentElement.style.setProperty('--drawer-w', `${Math.round(d.getBoundingClientRect().width)}px`);
   setW();
   if (pin && !d._ro) { d._ro = new ResizeObserver(setW); d._ro.observe(d); }
@@ -226,7 +226,7 @@ let stepping = false;
 function stepTask(dir) {
   const ids = state.navIds || [], i = ids.indexOf(state.drawer?.id), next = ids[i + dir];
   if (!next) return;
-  if (state.dirtyBase && formSnapshot() !== state.dirtyBase) return toast('Сначала сохраните или отмените изменения в карточке.', true);
+  if (state.dirtyBase && formSnapshot() !== state.dirtyBase) return toast('Сначала сохраните или отмените изменения в задаче.', true);
   stepping = true;
   try { openTask(next, {}, state.drawer.tab === 'msg' ? 'main' : state.drawer.tab); } finally { stepping = false; }
 }
@@ -236,7 +236,7 @@ function openTask(id, preset = {}, tab = 'main') {
   if (drawerPrefs.pin && state.drawer && state.drawer.id !== id && state.dirtyBase && formSnapshot() !== state.dirtyBase) { requestClose(); return; }
   if (tab === 'msg') tab = 'talk'; // the message composer lives inside «Обсуждение» since 2.5
   const saved = id ? state.tasks.get(id) : null;
-  if (id && !saved) return toast('Карточка не найдена — возможно, её удалили.', true);
+  if (id && !saved) return toast('Задача не найдена — возможно, её удалили.', true);
   noteRecent('task', id);
   const t = saved || { status: 'not_started', projectId: preset.projectId || (state.tab === 'tasks' ? state.filters.project : '') || '', start: todayStr(), ...(preset.draft || {}) };
   const isNew = !saved;
@@ -244,7 +244,7 @@ function openTask(id, preset = {}, tab = 'main') {
   // Prev/next: the cards of the list the card was opened from, in screen order.
   if (!stepping) state.navIds = [...new Set($$('#app [data-act="open-task"][data-id]').map(el => el.dataset.id))];
   const navAt = id ? (state.navIds || []).indexOf(id) : -1;
-  const navHtml = navAt >= 0 && state.navIds.length > 1 ? `<span class="d-nav"><button class="icon" type="button" data-act="task-step" data-dir="-1"${navAt ? '' : ' disabled'} title="Предыдущая карточка списка (Alt+↑)">‹</button><span class="hint num">${navAt + 1}/${state.navIds.length}</span><button class="icon" type="button" data-act="task-step" data-dir="1"${navAt < state.navIds.length - 1 ? '' : ' disabled'} title="Следующая карточка (Alt+↓)">›</button></span>` : '';
+  const navHtml = navAt >= 0 && state.navIds.length > 1 ? `<span class="d-nav"><button class="icon" type="button" data-act="task-step" data-dir="-1"${navAt ? '' : ' disabled'} title="Предыдущая задача списка (Alt+↑)">‹</button><span class="hint num">${navAt + 1}/${state.navIds.length}</span><button class="icon" type="button" data-act="task-step" data-dir="1"${navAt < state.navIds.length - 1 ? '' : ' disabled'} title="Следующая задача (Alt+↓)">›</button></span>` : '';
   state.draft = { milestones: clone(t.milestones || []), plan: clone(t.plan || []), dependsOn: [...L.depsOf(t)], depOpts: clone(t.depOpts || {}), revisions: clone(t.revisions || []) };
   // 4.47: «Часы» — the plan of hours, the time logged and (with the budget) the payback of the section.
   const hoursTab = !isNew && t.kind !== 'assign';
@@ -263,11 +263,11 @@ function openTask(id, preset = {}, tab = 'main') {
     return '';
   };
   drawerShell({
-    title: isNew ? 'Новая карточка' : `${t.kind === 'assign' ? esc(t.title) : `Карточка ${esc(marksText(t))}`}${favStar('t', t.id)}`,
+    title: isNew ? 'Новая задача' : `${t.kind === 'assign' ? esc(t.title) : `Задача ${esc(marksText(t))}`}${favStar('t', t.id)}`,
     wide: true,
     nav: navHtml,
     head: isNew ? '' : taskStrip(t),
-    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" ${k === 'more' ? 'data-act="dtab-more" data-top="more"' : `data-act="dtab" data-id="${k}" data-top="${k}"`} aria-selected="${k === top}">${l}${badge(k)}</button>`).join('')}<button class="fold-subs" type="button" data-act="card-fold-all" title="Свернуть блоки карточки" aria-label="Свернуть блоки карточки"></button></div>
+    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" ${k === 'more' ? 'data-act="dtab-more" data-top="more"' : `data-act="dtab" data-id="${k}" data-top="${k}"`} aria-selected="${k === top}">${l}${badge(k)}</button>`).join('')}<button class="fold-subs" type="button" data-act="card-fold-all" title="Свернуть блоки задачи" aria-label="Свернуть блоки задачи"></button></div>
       <div class="dsubs seg"${top === 'more' ? '' : ' hidden'}>${subsDef.map(([k, l]) => `<button class="btn sm dsub${k === tab ? ' on' : ''}" type="button" data-act="dtab" data-id="${k}" aria-pressed="${k === tab}">${l}${badge(k)}</button>`).join('')}</div>
       <div class="dpanel" data-panel="main" ${tab === 'main' ? '' : 'hidden'}>${taskMainPanel(t, isNew)}</div>
       <div class="dpanel" data-panel="time" ${tab === 'time' ? '' : 'hidden'}>${taskTimePanel(t, isNew)}</div>
@@ -308,7 +308,7 @@ function lockForSpecialist() {
   $$('#dform [data-act="ms-add"], #dform [data-act="ms-del"], #dform [data-act="dep-del"], #dep-add, #dform [data-act="pick-task-folder"], #dform [data-act="suggest-task-folder"], #dform [data-act="rev-add"], #dform [data-act="rev-del"]').forEach(el => { el.hidden = true; });
   $$('#rev-box input').forEach(el => { el.disabled = true; });
   const note = $('#t-status')?.closest('.f')?.querySelector('.hint');
-  if (note) note.textContent = 'Сдать на проверку — кнопкой в шапке карточки.';
+  if (note) note.textContent = 'Сдать на проверку — кнопкой в шапке задачи.';
 }
 
 function setDrawerTab(k) {
@@ -379,7 +379,7 @@ async function loadTaskLog(id) {
         ${e.changes.length ? `<ul class="jr-ch">${e.changes.map(c => `<li><span class="hint">${esc(c.label)}:</span> ${c.from !== undefined ? `${esc(c.from)} → ` : ''}<b>${esc(c.to ?? '')}</b>${histExtra(c.h)}</li>`).join('')}</ul>` : ''}
       </div></div>`;
   }).join('')}</div>`
-    : '<div class="hint">По этой карточке изменений пока нет. Здесь видны правки карточки: сроки с причинами переносов, статусы с комментариями, исполнители, поля, оплаты.</div>';
+    : '<div class="hint">По этой задаче изменений пока нет. Здесь видны правки задачи: сроки с причинами переносов, статусы с комментариями, исполнители, поля, оплаты.</div>';
 }
 
 // Readiness field: editable (1…90) only while the card is in work or paused and only by the chief/GIP.
@@ -551,7 +551,7 @@ async function submitTask(quick = null, { stay = false } = {}) {
     if (comp) ops.push(op.update('projects', data.projectId, { composition: comp }));
     if (old && old.projectId !== data.projectId) { const back = compWithLink(old.projectId, savedId, ''); if (back) ops.push(op.update('projects', old.projectId, { composition: back })); }
   }
-  const ok = await write(ops.length > 1 ? ops : taskOp, old ? (quick ? QUICK[quick].okMsg : 'Карточка сохранена') : 'Карточка добавлена');
+  const ok = await write(ops.length > 1 ? ops : taskOp, old ? (quick ? QUICK[quick].okMsg : 'Задача сохранена') : 'Задача добавлена');
   if (!ok) return false;
   dropTaskDraft(old ? id : 'new');
   if (quick === 'accept' && old) { celebrateAccept(id); setTimeout(() => afterAccept(id), 300); }
@@ -618,7 +618,7 @@ document.addEventListener('input', e => { if (e.target.id === 't-start' || e.tar
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'drawer-wide': () => { setDrawerFull(!drawerPrefs.full); },
-  'drawer-pin': () => { drawerPrefs.pin = !drawerPrefs.pin; if (drawerPrefs.pin) drawerPrefs.full = false; saveLocal('drawer', drawerPrefs); applyDrawerSize(); toast(drawerPrefs.pin ? 'Карточка закреплена справа: список слева работает, щелчок по строке открывает другую' : 'Карточка снова поверх списка'); },
+  'drawer-pin': () => { drawerPrefs.pin = !drawerPrefs.pin; if (drawerPrefs.pin) drawerPrefs.full = false; saveLocal('drawer', drawerPrefs); applyDrawerSize(); toast(drawerPrefs.pin ? 'Задача закреплена справа: список слева работает, щелчок по строке открывает другую' : 'Задача снова поверх списка'); },
   'task-step': ({ el }) => { stepTask(Number(el.dataset.dir)); },
   'new-task': ({ el }) => { setCreateMenu(false); openTask(null, { projectId: el.dataset.project }); },
   'dtab': ({ id }) => { setDrawerTab(id); },

@@ -1,5 +1,5 @@
 'use strict';
-// 4.66 walkthrough: «Все карточки» — views with counts, the line of conditions, «Просмотр» by project with assignments inside, «Правка» saved together, «Разбор».
+// 4.66 walkthrough: «Все задачи» — views with counts, the line of conditions, «Просмотр» by project with assignments inside, «Правка» saved together, «Разбор».
 const electron = require('electron');
 const { app } = electron;
 const fs = require('node:fs');
@@ -51,7 +51,7 @@ app.on('browser-window-created', (_e, win) => {
       });
 
       await step('4.66: «Просмотр» — projects as headers, assignments inside their section, one line per card', async () => {
-        check('project headers with totals', await js(`document.querySelectorAll('tr.lc-gh').length`) >= 2 && /карточ/.test(await txt('tr.lc-gh .lc-agg')));
+        check('project headers with totals', await js(`document.querySelectorAll('tr.lc-gh').length`) >= 2 && /задач/.test(await txt('tr.lc-gh .lc-agg')));
         check('no «Проект» column', !(await js(`!!document.querySelector('.lc-tree th[data-col="project"]')`)));
         const sec = await js(`(() => { const r = document.querySelector('tr.row[data-id="demo-t6"]'); return r ? { tw: !!r.querySelector('[data-act="lc-sec"]'), chip: r.querySelector('.lc-asg')?.textContent || '' } : null; })()`);
         check('ЭОМ has its assignments: ▾ and «2 зад. · 1 сорв.»', sec?.tw && /2 зад/.test(sec.chip) && /1 сорв/.test(sec.chip), JSON.stringify(sec));

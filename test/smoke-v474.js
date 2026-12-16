@@ -1,5 +1,5 @@
 'use strict';
-// 4.74 walkthrough: the buttons of «Мои карточки» in one column, the person's window in columns and scrolling when taller than the screen.
+// 4.74 walkthrough: the buttons of «Мои задачи» in one column, the person's window in columns and scrolling when taller than the screen.
 const electron = require('electron');
 const { app } = electron;
 const fs = require('node:fs');
@@ -37,7 +37,7 @@ app.on('browser-window-created', (_e, win) => {
       const ops = marks.map((m, i) => ({ type: 'set', col: 'tasks', id: 'g474-' + i, data: { ...base, sections: m, title: i % 3 ? '' : 'длинное название раздела для проверки', status: 'not_started', ownerId: 'u-gip', coOwnerIds: [], execUserId: '', contractorId: '', comments: [], history: [] } }));
       await js(`window.api.write(${JSON.stringify(ops)}, { action: 'test' })`); await wait(900);
 
-      await step('4.74: «Мои карточки» — the buttons in one column', async () => {
+      await step('4.74: «Мои задачи» — the buttons in one column', async () => {
         await act('tab', { id: 'day' }); await wait(600);
         const xs = await js(`[...document.querySelectorAll('.day-row')].filter(r => r.querySelector('[data-act="cm-quick"]')).map(r => Math.round(r.querySelector('[data-act="cm-quick"]').getBoundingClientRect().left))`);
         check('«Начать» at one x in every row', xs.length >= 10 && new Set(xs).size === 1, xs.join(','));

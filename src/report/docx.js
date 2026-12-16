@@ -82,9 +82,9 @@ function projectBlock(p, m = true) {
   const x = p.totals;
   const title = p.name + (p.code ? ` · шифр ${p.code}` : '');
   const out = [h2(title)];
-  const meta = [p.client, `карточек ${x.count}`, `принято ${x.done}`, x.overdue ? `сорвано ${x.overdue}` : null, m ? `остаток ${money(x.rest)}` : null].filter(Boolean).join(' · ');
+  const meta = [p.client, `задач ${x.count}`, `принято ${x.done}`, x.overdue ? `сорвано ${x.overdue}` : null, m ? `остаток ${money(x.rest)}` : null].filter(Boolean).join(' · ');
   out.push(para(run(meta, { color: '595959' }), { keepNext: true }));
-  if (!p.rows.length) { out.push(text('В проекте нет карточек.')); return out.join(''); }
+  if (!p.rows.length) { out.push(text('В проекте нет задач.')); return out.join(''); }
   const cols = [
     { title: 'Разделы', width: 1900 }, { title: 'Подрядчик', width: 3000 }, { title: 'Старт', width: 1250, align: 'center' },
     { title: 'Финиш', width: 1250, align: 'center' }, { title: 'Статус', width: 2100 },
@@ -104,7 +104,7 @@ function projectBlock(p, m = true) {
 function contractorsTable(list, m = true) {
   const cols = [
     { title: 'ФИО / название', width: 3200 }, { title: 'Специализация', width: 2200 }, { title: 'Контакты', width: 3100 },
-    { title: 'Карточек', width: 1100, align: 'center' }, { title: 'В работе', width: 1100, align: 'center' },
+    { title: 'Задач', width: 1100, align: 'center' }, { title: 'В работе', width: 1100, align: 'center' },
     { title: 'Сорвано', width: 1100, align: 'center' }, { title: 'В срок', width: 1300, align: 'center' }, { title: 'К оплате', width: 2000, align: 'right' },
   ];
   const relCell = r => (r.grade === 'none' ? { text: '—' } : { text: `${r.pct}%`, fill: FILL[r.grade === 'ok' ? 'ok' : r.grade === 'warn' ? 'warn' : 'bad'], color: r.grade === 'bad' ? RED : undefined });
@@ -155,12 +155,12 @@ function body(rep, generatedAt) {
     kpiTable(rep.totals, rep.dueNow, m),
     h1('Требует внимания'),
     h2(`Срок сорван (${a.overdue.length})`),
-    a.overdue.length ? attentionTable(a.overdue, 'Просрочка', r => ({ text: `${r.overdueDays} дн.`, color: RED, b: true })) : text('Просроченных карточек нет.'),
+    a.overdue.length ? attentionTable(a.overdue, 'Просрочка', r => ({ text: `${r.overdueDays} дн.`, color: RED, b: true })) : text('Просроченных задач нет.'),
     h2(`Сдача в течение 7 дней (${a.week.length})`),
     a.week.length ? attentionTable(a.week, 'Срок', r => r.dueText) : text('На ближайшую неделю сдач нет.'),
     a.milestones.length ? h2(`Сорваны контрольные точки (${a.milestones.length})`) + attentionTable(a.milestones, 'Сорвано КТ', r => ({ text: String(r.msOverdue), color: RED, b: true })) : '',
     h2(`Ждут проверки (${a.review.length})`),
-    a.review.length ? attentionTable(a.review, 'Кругов замечаний', r => ({ text: String(r.rounds), fill: FILL.review })) : text('Карточек на проверке нет.'),
+    a.review.length ? attentionTable(a.review, 'Кругов замечаний', r => ({ text: String(r.rounds), fill: FILL.review })) : text('Задач на проверке нет.'),
     m ? h2(`Пора платить (${a.pay.length})`) : '',
     !m ? '' : a.pay.length ? attentionTable(a.pay, 'К оплате / счёт', r => ({ text: `${money(r.dueNow)}\n${r.invoiceReceived ? 'счёт получен' : 'счёт не получен'}`, fill: FILL.warn })) : text('Платежей к оплате сейчас нет.'),
     h1('Проекты'),

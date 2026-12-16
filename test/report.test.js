@@ -72,7 +72,7 @@ test('xlsx package: parts, escaping, formulas and dates', () => {
   assert.match(tasks, /SUBTOTAL\(9,O2:O5\)/);
   assert.match(tasks, /<v>46302<\/v>/); // 2026-10-07 as an Excel serial date
   assert.match(files['xl/worksheets/sheet1.xml'], /ООО &lt;Девелопмент&gt; &amp; Ко/);
-  assert.match(files['xl/workbook.xml'], /'Карточки'!\$A\$1:\$U\$5/);
+  assert.match(files['xl/workbook.xml'], /'Задачи'!\$A\$1:\$U\$5/);
 });
 
 test('docx package: parts, tables and footer fields', () => {
@@ -87,7 +87,7 @@ test('docx package: parts, tables and footer fields', () => {
 
 test('empty data still produces valid packages', () => {
   const rep = buildReport({ projects: [], contractors: [], tasks: [] }, TODAY);
-  assert.ok(unzip(buildXlsx(rep))['xl/worksheets/sheet2.xml'].includes('Карточек нет'));
+  assert.ok(unzip(buildXlsx(rep))['xl/worksheets/sheet2.xml'].includes('Задач нет'));
   assert.ok(unzip(buildDocx(rep))['word/document.xml'].includes('Проектов нет.'));
 });
 

@@ -78,10 +78,10 @@ function projTableHtml(projects, archived) {
   const body = groups.map(([g, gl]) => (g ? `<tr class="pj-gh"><td colspan="${ncol}"><b>${esc(g)}</b><span class="hint"> · ${gl.length} ${plural(gl.length, 'проект', 'проекта', 'проектов')}${gSum(gl)}</span></td></tr>` : '') + gl.map(row).join('')).join('')
     + (arch.length ? `<tr class="pj-gh"><td colspan="${ncol}"><b>Архив</b><span class="hint"> · ${arch.length}</span></td></tr>${projSorted(arch).map(row).join('')}` : '');
   const t = rows.reduce((a, r) => ({ sum: a.sum + (r.m?.sum || 0), got: a.got + (r.m?.got || 0), wait: a.wait + (r.m?.wait || 0), cost: a.cost + (r.m?.cost || 0) }), { sum: 0, got: 0, wait: 0, cost: 0 });
-  const kpis = showMoney && (t.sum || t.cost) ? `<div class="pj-kpis">${t.sum ? `<span><span class="hint">Договоры с заказчиками</span><b class="num">${money(t.sum)}</b></span><span><span class="hint">Получено</span><b class="num pos">${money(t.got)}</b></span><span><span class="hint">Выставлено, ждём</span><b class="num warnv">${money(t.wait)}</b></span>` : ''}<span><span class="hint">Подрядчикам по карточкам</span><b class="num">${money(t.cost)}</b></span>${t.sum ? `<span><span class="hint">Остаётся мастерской</span><b class="num">${money(t.sum - t.cost)}</b></span>` : ''}</div>` : '';
+  const kpis = showMoney && (t.sum || t.cost) ? `<div class="pj-kpis">${t.sum ? `<span><span class="hint">Договоры с заказчиками</span><b class="num">${money(t.sum)}</b></span><span><span class="hint">Получено</span><b class="num pos">${money(t.got)}</b></span><span><span class="hint">Выставлено, ждём</span><b class="num warnv">${money(t.wait)}</b></span>` : ''}<span><span class="hint">Подрядчикам по задачам</span><b class="num">${money(t.cost)}</b></span>${t.sum ? `<span><span class="hint">Остаётся мастерской</span><b class="num">${money(t.sum - t.cost)}</b></span>` : ''}</div>` : '';
   return `${kpis}<div class="tablewrap"><table class="staff-t pj-t"><thead><tr><th class="pj-st"><span class="pj-sr">Мой</span></th>${th('light', '<span class="pj-sr">Светофор</span>', 'pj-lc')}${th('name', 'Проект')}${th('client', 'Заказчик', 'pj-cl')}<th>Стадия · этап</th>${th('fact', 'Принято / план')}${th('late', 'Сорвано')}${th('ms', 'Ближайшая веха')}<th class="pj-tm">Команда</th>${showMoney ? `${th('sum', 'Договор', 'r')}<th class="r">Подрядчики</th>${th('keep', 'Мастерской', 'r')}` : ''}<th></th></tr></thead>
     <tbody>${body}</tbody></table></div>
-    <p class="hint pj-note">Светофор — по тому же правилу, что в «Сводке». Принято — доля принятых разделов; черта — сколько должно быть по срокам.${showMoney ? ' «Мастерской» — договор с заказчиком минус бюджеты карточек, без зарплаты штата.' : ''} ☆ — мои проекты, они всегда сверху.</p>`;
+    <p class="hint pj-note">Светофор — по тому же правилу, что в «Сводке». Принято — доля принятых разделов; черта — сколько должно быть по срокам.${showMoney ? ' «Мастерской» — договор с заказчиком минус бюджеты задач, без зарплаты штата.' : ''} ☆ — мои проекты, они всегда сверху.</p>`;
 }
 
 /* «Лесенка этапов»: every project as the steps from the contract to the field supervision. */
@@ -118,12 +118,12 @@ function projLoadHtml(projects) {
   const peak = tot.indexOf(Math.max(...tot)), hi = Math.max(3, Math.round(tmax * 0.85));
   const mLabel = m => PJ_MON[Number(m.slice(5, 7)) - 1] + (m.slice(5, 7) === '01' ? ' ' + m.slice(2, 4) : '');
   const cell = (v, mx) => `<td class="pj-h"><span style="--pj-k:${v ? Math.round(12 + (v / mx) * 70) : 0}%"${v / mx > 0.6 ? ' class="dark"' : ''}>${v || ''}</span></td>`;
-  return `<section class="panel pj-load"><div class="panel-h"><h3>Загрузка по месяцам</h3><span class="meta">карточек в работе</span></div>
+  return `<section class="panel pj-load"><div class="panel-h"><h3>Загрузка по месяцам</h3><span class="meta">задач в работе</span></div>
     <div class="tablewrap"><table class="staff-t pj-heat"><thead><tr><th>Проект</th>${months.map(m => `<th class="c${m === cur ? ' pj-cur' : ''}">${mLabel(m)}${m === cur ? ' ●' : ''}</th>`).join('')}<th>Пик</th></tr></thead><tbody>
       ${rows.map(r => { const pk = Math.max(...r.load); return `<tr class="row" data-act="project-page" data-id="${esc(r.p.id)}"><td>${pjLamp(r.light)} <b>${esc(r.p.name)}</b></td>${r.load.map(v => cell(v, max)).join('')}<td class="hint">${pk ? mLabel(months[r.load.indexOf(pk)]) : '—'}</td></tr>`; }).join('')}
-      <tr class="pj-total"><td><b>Вся мастерская</b><div class="hint">карточек в работе</div></td>${tot.map(v => `<td class="pj-h"><span class="${v >= hi ? 'hi' : ''}">${v}</span></td>`).join('')}<td class="${tot[peak] >= hi ? 'neg' : 'hint'}">${tot[peak] ? mLabel(months[peak]) + ' — пик' : '—'}</td></tr>
+      <tr class="pj-total"><td><b>Вся мастерская</b><div class="hint">задач в работе</div></td>${tot.map(v => `<td class="pj-h"><span class="${v >= hi ? 'hi' : ''}">${v}</span></td>`).join('')}<td class="${tot[peak] >= hi ? 'neg' : 'hint'}">${tot[peak] ? mLabel(months[peak]) + ' — пик' : '—'}</td></tr>
     </tbody></table></div>
-    <p class="hint pj-note">Карточка считается в месяце, если её сроки его задевают. Принятые — только в прошедших месяцах.${noDates ? ` Без сроков (не посчитаны): ${noDates}.` : ''} Красным — месяцы, где мастерская загружена почти до пика.</p></section>`;
+    <p class="hint pj-note">Задача считается в месяце, если её сроки его задевают. Принятые — только в прошедших месяцах.${noDates ? ` Без сроков (не посчитаны): ${noDates}.` : ''} Красным — месяцы, где мастерская загружена почти до пика.</p></section>`;
 }
 
 onAct({

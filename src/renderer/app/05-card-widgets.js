@@ -66,7 +66,7 @@ function finishExtras(t) {
   return out.length ? `<div class="tags">${out.join('')}</div>` : '';
 }
 
-/* ---------- sortable card tables (shared by «Проекты» and «Все карточки») ---------- */
+/* ---------- sortable card tables (shared by «Проекты» and «Все задачи») ---------- */
 // Status order follows the workflow; an overdue card sorts first, as the table shows it as «Срок сорван».
 const STATUS_RANK = { not_started: 1, in_progress: 2, revision: 3, review: 4, paused: 5, done: 6 };
 const SORT_KEYS = {
@@ -119,7 +119,7 @@ function askShiftReason(t, from, to, followers = null) {
       <h2 id="mtitle">Перенос срока</h2>
       <p><b>${esc(marksText(t))}</b> · ${esc(projectOf(t)?.name || '')}</p>
       <p class="shift-h">${fmtDate(from)} → ${fmtDate(to)} <b>(${d >= 0 ? '+' : ''}${d} дн.)</b></p>
-      ${followers?.size ? `<div class="hint2 shift-follow"><label class="chk"><input type="checkbox" id="m-follow" checked> Сдвинуть и зависимые карточки (${followers.size}): ${[...followers.keys()].map(fid => esc(marksText(state.tasks.get(fid) || {}))).join(', ')}</label></div>` : ''}
+      ${followers?.size ? `<div class="hint2 shift-follow"><label class="chk"><input type="checkbox" id="m-follow" checked> Сдвинуть и зависимые задачи (${followers.size}): ${[...followers.keys()].map(fid => esc(marksText(state.tasks.get(fid) || {}))).join(', ')}</label></div>` : ''}
       <div class="f"><label class="req" for="m-reason">Причина переноса</label>
         <select id="m-reason"><option value="">— выберите —</option>${Object.entries(SHIFT_REASONS).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
       <div class="f"><label for="m-note">Комментарий</label><input id="m-note" maxlength="200" placeholder="Например: заказчик сменил ТУ"></div>
@@ -175,7 +175,7 @@ function cardMenuHtml(t) {
   const editor = A.canEditTaskFields(state.me);
   const p = projectOf(t), chat = p && A.canChat?.(state.me, p);
   return `<div class="cm-h"><b>${esc(marksText(t))}</b><span class="hint">${esc(p?.name || '')}</span></div>
-    ${item('open-task', 'Открыть карточку')}${quick}
+    ${item('open-task', 'Открыть задачу')}${quick}
     ${['in_progress', 'revision'].includes(t.status) ? item(focus?.taskId === t.id ? 'focus-stop' : 'focus-start', focus?.taskId === t.id ? 'Остановить фокус' : '▶ Фокус — таймер работы') : ''}
     ${editor && isDate(t.finish) ? item('cm-plus1', `Срок +1 рабочий день <span class="hint">→ ${fmtDate(nextWorkDay(t.finish))}</span>`) : ''}
     ${editor ? item('cm-assign', 'Назначить исполнителя…') : ''}
@@ -213,11 +213,11 @@ async function cardMenuAct(act, t, el) {
   closeCardMenu();
   if (act === 'cm-quick') {
     if (el.dataset.q === 'submit' && isSpec()) { openTask(t.id); return; } // a specialist describes what was done
-    await changeStatus(t.id, QUICK[el.dataset.q].to, 'из меню карточки');
+    await changeStatus(t.id, QUICK[el.dataset.q].to, 'из меню задачи');
     focusAfterQuick(t.id, el.dataset.q);
   } else if (act === 'cm-plus1') await commitDates(t.id, { finish: nextWorkDay(t.finish) });
   else if (act === 'cm-assign') openTask(t.id, {}, 'main');
-  else if (act === 'cm-chat') { const id = projectChatId(t.projectId); msg.drafts[id] = `${msg.drafts[id] ? msg.drafts[id] + '\n' : ''}По карточке «${marksText(t)}» (${projectOf(t)?.name || ''}): `; msgOpen(id); }
+  else if (act === 'cm-chat') { const id = projectChatId(t.projectId); msg.drafts[id] = `${msg.drafts[id] ? msg.drafts[id] + '\n' : ''}По задаче «${marksText(t)}» (${projectOf(t)?.name || ''}): `; msgOpen(id); }
   else if (act === 'cm-copy') { try { await navigator.clipboard.writeText(`${marksText(t)} · ${projectOf(t)?.name || ''}${projectOf(t)?.code ? ' (' + projectOf(t).code + ')' : ''}`); toast('Название скопировано'); } catch { toast('Не удалось скопировать.', true); } }
   else if (act === 'cm-window') detachDoc('project', t.projectId);
 }

@@ -75,7 +75,7 @@ app.on('browser-window-created', (_e, win) => {
         await act('g-crit'); await wait(300);
       });
 
-      await step('«Все карточки»: the first column stays when scrolled', async () => {
+      await step('«Все задачи»: the first column stays when scrolled', async () => {
         await act('tab', { id: 'tasks' }); await wait(800);
         const r = await js(`(() => { const w = document.querySelector('.tablewrap.sticky1'); if (!w) return null; const th = w.querySelector('thead th:not(.bulk-c)'); return getComputedStyle(th).position; })()`);
         check('sticky first column (when the table is long)', r === null || r === 'sticky', String(r));

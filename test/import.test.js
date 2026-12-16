@@ -83,7 +83,7 @@ test('xlsx reader reads back our own export (strings, dates, numbers)', () => {
     tasks: [{ id: 't1', projectId: 'p1', sections: ['ЭОМ', 'ЭС'], contractorId: 'c1', start: '2026-09-01', finish: '2026-10-20', status: 'in_progress', budget: 123456.5, payments: [{ amount: 1000 }] }],
   };
   const sheets = readXlsx(buildXlsx(buildReport(snap, TODAY)));
-  assert.deepEqual(sheets.map(s => s.name), ['Сводка', 'Карточки', 'Исполнители', 'Платежи']);
+  assert.deepEqual(sheets.map(s => s.name), ['Сводка', 'Задачи', 'Исполнители', 'Платежи']);
   const cards = sheets[1].rows;
   assert.equal(cards[0][0], 'Проект');
   assert.equal(cards[1][0], 'ЖК «Северный» & Ко');

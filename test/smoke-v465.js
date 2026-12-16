@@ -85,7 +85,7 @@ app.on('browser-window-created', (_e, win) => {
         await shot('465-06-brief');
         await js(`document.querySelector('.brief-modal [data-m="close"]').click()`); await wait(200);
         await click('.pt-top [data-act="project-kanban"]'); await wait(600);
-        check('the Kanban filtered to the project', (await js(`window.AppBridge.state.tab`)) === 'kanban' /* 4.83: «Карточки» lit */ && (await js(`document.getElementById('kb-project')?.value`)) === 'demo-p2');
+        check('the Kanban filtered to the project', (await js(`window.AppBridge.state.tab`)) === 'kanban' /* 4.83: «Задачи» lit */ && (await js(`document.getElementById('kb-project')?.value`)) === 'demo-p2');
       });
     } catch (e) { log.push('[smoke error] ' + (e.stack || e)); }
     fs.writeFileSync(path.join(outDir, 'log.txt'), log.join('\n'));

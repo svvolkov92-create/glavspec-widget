@@ -94,7 +94,7 @@ app.on('browser-window-created', (_e, win) => {
         await click('#top-search'); await wait(300);
         check('it opens the search', await js(`!!document.querySelector('.palette #pal-q')`));
         await js(`(() => { const i = document.querySelector('#pal-q'); i.value = 'эом'; i.dispatchEvent(new Event('input')); })()`); await wait(200);
-        check('finds cards', (await js(`document.querySelectorAll('.pal-item').length`)) >= 1 && /карточка/.test(await txt('.pal-list')));
+        check('finds cards', (await js(`document.querySelectorAll('.pal-item').length`)) >= 1 && /задача/.test(await txt('.pal-list')));
         await js(`document.querySelector('#pal-q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await wait(200);
         await shot('v471-03-top');
         await act('nav-pos-menu', { v: 'left' }); await wait(300);

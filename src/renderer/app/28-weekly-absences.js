@@ -47,7 +47,7 @@ function openAbsences(uid) {
   };
   const { root, close } = openModal(`<form class="modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="mtitle" novalidate>
     <h2 id="mtitle">Отсутствия: ${esc(u.name)}</h2>
-    <p class="hint">Отпуска и больничные. Программа предупредит, если срок карточки сотрудника попадает на эти дни, и покажет их на диаграмме Ганта.</p>
+    <p class="hint">Отпуска и больничные. Программа предупредит, если срок задачи сотрудника попадает на эти дни, и покажет их на диаграмме Ганта.</p>
     <div id="abs-rows"></div>
     <button class="btn sm" type="button" data-m="add">+ Добавить период</button>
     <div class="err" id="m-err" hidden></div>

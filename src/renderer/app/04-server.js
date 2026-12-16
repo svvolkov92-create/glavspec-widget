@@ -71,7 +71,7 @@ async function conflictsDialog() {
   const list = info?.conflicts || [];
   if (!list.length) return;
   const c = list[0];
-  const what = x => { const d = x.col === 'tasks' ? state.tasks.get(x.id) : state[x.col]?.get?.(x.id); return x.col === 'tasks' && d ? `Карточка «${marksText(d)}»` : d?.name ? `«${d.name}»` : 'Запись'; };
+  const what = x => { const d = x.col === 'tasks' ? state.tasks.get(x.id) : state[x.col]?.get?.(x.id); return x.col === 'tasks' && d ? `Задача «${marksText(d)}»` : d?.name ? `«${d.name}»` : 'Запись'; };
   const root = document.createElement('div');
   root.className = 'modal-back conflict-modal';
   root.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="cf-t"><h2 id="cf-t">Двое поправили одно</h2>

@@ -1,6 +1,6 @@
 /* ---------- 4.73: «Мой стол» — the blocks of «Мой день» and «Сводка» and the messages on one free layout: each person
    puts together, moves, resizes and hides what he looks at all day (the same tools as the blocks of «Сводка») ---------- */
-const DESK_TITLES = { kpis: 'Счётчики', first: 'Сначала это', mine: 'Мои карточки', radar: 'Радар рисков', ai: 'Обзор ИИ на сегодня', pulse: 'Пульс', feed: 'Лента', projects: 'Проекты', progress: 'Выполнение', msgs: 'Сообщения' };
+const DESK_TITLES = { kpis: 'Счётчики', first: 'Сначала это', mine: 'Мои задачи', radar: 'Радар рисков', ai: 'Обзор ИИ на сегодня', pulse: 'Пульс', feed: 'Лента', projects: 'Проекты', progress: 'Выполнение', msgs: 'Сообщения' };
 const DESK_DEFAULT_HIDDEN = ['kpis', 'radar', 'ai', 'progress', 'feed'];
 let deskPrefs = { order: ['pulse', 'first', 'msgs', 'mine', 'projects'], hidden: [...DESK_DEFAULT_HIDDEN], wide: { pulse: true }, layout: {}, ...loadLocal('deskBlocks', {}) };
 // 4.83: the blocks of «Мой стол» can be added to «Мой день»; they start hidden there (each brings back what he needs).

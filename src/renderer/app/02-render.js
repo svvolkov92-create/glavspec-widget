@@ -50,15 +50,15 @@ function footer() {
   return `<div class="foot">
     ${tip('foot', 'Срок сорван — финиш прошёл, а работа не сдана на проверку и не принята. «Осталось» — в рабочих днях по производственному календарю.')}
     <span class="spacer"></span>
-    ${statusBar ? '' : '<button class="btn ghostbtn sm" data-act="open-search" type="button" title="Ctrl+K — поиск · Ctrl+N — новая карточка · Ctrl+Z — отменить · Alt+1…7 — вкладки · двойной щелчок по ячейке — правка">Поиск Ctrl+K</button>'}
+    ${statusBar ? '' : '<button class="btn ghostbtn sm" data-act="open-search" type="button" title="Ctrl+K — поиск · Ctrl+N — новая задача · Ctrl+Z — отменить · Alt+1…7 — вкладки · двойной щелчок по ячейке — правка">Поиск Ctrl+K</button>'}
     ${hasDemo ? '<button class="btn ghostbtn sm" data-act="clear-demo" type="button">Удалить примеры</button>' : ''}
   </div>`;
 }
-// 4.83: «Карточки» — the list, the Kanban and the Gantt are views of one section: the switch on top of each.
+// 4.83: «Задачи» — the list, the Kanban and the Gantt are views of one section: the switch on top of each.
 function cardViewsBar() {
   if (!CARD_VIEWS.includes(state.tab)) return '';
   const L = { tasks: 'Список', kanban: 'Канбан', gantt: 'Гант' };
-  return `<div class="cv-bar"><div class="seg" role="tablist" aria-label="Вид карточек">${CARD_VIEWS.map(id => `<button class="btn sm${state.tab === id ? ' on' : ''}" type="button" role="tab" data-act="tab" data-id="${id}" aria-selected="${state.tab === id}">${icon(id)}<span>${L[id]}</span></button>`).join('')}</div></div>`;
+  return `<div class="cv-bar"><div class="seg" role="tablist" aria-label="Вид задач">${CARD_VIEWS.map(id => `<button class="btn sm${state.tab === id ? ' on' : ''}" type="button" role="tab" data-act="tab" data-id="${id}" aria-selected="${state.tab === id}">${icon(id)}<span>${L[id]}</span></button>`).join('')}</div></div>`;
 }
 const SKELETON = '<div class="skel" aria-label="Загружаем данные…" role="status"><i class="w3"></i><div class="sk-row"><i></i><i></i><i></i><i></i></div><i class="w9"></i><i class="w7"></i><i class="w9"></i><i class="w5"></i><i class="w7"></i></div>';
 function render() {

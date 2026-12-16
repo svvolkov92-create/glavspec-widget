@@ -23,7 +23,7 @@ function kbMove(d) {
 }
 function kbCell(field) {
   const td = kbRows().find(x => x.dataset.id === kbRow)?.querySelector(`td[data-edit="${field}"]`);
-  if (!td) { toast(field === 'status' ? 'Статус этой карточки здесь не меняется.' : 'Этот столбец скрыт или вам его не изменить. «⚙ Столбцы» — показать.', true); return; }
+  if (!td) { toast(field === 'status' ? 'Статус этой задачи здесь не меняется.' : 'Этот столбец скрыт или вам его не изменить. «⚙ Столбцы» — показать.', true); return; }
   startCellEdit(td);
 }
 document.addEventListener('keydown', e => {

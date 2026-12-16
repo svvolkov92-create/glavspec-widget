@@ -69,11 +69,11 @@
   const PERMS = [
     { key: 'allProjects', label: 'Видит все проекты', hint: 'не только свои и куда пригласили', bases: ['gip'], def: { gip: false } },
     { key: 'customerMoney', label: 'Договор, оплаты и счета заказчика', hint: 'в своих проектах', bases: ['gip'], def: { gip: true } },
-    { key: 'money', label: 'Бюджет и оплаты карточек', hint: 'главспецу можно открыть и галкой в карточке человека', bases: ['gip', 'chief', 'specialist'], def: { gip: true, chief: false, specialist: false } },
+    { key: 'money', label: 'Бюджет и оплаты задач', hint: 'главспецу можно открыть и галкой в карточке человека', bases: ['gip', 'chief', 'specialist'], def: { gip: true, chief: false, specialist: false } },
     { key: 'contacts', label: 'Заказчики и их контакты', hint: 'контрагенты, кабинет; главспецу — и галкой в карточке человека', bases: ['gip', 'chief', 'specialist'], def: { gip: true, chief: false, specialist: false } },
-    { key: 'createTasks', label: 'Создаёт карточки', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
-    { key: 'editTasks', label: 'Меняет сроки, разделы и исполнителей карточек', hint: 'без права — только статус, контрольные точки и примечание', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
-    { key: 'deleteTasks', label: 'Удаляет карточки', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
+    { key: 'createTasks', label: 'Создаёт задачи', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
+    { key: 'editTasks', label: 'Меняет сроки, разделы и исполнителей задач', hint: 'без права — только статус, контрольные точки и примечание', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
+    { key: 'deleteTasks', label: 'Удаляет задачи', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
     { key: 'catalog', label: 'Ведёт проекты и внештатных', hint: 'создаёт и меняет проекты, замечания, письма', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
     { key: 'cabinet', label: 'Кабинет заказчика', hint: 'публикация, ответы заказчику', bases: ['gip', 'chief'], def: { gip: true, chief: true } },
     { key: 'users', label: 'Люди и входы', hint: 'состав команды, роли, приглашения и пароли', bases: ['gip'], def: { gip: true } },
@@ -155,7 +155,7 @@
   const seesProjectMoney = (user, p) => isGip(user) && can(user, 'customerMoney') && (!p || projectRole(user, p) === 'own');
   const canSeeTaskMoney = (user, task, projects) => canSeeMoney(user) && taskProjectRole(user, task, projects) === 'own';
   // 4.54: the cost of sections (hours × rates, the share of the customer's contract, the margin) and the people's rates
-  // are for the director and the GIP of the project with «Бюджет и оплаты карточек» — not for chiefs (even with «видит
+  // are for the director and the GIP of the project with «Бюджет и оплаты задач» — not for chiefs (even with «видит
   // бюджет») or specialists, and not for a GIP invited into another GIP's project.
   const canSeeCost = u => isGip(u) && can(u, 'money');
   const seesProjectCost = (u, p) => canSeeCost(u) && (!p || projectRole(u, p) === 'own');
@@ -543,7 +543,7 @@
     }
     if (after && changedKeys(before, after).includes('timeLog')) {
       const log = after.timeLog;
-      if (log !== undefined && (!Array.isArray(log) || log.length > 500 || log.some(x => !x || typeof x !== 'object' || typeof x.from !== 'string' || typeof x.to !== 'string' || String(x.userId ?? '').length > 64 || String(x.note ?? '').length > 200))) return 'Учёт времени карточки повреждён.';
+      if (log !== undefined && (!Array.isArray(log) || log.length > 500 || log.some(x => !x || typeof x !== 'object' || typeof x.from !== 'string' || typeof x.to !== 'string' || String(x.userId ?? '').length > 64 || String(x.note ?? '').length > 200))) return 'Учёт времени задачи повреждён.';
       const had = new Set((Array.isArray(before?.timeLog) ? before.timeLog : []).map(x => JSON.stringify(x)));
       if (!canEditTaskFields(user) && (log || []).some(x => !had.has(JSON.stringify(x)) && x.userId !== user.id)) return 'Часы можно добавить только себе.';
     }
@@ -553,33 +553,33 @@
       if (!Number.isInteger(r) || r < 1 || r > 90) return 'Готовность в работе — целое число от 1 до 90 %.';
     }
     // 4.26: the rights of the role (the table) for every base.
-    if (!before && after && !canCreateTasks(user)) return isSpecialist(user) ? 'Специалист не создаёт карточки — их спускает главспец или ГИП.' : 'Вашей роли не открыто создание карточек.';
+    if (!before && after && !canCreateTasks(user)) return isSpecialist(user) ? 'Специалист не создаёт задачи — их спускает главспец или ГИП.' : 'Вашей роли не открыто создание задач.';
     // Deleting is «в корзину» (deletedAt) as well as the final removal; taking a card back from the trash too.
-    if (before && (!after || !!after.deletedAt !== !!before.deletedAt) && !can(user, 'deleteTasks')) return isSpecialist(user) ? 'Специалист не удаляет карточки.' : 'Вашей роли не открыто удаление карточек.';
+    if (before && (!after || !!after.deletedAt !== !!before.deletedAt) && !can(user, 'deleteTasks')) return isSpecialist(user) ? 'Специалист не удаляет задачи.' : 'Вашей роли не открыто удаление задач.';
     if (before && after && !isSpecialist(user) && !canEditTaskFields(user) && changedKeys(before, after).some(k => k !== 'updatedAt' && !SPECIALIST_FIELDS.includes(k) && !['comments', 'notify', 'seen', 'readiness', 'timeLog', 'deletedAt'].includes(k)))
-      return 'Вашей роли открыты только статус, контрольные точки и примечание карточек.';
+      return 'Вашей роли открыты только статус, контрольные точки и примечание задач.';
     if (isGip(user)) {
       const was = before ? taskProjectRole(user, before, projects) : 'own', now = after ? taskProjectRole(user, after, projects) : 'own';
-      if (!was || !now) return 'Эта карточка — в проекте другого ГИПа.';
-      if ((was !== 'own' || now !== 'own') && changedKeys(before, after).some(k => MONEY_FIELDS.includes(k))) return 'Бюджет карточек чужого проекта ведёт его ГИП.';
+      if (!was || !now) return 'Эта задача — в проекте другого ГИПа.';
+      if ((was !== 'own' || now !== 'own') && changedKeys(before, after).some(k => MONEY_FIELDS.includes(k))) return 'Бюджет задач чужого проекта ведёт его ГИП.';
       if (!canSeeMoney(user) && changedKeys(before, after).some(k => MONEY_FIELDS.includes(k))) return 'Нет доступа к бюджету и оплатам.';
       return null;
     }
-    if (before && !canSeeTask(user, before, users)) return 'Эта карточка вне вашей зоны доступа.';
+    if (before && !canSeeTask(user, before, users)) return 'Эта задача вне вашей зоны доступа.';
     if (!after) return null; // deletion is checked above
     const keys = changedKeys(before, after);
     if (!canSeeMoney(user) && keys.some(k => MONEY_FIELDS.includes(k))) return 'Нет доступа к бюджету и оплатам.';
 
     if (isSpecialist(user)) {
       const extra = keys.filter(k => !SPECIALIST_FIELDS.includes(k));
-      return extra.length ? 'Специалист может менять только статус, контрольные точки и примечание своих карточек.' : null;
+      return extra.length ? 'Специалист может менять только статус, контрольные точки и примечание своих задач.' : null;
     }
     // A chief hands cards down only to self or own specialists.
     if (keys.includes('ownerId') || keys.includes('coOwnerIds') || !before) {
       const can = new Set(assignableOwners(user, users).map(u => u.id));
       const was = new Set(before ? ownersOf(before) : []);
-      if (!can.has(after.ownerId) && (!before || keys.includes('ownerId'))) return 'Главспец может спускать карточки только своим специалистам.';
-      if (ownersOf(after).some(id => !was.has(id) && !can.has(id))) return 'Главспец может спускать карточки только своим специалистам.';
+      if (!can.has(after.ownerId) && (!before || keys.includes('ownerId'))) return 'Главспец может спускать задачи только своим специалистам.';
+      if (ownersOf(after).some(id => !was.has(id) && !can.has(id))) return 'Главспец может спускать задачи только своим специалистам.';
     }
     return null;
   }

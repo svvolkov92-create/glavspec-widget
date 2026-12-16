@@ -41,7 +41,7 @@ function dayBlocks() {
   const idle = idlePeople(), docs = spec ? [] : dayDocs();
   const kpi = (label, n, tone, act, extra = '') => `<button class="kpi day-kpi" type="button"${act}><span class="hint">${label}</span><b class="num kv-${n ? tone : 'idle'}">${n}</b>${extra}</button>`;
   const kpis = spec
-    ? kpi('Мои карточки', mine.length, 'work', ' data-act="tab" data-id="kanban"') + kpi('Срок на неделе', week.length, 'warn', ' data-act="att-go" data-v="att:week"') + kpi('Срок сорван', overdue.length, 'bad', ' data-act="att-go" data-v="overdue"') + kpi('Новые сообщения', unread, 'work', ' data-act="msg-open-any"')
+    ? kpi('Мои задачи', mine.length, 'work', ' data-act="tab" data-id="kanban"') + kpi('Срок на неделе', week.length, 'warn', ' data-act="att-go" data-v="att:week"') + kpi('Срок сорван', overdue.length, 'bad', ' data-act="att-go" data-v="overdue"') + kpi('Новые сообщения', unread, 'work', ' data-act="msg-open-any"')
     : kpi('Ждёт моей проверки', review.length, 'review', review.length ? ' data-act="review-queue"' : '') + kpi('Срок сорван', overdue.length, 'bad', ' data-act="att-go" data-v="overdue"') + kpi('Новые сообщения', unread, 'work', ' data-act="msg-open-any"') + kpi('Без работы', idle.length, 'warn', ' data-act="tab" data-id="people"', idle.length ? `<span class="hint">${esc(idle.slice(0, 2).map(u => u.name).join(', '))}${idle.length > 2 ? '…' : ''}</span>` : '');
   const row = (tag, tone, t, btn = '') => `<div class="day-row"><span class="chip tone-${tone}">${tag}</span><button class="linkbtn day-t" type="button" data-act="open-task" data-id="${esc(t.id)}">${marksHtml(t)} ${esc(projectOf(t)?.name || '')}<span class="hint"> — ${esc(executorOf(t)?.name || 'нет исполнителя')}</span></button><span class="spacer"></span>${btn}</div>`;
   const first = [
@@ -49,15 +49,15 @@ function dayBlocks() {
     ...snoozeDue().map(({ t, d }) => row('напоминание', 'work', t, `<button class="btn ghostbtn sm" type="button" data-act="snooze-done" data-id="${esc(t.id)}" title="Напоминание от ${fmtDate(d)} — убрать отметку">✓</button>`)),
     ...aiProposalRows(), // 4.51: what the team's neural network proposes (MCP) — the project's GIP decides
     ...overdue.slice(0, 6).map(t => row(isDate(t.finish) ? `сорван ${dayNum(state.today) - dayNum(t.finish)} дн.` : 'срок сорван', 'bad', t)),
-    ...(review.length ? [`<div class="day-row"><span class="chip tone-review">на проверке</span><span>${review.length} ${plural(review.length, 'карточка ждёт', 'карточки ждут', 'карточек ждут')} вашего решения</span><span class="spacer"></span><button class="btn primary sm" type="button" data-act="review-queue">Проверить ${review.length > 1 ? 'все ' + review.length : ''}</button></div>`] : []),
+    ...(review.length ? [`<div class="day-row"><span class="chip tone-review">на проверке</span><span>${review.length} ${plural(review.length, 'задача ждёт', 'задачи ждут', 'задач ждут')} вашего решения</span><span class="spacer"></span><button class="btn primary sm" type="button" data-act="review-queue">Проверить ${review.length > 1 ? 'все ' + review.length : ''}</button></div>`] : []),
     ...week.slice(0, 6).map(t => row(`срок ${fmtDate(t.finish).slice(0, 5)}`, 'warn', t)),
     ...docs.slice(0, 4).map(({ p, d, left }) => `<div class="day-row"><span class="chip tone-${left < 0 ? 'bad' : 'warn'}">${left < 0 ? 'документ истёк' : `истекает через ${left} дн.`}</span><button class="linkbtn day-t" type="button" data-act="goto-project" data-id="${esc(p.id)}">${esc(d.title)}<span class="hint"> — ${esc(p.name)}</span></button>${A.canManageCatalog(state.me) && d.id ? (docLetter(p, d.id) ? `<span class="chip tone-work">${esc(letterNo(docLetter(p, d.id)))}</span>` : `<button class="btn ghostbtn sm" type="button" data-act="doc-renew-day" data-id="${esc(p.id)}" data-doc="${esc(d.id)}" title="Письмо на продление по шаблону">${icon('mail')} Запросить</button>`) : ''}</div>`),
   ];
   // 4.83: what the header list «Требует внимания» had besides — new for me, missed milestones, payments due.
   const nNew = tasksArr().filter(t => A.isUnread(t, me?.id)).length, nMs = spec ? 0 : (a.milestones || []).length, nPay = !spec && canMoney() ? (a.pay || []).length : 0;
   const sumRow = (n, tone, tag, text, f) => `<div class="day-row"><span class="chip tone-${tone}">${tag}</span><span>${text}</span><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="counter" data-f="${f}">Показать ${n}</button></div>`;
-  if (nNew) first.push(sumRow(nNew, 'work', 'новое', `${plural(nNew, 'карточка', 'карточки', 'карточек')}: поручено, комментарии, сдачи — вы ещё не открыли`, 'new'));
-  if (nMs) first.push(sumRow(nMs, 'bad', 'КТ сорваны', `контрольные точки в ${plural(nMs, 'карточке', 'карточках', 'карточках')}`, 'att:milestones'));
+  if (nNew) first.push(sumRow(nNew, 'work', 'новое', `${plural(nNew, 'задача', 'задачи', 'задач')}: поручено, комментарии, сдачи — вы ещё не открыли`, 'new'));
+  if (nMs) first.push(sumRow(nMs, 'bad', 'КТ сорваны', `контрольные точки в ${plural(nMs, 'задаче', 'задачах', 'задачах')}`, 'att:milestones'));
   if (nPay) first.push(sumRow(nPay, 'work', 'пора платить', 'подрядчикам по графику', 'att:pay'));
   // 4.15: remarks of the expertise this user answers.
   // 4.16: assignments issued to my sections — accept or return them.
@@ -75,8 +75,8 @@ function dayBlocks() {
     ai: () => aiBriefHtml(),
     ...(spec ? {} : { radar: () => radarHtml() }), // 4.60
     first: () => `<section class="panel"><div class="panel-h"><h3>Сначала это</h3></div><div class="day-list">${first.join('') || '<p class="hint day-empty">Ничего срочного — всё по плану.</p>'}</div></section>`,
-    // 4.82: an empty block is not shown — «Мои карточки 0» is in the counters above.
-    mine: () => (todo.length ? `<section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('')}</div></section>` : ''),
+    // 4.82: an empty block is not shown — «Мои задачи 0» is in the counters above.
+    mine: () => (todo.length ? `<section class="panel"><div class="panel-h"><h3>Мои задачи</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('')}</div></section>` : ''),
   };
   return { html, wrap: (blocks, add = '') => `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span>${add}</div>
     ${launchCardHtml()}${favDayHtml()}${blocks}</section>` };
@@ -145,7 +145,7 @@ function renderReviewQueue() {
       <div class="lbl">Что сделано</div><div class="rq-note">${sub?.note ? esc(sub.note) : '<span class="hint">Без описания.</span>'}</div>
       ${t.selfCheck ? `<div class="sc-box sc-done">${scSummary(t.selfCheck)}</div>` : ''}
       ${files.length ? `<div class="lbl">Файлы</div><div class="hint">${files.map(f => esc(f.name || f)).join(' · ')}</div>` : ''}
-      <button class="linkbtn" type="button" data-rq="open">Открыть карточку целиком</button></div>
+      <button class="linkbtn" type="button" data-rq="open">Открыть задачу целиком</button></div>
       <div><label class="lbl" for="rq-note">Замечания (обязательно, если вернуть)</label><textarea id="rq-note" rows="7" maxlength="1500" placeholder="Что исправить…"></textarea></div></div>
     <div class="modal-f"><button class="btn primary rq-ok" type="button" data-rq="accept">✓ Принять <span class="kbd">A</span></button><button class="btn" type="button" data-rq="remarks">↩ Вернуть с замечаниями <span class="kbd">R</span></button><span class="spacer"></span>
       <button class="btn ghostbtn" type="button" data-rq="prev"${rq.i ? '' : ' disabled'}>←</button><button class="btn" type="button" data-rq="next">${rq.i < rq.ids.length - 1 ? 'Пропустить →' : 'Готово'}</button></div></div>`;

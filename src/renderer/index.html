@@ -19,7 +19,7 @@
       </div>
       <div class="att-wrap menu-wrap" id="att-wrap"></div>
       <div class="drag drag-fill"></div>
-      <button class="top-search" id="top-search" data-act="open-search" type="button" title="Поиск: карточки, проекты, люди, контрагенты и команды (Ctrl+K)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>Поиск</span><kbd>Ctrl K</kbd></button>
+      <button class="top-search" id="top-search" data-act="open-search" type="button" title="Поиск: задачи, проекты, люди, контрагенты и команды (Ctrl+K)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>Поиск</span><kbd>Ctrl K</kbd></button>
       <div class="drag drag-fill"></div>
       <div class="winctl">
         <button class="icon fb-btn" id="btn-fb" data-fb="toggle" type="button" title="Режим пометок для разработчика (Ctrl+Shift+F): щёлкните по элементу и оставьте комментарий" aria-pressed="false">
@@ -65,7 +65,7 @@
   <div class="body" id="body">
     <nav class="nav full-only" id="nav" aria-label="Разделы">
       <img class="nav-logo" src="brand/tandem-logo.svg" alt="Тандем — проектная мастерская">
-      <button class="nav-search" data-act="open-search" type="button" title="Поиск: карточки, проекты, люди, контрагенты и команды (Ctrl+K)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span class="lbl">Поиск</span><kbd>Ctrl K</kbd></button>
+      <button class="nav-search" data-act="open-search" type="button" title="Поиск: задачи, проекты, люди, контрагенты и команды (Ctrl+K)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span class="lbl">Поиск</span><kbd>Ctrl K</kbd></button>
       <div class="tabs" role="tablist" id="tabs"></div>
       <div class="nav-extra" id="nav-extra"></div>
       <div class="adds drag-gap">
@@ -76,9 +76,9 @@
           <div class="menu file-menu" id="file-menu" role="menu" hidden>
             <label class="menu-scope" for="rep-scope" data-role-hide="spec"><span>Отчёт по</span><select id="rep-scope"></select></label>
             <label class="menu-scope" for="rep-period" id="rep-period-wrap" hidden><span>Период</span><select id="rep-period"><option value="month">30 дней</option><option value="quarter" selected>3 месяца</option><option value="year">Год</option><option value="all">Всё время</option></select></label>
-            <button role="menuitem" data-role-hide="spec" data-act="export" data-format="xlsx" type="button"><span class="fmt fmt-x">XLSX</span><span><b>Excel</b><small>Сводка, карточки, исполнители и платежи на отдельных листах</small></span></button>
+            <button role="menuitem" data-role-hide="spec" data-act="export" data-format="xlsx" type="button"><span class="fmt fmt-x">XLSX</span><span><b>Excel</b><small>Сводка, задачи, исполнители и платежи на отдельных листах</small></span></button>
             <button role="menuitem" data-role-hide="spec" data-act="export" data-format="docx" type="button"><span class="fmt fmt-w">DOCX</span><span><b id="word-title">Word</b><small id="word-sub">Отчёт для печати: что требует внимания, таблицы по проектам и исполнителям</small></span></button>
-            <button role="menuitem" data-role-hide="spec" data-act="ms-project" id="mi-msproject" type="button"><span class="fmt fmt-m">XML</span><span><b>MS Project</b><small id="msp-sub">Этапы, разделы, карточки, связи и исполнители — открывается в MS Project 2007 и новее. Выберите проект выше</small></span></button>
+            <button role="menuitem" data-role-hide="spec" data-act="ms-project" id="mi-msproject" type="button"><span class="fmt fmt-m">XML</span><span><b>MS Project</b><small id="msp-sub">Этапы, разделы, задачи, связи и исполнители — открывается в MS Project 2007 и новее. Выберите проект выше</small></span></button>
             <button role="menuitem" data-role-hide="spec" data-act="customer-pdf" id="mi-customer" type="button"><span class="fmt fmt-p">HTML</span><span><b>Страница для заказчика</b><small id="cust-sub">Стадия, готовность и изменения разделов — без денег и фамилий. Выберите проект выше</small></span></button>
             <button role="menuitem" data-act="weekly" type="button"><span class="fmt fmt-i">TXT</span><span><b>Сводка за неделю</b><small>Короткий текст для руководства: принято, сдано, перенесено, сорвано</small></span></button>
           </div>
@@ -94,10 +94,10 @@
         </div>
         </div>
         <div class="menu-wrap create-wrap" data-role-hide="spec">
-          <button class="btn primary" id="btn-create" data-act="create-menu" type="button" aria-haspopup="menu" aria-expanded="false" title="Создать карточку, проект, подрядчика или сотрудника (Ctrl+N — карточка)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span class="lbl">Создать</span>
+          <button class="btn primary" id="btn-create" data-act="create-menu" type="button" aria-haspopup="menu" aria-expanded="false" title="Создать задачу, проект, подрядчика или сотрудника (Ctrl+N — задача)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span class="lbl">Создать</span>
             <svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <div class="menu create-menu" id="create-menu" role="menu" hidden>
-            <button role="menuitem" data-act="new-task" type="button"><span class="fmt fmt-i">＋</span><span><b>Карточка</b><small>Раздел проекта: ответственный, сроки (Ctrl+N)</small></span></button>
+            <button role="menuitem" data-act="new-task" type="button"><span class="fmt fmt-i">＋</span><span><b>Задача</b><small>Раздел проекта: ответственный, сроки (Ctrl+N)</small></span></button>
             <button role="menuitem" data-act="new-project" type="button"><span class="fmt fmt-i"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1.8 4h4.3l1.5 1.7h6.6v7.5H1.8z" stroke-linejoin="round"/></svg></span><span><b>Проект</b><small>Объект, шифр, заказчик — можно сразу по шаблону состава</small></span></button>
             <button role="menuitem" data-act="new-contractor" type="button"><span class="fmt fmt-i"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="6.3" r="2.4"/><path d="M5.2 5.2a2.9 2.9 0 0 1 5.6 0M4.6 5.3h6.8M3 14c.4-2.8 2.4-4.3 5-4.3s4.6 1.5 5 4.3" stroke-linecap="round"/></svg></span><span><b>Подрядчик</b><small>Внештатный исполнитель без доступа к программе</small></span></button>
             <button role="menuitem" data-role-hide="gip" data-act="new-user" type="button"><span class="fmt fmt-i"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="5.5" r="2.7"/><path d="M3 14c.4-2.9 2.4-4.4 5-4.4s4.6 1.5 5 4.4" stroke-linecap="round"/></svg></span><span><b>Сотрудник</b><small>Штатный: свой пульт в программе</small></span></button>

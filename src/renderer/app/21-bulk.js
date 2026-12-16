@@ -2,13 +2,13 @@
 function bulkBar() {
   const ids = [...state.bulk].filter(id => state.tasks.has(id)), n = ids.length;
   const owners = A.assignableOwners(state.me, liveUsers()).sort(byName);
-  const dis = n ? '' : ' disabled title="Сначала отметьте карточки галочками в таблице"';
+  const dis = n ? '' : ' disabled title="Сначала отметьте задачи галочками в таблице"';
   return `<div class="bulk-bar"><b>Выбрано: ${n}</b>
     <span class="bulk-g"><select id="bulk-owner"${dis}><option value="">— ответственный —</option>${owners.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><button class="btn sm" type="button" data-act="bulk-owner"${dis}>Назначить</button></span>
     <span class="bulk-g"><select id="bulk-contr"${dis}><option value="">— подрядчик —</option><option value="__none">снять подрядчика</option>${contractorsArr().map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn sm" type="button" data-act="bulk-contr"${dis}>Назначить</button></span>
     <span class="bulk-g">Сдвинуть сроки на <input id="bulk-days" type="number" value="7" step="1" min="-365" max="365"${dis}> дн. <button class="btn sm" type="button" data-act="bulk-shift"${dis}>Сдвинуть</button></span>
     <span class="bulk-g"><button class="btn sm" type="button" data-act="bulk-start"${dis || ' title="Только не начатые и приостановленные"'}>В работу</button><button class="btn danger sm" type="button" data-act="bulk-trash"${dis}>В корзину</button></span>
-    ${n ? '<button class="btn ghostbtn sm" type="button" data-act="bulk-clear">Снять выбор</button>' : '<span class="hint">Отметьте карточки галочками в таблице.</span>'}</div>`;
+    ${n ? '<button class="btn ghostbtn sm" type="button" data-act="bulk-clear">Снять выбор</button>' : '<span class="hint">Отметьте задачи галочками в таблице.</span>'}</div>`;
 }
 async function bulkDo(kind) {
   const list = [...state.bulk].map(id => state.tasks.get(id)).filter(Boolean);
@@ -21,17 +21,17 @@ async function bulkDo(kind) {
     const misfit = list.filter(t => A.profileGaps(u, t).length);
     if (misfit.length && !(await confirmBox(`${u.name} не по профилю для: ${misfit.map(marksText).join(', ')}. Всё равно назначить?`, 'Назначить'))) return;
     ops = list.map(t => op.update('tasks', t.id, { ownerId: uid, coOwnerIds: (t.coOwnerIds || []).filter(x => x !== uid), profileOk: misfit.includes(t) }));
-    msg = `${u.name}: назначено карточек ${list.length}`;
+    msg = `${u.name}: назначено задач ${list.length}`;
   } else if (kind === 'contr') {
     const cid = $('#bulk-contr').value;
     if (!cid) return pageErr('Выберите подрядчика.', '#bulk-contr');
     ops = list.map(t => op.update('tasks', t.id, { contractorId: cid === '__none' ? '' : cid }));
-    msg = cid === '__none' ? `Подрядчик снят: ${list.length}` : `${state.contractors.get(cid)?.name}: карточек ${list.length}`;
+    msg = cid === '__none' ? `Подрядчик снят: ${list.length}` : `${state.contractors.get(cid)?.name}: задач ${list.length}`;
   } else if (kind === 'shift') {
     const d = Math.round(Number($('#bulk-days').value));
     if (!d || Math.abs(d) > 365) return pageErr('Укажите сдвиг в днях, например 7 или −3.', '#bulk-days');
     const dated = list.filter(t => isDate(t.finish) || isDate(t.start));
-    if (!dated.length) return toast('У выбранных карточек нет сроков.');
+    if (!dated.length) return toast('У выбранных задач нет сроков.');
     const first = dated.find(t => isDate(t.finish));
     const r = first ? await askShiftReason(first, first.finish, addDays(first.finish, d)) : { reason: '', note: '' };
     if (!r) return;

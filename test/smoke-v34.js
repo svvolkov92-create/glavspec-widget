@@ -31,7 +31,7 @@ app.on('browser-window-created', (_e, win) => {
       await click('[data-act="tab"][data-id="projects"]'); await wait(300);
 
       await step('list', async () => {
-        check('no «+ Карточка» in the projects table', !(await js(`!!document.querySelector('.pj-t [data-act="new-task"]')`)));
+        check('no «+ Задача» in the projects table', !(await js(`!!document.querySelector('.pj-t [data-act="new-task"]')`)));
         await shot('34-00-list');
       });
 
@@ -54,7 +54,7 @@ app.on('browser-window-created', (_e, win) => {
         await js(`(() => { const i = document.querySelector('.comp-t tr.ck-book [data-k="title"]'); i.value = 'Наружные сети 10 кВ'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
         await click(`[data-act="comp-add"][data-id="${sub}"]`); await wait(100);
         await js(`(() => { const i = [...document.querySelectorAll('.comp-t tr.ck-book [data-k="title"]')].at(-1); i.value = 'Внутреннее электрооборудование'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()`); await wait(100);
-        check('no «Карточки по …» buttons any more', !(await js(`!!document.querySelector('[data-act="comp-cards"]')`)));
+        check('no «Задачи по …» buttons any more', !(await js(`!!document.querySelector('[data-act="comp-cards"]')`)));
         await js(`document.querySelector('#dform').requestSubmit()`); await wait(900);
         const d = data(), comp = d.projects['demo-p1'].composition;
         const after = Object.values(d.tasks).filter(t => t.projectId === 'demo-p1' && t.kind !== 'assign'); // 3.5: assignments are counted separately

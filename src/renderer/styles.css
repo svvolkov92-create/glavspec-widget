@@ -737,7 +737,7 @@ option.misfit { color: #b42318 }
 .nav-bottom .toast { bottom: 84px }
 /* 46: with a card open the plate would cover its footer buttons for 10 s — show it at the top instead */
 body:has(#dform) .toast { bottom: auto; top: 62px }
-/* sticky table header in the long «Все карточки» list */
+/* sticky table header in the long «Все задачи» list */
 .tablewrap.tall { max-height: calc(100vh - 250px); overflow: auto }
 .tablewrap.tall thead th { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--surface) calc(max(var(--alpha), .92) * 100%), transparent) } /* sticky over scrolled rows: never too clear */
 /* dense rows */
@@ -2894,7 +2894,7 @@ button.kb-warn.on { border: 2px solid transparent; background: linear-gradient(v
 .kb-date.warn { background: var(--warn-soft, #fff4dc) }
 .kb-date.bad { background: var(--bad); color: #fff }
 
-/* --- 5: «+ карточка» in a column --- */
+/* --- 5: «+ задача» in a column --- */
 .kb-add { padding: 4px 2px 2px }
 .kb-add-in { width: 100%; height: 30px; border: 1px dashed var(--line); border-radius: 6px; background: transparent; padding: 0 8px; font: inherit; font-size: 13px; color: var(--ink) }
 .kb-add-in:focus { border-style: solid; border-color: var(--accent); background: var(--surface); outline: none }
@@ -3437,7 +3437,7 @@ div.ms-file { cursor: default }
   .br-cols { grid-template-columns: 1fr }
   .pp-row { grid-template-columns: 18px minmax(0, 1fr) } .pp-acts { grid-column: 2; justify-content: flex-start }
 }
-/* ---------- 4.66: «Все карточки» — views, the line of conditions, «Просмотр», «Правка», «Разбор» ---------- */
+/* ---------- 4.66: «Все задачи» — views, the line of conditions, «Просмотр», «Правка», «Разбор» ---------- */
 .lc-views { display: flex; gap: 2px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line); margin: 0 0 10px }
 .lc-v { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap }
 .lc-v:hover { color: var(--text) }
@@ -3893,7 +3893,7 @@ span.sb-i { cursor: default }
 .set-more > .cab-row { margin-top: 6px }
 .set-more [data-act="delete-all-projects"] { color: var(--bad, #c0392b) }
 
-/* ---------- 4.83: «Карточки» — Список · Канбан · Гант; «Подсказки» off; settings pages ---------- */
+/* ---------- 4.83: «Задачи» — Список · Канбан · Гант; «Подсказки» off; settings pages ---------- */
 .cv-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 10px }
 .cv-bar .seg .btn { display: inline-flex; align-items: center; gap: 6px }
 .cv-bar .seg .btn .ico { width: 14px; height: 14px }
@@ -3957,3 +3957,18 @@ span.sb-i { cursor: default }
 :root[data-theme="tandem"] .pplcard .stats5 .stat.bad .v { color: var(--bad) }
 :root[data-theme="tandem"] .pplcard .stats5 .stat.waitv .v { color: #F26A1F }
 :root[data-theme="tandem"] .pplcard .stats5 .stat.zero .v { color: #C9BDB3; opacity: 1 }
+
+/* ---------- 4.86: «Люди» — the filters; «Список» — widths by dragging, sorting by the head ---------- */
+.ppl-fbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px }
+.ppl-fbar .ppl-f { width: auto; min-width: 150px; max-width: 240px }
+.ppl-fbar .ppl-f[data-on] { border-color: var(--accent); background: var(--accent-soft) }
+.staff-t.fixed { table-layout: fixed; width: 100% }
+.staff-t td.ellip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.staff-t th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.staff-t th.sortable { cursor: pointer; user-select: none }
+.staff-t th.sortable:hover { color: var(--ink) }
+.staff-t .sort-ar { font-size: 9px; margin-left: 4px; color: var(--accent) }
+.staff-t td.nowrap { overflow: hidden }
+.staff-t .ppl-acts .btn.only-ic { padding-inline: 6px }
+.staff-t .ppl-acts .ico { width: 16px; height: 16px }
+.staff-t th { text-transform: none; letter-spacing: 0; font-size: 12.5px; padding-left: 10px }

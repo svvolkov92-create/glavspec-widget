@@ -854,7 +854,7 @@
     const r = [];
     const add = (key, w, text) => { if (w > 0) r.push({ key, w: Math.round(w), text }); };
     if (sg.custWait >= 7) add('customer', 15 + Math.min(10, sg.custWait - 7), `заказчик не отвечает ${sg.custWait} ${pl(sg.custWait, 'день', 'дня', 'дней')}`);
-    if (sg.overdue > 0) add('overdue', Math.min(20, 6 * sg.overdue), `сорвано карточек: ${sg.overdue}`);
+    if (sg.overdue > 0) add('overdue', Math.min(20, 6 * sg.overdue), `сорвано задач: ${sg.overdue}`);
     if (sg.overload > 0) add('load', Math.min(20, 10 * sg.overload), sg.overload === 1 ? 'исполнитель перегружен' : `перегружены исполнители: ${sg.overload}`);
     if (sg.shifts >= 2) add('shifts', Math.min(15, 5 * sg.shifts), `${sg.shifts} ${pl(sg.shifts, 'перенос', 'переноса', 'переносов')} за месяц`);
     if (sg.broken > 0) add('links', Math.min(10, 5 * sg.broken), `нарушено связей: ${sg.broken}`);

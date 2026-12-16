@@ -71,10 +71,10 @@ function personPopup(uid) {
     ${profileHtml(u)}
     <h3 class="pm-h">Чем занят</h3>
     ${st.cards.length ? `<div class="op-list">${st.cards.map(cardRow).join('')}</div>`
-      : `<div class="none">${st.state === 'away' ? 'Сотрудник отсутствует.' : 'Открытых карточек нет — можно дать работу.'}</div>`}
+      : `<div class="none">${st.state === 'away' ? 'Сотрудник отсутствует.' : 'Открытых задач нет — можно дать работу.'}</div>`}
     ${wait.length ? `<h3 class="pm-h">Ждёт заданий <span class="cnt">${wait.length}</span></h3><div class="op-list">${wait.map(asgRow).join('')}</div>` : ''}
     ${give.length ? `<h3 class="pm-h">Должен выдать задания <span class="cnt">${give.length}</span></h3><div class="op-list">${give.map(asgRow).join('')}</div>` : ''}
-    <div class="modal-f">${uid !== state.me?.id && api.chatDirect ? `<button class="btn" type="button" data-op-write>${icon('chat')} Написать</button>` : ''}<button class="btn" type="button" data-op-all>Все карточки</button>${A.canEditAbsences(state.me, u) ? '<button class="btn ghostbtn" type="button" data-op-abs>Отпуска</button>' : ''}
+    <div class="modal-f">${uid !== state.me?.id && api.chatDirect ? `<button class="btn" type="button" data-op-write>${icon('chat')} Написать</button>` : ''}<button class="btn" type="button" data-op-all>Все задачи</button>${A.canEditAbsences(state.me, u) ? '<button class="btn ghostbtn" type="button" data-op-abs>Отпуска</button>' : ''}
       ${me ? '<button class="btn ghostbtn" type="button" data-op-profile>Моя анкета</button>' : ''}${A.isGip(state.me) ? '<button class="btn ghostbtn" type="button" data-op-edit>Изменить</button>' : ''}
       <span class="spacer"></span><button class="btn primary" type="button" data-m="close">Закрыть</button></div></div>`);
   root.addEventListener('click', e => {

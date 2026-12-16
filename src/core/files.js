@@ -258,7 +258,7 @@
   }
   function openTaskFolder(id) {
     const me = currentUser(), t = typeof id === 'string' ? store.data.tasks[id] : null;
-    if (!t || !A.canSeeTask(me, t, store.snapshot().users, null, store.data.projects)) return { ok: false, message: 'Карточка не найдена.' };
+    if (!t || !A.canSeeTask(me, t, store.snapshot().users, null, store.data.projects)) return { ok: false, message: 'Задача не найдена.' };
     return openFolder(typeof t.folder === 'string' ? t.folder.trim() : '', 'раздела');
   }
   async function pickFolder(current) {
@@ -319,8 +319,8 @@
     const when = parsed.createdAt ? ` от ${new Date(parsed.createdAt).toLocaleString('ru-RU')}` : '';
     const now = store.snapshot();
     const yes = await io.confirm({ title: 'Восстановление', message: `Заменить текущие данные копией${when}?`, ok: 'Восстановить',
-      detail: `В копии: проектов ${count('projects')}, исполнителей ${count('contractors')}, карточек ${count('tasks')}.\n`
-        + `Сейчас: проектов ${now.projects.length}, исполнителей ${now.contractors.length}, карточек ${now.tasks.length}.\n\n`
+      detail: `В копии: проектов ${count('projects')}, исполнителей ${count('contractors')}, задач ${count('tasks')}.\n`
+        + `Сейчас: проектов ${now.projects.length}, исполнителей ${now.contractors.length}, задач ${now.tasks.length}.\n\n`
         + 'Текущие данные будут сохранены в папку backups, так что их можно будет вернуть.' });
     if (!yes) return { canceled: true };
     try {

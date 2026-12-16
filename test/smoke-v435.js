@@ -29,7 +29,7 @@ app.on('browser-window-created', (_e, win) => {
       win.setSize(1500, 950); await wait(900);
       await js(`window.api.switchUser('u-gip')`); await wait(400);
       await click('[data-act="seed-demo"]'); await wait(800);
-      // 4.82: an empty «Мои карточки» is not shown — the GIP takes one card himself.
+      // 4.82: an empty «Мои задачи» is not shown — the GIP takes one card himself.
       await js(`(() => { const t = [...window.AppBridge.state.tasks.values()].find(x => ['in_progress', 'not_started'].includes(x.status) && x.kind !== 'assign'); return window.api.write({ type: 'update', col: 'tasks', id: t.id, data: { ownerId: 'u-gip' } }); })()`); await wait(500);
       const pid = 'demo-p2';
       const task = Object.entries(data().tasks).find(([, t]) => t.projectId === pid && !t.deletedAt)[0];
@@ -43,7 +43,7 @@ app.on('browser-window-created', (_e, win) => {
         await click('.mh [data-act="msg-sub"][data-v="tasks"]'); await wait(300);
         check('«Чаты задач» lists the project\'s cards, the quiet ones too', await js(`document.querySelectorAll('.mh .mc-item[data-id^="t:"]').length > 1`));
         await click(`.mh [data-id="t:${task}"]`); await wait(300);
-        check('a card\'s chat opens on the right, the hub stays on the left', await js(`/обсуждение карточки/.test(document.querySelector('.mp-right .mc-head')?.textContent || '') && !!document.querySelector('.mp-left .mh')`));
+        check('a card\'s chat opens on the right, the hub stays on the left', await js(`/обсуждение задачи/.test(document.querySelector('.mp-right .mc-head')?.textContent || '') && !!document.querySelector('.mp-left .mh')`));
         await shot('435-01-hub');
       });
 
@@ -68,7 +68,7 @@ app.on('browser-window-created', (_e, win) => {
       await step('«Мой день»: blocks fold, widen, hide and move', async () => {
         await tab('day'); await wait(500);
         const keys = await js(`[...document.querySelectorAll('.day-grid .ov-blk')].map(b => b.dataset.ovKey)`);
-        check('the day is made of blocks', keys.includes('kpis') && keys.includes('first') && keys.includes('radar'), keys.join(',')); // 4.82: an empty «Мои карточки» is not shown
+        check('the day is made of blocks', keys.includes('kpis') && keys.includes('first') && keys.includes('radar'), keys.join(',')); // 4.82: an empty «Мои задачи» is not shown
         await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="radar"] [data-act="blk-fold"]').click()`); await wait(300);
         check('▾ folds a block to its title', await js(`!!document.querySelector('.day-grid .ov-blk[data-ov-key="radar"] .panel.folded')`));
         await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="first"] [data-act="blk-wide"]').click()`); await wait(300);
@@ -126,7 +126,7 @@ app.on('browser-window-created', (_e, win) => {
         })()`);
         check('the day is laid out on the grid', await js(`document.querySelector('.day-grid').classList.contains('laid')`));
         const p0 = await pos();
-        // «Мои карточки» onto the free half to the right of «Сначала это» (half width).
+        // «Мои задачи» onto the free half to the right of «Сначала это» (half width).
         await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="first"] [data-act="blk-wide"]')?.closest('.ov-blk').classList.contains('wide') && document.querySelector('.day-grid .ov-blk[data-ov-key="first"] [data-act="blk-wide"]').click()`); await wait(400);
         const p1 = await pos();
         await drag('.day-grid .ov-blk[data-ov-key="mine"] .ov-grip', (p1.first.x + p1.first.w + 16) - p1.mine.x, p1.first.y - p1.mine.y);

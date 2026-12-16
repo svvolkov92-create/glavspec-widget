@@ -12,7 +12,7 @@ function renderTalk() {
       <div class="msg-h"><b>${esc(c.user || '—')}</b>${c.kind === 'submit' ? '<span class="chip tone-review">сдал на проверку</span>' : ''}<span class="hint">${when(c.ts)}${c.editedAt ? ' · изменено' : ''}</span>${c.pending ? ' <span class="hint pending-t">ждёт отправки</span>' : c.userId === state.me?.id && talkEdit?.cid !== c.id ? `<button class="edit-msg" type="button" data-act="talk-edit" data-cid="${esc(c.id)}" title="Исправить сообщение">✎</button>` : ''}</div>
       ${talkEdit?.cid === c.id ? `<div class="msg-edit"><textarea id="talk-edit" rows="2" maxlength="2000" aria-label="Исправить сообщение">${esc(talkEdit.text)}</textarea>
         <div class="row-in"><button class="btn primary sm" type="button" data-act="talk-edit-save">Сохранить</button><button class="btn sm" type="button" data-act="talk-edit-cancel">Отмена</button><span class="hint">Ctrl+Enter — сохранить, Esc — отмена</span></div></div>`
-        : `<div class="msg-t">${esc(c.text)}</div>`}${thankBtn(t, c)}${talkEdit?.cid === c.id ? '' : reactRow('task', t.id, c.id, c.reactions, c.pending)}</div>`).join('') : '<div class="hint">Обсуждения пока нет. Здесь видят друг друга ответственные по карточке и их руководители.</div>'}</div>
+        : `<div class="msg-t">${esc(c.text)}</div>`}${thankBtn(t, c)}${talkEdit?.cid === c.id ? '' : reactRow('task', t.id, c.id, c.reactions, c.pending)}</div>`).join('') : '<div class="hint">Обсуждения пока нет. Здесь видят друг друга ответственные по задаче и их руководители.</div>'}</div>
     <div class="talk-new"><textarea id="talk-text" rows="2" maxlength="2000" placeholder="Написать… «@» и фамилия — позвать коллегу (Ctrl+Enter — отправить)">${esc(draft)}</textarea>
       <button class="btn primary" type="button" data-act="talk-send">Отправить</button></div>`;
   const tl = box.querySelector('.talk'); tl.scrollTop = tl.scrollHeight;
@@ -70,13 +70,13 @@ function talkEditCancel() { talkEdit = null; renderTalk(); }
 
 // Status changes are actions (buttons in the card header, the status cell, the kanban), not a free list.
 const QUICK = {
-  start: { to: 'in_progress', label: 'Начать работу', okMsg: 'Карточка в работе' },
+  start: { to: 'in_progress', label: 'Начать работу', okMsg: 'Задача в работе' },
   submit: { to: 'review', label: 'Сдал на проверку', okMsg: 'Отмечено: сдано на проверку' },
-  remarks: { to: 'revision', label: 'Выдать замечания', okMsg: 'Замечания выданы — карточка на доработке' },
+  remarks: { to: 'revision', label: 'Выдать замечания', okMsg: 'Замечания выданы — задача на доработке' },
   accept: { to: 'done', label: 'Принять работу', okMsg: 'Работа принята' },
-  pause: { to: 'paused', label: 'Приостановить', okMsg: 'Карточка приостановлена' },
+  pause: { to: 'paused', label: 'Приостановить', okMsg: 'Задача приостановлена' },
   resume: { to: 'in_progress', label: 'Возобновить', okMsg: 'Работа возобновлена' },
-  reopen: { to: 'in_progress', label: 'Вернуть в работу', okMsg: 'Карточка снова в работе' },
+  reopen: { to: 'in_progress', label: 'Вернуть в работу', okMsg: 'Задача снова в работе' },
 };
 // Which actions a status offers. A specialist only submits own work.
 function quickKeys(status) {
@@ -97,7 +97,7 @@ function taskMainPanel(t, isNew) {
         <div class="f wide"><label for="t-folder">Папка раздела</label>
           <div class="row-in"><input id="t-folder" name="folder" value="${esc(t.folder || '')}" placeholder="\\\\server\\Проекты\\0425-24\\ЭОМ" maxlength="400">
             <button class="btn" data-act="pick-task-folder" type="button">Выбрать…</button>${projectOf(t)?.folder ? '<button class="btn ghostbtn" data-act="suggest-task-folder" type="button" title="Папка проекта + раздел">Из папки проекта</button>' : ''}</div>
-          <span class="hint">Чертежи и файлы раздела. Кнопка «Папка» в шапке карточки откроет её в Проводнике.</span></div>`;
+          <span class="hint">Чертежи и файлы раздела. Кнопка «Папка» в шапке задачи откроет её в Проводнике.</span></div>`;
   const note = `<div class="f wide"><label for="t-note">Примечание</label><textarea id="t-note" name="note" maxlength="2000">${esc(t.note || '')}</textarea></div>`;
   // 4.84: readiness, budget and repeat — the rare ones — under «Ещё поля» too (a new card shows them).
   const rare = `${canEditFields() && t.kind !== 'assign' ? repeatField(t) : ''}
@@ -108,12 +108,12 @@ function taskMainPanel(t, isNew) {
       ${taskMoneyOn(t) ? `<div class="f"><label for="t-budget">Бюджет, ₽</label><input id="t-budget" name="budget" inputmode="decimal" value="${t.budget ? esc(String(t.budget).replace('.', ',')) : ''}" placeholder="150 000"></div>` : ''}`;
   const moreOpen = !t.projectId || !marks.length || !!loadLocal('cardMore', false);
   return `
-    ${!projects.length ? '<div class="note-box">Сначала добавьте проект — карточка всегда относится к проекту.</div>' : ''}
+    ${!projects.length ? '<div class="note-box">Сначала добавьте проект — задача всегда относится к проекту.</div>' : ''}
     <div class="fgrid">
       ${isNew ? where : ''}
       <fieldset class="f wide who-box"><legend>Кто делает</legend>
         <div class="who-grid">
-          <div class="f"><label class="req" for="t-owner" title="${A.isGip(state.me) ? 'ГИП может спустить карточку любому главспецу или специалисту.' : A.isChief(state.me) ? 'Главспец спускает карточки только своим специалистам.' : 'Карточку спустил вам руководитель.'}">Ответственный в команде</label><select id="t-owner" name="ownerId">${ownerOptions(t.ownerId || state.me?.id, marks)}</select></div>
+          <div class="f"><label class="req" for="t-owner" title="${A.isGip(state.me) ? 'ГИП может спустить задачу любому главспецу или специалисту.' : A.isChief(state.me) ? 'Главспец спускает задачи только своим специалистам.' : 'Задачу спустил вам руководитель.'}">Ответственный в команде</label><select id="t-owner" name="ownerId">${ownerOptions(t.ownerId || state.me?.id, marks)}</select></div>
           ${execPickerHtml('exec', 'Исполнитель', 'штатный или внештатный', execRefOf(t))}
           ${execPickerHtml('coexec', 'Соисполнитель', 'необязательно', coExecRefOf(t))}
         </div>
@@ -134,7 +134,7 @@ function taskMainPanel(t, isNew) {
         <span class="hint">Переносы по вине исполнителя не сдвигают его контрольный срок и учитываются в надёжности.</span>
       </div>
       <div class="f"><span class="lbl">Статус</span>${isNew ? `<label class="chk"><input type="checkbox" id="t-start-now" name="startNow"> Сразу в работу</label><input type="hidden" id="t-status" name="status" value="not_started">`
-        : `<div class="status-ro">${statusChip(t)}<input type="hidden" id="t-status" name="status" value="${esc(t.status)}"></div><span class="hint">Меняется кнопками в шапке карточки. «Срок сорван» ставится сам.</span>`}</div>
+        : `<div class="status-ro">${statusChip(t)}<input type="hidden" id="t-status" name="status" value="${esc(t.status)}"></div><span class="hint">Меняется кнопками в шапке задачи. «Срок сорван» ставится сам.</span>`}</div>
       ${isNew ? rare : ''}
       ${isNew ? `<details class="f wide more"${t.title || t.note || t.folder ? ' open' : ''}><summary>Дополнительно: уточнение, папка раздела, примечание</summary><div class="fgrid">${extra}${note}</div></details>`
         : `${note}<details class="f wide more more-fields"${moreOpen ? ' open' : ''}><summary>Ещё поля: проект, раздел, уточнение, папка, готовность, бюджет, повтор</summary><div class="fgrid">${where}${extra}${rare}</div></details>`}
@@ -154,7 +154,7 @@ function renderMessage(kind) {
   const signature = loadLocal('signature', '');
   const msg = M.build(kind, { task: t, project: projectOf(t), contractor: c, signature, today: state.today });
   const can = { mail: !!c?.email, whatsapp: !!(c?.phone || /whatsapp/i.test(c?.messenger || '')), telegram: !!(c?.phone || /@|t\.me/.test(c?.messenger || '')) };
-  box.innerHTML = `${c ? '' : '<div class="note-box">У карточки нет подрядчика — текст можно скопировать, но отправить некому.</div>'}
+  box.innerHTML = `${c ? '' : '<div class="note-box">У задачи нет подрядчика — текст можно скопировать, но отправить некому.</div>'}
     <div class="tpl-row">${M.TEMPLATES.map(x => `<button class="btn sm ${x.id === kind ? 'on' : ''}" type="button" data-act="msg-kind" data-kind="${x.id}">${esc(x.label)}</button>`).join('')}</div>
     <div class="f"><label for="msg-subject">Тема (для почты)</label><input id="msg-subject" value="${esc(msg.subject)}" maxlength="200"></div>
     <div class="f"><label for="msg-text">Текст — можно поправить перед отправкой</label><textarea id="msg-text" rows="11">${esc(msg.text)}</textarea></div>

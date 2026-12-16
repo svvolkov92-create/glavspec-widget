@@ -1,8 +1,8 @@
 // 4.58 (38): an empty list says what will be here and offers the next step, with a small drawing.
 const EMPTY_IC = '<svg class="em-ic" viewBox="0 0 48 40" aria-hidden="true"><rect x="4" y="8" width="30" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 16h18M10 22h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="18" y="4" width="26" height="20" rx="3" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/><path d="M24 12h14M24 17h9" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></svg>';
-// `tree` (4.66, «Все карточки» → «Просмотр»): cards by project under a header with totals, a section's assignments inside it,
+// `tree` (4.66, «Все задачи» → «Просмотр»): cards by project under a header with totals, a section's assignments inside it,
 // one line per card; the money columns step aside when every card shown has none.
-function taskTable(list, { showProject = true, showContractor = true, empty = 'Карточек пока нет.', emptyActs = '', tall = false, limitKey = 'table', select = false, tree = false } = {}) {
+function taskTable(list, { showProject = true, showContractor = true, empty = 'Задач пока нет.', emptyActs = '', tall = false, limitKey = 'table', select = false, tree = false } = {}) {
   // 4.36: assignments of one section to one direction — one row
   const src = list, entries = tree ? tlTreeEntries(list) : sortTasks(asgCompact(list)).map(t => ({ t }));
   list = entries.filter(x => x.t && !x.ctx).map(x => x.t); // the cards on screen (a folded project's are not)
@@ -47,10 +47,10 @@ function taskTable(list, { showProject = true, showContractor = true, empty = '�
   const span = cols.length + 1 + (pick ? 1 : 0);
   const rows = src.length ? shownE.map(x => { const t = x.t;
     if (x.head !== undefined) return tlHeadRow(x, span);
-    return `<tr class="row${pick && state.bulk.has(t.id) ? ' picked' : ''}${x.depth ? ' lc-kid-r' : ''}${x.ctx ? ' lc-ctx' : ''}" data-act="open-task" data-id="${esc(t.id)}">${pick ? `<td class="bulk-c">${x.ctx ? '' : `<input type="checkbox" data-act="bulk-pick" data-id="${esc(t.id)}"${state.bulk.has(t.id) ? ' checked' : ''} aria-label="Выбрать">`}</td>` : ''}${cols.map(c => CELL[c.id](t, x)).join('')}<td class="more-c"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с карточкой (или правый щелчок)" aria-label="Действия с карточкой"></button></td></tr>`; }).join('')
+    return `<tr class="row${pick && state.bulk.has(t.id) ? ' picked' : ''}${x.depth ? ' lc-kid-r' : ''}${x.ctx ? ' lc-ctx' : ''}" data-act="open-task" data-id="${esc(t.id)}">${pick ? `<td class="bulk-c">${x.ctx ? '' : `<input type="checkbox" data-act="bulk-pick" data-id="${esc(t.id)}"${state.bulk.has(t.id) ? ' checked' : ''} aria-label="Выбрать">`}</td>` : ''}${cols.map(c => CELL[c.id](t, x)).join('')}<td class="more-c"><button class="card-more" type="button" data-act="card-more" data-id="${esc(t.id)}" title="Действия с задачей (или правый щелчок)" aria-label="Действия с задачей"></button></td></tr>`; }).join('')
     : `<tr class="empty-row"><td colspan="${cols.length + 1 + (pick ? 1 : 0)}"><div class="empty-mini">${EMPTY_IC}<span class="em-t">${esc(empty)}</span>${emptyActs ? `<span class="empty-acts">${emptyActs}</span>` : ''}</div></td></tr>`;
   const more = moreBtn(limitKey, entries.length, shownE.length, tall ? 300 : 100);
-  return `<div class="tablewrap${tall ? ' tall sticky1' : ''}${tree ? ' lc-tree' : ''}"><table><thead>${head}</thead><tbody>${rows}</tbody>${list.length ? foot : ''}</table>${more ? `<div class="more-row">${more}</div>` : ''}</div>${noMoney && canMoney() && src.length ? '<div class="hint lc-note">Столбцы денег скрыты: у показанных карточек бюджета и оплат нет.</div>' : ''}`;
+  return `<div class="tablewrap${tall ? ' tall sticky1' : ''}${tree ? ' lc-tree' : ''}"><table><thead>${head}</thead><tbody>${rows}</tbody>${list.length ? foot : ''}</table>${more ? `<div class="more-row">${more}</div>` : ''}</div>${noMoney && canMoney() && src.length ? '<div class="hint lc-note">Столбцы денег скрыты: у показанных задач бюджета и оплат нет.</div>' : ''}`;
 }
 // 4.58 (17): dragging a column border.
 let colRs = null;
@@ -65,15 +65,20 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('pointermove', e => { if (colRs) colRs.th.style.width = `${Math.max(48, Math.round(colRs.w + e.clientX - colRs.x))}px`; });
 document.addEventListener('pointerup', () => {
   if (!colRs) return;
-  const w = Math.round(colRs.th.getBoundingClientRect().width);
-  colPrefs.w = { ...(colPrefs.w || {}), [colRs.id]: w };
+  const w = Math.round(colRs.th.getBoundingClientRect().width), store = colRs.th.closest('[data-col-store]')?.dataset.colStore;
+  // 4.86: «Люди → Список» keeps its own widths
+  if (store === 'ppl') { pplColW = { ...pplColW, [colRs.id]: w }; saveLocal('pplCols', pplColW); } else { colPrefs.w = { ...(colPrefs.w || {}), [colRs.id]: w }; saveLocal('cols', colPrefs); }
   colRs = null;
-  document.body.classList.remove('col-resizing');
-  saveLocal('cols', colPrefs);
+  setTimeout(() => document.body.classList.remove('col-resizing'), 0); // the click after the drag does not sort
 });
-document.addEventListener('dblclick', e => { const h = e.target.closest?.('.col-rs[data-col-rs]'); if (!h) return; e.preventDefault(); e.stopPropagation(); const w = { ...(colPrefs.w || {}) }; delete w[h.dataset.colRs]; setColPrefs({ w }); }, true);
+document.addEventListener('dblclick', e => {
+  const h = e.target.closest?.('.col-rs[data-col-rs]'); if (!h) return;
+  e.preventDefault(); e.stopPropagation();
+  if (h.closest('[data-col-store]')?.dataset.colStore === 'ppl') { pplColW = { ...pplColW }; delete pplColW[h.dataset.colRs]; saveLocal('pplCols', pplColW); renderNow(); return; }
+  const w = { ...(colPrefs.w || {}) }; delete w[h.dataset.colRs]; setColPrefs({ w });
+}, true);
 document.addEventListener('dragstart', e => { if (e.target.closest?.('.col-rs') || document.body.classList.contains('col-resizing')) e.preventDefault(); }, true);
-// The filter of «Все карточки»: `f` — the filter fields, `att` — the ids of an «att:…» list (the header counters).
+// The filter of «Все задачи»: `f` — the filter fields, `att` — the ids of an «att:…» list (the header counters).
 // 4.66: also counts the views and tells which edited card would leave the view.
 function taskMatch(t, f, att = null) {
   if (f.project && t.projectId !== f.project) return false;
@@ -97,7 +102,7 @@ function viewTasks() {
   if (isEmpty()) return emptyState();
   const list = filterTasks(), tt = totals(list), mode = tlModeNow();
   return `${tlViewsHtml()}${tlQueryHtml()}
-    <section class="panel lc-panel"><div class="panel-h"><h3>Карточки</h3><span class="meta">${tt.count}${canMoney() ? ` · бюджет ${money(tt.budget)} · оплачено ${money(tt.paid)} · остаток ${money(tt.rest)}` : ''}</span>${tlModesHtml()}<span class="spacer"></span>${mode === 'view' ? `${canEditFields() ? `<button class="btn ghostbtn sm${state.bulk ? ' on' : ''}" type="button" data-act="bulk-toggle" title="Отметить несколько карточек и изменить их разом">${state.bulk ? 'Готово' : 'Выбрать несколько'}</button>` : ''}${colsMenu()}` : ''}</div>
+    <section class="panel lc-panel"><div class="panel-h"><h3>Задачи</h3><span class="meta">${tt.count}${canMoney() ? ` · бюджет ${money(tt.budget)} · оплачено ${money(tt.paid)} · остаток ${money(tt.rest)}` : ''}</span>${tlModesHtml()}<span class="spacer"></span>${mode === 'view' ? `${canEditFields() ? `<button class="btn ghostbtn sm${state.bulk ? ' on' : ''}" type="button" data-act="bulk-toggle" title="Отметить несколько задач и изменить их разом">${state.bulk ? 'Готово' : 'Выбрать несколько'}</button>` : ''}${colsMenu()}` : ''}</div>
     ${mode === 'edit' ? tlEditHtml(list) : mode === 'triage' ? tlTriageHtml(list)
     : `${state.bulk ? bulkBar() : ''}${taskTable(list, list.length ? { tall: true, limitKey: 'tasks', select: canEditFields(), tree: true } : tasksEmpty())}`}</section>`;
 }
@@ -107,7 +112,7 @@ function compactRow(t, side = '') {
   return `<button class="cw-row" type="button" data-act="open-task" data-id="${esc(t.id)}">${marksHtml(t)}<span class="cw-p">${esc(p?.name || '—')}</span><span class="cw-d due ${tm.cls}">${side || esc(tm.text)}</span></button>`;
 }
 function viewCompact() {
-  if (isEmpty()) return `<div class="none">Данных пока нет. Разверните окно, чтобы добавить проекты и карточки.</div>`;
+  if (isEmpty()) return `<div class="none">Данных пока нет. Разверните окно, чтобы добавить проекты и задачи.</div>`;
   const a = attention(), fresh = tasksArr().filter(unread);
   const mine = [...new Map([...a.review, ...fresh].map(t => [t.id, t])).values()];
   const group = (title, items, tone, side) => items.length ? `<section class="cw-g"><h4 class="tone-${tone}">${title} <b class="num">${items.length}</b></h4>${items.slice(0, 6).map(t => compactRow(t, side?.(t))).join('')}${items.length > 6 ? `<div class="hint cw-more">и ещё ${items.length - 6}</div>` : ''}</section>` : '';

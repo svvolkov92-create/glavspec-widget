@@ -33,7 +33,7 @@ app.on('browser-window-created', (_e, win) => {
         window.__mcpCalls = [];
         window.__props = [
           { id: 'pr1', kind: 'deadline', text: 'Перенести «ВК» 01.12 → 15.01 (Задержка исходных данных)', why: 'Нет исходных', projectId: 'demo-p2', taskId: 'demo-t8', by: 'Смирнова О.', via: 'LM Studio', at: new Date().toISOString(), canDecide: true },
-          { id: 'pr2', kind: 'task', text: 'Новая карточка «КЖ»', why: '', projectId: 'demo-p2', taskId: '', by: 'Смирнова О.', via: 'LM Studio', at: new Date().toISOString(), canDecide: false },
+          { id: 'pr2', kind: 'task', text: 'Новая задача «КЖ»', why: '', projectId: 'demo-p2', taskId: '', by: 'Смирнова О.', via: 'LM Studio', at: new Date().toISOString(), canDecide: false },
         ];
         const g = window.api.getData;
         const remote = () => ({ online: true, pending: 0, conflicts: 0, failed: [], url: 'https://pult.test', server: { name: 'Тест', version: '1.24.0', mcp: { on: true, proposals: window.__props } } });

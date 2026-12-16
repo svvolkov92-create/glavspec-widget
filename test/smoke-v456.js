@@ -64,7 +64,7 @@ app.on('browser-window-created', (_e, win) => {
         await act('discard'); await wait(300);
       });
 
-      await step('«Все карточки»: a staff executor right in the table', async () => {
+      await step('«Все задачи»: a staff executor right in the table', async () => {
         await act('tab', { id: 'tasks' }); await wait(800);
         await js(`(() => { const td = document.querySelector('tr.row[data-id="demo-t8"] td[data-edit="contractor"]'); td.querySelector('.ced').click(); })()`); await wait(300);
         check('staff and outside in the list', await js(`!!document.querySelector('td[data-edit="contractor"] select optgroup[label="Штатные"] option[value="u:demo-u3"]')`));
@@ -82,7 +82,7 @@ app.on('browser-window-created', (_e, win) => {
         await key('ArrowLeft', { altKey: true }); await wait(600);
         check('Alt+← — back on the project page', await js(`window.AppBridge.state.tab === 'projects' && window.AppBridge.state.openProjectId === 'demo-p2'`));
         await key('ArrowLeft', { altKey: true }); await wait(600);
-        check('Alt+← — back in «Все карточки»', await js(`window.AppBridge.state.tab`) === 'tasks');
+        check('Alt+← — back in «Все задачи»', await js(`window.AppBridge.state.tab`) === 'tasks');
         await key('ArrowRight', { altKey: true }); await wait(600);
         check('Alt+→ — forward again', await js(`window.AppBridge.state.openProjectId`) === 'demo-p2');
         await act('open-task', { id: 'demo-t9' }); await wait(700);

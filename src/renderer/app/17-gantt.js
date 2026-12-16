@@ -115,7 +115,7 @@ function baselineCtl(p) {
   const list = baselinesOf(p), cur = baselineOf(p), may = canFixBaseline(p);
   const pick = list.length > 1 ? `<select id="bl-pick" class="sm-sel" aria-label="С каким базовым планом сравнивать" data-pid="${esc(p.id)}">${list.map(b => `<option value="${esc(b.id)}"${b.id === cur?.id ? ' selected' : ''}>${esc(b.name)} · ${fmtDate(String(b.at).slice(0, 10))}</option>`).join('')}</select>`
     : cur ? `<span class="hint bl-one" title="Зафиксирован ${fmtDate(String(cur.at).slice(0, 10))}">${esc(cur.name)}</span>` : '';
-  return `<span class="bl-ctl">${toggle}${pick}${may ? `<button class="btn sm" type="button" data-act="bl-fix" data-id="${esc(p.id)}" title="Сохранить сроки всех карточек проекта как базовый план">${list.length ? 'Зафиксировать новый…' : 'Зафиксировать…'}</button>` : ''}${may && cur ? `<button class="btn ghostbtn sm" type="button" data-act="bl-del" data-id="${esc(p.id)}" title="Удалить базовый план «${esc(cur.name)}»" aria-label="Удалить базовый план">✕</button>` : ''}</span>`;
+  return `<span class="bl-ctl">${toggle}${pick}${may ? `<button class="btn sm" type="button" data-act="bl-fix" data-id="${esc(p.id)}" title="Сохранить сроки всех задач проекта как базовый план">${list.length ? 'Зафиксировать новый…' : 'Зафиксировать…'}</button>` : ''}${may && cur ? `<button class="btn ghostbtn sm" type="button" data-act="bl-del" data-id="${esc(p.id)}" title="Удалить базовый план «${esc(cur.name)}»" aria-label="Удалить базовый план">✕</button>` : ''}</span>`;
 }
 // Over the chart, with one project picked: the hand-over then and now, the counts, the main reason of the shifts.
 function baselineSummary(p) {
@@ -145,7 +145,7 @@ function baselinePop(btn) {
     <div class="bl-pop-g"><span class="k">Базовый</span><span>${fmtDate(r.s)} – ${fmtDate(r.f)}</span><span class="k">Сейчас</span><span>${fmtDate(t.start)} – ${fmtDate(t.finish)}</span></div>
     <div class="k">Переносы после фиксации</div>
     ${moves.length ? moves.map(h => { const d = dayNum(h.to) - dayNum(h.from); return `<div class="bl-mv">${fmtDate(h.date || String(h.ts).slice(0, 10)).slice(0, 5)} · ${esc(SHIFT_REASONS[h.reason] || 'причина не указана')}${h.note ? ` · ${esc(h.note)}` : ''} <b class="${d > 0 ? 'neg' : 'pos'}">${d > 0 ? '+' : ''}${d}</b></div>`; }).join('') : '<div class="hint">Не было — сроки изменены без переноса финиша или до фиксации.</div>'}
-    <div class="bl-pop-f"><button class="btn primary sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть карточку</button>${canEditFields() && r.shift !== 0 ? `<button class="btn sm" type="button" data-act="bl-revert" data-id="${esc(t.id)}">Вернуть к базовому…</button>` : ''}</div>`;
+    <div class="bl-pop-f"><button class="btn primary sm" type="button" data-act="open-task" data-id="${esc(t.id)}">Открыть задачу</button>${canEditFields() && r.shift !== 0 ? `<button class="btn sm" type="button" data-act="bl-revert" data-id="${esc(t.id)}">Вернуть к базовому…</button>` : ''}</div>`;
   document.body.append(box);
   const br = btn.getBoundingClientRect();
   box.style.left = `${Math.max(8, Math.min(br.left, innerWidth - box.offsetWidth - 8))}px`;
@@ -161,11 +161,11 @@ function fixBaseline(p) {
   if (list.length >= L.BASELINE_MAX) return toast(`У проекта уже ${L.BASELINE_MAX} базовых планов — удалите ненужный (✕ рядом с выбором).`, true);
   const items = L.baselineItems(tasksArr().filter(t => t.projectId === p.id));
   const n = Object.keys(items).length;
-  if (!n) return toast('У карточек проекта нет сроков (старт и финиш) — фиксировать нечего.', true);
+  if (!n) return toast('У задач проекта нет сроков (старт и финиш) — фиксировать нечего.', true);
   const { root, q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="bl-t" novalidate><h2 id="bl-t">Зафиксировать базовый план</h2>
-    <p>${esc(p.name)} · сроки ${n} ${plural(n, 'карточки', 'карточек', 'карточек')} на сегодня.</p>
+    <p>${esc(p.name)} · сроки ${n} ${plural(n, 'задачи', 'задач', 'задач')} на сегодня.</p>
     <div class="f"><label class="req" for="bl-name">Название</label><input id="bl-name" maxlength="120" value="${esc(list.length ? `План от ${fmtDate(state.today)}` : 'Договорной график')}"></div>
-    <p class="hint">Дальше в Ганте под каждой полосой — базовые сроки и на сколько сдвинулся финиш. Карточки, созданные позже, будут «новыми».</p>
+    <p class="hint">Дальше в Ганте под каждой полосой — базовые сроки и на сколько сдвинулся финиш. Задачи, созданные позже, будут «новыми».</p>
     <div class="err" id="bl-err" hidden></div>
     <div class="modal-f"><button class="btn primary" type="submit">Зафиксировать</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
   q('#bl-name').select();
@@ -321,7 +321,7 @@ function viewGantt() {
 
   const preset = GANTT_PRESETS.map(([d, l]) => `<button class="btn sm ${g.days === d ? 'on' : ''}" type="button" data-act="g-scale" data-days="${d}">${l}</button>`).join('');
   return `<section class="panel">
-    <div class="panel-h"><h3>Диаграмма Ганта</h3>${ganttModeSeg()}<span class="meta">${fmtDate(from)} — ${fmtDate(to)} · ${span} дн. · незавершённые карточки</span></div>
+    <div class="panel-h"><h3>Диаграмма Ганта</h3>${ganttModeSeg()}<span class="meta">${fmtDate(from)} — ${fmtDate(to)} · ${span} дн. · незавершённые задачи</span></div>
     <div class="gantt-bar one-row">
       <select id="gq-project" aria-label="Проект" class="sm-sel"><option value="">Все проекты</option>${liveProjects().map(p => `<option value="${esc(p.id)}"${gq.project === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
       ${gq.project && state.projects.has(gq.project) ? `<button class="btn ghostbtn sm" type="button" data-act="goto-project" data-id="${esc(gq.project)}" title="Открыть страницу проекта">← к проекту</button>` : ''}
@@ -347,7 +347,7 @@ function viewGantt() {
     </div>
     ${crit && gq.project && state.projects.get(gq.project) ? `<div class="g-cp">${cpSummary(state.projects.get(gq.project))}</div>` : ''}
     ${baselineSummary(gq.project ? state.projects.get(gq.project) : null)}
-    <div class="tablewrap"><div class="tl" id="gantt" style="--tl-name:${g.nameW}px">${head}${rows || `<div class="none">${gq.project || gq.mark ? 'Под выбранный проект и раздел незавершённых карточек нет — сбросьте фильтр над диаграммой.' : 'Нет незавершённых карточек. Когда у карточек появятся старт и финиш, здесь будет видно, кто чем занят и где пересекаются сроки.'}</div>`}</div></div>
+    <div class="tablewrap"><div class="tl" id="gantt" style="--tl-name:${g.nameW}px">${head}${rows || `<div class="none">${gq.project || gq.mark ? 'Под выбранный проект и раздел незавершённых задач нет — сбросьте фильтр над диаграммой.' : 'Нет незавершённых задач. Когда у задач появятся старт и финиш, здесь будет видно, кто чем занят и где пересекаются сроки.'}</div>`}</div></div>
     <div class="tl-legend hint"><span class="tl-key tone-work"></span>в работе <span class="tl-key tone-idle"></span>не начат <span class="tl-key tone-review"></span>на проверке
       <span class="tl-key tone-warn"></span>на доработке <span class="tl-key tone-bad"></span>срок сорван <span class="tq-ms"></span>контрольная точка
       <span class="tl-arrow"></span>зависимость${state.showAssign.gantt ? ' <span class="tl-asg legend"></span>задание' : ''}${showBase ? ' <span class="tl-key tl-key-base"></span>базовый план' : ''} <span class="tl-key tl-key-hol"></span>выходные и праздники ${NOEXEC_ICON}нет исполнителя
@@ -396,12 +396,12 @@ function viewVacations() {
     <div class="gantt-bar one-row"><div class="seg" role="group" aria-label="Масштаб">${preset}</div>
       <div class="seg"><button class="btn sm" type="button" data-act="g-shift" data-dir="-1" title="Назад">←</button><button class="btn sm" type="button" data-act="g-today">Сегодня</button><button class="btn sm" type="button" data-act="g-shift" data-dir="1" title="Вперёд">→</button></div>
       <label class="chk"><input type="checkbox" data-act="vac-only"${only ? ' checked' : ''}> Только отсутствующие</label>
-      <span class="help-dot" tabindex="0" title="Отпуска и больничные штатных. Красная риска — финиш карточки во время отсутствия. Строка «Отсутствуют» — сколько человек нет одновременно. «＋» у имени — добавить отпуск.">?</span></div>
+      <span class="help-dot" tabindex="0" title="Отпуска и больничные штатных. Красная риска — финиш задачи во время отсутствия. Строка «Отсутствуют» — сколько человек нет одновременно. «＋» у имени — добавить отпуск.">?</span></div>
     <div class="tablewrap"><div class="tl vac" style="--tl-name:${g.nameW}px">
       <div class="tl-row tl-head"><div class="tl-name">Сотрудник</div><div class="tl-track">${ganttMonths(from, span, pos)}${ticks.map(tk => `<span class="tl-tick ${tk.major ? 'major' : ''}" style="left:${pos(tk.iso)}%">${esc(tk.label)}</span>`).join('')}${nowIn ? `<span class="tl-today" style="left:${pos(state.today) + dayW / 2}%"><b>сегодня</b></span>` : ''}</div></div>
       <div class="tl-row vac-sum"><div class="tl-name" title="Сколько штатных отсутствует одновременно"><b>Отсутствуют</b></div><div class="tl-track" style="height:20px">${grid}${cells.join('')}</div></div>
       ${rows || `<div class="none">${only && all.length ? 'В этот период никто не отсутствует.' : 'Штатных сотрудников пока нет.'}</div>`}</div></div>
-    <div class="tl-legend hint"><span class="vac-key k-vacation"></span>отпуск <span class="vac-key k-sick"></span>больничный <span class="vac-key k-other"></span>другое <span class="vac-hit legend"></span>финиш карточки на отсутствие</div>
+    <div class="tl-legend hint"><span class="vac-key k-vacation"></span>отпуск <span class="vac-key k-sick"></span>больничный <span class="vac-key k-other"></span>другое <span class="vac-hit legend"></span>финиш задачи на отсутствие</div>
   </section>`;
 }
 
@@ -607,7 +607,7 @@ function showDragHint(e, d) {
     const dl = projDeadline(f.p), late = dl && f.end1 > dl ? dayNum(f.end1) - dayNum(dl) : 0;
     const more = document.createElement('div');
     more.className = 'dh-more';
-    more.innerHTML = `сдвинутся ещё ${f.moved.size} ${plural(f.moved.size, 'карточка', 'карточки', 'карточек')}${f.end1 !== f.end0 ? `<br>сдача проекта ${fmtDate(f.end0)} → <b>${fmtDate(f.end1)}</b>` : ''}${late ? `<br><b class="neg">позже договора на ${late} дн.</b>` : ''}`;
+    more.innerHTML = `сдвинутся ещё ${f.moved.size} ${plural(f.moved.size, 'задача', 'задачи', 'задач')}${f.end1 !== f.end0 ? `<br>сдача проекта ${fmtDate(f.end0)} → <b>${fmtDate(f.end1)}</b>` : ''}${late ? `<br><b class="neg">позже договора на ${late} дн.</b>` : ''}`;
     hint.append(more);
   }
   hint.style.left = e.clientX + 14 + 'px';

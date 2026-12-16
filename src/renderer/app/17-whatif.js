@@ -77,7 +77,7 @@ function openWhatif() {
             <button class="btn sm primary" type="button" data-wi="add-person">Добавить</button></div></details></section>
         <section class="wi-card"><h3>Что будет</h3><div id="wi-out"></div></section>
       </div></div>
-    <div class="modal-f"><span class="hint">Загрузка — рабочие дни карточек штатных исполнителей над рабочими днями людей направления; внештатники не считаются.</span><span class="spacer"></span>
+    <div class="modal-f"><span class="hint">Загрузка — рабочие дни задач штатных исполнителей над рабочими днями людей направления; внештатники не считаются.</span><span class="spacer"></span>
       <button class="btn" type="button" data-m="cancel">Закрыть</button><button class="btn primary" type="button" data-wi="apply" id="wi-apply">Применить сдвиги</button></div></div>`);
   const cell = (v, was) => {
     const cls = v === null ? 'wi-na' : v > 100 ? 'wi-over' : v > 90 ? 'wi-high' : '';
@@ -137,7 +137,7 @@ function openWhatif() {
       for (const t of tasksArr()) { const x = byId.get(t.id); if (x && (x.start !== t.start || x.finish !== t.finish)) dates.set(t.id, { start: x.start, finish: x.finish }); }
       close();
       if (!dates.size) return toast('Сдвигать нечего.');
-      write(linkWriteOps(new Map(), dates, 'сценарий «что если»'), `Сценарий применён: сдвинуто ${dates.size} ${plural(dates.size, 'карточка', 'карточки', 'карточек')}`);
+      write(linkWriteOps(new Map(), dates, 'сценарий «что если»'), `Сценарий применён: сдвинуто ${dates.size} ${plural(dates.size, 'задача', 'задачи', 'задач')}`);
       return;
     }
     e.target.closest('details')?.removeAttribute('open');

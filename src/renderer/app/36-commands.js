@@ -1,6 +1,6 @@
 /* ---------- 4.58: commands in Ctrl+K — «перенести ОВ склад на пт», «назначить Белову ВК», «гант склад», «тёмная тема» ----------
    A line that starts with a command word (or «>») shows what will be done; Enter does it. */
-const CMD_WORDS = /^(?:>\s*)?(перенести|перенеси|сдвинуть|назначить|назначь|гант|открыть|открой|проект|тема|календарь|канбан|карточки|сводка|мой день|люди|тёмная тема|темная тема|светлая тема)(?=\s|$)/i; // not \b: it does not see Cyrillic letters
+const CMD_WORDS = /^(?:>\s*)?(перенести|перенеси|сдвинуть|назначить|назначь|гант|открыть|открой|проект|тема|календарь|канбан|задачи|карточки|сводка|мой день|люди|тёмная тема|темная тема|светлая тема)(?=\s|$)/i; // not \b: it does not see Cyrillic letters
 function cmdTask(words) {
   const q = words.filter(Boolean).join(' ').trim();
   if (!q) return null;
@@ -29,11 +29,11 @@ function paletteCommands(text) {
     const hit = cmdTask(i >= 0 ? words.slice(0, i) : words.slice(0, -1));
     const t = hit && state.tasks.get(hit.id);
     if (t && isDate(iso)) out.push({ kind: 'cmd', title: `↻ Перенести срок: ${marksText(t)} · ${projectOf(t)?.name || ''} → ${fmtDate(iso)}`, sub: `сейчас ${fmtDate(t.finish)} · причину спросим`, run: () => commitDates(t.id, { finish: iso }) });
-    else out.push({ kind: 'cmd', title: 'Перенести срок: «перенести ОВ склад на пт»', sub: t ? 'не понял дату — 15.12, пт, завтра, +3' : 'не нашёл карточку — раздел и проект', run: () => {} , off: true });
+    else out.push({ kind: 'cmd', title: 'Перенести срок: «перенести ОВ склад на пт»', sub: t ? 'не понял дату — 15.12, пт, завтра, +3' : 'не нашёл задачу — раздел и проект', run: () => {} , off: true });
   } else if (/^(назначить|назначь)$/.test(verb)) {
     const u = cmdUser(words[0]), hit = cmdTask(words.slice(1)), t = hit && state.tasks.get(hit.id);
     if (u && t && canEditFields()) out.push({ kind: 'cmd', title: `Назначить ответственным: ${u.name} → ${marksText(t)} · ${projectOf(t)?.name || ''}`, sub: `сейчас ${ownerOf(t)?.name || 'никто'}`, run: () => (A.profileGaps(u, t).length ? reassign(t.id, 'staff', t.ownerId || '', u.id) : write(op.update('tasks', t.id, { ownerId: u.id, coOwnerIds: (t.coOwnerIds || []).filter(x => x !== u.id) }), `${marksText(t)}: ответственный ${u.name}`)) });
-    else out.push({ kind: 'cmd', title: 'Назначить: «назначить Белову ВК склад»', sub: !u ? 'не нашёл человека' : !t ? 'не нашёл карточку' : 'вам это не доступно', run: () => {}, off: true });
+    else out.push({ kind: 'cmd', title: 'Назначить: «назначить Белову ВК склад»', sub: !u ? 'не нашёл человека' : !t ? 'не нашёл задачу' : 'вам это не доступно', run: () => {}, off: true });
   } else if (verb === 'гант') {
     const p = cmdProject(words);
     out.push(p ? { kind: 'cmd', title: `Открыть: Гант проекта «${p.title}»`, sub: 'диаграмма Ганта', run: () => ACTIONS.get('project-gantt')({ e: {}, id: p.id }) } : { kind: 'cmd', title: 'Открыть: Диаграмма Ганта', sub: 'раздел', run: () => ACTIONS.get('tab')({ e: {}, id: 'gantt' }) });
@@ -42,7 +42,7 @@ function paletteCommands(text) {
     if (p) out.push({ kind: 'cmd', title: `Открыть проект «${p.title}»`, sub: 'страница проекта', run: () => openProjectPage(p.id) });
   } else if (verb === 'календарь') out.push({ kind: 'cmd', title: 'Открыть: Календарь сдач', sub: 'Гант → Календарь', run: () => { state.gantt.mode = 'cal'; ACTIONS.get('tab')({ e: {}, id: 'gantt' }); } });
   else if (verb === 'канбан') tab('kanban', 'Канбан');
-  else if (verb === 'карточки') tab('tasks', 'Карточки');
+  else if (verb === 'задачи' || verb === 'карточки') tab('tasks', 'Задачи'); // the old word still works
   else if (verb === 'сводка') tab('overview', 'Сводка');
   else if (verb === 'мой день') tab('day', 'Мой день');
   else if (verb === 'люди') tab('people', 'Люди');
@@ -63,7 +63,7 @@ function placeList() {
   const run = (act, data = {}) => () => ACTIONS.get(act)?.({ e: {}, el: { dataset: data, checked: false }, id: data.id || '', act });
   for (const t of orderedTabs()) {
     if (t.act ? SOLO : !visibleTabs().includes(t)) continue;
-    out.push({ title: tabLabel(t), sub: tabHidden(t.id) ? 'раздел · не в меню' : 'раздел', tag: 'раздел', words: t.id === 'gantt' ? 'гант график сроки' : t.id === 'tasks' ? 'карточки список' : '', run: t.act ? run(t.act) : run('tab', { id: t.id }) });
+    out.push({ title: tabLabel(t), sub: tabHidden(t.id) ? 'раздел · не в меню' : 'раздел', tag: 'раздел', words: t.id === 'gantt' ? 'гант график сроки' : t.id === 'tasks' ? 'задачи список' : '', run: t.act ? run(t.act) : run('tab', { id: t.id }) });
   }
   const setOk = { cols: !spec, roles: !!A.canEditRoles?.(state.me, liveUsers()), checks: !!(A.canManageCatalog?.(state.me) ?? canEditFields()), cab: !!cab?.allowed, ai: !!api.aiInfo && A.isGip(state.me) };
   for (const [id, label, words] of SET_PLACES) if (setOk[id] ?? true) out.push({ title: label, sub: 'Настройки', tag: 'настройка', words, run: () => openSettings(id) });

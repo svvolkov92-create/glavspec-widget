@@ -169,7 +169,7 @@ function contractorMoneyHtml(c) {
       <span class="r num">${money(budgetOf(t))}</span><span class="r num">${money(paidOf(t))}</span><span class="r num"><b>${money(budgetOf(t) - paidOf(t))}</b></span></div>`).join('')}</div>
     ${pays.length ? `<div class="cm-pays"><span class="lbl">Оплаты</span>${pays.slice(0, 12).map(({ t, x }) => `<span class="chip tone-idle">${isDate(x.date) ? fmtDate(x.date) : '—'} · ${money(Number(x.amount) || 0)} · ${esc(marksText(t))}</span>`).join(' ')}</div>` : ''}
     <div class="row-in"><button class="btn sm" type="button" data-act="cm-act" data-id="${esc(c.id)}" data-v="docx">Акт сверки (Word)</button><button class="btn ghostbtn sm" type="button" data-act="cm-act" data-id="${esc(c.id)}" data-v="xlsx">Excel</button>
-      <span class="hint">Оплаты вносятся в карточках работ («Оплата и документы»).</span></div></div>`;
+      <span class="hint">Оплаты вносятся в задачах работ («Оплата и документы»).</span></div></div>`;
 }
 async function contractorStatement(id, format) {
   const res = await api.exportReport(format, { type: 'contractor', id });

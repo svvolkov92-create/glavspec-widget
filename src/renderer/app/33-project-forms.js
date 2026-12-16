@@ -42,7 +42,7 @@ function openProject(id, tab = 'main') {
     </div>
     ${id ? `<div class="sub"><h3>Состав проекта</h3><p class="hint">${p.composition ? `Проектная документация: томов ${Composition.volumes(p.composition, p.code || '').length} · рабочая документация: разделов ${Composition.rdRows(p.composition, p.code || '').length}.` : 'Ещё не сформирован. Генератор предложит разделы по ПП РФ № 87 и разделы рабочей документации к ним.'}</p>
       <div><button class="btn primary" type="button" data-act="dtab" data-id="comp">Открыть генератор состава (ПД и РД)</button></div></div>` : ''}
-    ${id ? `<p class="hint">Карточек в проекте: ${n}.${p.archived ? ' Проект в архиве: его карточки не видны в сводке, загрузке и уведомлениях.' : ''}</p>` : ''}</div>
+    ${id ? `<p class="hint">Задач в проекте: ${n}.${p.archived ? ' Проект в архиве: его задачи не видны в сводке, загрузке и уведомлениях.' : ''}</p>` : ''}</div>
     ${id ? `<div class="dpanel" data-panel="comp"${ptab === 'comp' ? '' : ' hidden'}><div id="comp-box"></div></div>
     <div class="dpanel" data-panel="cust"${ptab === 'cust' ? '' : ' hidden'}><div id="cab-box"></div><div id="cust-box"></div></div>` : ''}
     <div class="err" id="form-err" hidden></div>`,
@@ -75,7 +75,7 @@ function openContractor(id) {
     body: `${id ? '' : kindSwitch('outside')}<div class="fgrid">
       <div class="f wide"><label class="req" for="c-name">ФИО или название</label><input id="c-name" name="name" value="${esc(c.name || '')}" placeholder="Петров Алексей Сергеевич" maxlength="160"></div>
       <div class="f wide"><label for="c-spec">Специализация (разделы)</label><input id="c-spec" name="specialty" value="${esc(c.specialty || '')}" placeholder="ЭОМ, ЭС, ЭН" maxlength="160">
-        <span class="hint">Перечислите разделы через запятую — по ним подрядчик будет предлагаться в карточках.</span></div>
+        <span class="hint">Перечислите разделы через запятую — по ним подрядчик будет предлагаться в задачах.</span></div>
       <div class="f"><label for="c-phone">Телефон</label><input id="c-phone" name="phone" type="tel" value="${esc(c.phone || '')}" placeholder="+7 900 123-45-67" maxlength="40"></div>
       <div class="f"><label for="c-email">Почта</label><input id="c-email" name="email" type="email" value="${esc(c.email || '')}" maxlength="120"></div>
       <div class="f wide"><label for="c-msg">Мессенджер</label><input id="c-msg" name="messenger" value="${esc(c.messenger || '')}" placeholder="Telegram @petrov_eom" maxlength="120"></div>
@@ -110,7 +110,7 @@ async function irdReceivedNotify(pid, before, after) {
     const r = await api.addComment(t.id, `Исходные данные получены: ${hit.map(x => `«${x.title}»`).join(', ')}. Можно работать.`).catch(() => null);
     if (r?.ok !== false) n++;
   }
-  if (n) toast(`Исходные данные получены — сообщили в ${n} ${plural(n, 'карточку', 'карточки', 'карточек')}.`);
+  if (n) toast(`Исходные данные получены — сообщили в ${n} ${plural(n, 'задачу', 'задачи', 'задач')}.`);
 }
 async function submitSimple(keepOpen = false) {
   const { kind, id } = state.drawer;
@@ -126,7 +126,7 @@ async function submitSimple(keepOpen = false) {
       // Every section of the composition is a task: missing ones are made (or linked) in the same batch.
       const made = compTaskOps(state.draft.composition, id, data.code);
       const extra = projectDraftData();
-      const parts = [made.created ? `задач по разделам: ${made.created}` : '', made.linked ? `привязано карточек: ${made.linked}` : '', made.assigns ? `заданий смежникам: ${made.assigns}` : ''].filter(Boolean);
+      const parts = [made.created ? `задач по разделам: ${made.created}` : '', made.linked ? `привязано задач: ${made.linked}` : '', made.assigns ? `заданий смежникам: ${made.assigns}` : ''].filter(Boolean);
       const wasCustomer = state.projects.get(id)?.customerId || '';
       const irdBefore = clone(state.projects.get(id)?.ird || []);
       ok = await write([...made.ops, op.update('projects', id, { ...data, ...extra.data })], parts.length ? `Проект сохранён: ${parts.join(', ')}` : 'Проект сохранён');
@@ -163,10 +163,10 @@ async function submitSimple(keepOpen = false) {
 function askDelete() {
   const { kind, id } = state.drawer;
   let text, blocked = false;
-  if (kind === 'task') text = 'Переместить карточку в корзину? Её можно будет восстановить в течение 30 дней.';
+  if (kind === 'task') text = 'Переместить задачу в корзину? Её можно будет восстановить в течение 30 дней.';
   else if (kind === 'project') {
     const n = [...state.tasks.values()].filter(t => t.projectId === id).length;
-    text = n ? `Переместить проект и его карточки (${n}) в корзину? Восстановить можно в течение 30 дней.` : 'Переместить проект в корзину?';
+    text = n ? `Переместить проект и его задачи (${n}) в корзину? Восстановить можно в течение 30 дней.` : 'Переместить проект в корзину?';
   } else if (kind === 'org') {
     if ((state.orgs.get(id)?.contacts || []).some(k => k.cabinetId && cabCustomer(k.cabinetId) && !cabCustomer(k.cabinetId).disabled)) { blocked = true; text = 'У контактных лиц организации открыт вход в кабинет заказчика. Сначала закройте вход (в карточке, «Кабинет заказчика»).'; }
   } else if (kind === 'user') {
@@ -175,7 +175,7 @@ function askDelete() {
     text = 'Удалить сотрудника из команды?';
   } else {
     const n = [...state.tasks.values()].filter(t => t.contractorId === id).length;
-    if (n) { blocked = true; text = `На подрядчике карточек: ${n}. Сначала переназначьте их или снимите исполнителя.`; }
+    if (n) { blocked = true; text = `На подрядчике задач: ${n}. Сначала переназначьте их или снимите исполнителя.`; }
     else text = 'Переместить исполнителя в корзину?';
   }
   // 46: the trash can be undone (10 s plate, Ctrl+Z, the trash itself) — no «are you sure?» before it.
@@ -206,9 +206,9 @@ function handOverAndDelete(id) {
   const chiefs = usersByRole('chief').filter(u => u.id !== id).sort(byName);
   const opts = (t, role) => `${role === 'owner' ? '<option value="">— выберите —</option>' : `<option value="">— ${role === 'exec' ? 'снять исполнителя' : 'убрать'} —</option>`}${people.map(u => `<option value="${esc(u.id)}">${esc(u.name)}${A.profileGaps(u, t).length ? ' — не по специальности' : ''}</option>`).join('')}`;
   const { root, q, close } = openModal(`<form class="modal wide-m" role="dialog" aria-modal="true" aria-labelledby="ho-t" novalidate><h2 id="ho-t">Перераспределите задачи · ${esc(who?.name || '')}</h2>
-    <p class="hint">Прежде чем удалить сотрудника, передайте его текущие карточки другим — чтобы ничего не потерялось. Принятые карточки остаются за ним в истории.</p>
+    <p class="hint">Прежде чем удалить сотрудника, передайте его текущие задачи другим — чтобы ничего не потерялось. Принятые задачи остаются за ним в истории.</p>
     ${rows.length ? `<div class="ho-all"><label for="ho-all">Всем сразу</label><select id="ho-all"><option value="">— выберите —</option>${people.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><button class="btn sm" type="button" data-all>Подставить во все строки</button></div>
-    <div class="ho-list"><table class="ho-t"><thead><tr><th>Карточка</th><th>Он в ней</th><th>Кому передать</th></tr></thead><tbody>
+    <div class="ho-list"><table class="ho-t"><thead><tr><th>Задача</th><th>Он в ней</th><th>Кому передать</th></tr></thead><tbody>
       ${rows.map((r, i) => `<tr><td><b>${esc(marksText(r.t))}</b> <span class="hint">${esc(projectOf(r.t)?.name || '')} · ${esc(STATUSES[r.t.status]?.label || '')}${r.t.finish ? ` · до ${fmtDate(r.t.finish)}` : ''}</span></td><td>${HAND_ROLE[r.role]}</td>
         <td><select data-i="${i}" aria-label="Кому передать">${opts(r.t, r.role)}</select></td></tr>`).join('')}</tbody></table></div>` : ''}
     ${subs.length ? `<div class="f"><label class="req" for="ho-chief">Его специалистов (${subs.length}: ${esc(subs.map(u => u.name).join(', '))}) перевести к главспецу</label><select id="ho-chief"><option value="">— выберите —</option><option value="-">без главспеца — назначить позже</option>${chiefs.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></div>` : ''}
@@ -224,7 +224,7 @@ function handOverAndDelete(id) {
   q('form').addEventListener('submit', async e => {
     e.preventDefault(); e.stopPropagation();
     const miss = sels.find(s => !s.value && rows[Number(s.dataset.i)].role === 'owner');
-    if (miss) return modalErr(root, '#ho-err', 'У каждой карточки должен быть ответственный — выберите, кому её передать.', `select[data-i="${miss.dataset.i}"]`);
+    if (miss) return modalErr(root, '#ho-err', 'У каждой задачи должен быть ответственный — выберите, кому её передать.', `select[data-i="${miss.dataset.i}"]`);
     if (subs.length && !q('#ho-chief').value) return modalErr(root, '#ho-err', 'Выберите главспеца для его специалистов.', '#ho-chief');
     if (misfit() && !q('#ho-force').checked) return modalErr(root, '#ho-err', 'Кто-то из выбранных не подходит по специальности — отметьте «Всё равно назначить» или выберите другого.', '#ho-force');
     // One update per card, all its rows together.
@@ -246,7 +246,7 @@ function handOverAndDelete(id) {
     close();
     if (await write(ops, null, { undoLabel: 'Сотрудник — в корзину' })) {
       closeDrawer();
-      toast(`${who?.name || 'Сотрудник'} удалён из команды${byTask.size ? `, карточек передано: ${byTask.size}` : ''}`, false, { label: 'Отменить', run: () => undoLast() });
+      toast(`${who?.name || 'Сотрудник'} удалён из команды${byTask.size ? `, задач передано: ${byTask.size}` : ''}`, false, { label: 'Отменить', run: () => undoLast() });
     }
   });
 }
@@ -261,10 +261,10 @@ async function doDelete() {
   } else if (kind === 'user') ops = [op.update('users', id, { deletedAt: at })];
   else if (kind === 'org') ops = [op.update('orgs', id, { deletedAt: at })];
   else ops = [op.update('contractors', id, { deletedAt: at })];
-  const what = kind === 'task' ? 'Карточка' : kind === 'project' ? 'Проект' : kind === 'user' ? 'Сотрудник' : kind === 'org' ? 'Контрагент' : 'Исполнитель';
+  const what = kind === 'task' ? 'Задача' : kind === 'project' ? 'Проект' : kind === 'user' ? 'Сотрудник' : kind === 'org' ? 'Контрагент' : 'Исполнитель';
   if (await write(ops, null, { undoLabel: `${what} — в корзину` })) {
     closeDrawer();
-    toast(kind === 'user' ? 'Сотрудник удалён из команды' : `${what}${kind === 'project' && ops.length > 1 ? ` и карточки (${ops.length - 1})` : ''} — в корзине`, false, { label: 'Отменить', run: () => restoreItem(kind === 'task' ? 'tasks' : kind + 's', id) });
+    toast(kind === 'user' ? 'Сотрудник удалён из команды' : `${what}${kind === 'project' && ops.length > 1 ? ` и задачи (${ops.length - 1})` : ''} — в корзине`, false, { label: 'Отменить', run: () => restoreItem(kind === 'task' ? 'tasks' : kind + 's', id) });
   }
 }
 
@@ -282,10 +282,10 @@ function renderTrash() {
     <button class="btn sm" data-act="restore" data-col="${col}" data-id="${esc(x.id)}" type="button">Восстановить</button>
     <button class="btn ghostbtn sm danger" data-act="purge" data-col="${col}" data-id="${esc(x.id)}" type="button">Удалить навсегда</button>
   </div>`;
-  const projs = state.trash.projects.map(p => item('projects', p, esc(p.name), `проект${p.code ? ' ' + esc(p.code) : ''}, карточек: ${state.trash.tasks.filter(t => t.deletedWith === p.id).length}`));
+  const projs = state.trash.projects.map(p => item('projects', p, esc(p.name), `проект${p.code ? ' ' + esc(p.code) : ''}, задач: ${state.trash.tasks.filter(t => t.deletedWith === p.id).length}`));
   const people = state.trash.contractors.map(c => item('contractors', c, esc(c.name), 'исполнитель'))
     .concat(state.trash.orgs.map(o => item('orgs', o, esc(o.name), `контрагент${A.orgRoles(o).length ? ' · ' + A.orgRoles(o).map(r => A.ORG_ROLES[r].toLowerCase()).join(', ') : ''}`)));
-  const cards = state.trash.tasks.filter(t => !t.deletedWith).map(t => item('tasks', t, esc(marksText(t)), `карточка · ${esc(state.projects.get(t.projectId)?.name || 'проект удалён')}`));
+  const cards = state.trash.tasks.filter(t => !t.deletedWith).map(t => item('tasks', t, esc(marksText(t)), `задача · ${esc(state.projects.get(t.projectId)?.name || 'проект удалён')}`));
   const all = [...projs, ...people, ...cards];
   box.innerHTML = all.length ? `<p class="hint">Удалённое хранится ${TRASH_DAYS} дней, затем стирается при запуске программы.</p><div class="tr-list">${all.join('')}</div>`
     : '<div class="none">Корзина пуста.</div>';
@@ -348,7 +348,7 @@ async function deleteAllProjects() {
   const list = [...state.projects.values()];
   if (!list.length) return toast('Проектов нет');
   const n = [...state.tasks.values()].filter(t => state.projects.has(t.projectId)).length;
-  const sure = await confirmBox(`Переместить в корзину все проекты (${list.length}) и их карточки (${n})? 30 дней их можно восстановить из корзины.`, 'Удалить все');
+  const sure = await confirmBox(`Переместить в корзину все проекты (${list.length}) и их задачи (${n})? 30 дней их можно восстановить из корзины.`, 'Удалить все');
   if (!sure) return;
   const at = new Date().toISOString(), ops = [];
   for (const p of list) {
@@ -356,7 +356,7 @@ async function deleteAllProjects() {
     ops.push(op.update('projects', p.id, { deletedAt: at }));
   }
   state.openProjectId = null;
-  await write(ops, `В корзину: проектов ${list.length}, карточек ${n}`);
+  await write(ops, `В корзину: проектов ${list.length}, задач ${n}`);
 }
 
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */

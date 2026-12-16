@@ -21,11 +21,11 @@ function viewPortfolio(projects) {
   const weeks = []; for (let d = from; d <= to; d = addDays(d, 7)) weeks.push(d);
   const load = weeks.map(w => cards.filter(t => t.start <= addDays(w, 6) && t.finish >= w).length), max = Math.max(1, ...load);
   const hi = Math.max(3, Math.round(max * 0.75));
-  const bars = weeks.map((w, i) => `<span class="pf-load${load[i] >= hi ? ' hi' : ''}" style="left:${x(w)}%;width:${Math.max(0.4, (7 / span) * 100 - 0.25)}%;height:${Math.round((load[i] / max) * 100)}%" title="Неделя с ${fmtDate(w)}: карточек в работе ${load[i]}"></span>`).join('');
+  const bars = weeks.map((w, i) => `<span class="pf-load${load[i] >= hi ? ' hi' : ''}" style="left:${x(w)}%;width:${Math.max(0.4, (7 / span) * 100 - 0.25)}%;height:${Math.round((load[i] / max) * 100)}%" title="Неделя с ${fmtDate(w)}: задач в работе ${load[i]}"></span>`).join('');
   return `<section class="panel pf"><div class="panel-h"><h3>График портфеля</h3><span class="meta">${rows.length} ${plural(rows.length, 'проект', 'проекта', 'проектов')} · ${fmtDate(from)} — ${fmtDate(to)}</span><span class="spacer"></span>
       <span class="pf-legend">${L.PHASES.filter(([k]) => !['contract', 'an'].includes(k)).map(([k]) => `<span class="pf-key pf-${k}"></span>${esc(L.phaseLabel(k).replace('Стадия ', 'стадия '))}`).join(' ')}</span></div>
     <div class="pf-body"><div class="pf-row pf-head"><span class="pf-name"></span><div class="pf-track">${ticks}</div></div>${body}
-      <div class="pf-row pf-loadrow"><span class="pf-name hint">Загрузка<br>карточек в неделю</span><div class="pf-track">${bars}${now}</div></div></div>
+      <div class="pf-row pf-loadrow"><span class="pf-name hint">Загрузка<br>задач в неделю</span><div class="pf-track">${bars}${now}</div></div></div>
     ${noPlan.length ? `<p class="hint pf-noplan">Без сроков этапов (не на графике): ${noPlan.map(p => esc(p.name)).join(', ')}.</p>` : ''}</section>`;
 }
 function viewProjects() {
@@ -45,14 +45,14 @@ function viewProjects() {
   const stageCount = k => projects.filter(p => (p.status || '') === k).length;
   const stageBar = `<div class="filters one-row stage-bar"><span class="hint">Стадия:</span><span class="seg"><button class="btn sm ${stage ? '' : 'on'}" type="button" data-act="pstage" data-v="">Все ${projects.length}</button>${Object.entries(L.PROJECT_STATUSES).filter(([k]) => stageCount(k)).map(([k, s]) => `<button class="btn sm ${stage === k ? 'on' : ''}" type="button" data-act="pstage" data-v="${k}">${esc(s.label)} ${stageCount(k)}</button>`).join('')}${stageCount('') && stageCount('') < projects.length ? `<button class="btn sm ${stage === '-' ? 'on' : ''}" type="button" data-act="pstage" data-v="-">Без стадии ${stageCount('')}</button>` : ''}</span></div>`;
   const shownProjects = stage ? projects.filter(p => (p.status || '') === (stage === '-' ? '' : stage)) : projects;
-  const MODES = [['list', 'Список', 'Таблица портфеля: светофор, стадия, принято против плана, вехи, команда'], ['steps', 'Лесенка этапов', 'Каждый проект — этапы от договора до надзора: что пройдено, где сейчас, где застряли'], ['load', 'Загрузка по месяцам', 'Сколько карточек каждый проект держит в работе по месяцам'], ['portfolio', 'График портфеля', 'Все проекты на одной шкале: этапы и загрузка мастерской']];
+  const MODES = [['list', 'Список', 'Таблица портфеля: светофор, стадия, принято против плана, вехи, команда'], ['steps', 'Лесенка этапов', 'Каждый проект — этапы от договора до надзора: что пройдено, где сейчас, где застряли'], ['load', 'Загрузка по месяцам', 'Сколько задач каждый проект держит в работе по месяцам'], ['portfolio', 'График портфеля', 'Все проекты на одной шкале: этапы и загрузка мастерской']];
   const modeSeg = `<span class="seg proj-mode">${MODES.map(([k, l, t]) => `<button class="btn sm ${projMode === k ? 'on' : ''}" type="button" data-act="proj-mode" data-v="${k}" title="${esc(t)}">${l}</button>`).join('')}</span>`;
   const groupSeg = projMode === 'list' && shownProjects.length > 1 ? `<span class="seg pj-group" title="Группы">${[['', 'Без групп'], ['client', 'По заказчику'], ['stage', 'По стадии']].map(([k, l]) => `<button class="btn sm ${projGroup === k ? 'on' : ''}" type="button" data-act="proj-group" data-v="${k}">${l}</button>`).join('')}</span>` : '';
   // 4.77: a project is created right here too (before, only via «Создать» at the bottom of the side panel).
   const addBtn = `<button class="btn primary sm pj-add" data-act="new-project" type="button" title="Новый проект (то же — «Создать» → «Проект»)">＋ Проект</button>`;
   const head = `<div class="proj-top">${modeSeg}${groupSeg}${projects.some(p => p.status) ? stageBar : ''}${addBtn}</div>`;
   if (projMode === 'portfolio') return head + viewPortfolio(shownProjects);
-  if (!shownProjects.length && !(projMode === 'list' && state.showArchive && archived.length)) return head + `<section class="empty"><h2>Активных проектов нет</h2><p class="hint">Заведите проект, затем добавьте в него карточки работ.</p><div class="acts"><button class="btn primary" data-act="new-project" type="button">Добавить проект</button></div></section>` + archToggle;
+  if (!shownProjects.length && !(projMode === 'list' && state.showArchive && archived.length)) return head + `<section class="empty"><h2>Активных проектов нет</h2><p class="hint">Заведите проект, затем добавьте в него задачи работ.</p><div class="acts"><button class="btn primary" data-act="new-project" type="button">Добавить проект</button></div></section>` + archToggle;
   if (projMode === 'steps') return head + projStepsHtml(shownProjects);
   if (projMode === 'load') return head + projLoadHtml(shownProjects);
   return head + projTableHtml(shownProjects, state.showArchive ? archived : [])

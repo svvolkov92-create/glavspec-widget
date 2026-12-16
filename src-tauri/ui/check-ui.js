@@ -440,7 +440,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // 52: Ctrl+K with an empty query lists what was opened recently, the card just opened first.
     await js(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true }))); await wait(200);
     const pal = await js(() => ({ h: document.querySelector('.pal-h')?.textContent, first: document.querySelector('.pal-item .pal-kind')?.textContent, n: document.querySelectorAll('.pal-item').length }));
-    check('4.3: Ctrl+K shows «Недавние», the last opened card first', pal.h === 'Недавние' && pal.first === 'карточка' && pal.n >= 1, JSON.stringify(pal));
+    check('4.3: Ctrl+K shows «Недавние», the last opened card first', pal.h === 'Недавние' && pal.first === 'задача' && pal.n >= 1, JSON.stringify(pal));
     await js(() => document.querySelector('#pal-q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     // 54: an empty list after filtering offers «Сбросить фильтры».
     await js(() => { const q = document.querySelector('#f-q'); q.value = 'zzzz-нет-такого'; q.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(500);
@@ -589,7 +589,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // Back as before for the later checks: «Офис» in the menu, the floating button instead of the menu item.
     await js(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'tabs'; document.body.append(b); b.click(); b.remove(); }); await wait(400);
     await js(() => document.querySelector('.settings-modal')?.remove()); await wait(200);
-    check('4.83: «Как для роли» — the role\'s menu: «Карточки» in, «Канбан» a view of it', await js(() => !!document.querySelector('#tabs [data-id="tasks"]') && !document.querySelector('#tabs [data-id="kanban"]')));
+    check('4.83: «Как для роли» — the role\'s menu: «Задачи» in, «Канбан» a view of it', await js(() => !!document.querySelector('#tabs [data-id="tasks"]') && !document.querySelector('#tabs [data-id="kanban"]')));
     // 36: a notification with buttons when the window is not in front; «Открыть» opens the card
     const tid = await js(() => [...window.AppBridge.state.tasks.values()].find(t => !t.deletedAt)?.id);
     await js(() => { window.__win.focused = false; });
@@ -647,7 +647,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const st = () => js(() => window.AppBridge.state);
     // 13
     await js(() => { const t = document.querySelector('#tabs [data-id="tasks"]'); t.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true })); }); await wait(400);
-    check('4.5: Ctrl+click on «Все карточки» opens it as a tab', await js(() => !!document.querySelector('.dtab.ws-tab.on[data-doc-id="tab:tasks"]')));
+    check('4.5: Ctrl+click on «Все задачи» opens it as a tab', await js(() => !!document.querySelector('.dtab.ws-tab.on[data-doc-id="tab:tasks"]')));
     await js(() => { const q = document.querySelector('#f-q'); q.value = 'ЭОМ'; q.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(500);
     await js(() => document.querySelector('[data-act="ws-plus"]').click()); await wait(400);
     const t2 = await js(() => ({ on: document.querySelector('.dtab.on')?.dataset.docId, q: document.querySelector('#f-q')?.value }));

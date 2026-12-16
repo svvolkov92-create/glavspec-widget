@@ -112,7 +112,7 @@ app.on('browser-window-created', (_e, win) => {
         await js(`window.api.switchUser(${JSON.stringify(chief)})`); await wait(900);
         await js(`document.querySelector('#create-btn, [data-act="create-menu"]')?.click()`); await wait(300);
         const b = await js(`(() => { const el = document.querySelector('[data-act="new-task"]'); return el ? { grey: el.classList.contains('no-right'), why: el.title } : null; })()`);
-        check('«Карточка» in «Создать» is grey with the reason', b?.grey && /Нет права «Создаёт карточки»/.test(b.why), JSON.stringify(b));
+        check('«Задача» in «Создать» is grey with the reason', b?.grey && /Нет права «Создаёт задачи»/.test(b.why), JSON.stringify(b));
         await shot('430-07-no-right');
         await js(`document.querySelector('[data-act="new-task"]').click()`); await wait(300);
         check('a click tells the reason, no card form opens', /Нет права/.test(await js(`document.querySelector('.toast, #toast')?.textContent || ''`)) && await js(`!document.querySelector('#dform')`));

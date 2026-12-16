@@ -60,8 +60,8 @@ const movesList = (dates, max = 6) => {
 function stayReason(t, o, plan) {
   if (o.soft) return 'связь мягкая — только предупреждает';
   if (plan.mode === 'off') return 'в проекте выбрано «Не трогать»';
-  if (t.status === 'done') return 'карточка принята';
-  if (plan.keepStarted && t.status !== 'not_started') return 'карточка уже в работе';
+  if (t.status === 'done') return 'задача принята';
+  if (plan.keepStarted && t.status !== 'not_started') return 'задача уже в работе';
   return '';
 }
 
@@ -106,7 +106,7 @@ function openLinkDialog(fromId, toId, { isNew = false, draft = false } = {}) {
     root.querySelectorAll('[name="lk-soft"]').forEach(x => { x.checked = x.value === (o.soft ? '1' : '0'); });
     q('#lk-say').innerHTML = linkSentence(a, b, o);
     const e = effect();
-    if (draft) { q('#lk-prev').innerHTML = '<span class="hint">Сохранится вместе с карточкой. Перестроить график по связям — в окне «Связи…» над диаграммой.</span>'; return; }
+    if (draft) { q('#lk-prev').innerHTML = '<span class="hint">Сохранится вместе с задачей. Перестроить график по связям — в окне «Связи…» над диаграммой.</span>'; return; }
     const after = e.list.map(t => (e.dates.has(t.id) ? { ...t, ...e.dates.get(t.id) } : t));
     const end0 = linkEnd(linkTasksOf(b.projectId)), end1 = linkEnd(after);
     const bad = e.res.broken.find(x => x.from === a.id && x.to === b.id);
@@ -185,7 +185,7 @@ function openProjectLinks(pid, mount = null) {
     <div class="pl-prev" id="pl-prev"></div><div class="pl-table" id="pl-table"></div>
     <div class="pl-foot"><span class="vm-h">График сам</span>
       <div class="seg" role="group" aria-label="Как график следует связям">${LINK_MODES.map(([k, l]) => `<button class="btn sm" type="button" data-pm="${k}"${may ? '' : ' disabled'}>${l}</button>`).join('')}</div>
-      <label class="chk"><input type="checkbox" id="pl-keep"${may ? '' : ' disabled'}> не двигать карточки «в работе»</label>
+      <label class="chk"><input type="checkbox" id="pl-keep"${may ? '' : ' disabled'}> не двигать задачи «в работе»</label>
       <span class="spacer"></span><button class="btn" type="button" data-pl="cancel">${may ? 'Отмена' : 'Закрыть'}</button>${may ? '<button class="btn primary" type="button" data-pl="ok">Подтвердить график</button>' : ''}</div>`;
   let root, q, close;
   if (page) {
@@ -367,7 +367,7 @@ function renderLinksPage() {
 function linksPreviewSvg(all, res, { num = null, marks = null } = {}) {
   const rows = all.map(t => ({ t, x: { ...t, ...(res.dates.get(t.id) || {}) } })).filter(r => isDate(r.x.start) && isDate(r.x.finish))
     .sort((a, b) => String(a.x.start).localeCompare(String(b.x.start)) || String(a.x.finish).localeCompare(String(b.x.finish)));
-  if (!rows.length) return '<p class="hint">У карточек проекта нет дат — показать график нечего.</p>';
+  if (!rows.length) return '<p class="hint">У задач проекта нет дат — показать график нечего.</p>';
   const dates = rows.flatMap(r => [r.t.start, r.t.finish, r.x.start, r.x.finish]).filter(isDate);
   const from = addDays(dates.reduce((m, d) => (d < m ? d : m)), -2), to = addDays(dates.reduce((m, d) => (d > m ? d : m)), 3);
   const days = dayNum(to) - dayNum(from) + 1;

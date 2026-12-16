@@ -31,7 +31,7 @@ app.on('browser-window-created', (_e, win) => {
       await step('the table in the settings', async () => {
         await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'roles'; document.body.append(b); b.click(); b.remove(); })()`); await wait(500);
         const t = await js(`document.querySelector('.set-sec[data-sec-id="roles"]')?.innerText || ''`);
-        check('«Права»: roles in columns, rights in rows', /Директор/i.test(t) && /ГИП/i.test(t) && /Главспец/i.test(t) && /Специалист/i.test(t) && /Создаёт карточки/i.test(t) && /Люди и входы/i.test(t), t.slice(0, 200));
+        check('«Права»: roles in columns, rights in rows', /Директор/i.test(t) && /ГИП/i.test(t) && /Главспец/i.test(t) && /Специалист/i.test(t) && /Создаёт задачи/i.test(t) && /Люди и входы/i.test(t), t.slice(0, 200));
         const gipUsers = await js(`document.querySelector('[data-act="role-perm"][data-id="gip"][data-key="users"]').checked`);
         const chiefUsers = await js(`!document.querySelector('[data-act="role-perm"][data-id="chief"][data-key="users"]')`);
         check('defaults: GIP manages people, a chief cannot have it', gipUsers && chiefUsers);

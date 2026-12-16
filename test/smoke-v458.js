@@ -1,5 +1,5 @@
 'use strict';
-// 4.58 walkthrough: the 36 proposals of the second batch — calendar, load, look, pinned card, «+ карточка», links and waves in the Gantt, @, reminders, ★, similar, what changed, recurring, quick filters, commands, column widths, shift reasons, undo send; the header, toolbar, chips, colours, contrast, trends, print, skeleton, empty lists, toasts.
+// 4.58 walkthrough: the 36 proposals of the second batch — calendar, load, look, pinned card, «+ задача», links and waves in the Gantt, @, reminders, ★, similar, what changed, recurring, quick filters, commands, column widths, shift reasons, undo send; the header, toolbar, chips, colours, contrast, trends, print, skeleton, empty lists, toasts.
 const electron = require('electron');
 const { app } = electron;
 const fs = require('node:fs');
@@ -169,7 +169,7 @@ app.on('browser-window-created', (_e, win) => {
         check('accepted — the next one is made a month later', !!next && next.status === 'not_started' && next.finish > data().tasks[rv].finish, next ? next.finish : 'none');
       });
 
-      await step('5, 30, 33: Kanban — «+ карточка», the calm «нет исполнителя», the card', async () => {
+      await step('5, 30, 33: Kanban — «+ задача», the calm «нет исполнителя», the card', async () => {
         await act('tab', { id: 'kanban' }); await wait(700);
         const n0 = Object.keys(data().tasks).length;
         await type('.kb-add-in[data-st="not_started"]', 'ЭОМ #0611 уличное освещение');

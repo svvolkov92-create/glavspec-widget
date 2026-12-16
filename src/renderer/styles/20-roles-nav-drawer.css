@@ -169,7 +169,7 @@ option.misfit { color: #b42318 }
 .nav-bottom .toast { bottom: 84px }
 /* 46: with a card open the plate would cover its footer buttons for 10 s — show it at the top instead */
 body:has(#dform) .toast { bottom: auto; top: 62px }
-/* sticky table header in the long «Все карточки» list */
+/* sticky table header in the long «Все задачи» list */
 .tablewrap.tall { max-height: calc(100vh - 250px); overflow: auto }
 .tablewrap.tall thead th { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--surface) calc(max(var(--alpha), .92) * 100%), transparent) } /* sticky over scrolled rows: never too clear */
 /* dense rows */

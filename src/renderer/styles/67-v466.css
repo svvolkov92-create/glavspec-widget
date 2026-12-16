@@ -1,4 +1,4 @@
-/* ---------- 4.66: «Все карточки» — views, the line of conditions, «Просмотр», «Правка», «Разбор» ---------- */
+/* ---------- 4.66: «Все задачи» — views, the line of conditions, «Просмотр», «Правка», «Разбор» ---------- */
 .lc-views { display: flex; gap: 2px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line); margin: 0 0 10px }
 .lc-v { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap }
 .lc-v:hover { color: var(--text) }

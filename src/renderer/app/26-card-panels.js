@@ -4,8 +4,8 @@ function taskFilesHtml(t) {
   if (!canFiles()) return '';
   const files = Array.isArray(t.files) ? t.files : [];
   return `<div class="f wide tf" id="tf-box"><span class="lbl">Файлы${files.length ? ` <span class="hint">${files.length}</span>` : ''}</span>
-    <div class="tf-list">${files.map(f => `<span class="aq-file tf-file">${fileThumb(t.projectId, f, icon('file'), 'tf-open')}<button class="linkbtn" type="button" data-act="tf-open" data-fid="${esc(f.id)}" title="Открыть">${esc(f.name)}</button> <span class="hint">${fileSize(f.size)}</span>${issueTag(t, f)}<button class="btn ghostbtn sm" type="button" data-act="tf-del" data-fid="${esc(f.id)}" title="Убрать из карточки" aria-label="Убрать">×</button></span>`).join('')}</div>
-    <div class="tf-drop">${t.id ? 'Перетащите сюда файлы из Проводника или нажмите <b>Ctrl+V</b>, чтобы вставить скриншот' : 'Сохраните карточку — потом сюда можно будет перетаскивать файлы'}</div>${t.kind === 'assign' ? '' : issuesHtml(t)}</div>`;
+    <div class="tf-list">${files.map(f => `<span class="aq-file tf-file">${fileThumb(t.projectId, f, icon('file'), 'tf-open')}<button class="linkbtn" type="button" data-act="tf-open" data-fid="${esc(f.id)}" title="Открыть">${esc(f.name)}</button> <span class="hint">${fileSize(f.size)}</span>${issueTag(t, f)}<button class="btn ghostbtn sm" type="button" data-act="tf-del" data-fid="${esc(f.id)}" title="Убрать из задачи" aria-label="Убрать">×</button></span>`).join('')}</div>
+    <div class="tf-drop">${t.id ? 'Перетащите сюда файлы из Проводника или нажмите <b>Ctrl+V</b>, чтобы вставить скриншот' : 'Сохраните задачу — потом сюда можно будет перетаскивать файлы'}</div>${t.kind === 'assign' ? '' : issuesHtml(t)}</div>`;
 }
 async function attachToTask(taskId, fileList) {
   const t = state.tasks.get(taskId);
@@ -60,7 +60,7 @@ function historyLine(h) {
     return `<b>Срок перенесён</b> ${fmtDate(h.from)} → ${fmtDate(h.to)} (${d >= 0 ? '+' : ''}${d} дн.) · ${esc(SHIFT_REASONS[h.reason] || SHIFT_REASONS.other)}${h.note ? ` · «${esc(h.note)}»` : ''}`;
   }
   const lbl = s => (s ? STATUSES[s]?.label || s : 'создана');
-  return h.from ? `<b>${esc(lbl(h.to))}</b> <span class="hint">(было: ${esc(lbl(h.from))})</span>${h.note ? ` · «${esc(h.note)}»` : ''}` : `<b>Карточка создана</b> · ${esc(lbl(h.to))}`;
+  return h.from ? `<b>${esc(lbl(h.to))}</b> <span class="hint">(было: ${esc(lbl(h.from))})</span>${h.note ? ` · «${esc(h.note)}»` : ''}` : `<b>Задача создана</b> · ${esc(lbl(h.to))}`;
 }
 function taskTimePanel(t, isNew) {
   const summary = isNew ? '' : (() => {
@@ -82,13 +82,13 @@ function taskTimePanel(t, isNew) {
     <div class="sub"><h3>Зависит от (смежные разделы)</h3>
       ${issues.length ? `<div class="err">${issues.map(i => esc(i.text)).join('<br>')}</div>` : ''}
       <div id="dep-box"></div>
-      <span class="hint">Например: СС ждёт задание от ЭОМ. На диаграмме Ганта связь показана стрелкой; если смежник срывает срок, карточка попадёт в «Под угрозой».</span></div>
+      <span class="hint">Например: СС ждёт задание от ЭОМ. На диаграмме Ганта связь показана стрелкой; если смежник срывает срок, задача попадёт в «Под угрозой».</span></div>
     <div class="sub"><h3>Контрольные точки</h3><div id="ms-box"></div>
       <button class="btn sm" data-act="ms-add" type="button">+ Контрольная точка</button>
       <span class="hint">Например: выдача заданий смежникам, промежуточная сдача, согласование с заказчиком.</span></div>
     <div class="sub"><h3>Изменения (ревизии)</h3><div id="rev-box"></div>
       <button class="btn sm" data-act="rev-add" type="button">+ Изменение</button>
-      <span class="hint">Учёт выпусков: «Изм. 1 — по замечаниям экспертизы». Последнее изменение видно в штампе карточки и на странице для заказчика.</span></div>
+      <span class="hint">Учёт выпусков: «Изм. 1 — по замечаниям экспертизы». Последнее изменение видно в штампе задачи и на странице для заказчика.</span></div>
     <p class="hint">Переносы сроков с причинами, сдачи и возвраты с комментариями — во вкладке «Журнал».</p>`;
 }
 // Candidates: other cards of the same project that would not create a loop.
@@ -110,8 +110,8 @@ function renderDeps() {
         ${state.drawer.id ? `<button class="chip lchip" type="button" data-act="dep-opt" data-id="${esc(id)}" title="Тип связи, сдвиг в днях, двигать или только предупреждать">${esc(L.linkLabel(L.linkOpts({ depOpts: state.draft.depOpts }, id)))}${L.linkOpts({ depOpts: state.draft.depOpts }, id).soft ? ' · мягкая' : ''}</button>` : ''}
         <button class="btn ghostbtn sm" data-act="dep-del" data-id="${esc(id)}" type="button" aria-label="Убрать зависимость">✕</button></div>`;
     }).join('')}</div>` : '<div class="hint">Зависимостей нет.</div>'}
-    ${options.length ? `<select id="dep-add" data-transient aria-label="Добавить зависимость"><option value="">+ Добавить: эта карточка ждёт…</option>${options.map(x => `<option value="${esc(x.id)}">${esc(label(x))}</option>`).join('')}</select>`
-      : `<div class="hint">${projectId ? 'В проекте нет других карточек, от которых можно зависеть.' : 'Сначала выберите проект.'}</div>`}`;
+    ${options.length ? `<select id="dep-add" data-transient aria-label="Добавить зависимость"><option value="">+ Добавить: эта задача ждёт…</option>${options.map(x => `<option value="${esc(x.id)}">${esc(label(x))}</option>`).join('')}</select>`
+      : `<div class="hint">${projectId ? 'В проекте нет других задач, от которых можно зависеть.' : 'Сначала выберите проект.'}</div>`}`;
 }
 
 function renderMilestones() {
@@ -205,7 +205,7 @@ function taskMoneyPanel(t, isNew) {
       <button class="btn sm" data-act="plan-add" type="button">+ Платёж в график</button>
       <div id="plan-preview"></div>
     </div>
-    ${isNew ? '<p class="hint">Фактические платежи можно будет вносить после сохранения карточки.</p>' : '<div class="sub" id="payments"></div>'}`;
+    ${isNew ? '<p class="hint">Фактические платежи можно будет вносить после сохранения задачи.</p>' : '<div class="sub" id="payments"></div>'}`;
 }
 const planValue = r => (r.pct !== null && r.pct !== undefined && r.pct !== '' ? `${String(r.pct).replace('.', ',')}%` : r.amount ? String(r.amount).replace('.', ',') : '');
 function renderPlanRows() {
@@ -272,7 +272,7 @@ onAct({
   'rev-del': ({ el }) => { state.draft.revisions.splice(Number(el.dataset.i), 1); renderRevisions(); },
   'dep-del': ({ id }) => { state.draft.dependsOn = state.draft.dependsOn.filter(x => x !== id); renderDeps(); },
   'tf-open': ({ el }) => { const t = state.tasks.get(state.drawer?.id); if (t) openFile(t.projectId, el.dataset.fid, t.files || []); },
-  'tf-del': ({ el }) => { const t = state.tasks.get(state.drawer?.id); if (t) write(op.update('tasks', t.id, { files: (t.files || []).filter(f => f.id !== el.dataset.fid) }), 'Файл убран из карточки').then(refreshTaskFiles); },
+  'tf-del': ({ el }) => { const t = state.tasks.get(state.drawer?.id); if (t) write(op.update('tasks', t.id, { files: (t.files || []).filter(f => f.id !== el.dataset.fid) }), 'Файл убран из задачи').then(refreshTaskFiles); },
   'ms-add': ({ id }) => { state.draft.milestones.push({ id: newId(), title: '', date: '', done: false }); renderMilestones(); $$('#ms-box [data-k="title"]').at(-1)?.focus(); },
   'ms-del': ({ el }) => { state.draft.milestones.splice(Number(el.dataset.i), 1); renderMilestones(); },
   'plan-add': ({ id }) => { state.draft.plan.push({ id: newId(), title: '', amount: 0, trigger: 'accepted' }); renderPlanRows(); renderPlanPreview(); },
@@ -294,7 +294,7 @@ function applyCardFolds() {
   }
   const all = document.querySelectorAll('.drawer .sub > h3');
   const btn = document.querySelector('.drawer .fold-subs');
-  if (btn) { const folded = [...all].every(h => cardFolded.has(subTitle(h))); btn.hidden = !all.length; btn.classList.toggle('on', folded); btn.title = folded ? 'Развернуть блоки карточки' : 'Свернуть блоки карточки'; btn.setAttribute('aria-label', btn.title); }
+  if (btn) { const folded = [...all].every(h => cardFolded.has(subTitle(h))); btn.hidden = !all.length; btn.classList.toggle('on', folded); btn.title = folded ? 'Развернуть блоки задачи' : 'Свернуть блоки задачи'; btn.setAttribute('aria-label', btn.title); }
 }
 new MutationObserver(() => { if (!foldQueued) { foldQueued = true; requestAnimationFrame(applyCardFolds); } }).observe(document.body, { childList: true, subtree: true });
 function toggleSub(h) {

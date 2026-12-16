@@ -32,3 +32,18 @@
 :root[data-theme="tandem"] .pplcard .stats5 .stat.bad .v { color: var(--bad) }
 :root[data-theme="tandem"] .pplcard .stats5 .stat.waitv .v { color: #F26A1F }
 :root[data-theme="tandem"] .pplcard .stats5 .stat.zero .v { color: #C9BDB3; opacity: 1 }
+
+/* ---------- 4.86: «Люди» — the filters; «Список» — widths by dragging, sorting by the head ---------- */
+.ppl-fbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px }
+.ppl-fbar .ppl-f { width: auto; min-width: 150px; max-width: 240px }
+.ppl-fbar .ppl-f[data-on] { border-color: var(--accent); background: var(--accent-soft) }
+.staff-t.fixed { table-layout: fixed; width: 100% }
+.staff-t td.ellip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.staff-t th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.staff-t th.sortable { cursor: pointer; user-select: none }
+.staff-t th.sortable:hover { color: var(--ink) }
+.staff-t .sort-ar { font-size: 9px; margin-left: 4px; color: var(--accent) }
+.staff-t td.nowrap { overflow: hidden }
+.staff-t .ppl-acts .btn.only-ic { padding-inline: 6px }
+.staff-t .ppl-acts .ico { width: 16px; height: 16px }
+.staff-t th { text-transform: none; letter-spacing: 0; font-size: 12.5px; padding-left: 10px }

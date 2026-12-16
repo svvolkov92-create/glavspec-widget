@@ -10,7 +10,7 @@ const spentOf = (t, userId = null) => (Array.isArray(t?.timeLog) ? t.timeLog : [
 function focusBtn(t) {
   const mine = focus?.taskId === t.id, spent = spentOf(t);
   const can = ['in_progress', 'revision'].includes(t.status);
-  return `<span id="focus-slot" class="focus-slot">${can ? `<button class="btn sm ${mine ? 'on' : ''}" type="button" data-act="${mine ? 'focus-stop' : 'focus-start'}" data-id="${esc(t.id)}" title="${mine ? 'Остановить таймер' : 'Таймер работы над карточкой; время сохранится в карточке'}">${mine ? 'Пауза' : '▶ Фокус'}</button>` : ''}${spent ? `<span class="hint" title="Время по таймеру «Фокус»">затрачено ${fmtSpent(spent)}</span>` : ''}</span>`;
+  return `<span id="focus-slot" class="focus-slot">${can ? `<button class="btn sm ${mine ? 'on' : ''}" type="button" data-act="${mine ? 'focus-stop' : 'focus-start'}" data-id="${esc(t.id)}" title="${mine ? 'Остановить таймер' : 'Таймер работы над задачей; время сохранится в задаче'}">${mine ? 'Пауза' : '▶ Фокус'}</button>` : ''}${spent ? `<span class="hint" title="Время по таймеру «Фокус»">затрачено ${fmtSpent(spent)}</span>` : ''}</span>`;
 }
 // The card stays as it is (unsaved edits too): only its focus button is redrawn.
 function refreshFocusSlot() { const slot = $('#focus-slot'), t = state.drawer?.kind === 'task' && state.tasks.get(state.drawer.id); if (slot && t) slot.outerHTML = focusBtn(t); }
@@ -19,20 +19,20 @@ function refreshFocusSlot() { const slot = $('#focus-slot'), t = state.drawer?.k
 // in the menu shows it again. A hint whose element is not on the screen is skipped.
 function tourSteps() {
   const me = state.me, gip = A.isGip(me), chief = A.isChief(me);
-  const search = { sel: '[data-act="open-search"]', title: 'Поиск — Ctrl+K', text: A.canCreateTasks(me) ? 'Ищет проекты, карточки и людей. Начните с «+», чтобы сразу завести карточку: «+ ЭОМ Корпус 3 до 15.12 @Орлов».' : 'Ищет проекты, карточки и людей. Недавно открытое — первым.' };
+  const search = { sel: '[data-act="open-search"]', title: 'Поиск — Ctrl+K', text: A.canCreateTasks(me) ? 'Ищет проекты, задачи и людей. Начните с «+», чтобы сразу завести задачу: «+ ЭОМ Корпус 3 до 15.12 @Орлов».' : 'Ищет проекты, задачи и людей. Недавно открытое — первым.' };
   const msgs = { sel: '[data-act="msg-open"], [data-act="msg-full"]', title: 'Сообщения', text: 'Чаты проектов, личные и групповые. Сразу уведомляем только о том, где нужны вы.' };
   if (gip) return [
     { sel: '#tabs [data-id="day"]', tab: 'day', title: 'Мой день', text: 'С него удобно начинать: что ждёт вашей проверки, что просрочено, кто остался без работы.' },
-    { sel: '[data-act="review-queue"]', tab: 'day', title: 'Очередь проверки', text: 'Карточки «на проверке» подряд: «Принять» или «Вернуть с замечанием», клавиши A и R.' },
+    { sel: '[data-act="review-queue"]', tab: 'day', title: 'Очередь проверки', text: 'Задачи «на проверке» подряд: «Принять» или «Вернуть с замечанием», клавиши A и R.' },
     { sel: '#tabs [data-id="projects"]', title: 'Проекты', text: 'Страница проекта: сроки этапов, состав, исходные данные и письма. В Ганте — критический путь.' },
     search, msgs];
   if (chief) return [
     { sel: '#tabs [data-id="day"]', tab: 'day', title: 'Мой день', text: 'Ваша группа: что ждёт проверки, что горит, кто свободен.' },
-    { sel: '#tabs [data-id="tasks"]', title: 'Карточки', text: 'Наверху — Список, Канбан и Гант. В Канбане перетаскивайте карточки между статусами; «Вид карточек» — что показывать на карточке.' },
+    { sel: '#tabs [data-id="tasks"]', title: 'Задачи', text: 'Наверху — Список, Канбан и Гант. В Канбане перетаскивайте задачи между статусами; «Вид задач» — что показывать на задаче.' },
     search, msgs];
   return [
-    { sel: '#tabs [data-id="day"]', tab: 'day', title: 'Мой день', text: 'Ваши карточки на сегодня. «Начать» — и карточка в работе.' },
-    { sel: '#tabs [data-id="tasks"]', title: 'Мои карточки', text: 'Наверху — Список, Канбан и Гант. В карточке — «Начать работу», готовность и «Сдать на проверку». Несохранённое не потеряется: предложим восстановить.' },
+    { sel: '#tabs [data-id="day"]', tab: 'day', title: 'Мой день', text: 'Ваши задачи на сегодня. «Начать» — и задача в работе.' },
+    { sel: '#tabs [data-id="tasks"]', title: 'Мои задачи', text: 'Наверху — Список, Канбан и Гант. В задаче — «Начать работу», готовность и «Сдать на проверку». Несохранённое не потеряется: предложим восстановить.' },
     search, msgs];
 }
 let tour = null;
@@ -138,9 +138,9 @@ function renderFocus() {
   const t = focus && state.tasks.get(focus.taskId);
   if (!t || SOLO) { el?.remove(); clearInterval(renderFocus.tick); return; }
   if (!el) { el = document.createElement('div'); el.id = 'focus-bar'; el.className = 'focus-bar'; el.setAttribute('role', 'status'); document.body.append(el); }
-  el.innerHTML = `<span class="fb-dot"></span><button class="fb-t" type="button" data-act="open-task" data-id="${esc(t.id)}" title="Открыть карточку"><b>${esc(marksText(t))}</b> <span class="hint">${esc(projectOf(t)?.name || '')}</span></button>
+  el.innerHTML = `<span class="fb-dot"></span><button class="fb-t" type="button" data-act="open-task" data-id="${esc(t.id)}" title="Открыть задачу"><b>${esc(marksText(t))}</b> <span class="hint">${esc(projectOf(t)?.name || '')}</span></button>
     <span class="fb-time num" id="fb-time"></span>
-    <button class="btn sm" type="button" data-act="focus-stop" title="Остановить таймер, время сохранится в карточке">Пауза</button>${state.win.compact ? '' : '<button class="btn ghostbtn sm" type="button" data-act="toggle-compact" title="Свернуть Пульт в маленький виджет поверх окон — таймер останется на виду">Свернуть</button>'}`;
+    <button class="btn sm" type="button" data-act="focus-stop" title="Остановить таймер, время сохранится в задаче">Пауза</button>${state.win.compact ? '' : '<button class="btn ghostbtn sm" type="button" data-act="toggle-compact" title="Свернуть Пульт в маленький виджет поверх окон — таймер останется на виду">Свернуть</button>'}`;
   el.classList.toggle('in-compact', !!state.win.compact);
   const tick = () => { const s = Math.max(0, Math.floor((Date.now() - Date.parse(focus?.since || Date.now())) / 1000)); const n = document.getElementById('fb-time'); if (n) n.textContent = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   tick(); clearInterval(renderFocus.tick); renderFocus.tick = setInterval(tick, 1000);

@@ -39,7 +39,7 @@ function updateScopeLabels() {
     return;
   }
   $('#word-title').textContent = c ? 'Акт сверки (Word)' : 'Word';
-  $('#word-sub').textContent = c ? 'Карточки подрядчика, начисления и платежи, итог взаиморасчётов, места для подписей'
+  $('#word-sub').textContent = c ? 'Задачи подрядчика, начисления и платежи, итог взаиморасчётов, места для подписей'
     : 'Отчёт для печати: что требует внимания, таблицы по проектам и исполнителям';
 }
 function scopeObj() {
@@ -95,7 +95,7 @@ async function startImport() {
   if (!res.ok) return toast(res.message, true);
   const sheets = res.sheets.filter(s => s.rows.length);
   if (!sheets.length) return toast('В файле нет данных.', true);
-  // Prefer the sheet whose header is recognised best (our own export has «Карточки»).
+  // Prefer the sheet whose header is recognised best (our own export has «Задачи»).
   const scored = sheets.map((s, i) => ({ i, d: window.Importer.detect(s.rows) })).sort((a, b) => b.d.score - a.d.score);
   const best = scored[0];
   state.importData = { name: res.name, sheets, sheet: best.i, headerRow: best.d.headerRow, mapping: best.d.mapping };
@@ -117,7 +117,7 @@ function openImport() {
   drawerShell({
     title: 'Импорт из таблицы',
     wide: true,
-    body: `<p class="hint">Файл: <b>${esc(d.name)}</b>. Одна строка таблицы — одна карточка. Проекты и подрядчики с совпадающими названиями будут связаны с уже существующими.</p>
+    body: `<p class="hint">Файл: <b>${esc(d.name)}</b>. Одна строка таблицы — одна задача. Проекты и подрядчики с совпадающими названиями будут связаны с уже существующими.</p>
       <div class="fgrid">
         ${d.sheets.length > 1 ? `<div class="f"><label for="im-sheet">Лист</label><select id="im-sheet" data-transient>${d.sheets.map((s, i) => `<option value="${i}"${i === d.sheet ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>` : ''}
         <div class="f"><label for="im-header">Строка с заголовками</label><select id="im-header" data-transient>${rows.slice(0, 15).map((r, i) => `<option value="${i}"${i === d.headerRow ? ' selected' : ''}>${i + 1}: ${esc(r.filter(v => v !== '' && v != null).slice(0, 4).join(' | ').slice(0, 60))}</option>`).join('')}</select></div>
@@ -138,7 +138,7 @@ function renderImportPreview() {
   const r = importPreview();
   const sample = r.tasks.slice(0, 8);
   box.innerHTML = `<h3>Что будет добавлено</h3>
-    <div class="kv"><div><span class="k">Карточек</span><span class="v">${r.tasks.length}</span></div>
+    <div class="kv"><div><span class="k">Задач</span><span class="v">${r.tasks.length}</span></div>
       <div><span class="k">Новых проектов</span><span class="v">${r.projects.length}</span></div>
       <div><span class="k">Новых подрядчиков</span><span class="v">${r.contractors.length}</span></div>
       <div><span class="k">Пропущено строк</span><span class="v ${r.skipped.length ? 'warnv' : ''}">${r.skipped.length}</span></div></div>
@@ -161,7 +161,7 @@ async function doImport() {
     ...r.tasks.map(t => op.set('tasks', t.id, { ...t, createdAt: now, imported: true,
       history: [{ ts: now, date: todayStr(), type: 'status', from: null, to: t.status, note: 'импорт из таблицы' }] })),
   ];
-  if (await write(ops, `Импортировано карточек: ${r.tasks.length}`)) { closeDrawer(); state.tab = 'projects'; renderNow(); }
+  if (await write(ops, `Импортировано задач: ${r.tasks.length}`)) { closeDrawer(); state.tab = 'projects'; renderNow(); }
 }
 
 /* ---------- «Вид»: theme, interface scale, window position ---------- */
@@ -240,7 +240,7 @@ function stepZoom(dir) {
 
 /* ---------- action journal ---------- */
 const JOURNAL_PERIODS = [['1', 'Сегодня'], ['7', 'Неделя'], ['31', 'Месяц'], ['all', 'Всё время']];
-const JOURNAL_TYPES = [['all', 'Всё'], ['tasks', 'Карточки'], ['payments', 'Оплаты'], ['dates', 'Сроки'], ['projects', 'Проекты'], ['contractors', 'Исполнители']];
+const JOURNAL_TYPES = [['all', 'Всё'], ['tasks', 'Задачи'], ['payments', 'Оплаты'], ['dates', 'Сроки'], ['projects', 'Проекты'], ['contractors', 'Исполнители']];
 const KIND_LABEL = { create: 'создано', update: 'изменено', trash: 'в корзину', restore: 'восстановлено', delete: 'удалено навсегда', 'restore-backup': 'восстановление' };
 
 async function autoBackupMenu() {
@@ -260,7 +260,7 @@ async function backupSave() {
   const res = await api.backupSave();
   if (res.canceled) return;
   if (!res.ok) return toast(res.message, true);
-  toast(`Копия сохранена: ${res.name} (карточек ${res.counts.tasks}, проектов ${res.counts.projects}, подрядчиков ${res.counts.contractors})`);
+  toast(`Копия сохранена: ${res.name} (задач ${res.counts.tasks}, проектов ${res.counts.projects}, подрядчиков ${res.counts.contractors})`);
 }
 async function backupRestore() {
   setFileMenu(false);

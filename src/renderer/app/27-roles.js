@@ -19,7 +19,7 @@ function rolesSectionHtml() {
     return `<td class="rt-c"><input type="checkbox" data-act="role-perm" data-id="${esc(c.id)}" data-key="${p.key}"${perms[c.id][p.key] ? ' checked' : ''} aria-label="${esc(c.label)}: ${esc(p.label)}"></td>`;
   }).join('')}</tr>`).join('');
   return `<section class="set-sec" data-sec-id="roles" data-sec-label="Права"><h3>Права ролей</h3>
-    <p class="hint">Роль решает, что человек видит (свои проекты, свою группу, свои карточки), а галки — что он может делать. Изменение действует сразу у всех с этой ролью; сервер проверяет его сам. Роль человеку назначают в «Люди» → «Изменить».</p>
+    <p class="hint">Роль решает, что человек видит (свои проекты, свою группу, свои задачи), а галки — что он может делать. Изменение действует сразу у всех с этой ролью; сервер проверяет его сам. Роль человеку назначают в «Люди» → «Изменить».</p>
     <div class="rt-wrap"><table class="rt"><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
     <div class="rt-foot"><button class="btn sm" type="button" data-act="role-new">+ Новая роль</button><span class="hint">Например, «Зам ГИПа» на основе ГИПа — без людей и денег.</span></div></section>`;
 }
@@ -30,7 +30,7 @@ function roleNameDialog(title, value = '', base = '') {
     const { root, q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="rn-t" novalidate><h2 id="rn-t">${esc(title)}</h2>
       <div class="f"><label for="rn-name">Название</label><input id="rn-name" maxlength="60" value="${esc(value)}" placeholder="Зам ГИПа"></div>
       ${base ? '' : `<div class="f"><label for="rn-base">На основе</label><select id="rn-base">${A.ROLE_BASES.map(b => `<option value="${b}">${esc(ROLE_BASE_LABEL[b])}</option>`).join('')}</select>
-        <span class="hint">Основа решает, что человек видит: ГИП — проекты; главспец — свою группу; специалист — свои карточки. Права сначала копируются с основы.</span></div>`}
+        <span class="hint">Основа решает, что человек видит: ГИП — проекты; главспец — свою группу; специалист — свои задачи. Права сначала копируются с основы.</span></div>`}
       <div class="err" id="rn-err" hidden></div><div class="modal-f"><button class="btn primary" type="submit">Сохранить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`, { onClose: resolve, dismissed: null });
     q('#rn-name').focus();
     q('form').addEventListener('submit', e => {

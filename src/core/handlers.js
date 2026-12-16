@@ -178,8 +178,8 @@
   function taskComment(id, text) {
     const me = currentUser(), t = store.data.tasks[id];
     const body = typeof text === 'string' ? text.trim().slice(0, 2000) : '';
-    if (!me || !t) return { ok: false, message: 'Карточка не найдена.' };
-    if (!A.canSeeTask(me, t, store.snapshot().users, null, store.data.projects)) return { ok: false, message: 'Эта карточка вне вашей зоны доступа.' };
+    if (!me || !t) return { ok: false, message: 'Задача не найдена.' };
+    if (!A.canSeeTask(me, t, store.snapshot().users, null, store.data.projects)) return { ok: false, message: 'Эта задача вне вашей зоны доступа.' };
     if (!body) return { ok: false, message: 'Напишите текст комментария.' };
     const now = new Date().toISOString();
     const users = store.snapshot().users;
@@ -201,7 +201,7 @@
   // Only the author edits their message; the text stays visible to the same people, marked «изменено».
   function taskCommentEdit(id, commentId, text) {
     const me = currentUser(), t = typeof id === 'string' ? store.data.tasks[id] : null;
-    if (!me || !t || !A.canSeeTask(me, t, store.snapshot().users, null, store.data.projects)) return { ok: false, message: 'Карточка не найдена.' };
+    if (!me || !t || !A.canSeeTask(me, t, store.snapshot().users, null, store.data.projects)) return { ok: false, message: 'Задача не найдена.' };
     const body = typeof text === 'string' ? text.trim().slice(0, 2000) : '';
     if (!body) return { ok: false, message: 'Сообщение не может быть пустым.' };
     const comments = (t.comments || []).map(c => ({ ...c }));
@@ -219,7 +219,7 @@
 
   function taskThank(id, commentId) {
     const me = currentUser(), t = typeof id === 'string' ? store.data.tasks[id] : null;
-    if (!me || !t || !A.canSeeTask(me, t, store.snapshot().users, null, store.data.projects)) return { ok: false, message: 'Карточка не найдена.' };
+    if (!me || !t || !A.canSeeTask(me, t, store.snapshot().users, null, store.data.projects)) return { ok: false, message: 'Задача не найдена.' };
     const comments = (t.comments || []).map(c => ({ ...c }));
     const c = comments.find(x => x.id === commentId);
     if (!c) return { ok: false, message: 'Комментарий не найден.' };
@@ -240,7 +240,7 @@
   // 4.57: reactions under a comment — 'ok' 👍 принято, 'seen' 👀 видел, 'done' ✅ сделано; the same press takes it back.
   function taskReact(id, commentId, kind) {
     const me = currentUser(), t = typeof id === 'string' ? store.data.tasks[id] : null;
-    if (!me || !t || !A.canSeeTask(me, t, store.snapshot().users, null, store.data.projects)) return { ok: false, message: 'Карточка не найдена.' };
+    if (!me || !t || !A.canSeeTask(me, t, store.snapshot().users, null, store.data.projects)) return { ok: false, message: 'Задача не найдена.' };
     if (!A.REACTIONS.includes(kind)) return { ok: false, message: 'Такой отметки нет.' };
     const comments = (t.comments || []).map(c => ({ ...c }));
     const c = comments.find(x => x.id === commentId);

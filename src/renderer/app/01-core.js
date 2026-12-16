@@ -56,14 +56,14 @@ const TABS = [
   { id: 'day', label: 'Мой день' }, // 4.1.1 (item 48)
   { id: 'desk', label: 'Мой стол' }, // 4.73: blocks of «Мой день» and «Сводка», messages — each puts together his own
   { id: 'projects', label: 'Проекты' },
-  { id: 'tasks', label: 'Карточки' }, // 4.83: one section, the views Список · Канбан · Гант on top
+  { id: 'tasks', label: 'Задачи' }, // 4.83: one section, the views Список · Канбан · Гант on top
   { id: 'gantt', label: 'Диаграмма Ганта' },
   { id: 'kanban', label: 'Канбан' },
   { id: 'people', label: 'Люди' },
   { id: 'overview', label: 'Сводка' },
   { id: 'orgs', label: 'Контрагенты' }, // 4.9 — only for those who work with customers or the budget
 ];
-// 4.83: the three views of the cards — one item «Карточки» in the menu, the switch on top of each.
+// 4.83: the three views of the cards — one item «Задачи» in the menu, the switch on top of each.
 const CARD_VIEWS = ['tasks', 'kanban', 'gantt'];
 // 4.12: menu items that are not sections — «Сообщения» opens the messenger over the whole window.
 const MENU_EXTRA = [{ id: 'msgs', label: 'Сообщения', act: 'msg-full' }];
@@ -202,9 +202,9 @@ const visibleTabs = () => orderedTabs().filter(t => !t.act && (t.id !== 'orgs' |
 // What the menu shows: the user's sections and extra items in the user's order, without what the user hid.
 const roleMenuOff = () => (ROLE_MENU_OFF[isSpec() ? 'specialist' : A.isChief(state.me) ? 'chief' : 'gip'] || []).filter(id => !shownTabs.includes(id));
 const tabHidden = id => hiddenTabs.includes(id) || roleMenuOff().includes(id);
-const tabLabel = t => (t.id === 'tasks' && isSpec() ? 'Мои карточки' : t.label);
+const tabLabel = t => (t.id === 'tasks' && isSpec() ? 'Мои задачи' : t.label);
 const menuItems = () => orderedTabs().filter(t => (t.act || visibleTabs().includes(t)) && !tabHidden(t.id));
-// The item lit for the open section: a view of the cards taken off the menu lights «Карточки».
+// The item lit for the open section: a view of the cards taken off the menu lights «Задачи».
 const tabOn = id => state.tab === id || (id === 'tasks' && CARD_VIEWS.includes(state.tab) && tabHidden(state.tab));
 const msgInMenu = () => !SOLO && menuItems().some(t => t.id === 'msgs');
 

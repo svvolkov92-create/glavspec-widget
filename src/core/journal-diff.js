@@ -146,7 +146,7 @@ function describe(col, id, before, after, ctx) {
   }
   if (kind === 'create' && col === 'tasks') {
     const c = ctx.contractors[after.contractorId];
-    entry.changes = [{ f: 'summary', label: 'Карточка', to: `${c ? c.name : 'без подрядчика'} · ${date(after.start)} → ${date(after.finish)} · ${money(after.budget)}` }];
+    entry.changes = [{ f: 'summary', label: 'Задача', to: `${c ? c.name : 'без подрядчика'} · ${date(after.start)} → ${date(after.finish)} · ${money(after.budget)}` }];
   }
   return entry;
 }

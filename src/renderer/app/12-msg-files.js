@@ -176,9 +176,9 @@ async function msgfToTask(cid, fid) {
   const pid = c.kind === 'project' || c.kind === 'topic' ? c.projectId : '';
   const list = tasksArr().filter(t => (!pid || t.projectId === pid) && t.kind !== 'assign' && t.status !== 'done')
     .sort((a, b) => (projectOf(a)?.name || '').localeCompare(projectOf(b)?.name || '', 'ru') || sortByDeadline(a, b)).slice(0, 400);
-  if (!list.length) return toast(pid ? 'В проекте нет открытых карточек.' : 'Открытых карточек нет.');
-  const { q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="mft-t" novalidate><h2 id="mft-t">Файл в карточку</h2>
-    <p class="hint">${esc(f.name)} · ${fileSize(f.size)}</p><div class="f"><label for="mft-task">Карточка</label><select id="mft-task">${list.map(t => `<option value="${esc(t.id)}">${esc(marksText(t))}${t.title ? ' — ' + esc(t.title) : ''}${pid ? '' : ' · ' + esc(projectOf(t)?.name || '')}</option>`).join('')}</select></div>
+  if (!list.length) return toast(pid ? 'В проекте нет открытых задач.' : 'Открытых задач нет.');
+  const { q, close } = openModal(`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="mft-t" novalidate><h2 id="mft-t">Файл в задачу</h2>
+    <p class="hint">${esc(f.name)} · ${fileSize(f.size)}</p><div class="f"><label for="mft-task">Задача</label><select id="mft-task">${list.map(t => `<option value="${esc(t.id)}">${esc(marksText(t))}${t.title ? ' — ' + esc(t.title) : ''}${pid ? '' : ' · ' + esc(projectOf(t)?.name || '')}</option>`).join('')}</select></div>
     <div class="modal-f"><button class="btn primary" type="submit">Приложить</button><button class="btn" type="button" data-m="cancel">Отмена</button></div></form>`);
   q('form').addEventListener('submit', async e => {
     e.preventDefault(); e.stopPropagation();
@@ -190,14 +190,14 @@ async function msgfToTask(cid, fid) {
     const put = await api.attachBytes(t.projectId, f.name, bytesFrom(r.data));
     if (!put?.ok) return toast(put?.message || 'Не приложилось.', true);
     const cur = state.tasks.get(tid);
-    if (await write(op.update('tasks', tid, { files: [...(Array.isArray(cur.files) ? cur.files : []), put.file] }), `${marksText(t)}: приложен «${f.name}» из чата`)) toast(`«${f.name}» — в карточке «${marksText(t)}»`);
+    if (await write(op.update('tasks', tid, { files: [...(Array.isArray(cur.files) ? cur.files : []), put.file] }), `${marksText(t)}: приложен «${f.name}» из чата`)) toast(`«${f.name}» — в задаче «${marksText(t)}»`);
   });
 }
 function msgfMenu(el, x, y) {
   document.getElementById('mf-menu')?.remove();
   const m = document.createElement('div');
   m.className = 'menu card-menu'; m.id = 'mf-menu'; m.setAttribute('role', 'menu');
-  m.innerHTML = `<button type="button" role="menuitem" data-mf="open">Открыть</button><button type="button" role="menuitem" data-mf="task">В карточку задачи…</button>`;
+  m.innerHTML = `<button type="button" role="menuitem" data-mf="open">Открыть</button><button type="button" role="menuitem" data-mf="task">В задачу задачи…</button>`;
   document.body.append(m);
   const r = m.getBoundingClientRect();
   m.style.left = `${Math.max(4, Math.min(x, innerWidth - r.width - 6))}px`;

@@ -104,7 +104,7 @@ app.on('browser-window-created', (_e, win) => {
         await click(`[data-act="cust-card"][data-id="${ids[1]}"]`); await wait(300);
         const tid = await js(`document.querySelector('#cc-task').value`);
         await js(`document.querySelector('#cc-task').closest('form').requestSubmit()`); await wait(1200);
-        check('«В карточку»: in the card discussion', (data().tasks[tid]?.comments || []).some(c => c.text.includes('Когда будет решение по трубам?')), tid);
+        check('«В задачу»: in the card discussion', (data().tasks[tid]?.comments || []).some(c => c.text.includes('Когда будет решение по трубам?')), tid);
         await openThread();
         await click(`[data-act="cust-ctl"][data-id="${ids[1]}"]`); await wait(600);
         const form = await js(`(() => { const d = document.querySelector('.drawer'); return d ? [...d.querySelectorAll('input,textarea')].map(i => i.value).join(' | ') : ''; })()`);

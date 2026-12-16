@@ -25,6 +25,7 @@ onAct({
 });
 document.addEventListener('click', e => {
   if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
+  if (e.target.closest?.('.col-rs') || document.body.classList.contains('col-resizing')) return; // 4.86: a column border is not a sort
   if (e.target.closest('.cell-edit')) return;
   if (!$('#view-menu').hidden && !e.target.closest('.view-wrap')) setViewMenu(false);
   if (!$('#file-menu').hidden && !e.target.closest('.file-wrap')) setFileMenu(false);

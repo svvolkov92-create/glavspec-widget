@@ -31,7 +31,7 @@ function openNorms(type0) {
   let type = type0 || [...nm.keys()][0] || 'warehouse', area = 5000;
   const { root, q } = openModal(`<div class="modal norms-modal" role="dialog" aria-modal="true" aria-labelledby="nm-t">
     <h2 id="nm-t">Нормы мастерской</h2>
-    <p class="hint">По принятым карточкам закрытых проектов: сколько рабочих дней раздел шёл от старта до приёмки и сколько часов ушло на 1 000 м². Норма появляется, когда принято не меньше ${L.NORM_MIN} карточек раздела у объектов одного типа.</p>
+    <p class="hint">По принятым задачам закрытых проектов: сколько рабочих дней раздел шёл от старта до приёмки и сколько часов ушло на 1 000 м². Норма появляется, когда принято не меньше ${L.NORM_MIN} задач раздела у объектов одного типа.</p>
     <div class="row nm-bar"><label>Тип объекта <select id="nm-type">${L.OBJ_TYPES.map(([k, l]) => `<option value="${k}"${k === type ? ' selected' : ''}>${l}${nm.has(k) ? ` · ${nm.get(k).size}` : ''}</option>`).join('')}</select></label>
       <label>Площадь нового объекта, м² <input id="nm-area" type="number" min="0" step="100" value="${area}"></label></div>
     <div id="nm-body"></div>
@@ -40,12 +40,12 @@ function openNorms(type0) {
     const m = nm.get(type);
     if (!m) {
       const typed = liveProjects().filter(p => p.objType === type).length;
-      q('#nm-body').innerHTML = `<div class="empty-mini"><p>Для типа «${esc(L.objTypeLabel(type))}» норм пока нет.</p><p class="hint">${typed ? `Проектов этого типа: ${typed}; принятых карточек одного раздела пока меньше ${L.NORM_MIN}.` : 'Укажите тип объекта у проектов: «Проект → Основное → Тип объекта».'}</p></div>`;
+      q('#nm-body').innerHTML = `<div class="empty-mini"><p>Для типа «${esc(L.objTypeLabel(type))}» норм пока нет.</p><p class="hint">${typed ? `Проектов этого типа: ${typed}; принятых задач одного раздела пока меньше ${L.NORM_MIN}.` : 'Укажите тип объекта у проектов: «Проект → Основное → Тип объекта».'}</p></div>`;
       return;
     }
     const rows = [...m].sort((a, b) => a[0].localeCompare(b[0], 'ru'));
     const total = rows.reduce((s, [, r]) => s + (r.hours ? r.hours * area / 1000 : 0), 0);
-    q('#nm-body').innerHTML = `<div class="tablewrap"><table class="tbl nm-tbl"><thead><tr><th>Раздел</th><th class="r">Срок, р.д.</th><th class="r">Обычно</th><th class="r">Часы на 1 000 м²</th><th class="r">Для ${esc(String(area))} м²</th><th class="r">Карточек</th></tr></thead><tbody>
+    q('#nm-body').innerHTML = `<div class="tablewrap"><table class="tbl nm-tbl"><thead><tr><th>Раздел</th><th class="r">Срок, р.д.</th><th class="r">Обычно</th><th class="r">Часы на 1 000 м²</th><th class="r">Для ${esc(String(area))} м²</th><th class="r">Задач</th></tr></thead><tbody>
       ${rows.map(([k, r]) => `<tr><td><b>${esc(keyTitle(k))}</b></td><td class="r">${r.days}</td><td class="r hint">${r.lo}–${r.hi}</td><td class="r">${r.hours ?? '—'}</td><td class="r">${r.hours ? `${Math.round(r.hours * area / 1000)} ч` : '—'}</td><td class="r hint">${r.n}</td></tr>`).join('')}
       ${total ? `<tr class="nm-total"><td><b>Итого часов</b></td><td></td><td></td><td></td><td class="r"><b>${Math.round(total)} ч</b></td><td></td></tr>` : ''}</tbody></table></div>`;
   };
@@ -57,7 +57,7 @@ function openNorms(type0) {
 // A hint in a new card: how long this section usually takes on objects of this type.
 function normHint(p, key) {
   const n = p?.objType && key ? L.normOf(normsNow(), p.objType, key) : null;
-  return n ? `Обычно «${keyTitle(key)}» у объектов «${L.objTypeLabel(p.objType).toLowerCase()}» — ${n.days} ${daysWord(n.days)} (по ${n.n} ${plural(n.n, 'карточке', 'карточкам', 'карточкам')}).` : '';
+  return n ? `Обычно «${keyTitle(key)}» у объектов «${L.objTypeLabel(p.objType).toLowerCase()}» — ${n.days} ${daysWord(n.days)} (по ${n.n} ${plural(n.n, 'задаче', 'задачам', 'задачам')}).` : '';
 }
 
 /* ---------- «Предварительный график» ---------- */

@@ -4,18 +4,18 @@ function tasksEmpty() {
   const base = { tall: true, limitKey: 'tasks', select: canEditFields() };
   if (!sameFilters(state.filters, EMPTY_FILTERS)) return { ...base, empty: 'Под фильтр ничего не попало.', emptyActs: '<button class="btn sm" type="button" data-act="preset-reset">Сбросить фильтры</button>' };
   const can = A.canCreateTasks(state.me);
-  return { ...base, empty: can ? 'Карточек пока нет. Создайте первую или загрузите список из Excel.' : 'Вам пока не назначено ни одной карточки.',
-    emptyActs: can ? '<button class="btn primary sm" type="button" data-act="new-task">+ Карточка</button><button class="btn sm" type="button" data-act="import">Импорт из Excel</button>' : '' };
+  return { ...base, empty: can ? 'Задач пока нет. Создайте первую или загрузите список из Excel.' : 'Вам пока не назначено ни одной задачи.',
+    emptyActs: can ? '<button class="btn primary sm" type="button" data-act="new-task">+ Задача</button><button class="btn sm" type="button" data-act="import">Импорт из Excel</button>' : '' };
 }
 function emptyState() {
   return `<section class="empty">
     <h2>Здесь пока пусто</h2>
     ${api.serverInfo && !state.remote ? `<div class="empty-srv"><b>Вас пригласили в команду?</b><span class="hint">Подключитесь к Серверу Пульта${srvHome() ? ` мастерской (${esc(srvHome())})` : ''} — общая база появится здесь. Понадобятся приглашение от ГИПа и пароль, который вы придумаете.</span><button class="btn primary" data-act="server" type="button">Подключиться к серверу</button></div>` : ''}
-    <p class="hint">Пульт собирает проекты, карточки работ и подрядчиков в одном окне. Начните так:</p>
+    <p class="hint">Пульт собирает проекты, задачи работ и подрядчиков в одном окне. Начните так:</p>
     <ol>
       <li>Добавьте исполнителей с контактами.</li>
       <li>Заведите проект (объект, шифр, заказчик).</li>
-      <li>Добавьте в проект карточки: выберите разделы из состава проекта (ИОС1, АР, ЭОМ…), назначьте ответственного, подрядчика, сроки и бюджет.</li>
+      <li>Добавьте в проект задачи: выберите разделы из состава проекта (ИОС1, АР, ЭОМ…), назначьте ответственного, подрядчика, сроки и бюджет.</li>
       <li>По мере оплаты вносите платежи — остаток посчитается сам.</li>
     </ol>
     <div class="acts">
@@ -58,7 +58,7 @@ const PG_VIEWS = [['plan', 'План и факт'], ['lag', 'Кто отстаё
 const pgNum = v => String(v).replace('.', ',');
 const lagChip = p => `<span class="pg-lag ${lagCls(p)}">${lagText(p)}</span>`;
 // «сорвано N»: for a project — a link to its overdue cards; otherwise plain text.
-const pgLate = (x, cls = 'neg') => !x.p.late ? '' : x.act ? `<button class="linkbtn ${cls}" type="button" data-act="kpi-go" data-f="overdue" data-p="${esc(x.id)}" title="Открыть сорванные карточки проекта">сорвано ${x.p.late}</button>` : `<span class="${cls}">сорвано ${x.p.late}</span>`;
+const pgLate = (x, cls = 'neg') => !x.p.late ? '' : x.act ? `<button class="linkbtn ${cls}" type="button" data-act="kpi-go" data-f="overdue" data-p="${esc(x.id)}" title="Открыть сорванные задачи проекта">сорвано ${x.p.late}</button>` : `<span class="${cls}">сорвано ${x.p.late}</span>`;
 const pgRowAttrs = x => (x.act ? ` data-act="${x.act}" data-id="${esc(x.id)}" title="Открыть проект"` : '');
 function pgViewPlan(items) {
   return `<div class="tablewrap"><table class="pg-t pg-v-plan"><thead><tr><th>Объект</th><th>Готовность <span class="pg-legend"><b class="pg-plan-l"></b>план к сегодня</span></th><th class="r">Готовность</th><th class="r">План</th><th>Разница</th></tr></thead><tbody>
@@ -98,7 +98,7 @@ function pgViewMatrix(items) {
   const cell = (k, v) => { if (!v) return '<td class="num z">0</td>'; const a = Math.round(15 + 85 * (v / max)); return `<td class="num pgm-${k}${a > 55 ? ' strong' : ''}" style="--a:${a}%">${v}</td>`; };
   return `<div class="tablewrap"><table class="pg-hm"><thead><tr><th>Объект</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}<th>Всего</th></tr></thead><tbody>
     ${items.map(x => `<tr${x.act ? ' class="row"' : ''}${pgRowAttrs(x)}><td class="nm">${esc(x.label)}</td>${cols.map(c => cell(c[0], c[2](x))).join('')}<td class="num hint">${x.c.count}</td></tr>`).join('')}
-  </tbody></table></div><p class="hint pg-note">Число карточек по статусам; чем гуще цвет, тем больше.</p>`;
+  </tbody></table></div><p class="hint pg-note">Число задач по статусам; чем гуще цвет, тем больше.</p>`;
 }
 const PG_RENDER = { plan: pgViewPlan, lag: pgViewLag, tiles: pgViewTiles, matrix: pgViewMatrix };
 function progressDashboard(list) {
@@ -120,17 +120,17 @@ function progressDashboard(list) {
   const seg = (act, cur, opts) => `<span class="seg">${opts.map(([v, label]) => `<button class="btn sm ${v === cur ? 'on' : ''}" type="button" data-act="${act}" data-v="${v}" aria-pressed="${v === cur}">${label}</button>`).join('')}</span>`;
   const f = isFolded('o:progress');
   return `<section class="panel pg${f ? ' folded' : ''}" data-ov="progress"><div class="panel-h">${foldBtn('o:progress', f)}<h3>Выполнение</h3>
-      <span class="meta">${canMoney() ? (wgt === 'budget' ? 'по бюджету' : 'по количеству карточек') : 'по количеству карточек'}</span><span class="spacer"></span>
-      ${canMoney() ? `<span class="seg"><button class="btn sm ${wgt === 'count' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="count">По карточкам</button><button class="btn sm ${wgt === 'budget' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="budget">По бюджету</button></span>` : ''}</div>
+      <span class="meta">${canMoney() ? (wgt === 'budget' ? 'по бюджету' : 'по количеству задач') : 'по количеству задач'}</span><span class="spacer"></span>
+      ${canMoney() ? `<span class="seg"><button class="btn sm ${wgt === 'count' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="count">По задачам</button><button class="btn sm ${wgt === 'budget' ? 'on' : ''}" type="button" data-act="prog-weight" data-v="budget">По бюджету</button></span>` : ''}</div>
     ${f ? '' : `<div class="pg-top">
-      <div class="pg-big"><span class="k">${term('ready', 'Готовность')}</span><b>${pgNum(all.readyPct)}%</b><span class="hint">принято ${pgNum(all.fact)}% · ${wgt === 'budget' ? `${money(all.done)} из ${money(all.total)}` : `${all.done} из ${all.total} карточек`}</span></div>
+      <div class="pg-big"><span class="k">${term('ready', 'Готовность')}</span><b>${pgNum(all.readyPct)}%</b><span class="hint">принято ${pgNum(all.fact)}% · ${wgt === 'budget' ? `${money(all.done)} из ${money(all.total)}` : `${all.done} из ${all.total} задач`}</span></div>
       <div class="pg-big"><span class="k">${term('planToday', 'По плану к сегодня')}</span><b>${pgNum(all.plan)}%</b><span class="hint">срок финиша уже наступил</span></div>
       <div class="pg-big"><span class="k">Разница</span><b class="${lagCls(all)}">${all.lag > 0 ? '−' : all.lag < 0 ? '+' : ''}${pgNum(Math.abs(all.lag))} п.п.</b><span class="hint">${lagText(all)}</span></div>
       <div class="pg-big"><span class="k">Проектов отстают</span><b class="${behind ? 'neg' : 'okv'}">${behind}</b><span class="hint">отставание ≥ 15 п.п.</span></div>
       <div class="pg-wide">${progBar(all)}</div></div>
     ${trendStrip(list)}
     <div class="pg-tools">${seg('pg-by', by[0], BY)}${seg('pg-view', view, PG_VIEWS)}<span class="hint">сначала отстающие</span></div>
-    ${items.length ? PG_RENDER[view](items) : '<p class="hint pg-note">Нет карточек.</p>'}`}</section>`;
+    ${items.length ? PG_RENDER[view](items) : '<p class="hint pg-note">Нет задач.</p>'}`}</section>`;
 }
 
 // 4.58 (35): mini-charts for 8 weeks — accepted (share of the cards that existed), overdue at the week's end, shifts in the week.
@@ -163,21 +163,21 @@ function trendStrip(list) {
 function kpiStrip(list) {
   const tt = totals(list);
   if (!canMoney()) return trendStrip(list) + `<div class="kpis">
-    <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти карточки"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
-    <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти карточки"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
-    <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти карточки"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
-    <button type="button" class="kpi ok" data-act="kpi-go" data-f="done" title="Открыть эти карточки"><span class="k">Принято</span><span class="v">${tt.done}</span></button>
-    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Всего карточек</span><span class="v">${tt.count}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти задачи"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
+    <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти задачи"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
+    <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти задачи"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
+    <button type="button" class="kpi ok" data-act="kpi-go" data-f="done" title="Открыть эти задачи"><span class="k">Принято</span><span class="v">${tt.done}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все задачи"><span class="k">Всего задач</span><span class="v">${tt.count}</span></button>
   </div>`;
   const dueNow = list.reduce((a, t) => a + L.cents(L.paymentPlan(t, state.today).dueNow), 0) / 100;
   return trendStrip(list) + `<div class="kpis">
-    <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти карточки"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
-    <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти карточки"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
-    <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти карточки"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
-    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Бюджет</span><span class="v" title="${money(tt.budget)}">${money(tt.budget)}</span></button>
-    <button type="button" class="kpi ok" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Оплачено</span><span class="v" title="${money(tt.paid)}">${money(tt.paid)}</span></button>
-    <button type="button" class="kpi ${dueNow > 0 ? 'warn' : ''}" data-act="kpi-go" data-f="att:pay" title="Открыть эти карточки"><span class="k">Пора платить</span><span class="v" title="${money(dueNow)}">${money(dueNow)}</span></button>
-    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все карточки"><span class="k">Всего осталось</span><span class="v" title="${money(tt.rest)}">${money(tt.rest)}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="active" title="Открыть эти задачи"><span class="k">В работе</span><span class="v">${tt.active}</span></button>
+    <button type="button" class="kpi ${tt.overdue ? 'bad' : ''}" data-act="kpi-go" data-f="overdue" title="Открыть эти задачи"><span class="k">Срок сорван</span><span class="v">${tt.overdue}</span></button>
+    <button type="button" class="kpi ${tt.review ? 'review' : ''}" data-act="kpi-go" data-f="review" title="Открыть эти задачи"><span class="k">На проверке</span><span class="v">${tt.review}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все задачи"><span class="k">Бюджет</span><span class="v" title="${money(tt.budget)}">${money(tt.budget)}</span></button>
+    <button type="button" class="kpi ok" data-act="kpi-go" data-f="" title="Открыть все задачи"><span class="k">Оплачено</span><span class="v" title="${money(tt.paid)}">${money(tt.paid)}</span></button>
+    <button type="button" class="kpi ${dueNow > 0 ? 'warn' : ''}" data-act="kpi-go" data-f="att:pay" title="Открыть эти задачи"><span class="k">Пора платить</span><span class="v" title="${money(dueNow)}">${money(dueNow)}</span></button>
+    <button type="button" class="kpi" data-act="kpi-go" data-f="" title="Открыть все задачи"><span class="k">Всего осталось</span><span class="v" title="${money(tt.rest)}">${money(tt.rest)}</span></button>
   </div>`;
 }
 
@@ -222,8 +222,8 @@ function anTrend(a) {
     ${card('Кругов замечаний', a.acc ? anF1(a.rounds / a.acc) : '—', a.acc ? 'kv-' + anRoundsTone(a.rounds / a.acc) : '', spark(ser(rOf), 'an-sp-rev'), `в среднем на работу · ${anDelta(rOf(R), rOf(P), 'down', anF1)}`, title('Кругов замечаний на работу', m => (m.acc ? anF1(m.rounds / m.acc) : null)))}
     ${card('Средний перенос', a.shifts ? `${Math.round(a.days / a.shifts)} дн.` : '—', '', spark(ser(sOf), 'an-sp-warn'), a.shifts ? `переносов: ${a.shifts} · ${anDelta(sOf(R), sOf(P), 'down', undefined, ' дн.')}` : 'переносов не было', title('Средний перенос, дн.', sOf))}
     ${card('Переносов финиша', a.shifts, '', spark(M.map(m => m.shifts), 'an-sp-bad'), anDelta(R.shifts || P.shifts ? R.shifts : null, R.shifts || P.shifts ? P.shifts : null, 'down'), title('Переносов', m => m.shifts))}
-    ${card('Часов по «Фокусу»', anHours(a.minutes) || '—', '', spark(M.map(m => anHours(m.minutes)), ''), `по таймеру в карточках · ${anHours(R.minutes)} ч за 3 мес.`, title('Часов', m => anHours(m.minutes)))}
-    ${card('Часов на принятую работу', pw ?? '—', '', '', pw === null ? 'нет принятых карточек с таймером' : `по ${a.doneTimed} принятым с таймером «Фокус»`, '')}
+    ${card('Часов по «Фокусу»', anHours(a.minutes) || '—', '', spark(M.map(m => anHours(m.minutes)), ''), `по таймеру в задачах · ${anHours(R.minutes)} ч за 3 мес.`, title('Часов', m => anHours(m.minutes)))}
+    ${card('Часов на принятую работу', pw ?? '—', '', '', pw === null ? 'нет принятых задач с таймером' : `по ${a.doneTimed} принятым с таймером «Фокус»`, '')}
   </div><p class="hint an-note">Кривая — последние 12 месяцев, сравнение — последние 3 месяца против трёх до них.</p>`;
 }
 function anTable(a) {
@@ -239,7 +239,7 @@ function anTable(a) {
   const rows = [...a.groups].filter(g => g.acc || g.shifts || g.minutes).sort((x, y) => (y.acc ? y.ok / y.acc : -1) - (x.acc ? x.ok / x.acc : -1) || y.acc - x.acc);
   return `<div class="tablewrap"><table class="an-sc"><thead><tr><th>Направление</th><th>Принято</th><th>В срок</th><th>С первого раза</th><th>Кругов</th><th>Переносов</th><th>Ср. перенос</th><th>Часов</th><th>Ч / работу</th></tr></thead><tbody>
     ${rows.map(g => row(g)).join('')}${row(a, true)}</tbody></table></div>
-    <p class="hint an-note">Зелёный — хорошо, жёлтый — так себе, красный — плохо. В срок: от 80% / 60–79%; с первого раза: от 60% / 45–59%; кругов: до 0,6 / до 1; переносов на принятую работу: до 0,3 / до 0,6; средний перенос: до 5 / до 7 дн. «Ч / работу» — по принятым карточкам с таймером.</p>`;
+    <p class="hint an-note">Зелёный — хорошо, жёлтый — так себе, красный — плохо. В срок: от 80% / 60–79%; с первого раза: от 60% / 45–59%; кругов: до 0,6 / до 1; переносов на принятую работу: до 0,3 / до 0,6; средний перенос: до 5 / до 7 дн. «Ч / работу» — по принятым задачам с таймером.</p>`;
 }
 function anDays(a, tasks) {
   if (!a.shifts) return '<p class="hint an-note">Переносов не было.</p>';
@@ -250,7 +250,7 @@ function anDays(a, tasks) {
       <span class="hint">${a.shifts} ${plural(a.shifts, 'перенос', 'переноса', 'переносов')} · в среднем ${Math.round(a.days / a.shifts)} дн.</span>
       ${ext ? `<p><b>${anPct(ext, a.days)}%</b> дней — из-за заказчика и задержки исходных данных.</p>` : ''}</div>
     <div>${reasons.map(([r, x]) => `<button class="an-go" type="button" data-act="shift-list" data-v="${esc(r)}" title="Список переносов по этой причине"><div class="an-row an-rrow"><span class="an-l">${esc(anReason(r))}</span><span class="an-b"><i class="sr-${SHIFT_TONE[r] || 'o'}" style="width:${Math.round((x.days / max) * 100)}%"></i></span><span class="an-v num"><b>${x.days} дн.</b> · ${x.n} пер.</span></div></button>`).join('')}
-      <h4 class="an-sub">Самые длинные переносы</h4><div class="an-top">${a.longest.map(({ t, h, days }) => `<button class="an-go" type="button" data-act="open-task" data-id="${esc(t.id)}" title="Открыть карточку"><span class="an-tl"><b>${esc(marksText(t))}</b><span>${esc(projectOf(t)?.name || '—')}${h.note ? ` — <span class="hint">«${esc(h.note)}»</span>` : ''}</span><span class="hint">${esc(anReason(h.reason || ''))} · ${fmtDate(h.date)}</span><b class="num neg">+${days} дн.</b></span></button>`).join('')}</div>
+      <h4 class="an-sub">Самые длинные переносы</h4><div class="an-top">${a.longest.map(({ t, h, days }) => `<button class="an-go" type="button" data-act="open-task" data-id="${esc(t.id)}" title="Открыть задачу"><span class="an-tl"><b>${esc(marksText(t))}</b><span>${esc(projectOf(t)?.name || '—')}${h.note ? ` — <span class="hint">«${esc(h.note)}»</span>` : ''}</span><span class="hint">${esc(anReason(h.reason || ''))} · ${fmtDate(h.date)}</span><b class="num neg">+${days} дн.</b></span></button>`).join('')}</div>
       ${shiftMonths(tasks)}</div></div>`;
 }
 // The main points in words; each needs enough data, otherwise it is left out.
@@ -275,7 +275,7 @@ function anStoryLines(a) {
     if (ext) lines.push(`<b>${anPct(ext, a.days)}%</b> дней переносов — из-за заказчика и задержки исходных данных.`);
   }
   const pw = anPerWork(a);
-  if (pw !== null) lines.push(`На одну принятую работу уходит в среднем <b>${pw} ч</b> по таймеру «Фокус» (${a.doneTimed} ${plural(a.doneTimed, 'карточка', 'карточки', 'карточек')} с таймером).`);
+  if (pw !== null) lines.push(`На одну принятую работу уходит в среднем <b>${pw} ч</b> по таймеру «Фокус» (${a.doneTimed} ${plural(a.doneTimed, 'задача', 'задачи', 'задач')} с таймером).`);
   return lines;
 }
 function anStory(a) {
@@ -292,7 +292,7 @@ function analyticsPanel(tasks) {
   if (!a.acc && !a.shifts && !a.minutes) return '';
   const view = AN_RENDER[anView] ? anView : 'trend';
   const seg = `<span class="seg">${AN_VIEWS.map(([v, label]) => `<button class="btn sm ${v === view ? 'on' : ''}" type="button" data-act="an-view" data-v="${v}" aria-pressed="${v === view}">${label}</button>`).join('')}</span>`;
-  return `<section class="panel an${fold ? ' folded' : ''}" data-an-view="${view}"><div class="panel-h">${foldBtn(key, fold)}<h3>Аналитика</h3><span class="meta">по всем карточкам, что вам видны</span><span class="spacer"></span>${fold ? '' : seg}</div>
+  return `<section class="panel an${fold ? ' folded' : ''}" data-an-view="${view}"><div class="panel-h">${foldBtn(key, fold)}<h3>Аналитика</h3><span class="meta">по всем задачам, что вам видны</span><span class="spacer"></span>${fold ? '' : seg}</div>
     ${fold ? '' : AN_RENDER[view](a, tasks)}</section>`;
 }
 // 4.58 (18): the shifts of the finish by month and reason (6 months), a click — the list of them.
@@ -410,7 +410,7 @@ function setDayPrefs(patch) { dayPrefs = { ...dayPrefs, ...patch }; saveLocal('d
 let projBlkPrefs = { order: [], hidden: [], wide: {}, ...loadLocal('projBlocks', {}) };
 function setProjBlkPrefs(patch) { projBlkPrefs = { ...projBlkPrefs, ...patch }; saveLocal('projBlocks', projBlkPrefs); renderNow(); }
 const PROJ_BLK_TITLES = { problems: 'Что мешает проекту', sum: 'Сводка проекта', people: 'Участники', cost: 'Себестоимость' };
-const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', radar: 'Радар рисков', first: 'Сначала это', mine: 'Мои карточки' };
+const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', radar: 'Радар рисков', first: 'Сначала это', mine: 'Мои задачи' };
 const BLK = {
   ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], feedOff: [], wide: {}, layout: {} }), where: 'сводки', defW: 4 },
   day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [...DAY_EXTRA], wide: {}, layout: {} }), where: '«Моего дня»', defW: 6 },
