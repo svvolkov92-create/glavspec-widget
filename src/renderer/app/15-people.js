@@ -89,11 +89,13 @@ const writeBtn = (u, short = false) => (u.id === state.me?.id || !api.chatDirect
 function staffCard(u, list) {
   const work = ownedBy(u.id).filter(t => t.kind !== 'assign'), x = totals(work);
   const wait = asgWaitingFor(u.id).length, give = asgToGive(u.id).length, ab = upcomingAbsences(u)[0];
-  const stat = (k, v, cls = '', title = '') => `<div class="stat ${cls}"${title ? ` title="${title}"` : ''}><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  // 4.85: a zero is greyed — the eye goes to what is there
+  const stat = (k, v, cls = '', title = '') => `<div class="stat ${cls}${v ? '' : ' zero'}"${title ? ` title="${title}"` : ''}><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  const sub = `${u.position || A.roleLabel(u) || ''}${A.directionLabels(u).length ? ' · ' + A.directionLabels(u).join(', ') : ''}`;
   return `<article class="card staff pplcard" data-act="person-open" data-id="${esc(u.id)}"${dropAttr(u)} role="button" tabindex="0" title="Открыть: анкета и чем занят">
     <div class="card-h"><div class="row1 pplcard-row">${avatarHtml(u)}<div class="pc-name"><h3><span class="kicons">${userIcons(u)}</span>${esc(userLabel(u))}</h3>
-      <span class="hint">${esc(u.position || A.roleLabel(u) || '')}${A.directionLabels(u).length ? ' · ' + esc(A.directionLabels(u).join(', ')) : ''}</span></div>
-      ${writeBtn(u, true)}${A.isGip(state.me) ? `<button class="btn ghostbtn sm" data-act="open-user" data-id="${esc(u.id)}" type="button">Изменить</button>` : ''}</div>
+      <span class="hint pc-sub" title="${esc(sub)}">${esc(sub)}</span></div>
+      ${writeBtn(u, true)}${A.isGip(state.me) ? `<button class="btn ghostbtn sm only-ic pc-edit" data-act="open-user" data-id="${esc(u.id)}" type="button" title="Изменить: ${esc(u.name)}" aria-label="Изменить: ${esc(u.name)}">${icon('edit')}</button>` : ''}</div>
       <div class="pc-state">${A.isGip(u) ? '' : personStateChip(personState(u))}${ab ? `<span class="chip tone-warn">${esc(A.ABSENCE_KINDS[ab.kind] || 'нет')} ${fmtDate(ab.from)}–${fmtDate(ab.to)}</span>` : ''}${give ? `<span class="chip tone-idle" title="Задания смежникам, которые этот человек ещё не выдал">выдать заданий: ${give}</span>` : ''}</div></div>
     <div class="stats stats5">${stat('Карточек', x.count)}${stat('В работе', x.active)}${stat('Сорвано', x.overdue, x.overdue ? 'bad' : '')}${stat('На проверке', x.review)}${stat('Ждут заданий', wait, wait ? 'waitv' : '', 'Задания от смежников к карточкам этого человека, ещё не выданные')}</div>
     ${game ? gameStats(u, work) : ''}

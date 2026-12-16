@@ -3923,3 +3923,37 @@ span.sb-i { cursor: default }
 .dpanel[data-panel="cust"][data-cs="flow"] .sub:is([data-cs="plan"], [data-cs="req"], [data-cs="ird"], [data-cs="meet"]),
 .dpanel[data-panel="cust"][data-cs="docs"] .sub[data-cs="money"],
 .dpanel[data-panel="cust"][data-cs="show"] .sub[data-cs="pass"] { display: block }
+/* ---------- 4.85: people cards — «Аккуратная»; with the theme «Тандем» — its own look ---------- */
+.pplcards { align-items: stretch }
+.card.pplcard { display: flex; flex-direction: column; border-radius: 10px }
+.pplcard .card-h { border-bottom: 0; padding: 14px 14px 10px; gap: 0 }
+.pplcard .pplcard-row { align-items: center; gap: 12px }
+.pplcard .pplcard-row > .btn { align-self: center }
+.pplcard .ava { width: 44px; height: 44px; font-size: 15px }
+.pplcard .pc-name h3 { font-size: 15px }
+.pplcard .pc-sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px }
+.pplcard .pc-edit { flex: none; padding-inline: 6px }
+.pplcard .pc-edit .ico { width: 16px; height: 16px }
+.pplcard .pc-state { margin-top: 10px; min-height: 22px }
+/* the numbers: big above, the word below in plain letters; they stay at the bottom — the cards of a row are even */
+.pplcard .stats.stats5 { margin-top: auto; border-top: 1px solid var(--line); border-bottom: 0 }
+.pplcard .stats5 .stat { display: flex; flex-direction: column-reverse; justify-content: flex-end; align-items: center; text-align: center; padding: 8px 2px 10px; gap: 2px }
+.pplcard .stats5 .stat:last-child { border-right: 0 }
+.pplcard .stats5 .stat .k { display: block; min-height: 0; text-transform: lowercase; letter-spacing: 0; font-size: 11.5px; line-height: 1.15 }
+.pplcard .stats5 .stat .v { font: 600 18px/1.2 var(--f-mono); overflow: visible }
+.pplcard .stats5 .stat.zero .v { color: var(--muted); opacity: .55 }
+.pplcard .game-line { border-top: 1px solid var(--line) }
+
+/* «Тандем»: square corners, the square orange avatar, an orange line over the numbers, brown words, Montserrat */
+:root[data-theme="tandem"] .card.pplcard { border-radius: 0; border-color: #E7DED6 }
+:root[data-theme="tandem"] .card.pplcard:hover, :root[data-theme="tandem"] .card.pplcard:focus-visible { border-color: #F26A1F; box-shadow: 0 6px 18px rgba(242, 106, 31, .12) }
+:root[data-theme="tandem"] .pplcard .ava { border-radius: 0; background: #F26A1F; color: #fff; font-family: "Montserrat", var(--f-ui, sans-serif); font-weight: 600 }
+:root[data-theme="tandem"] .pplcard h3 { font-family: "Montserrat", var(--f-ui, sans-serif); font-weight: 600 }
+:root[data-theme="tandem"] .pplcard .pc-state .chip { border-radius: 0 }
+:root[data-theme="tandem"] .pplcard .stats.stats5 { background: #FAF6F2; border-top: 2px solid #F26A1F }
+:root[data-theme="tandem"] .pplcard .stats5 .stat { border-right: 0 }
+:root[data-theme="tandem"] .pplcard .stats5 .stat .k { font: 500 10.5px/1.15 "Montserrat", var(--f-ui, sans-serif); color: #6B3A1E }
+:root[data-theme="tandem"] .pplcard .stats5 .stat .v { font: 600 18px/1.2 "Montserrat", var(--f-ui, sans-serif); color: #1F1A17 }
+:root[data-theme="tandem"] .pplcard .stats5 .stat.bad .v { color: var(--bad) }
+:root[data-theme="tandem"] .pplcard .stats5 .stat.waitv .v { color: #F26A1F }
+:root[data-theme="tandem"] .pplcard .stats5 .stat.zero .v { color: #C9BDB3; opacity: 1 }
