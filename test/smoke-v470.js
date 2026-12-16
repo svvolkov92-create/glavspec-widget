@@ -40,7 +40,7 @@ app.on('browser-window-created', (_e, win) => {
         const g = await js(`[...document.querySelectorAll('#set-nav .set-g')].map(x => x.textContent)`);
         check('groups «Для вас», «Для всей команды», «Система»', ['Для вас', 'Для всей команды', 'Система'].every(x => g.includes(x)), g.join('|'));
         const items = await js(`[...document.querySelectorAll('#set-nav .set-cat')].map(b => b.dataset.v)`);
-        check('«Подключения и здоровье» before «О программе»', items.indexOf('health') >= 0 && items.indexOf('health') === items.indexOf('about') - 1, items.join(','));
+        check('«Подключения и здоровье», «Данные и копии», «О программе» — the last', items.indexOf('health') >= 0 && items.indexOf('health') === items.indexOf('data') - 1 && items.indexOf('data') === items.indexOf('about') - 1, items.join(','));
         check('a page shows its scope', /только у вас/.test(await txt('.set-sec:not([hidden]) h3')));
         await shot('v470-01-menu');
       });
@@ -70,11 +70,11 @@ app.on('browser-window-created', (_e, win) => {
         check('«крупнее» → the scale (a word people use), its row marked', (await openSec()) === 'view' && /«крупнее» — это масштаб/.test(await txt('.set-found')) && /масштаб/i.test(await txt('.set-sec[data-sec-id="view"] .set-hit')), await txt('.set-found'));
         await shot('v470-03-search');
         await q('копии'); await wait(300);
-        check('«копии» → «Подключения и здоровье»', (await openSec()) === 'health', await openSec());
+        check('«копии» → «Данные и копии» (4.82)', (await openSec()) === 'data', await openSec());
         await act('set-cat', { v: 'roles' }); await wait(300);
         check('a dimmed section still opens on a click', (await openSec()) === 'roles' && /Здесь не нашлось|Здесь/.test(await txt('.set-found')));
         await key('Enter'); await wait(300);
-        check('Enter opens the first section with hits', (await openSec()) === 'health', await openSec());
+        check('Enter opens the first section with hits', (await openSec()) === 'data', await openSec());
         await key('Escape'); await wait(300);
         check('Esc clears the search, the window stays', (await js(`document.querySelector('#set-q').value`)) === '' && await js(`!!document.querySelector('.settings-modal')`) && !(await js(`!!document.querySelector('mark.set-mark')`)));
         await q('абракадабра'); await wait(300);

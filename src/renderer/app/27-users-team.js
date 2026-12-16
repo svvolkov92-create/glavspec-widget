@@ -17,15 +17,13 @@ function setUserMenu(open) {
     if (state.remote) {
       menu.innerHTML = `<div class="menu-h">${esc(state.me?.name || '')}</div><p class="role-hint">${esc(userTag(state.me || {}))} · общая база ${esc(state.remote.url || '')}, вход «${esc(state.remote.login || '')}»</p>
         <button role="menuitem" type="button" data-act="my-profile"><b>Моя анкета</b><small>Фото, о себе, контакты, программы</small></button>
-        ${PHONE_MQ?.matches && document.documentElement.classList.contains('web') && loadLocal('phoneOff', false) ? '<button role="menuitem" type="button" data-act="ph-phone"><b>Версия для телефона</b><small>Свои экраны: Мой день, проверка, карточки, проекты</small></button>' : ''}
-        <button role="menuitem" type="button" data-act="server"><b>Сервер Пульта…</b><small>Связь, пароль${A.isGip(state.me) ? ', кто может входить' : ''}</small></button>`;
+        ${PHONE_MQ?.matches && document.documentElement.classList.contains('web') && loadLocal('phoneOff', false) ? '<button role="menuitem" type="button" data-act="ph-phone"><b>Версия для телефона</b><small>Свои экраны: Мой день, проверка, карточки, проекты</small></button>' : ''}`; // 4.82: the server window — from the status line and «Настройки → Подключения»
       menu.hidden = !open; $('#btn-user').setAttribute('aria-expanded', String(open)); return;
     }
     menu.innerHTML = [['director', 'Директор'], ['gip', 'ГИП'], ['chief', 'Главспецы'], ['specialist', 'Специалисты']]
       .map(([r, l]) => usersByRole(r).length ? `<div class="menu-h">${l}</div>${usersByRole(r).map(item).join('')}` : '').join('')
       + (state.me ? '<button role="menuitem" type="button" data-act="my-profile"><b>Моя анкета</b><small>Фото, о себе, контакты, программы</small></button>' : '')
-      + '<p class="role-hint">Локальная версия: вход без пароля, роли разделяют интерфейс, но не защищают файл данных.</p>'
-      + (api.serverInfo ? '<button role="menuitem" type="button" data-act="server"><b>Сервер Пульта…</b><small>Общая база команды: подключиться или перенести</small></button>' : '');
+      + '<p class="role-hint">Локальная версия: вход без пароля, роли разделяют интерфейс, но не защищают файл данных. Общая база команды — «Сервер Пульта» в строке внизу окна.</p>';
   }
   menu.hidden = !open;
   $('#btn-user').setAttribute('aria-expanded', String(open));
@@ -259,7 +257,7 @@ async function submitUser() {
 onAct({
   'user-menu': () => { setUserMenu($('#user-menu').hidden); },
   'switch-user': ({ id }) => { switchUser(id); },
-  'server': () => { setUserMenu(false); setFileMenu(false); serverDialog(); },
+  'server': () => { setUserMenu(false); setFileMenu(false); document.querySelector('.settings-modal')?.remove(); serverDialog(); },
   'open-user': ({ id }) => { openUser(id); },
   'rates-edit': () => { ratesDialog(); },
   'new-user': ({ el }) => { setCreateMenu(false); openUser(null, el.dataset.role, el.dataset.chief); },

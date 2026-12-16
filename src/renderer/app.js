@@ -134,7 +134,17 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && tabDrag?.o
 let game = loadLocal('game', true) !== false;
 // Closable hint paragraphs: once closed, a hint stays closed on this computer.
 const tipsClosed = new Set(loadLocal('tipsClosed', []));
-const tip = (key, html, cls = '') => (tipsClosed.has(key) ? '' : `<div class="tip ${cls}" data-tipbox="${key}"><span>${html}</span><button class="tip-x" type="button" data-act="tip-close" data-tip="${key}" title="Скрыть подсказку" aria-label="Скрыть подсказку">✕</button></div>`);
+// 4.82: a hint is shown on three days at most — then it retires by itself, like closed («Настройки → Подсказки» brings it back).
+const TIP_DAYS = 3;
+let tipDays = loadLocal('tipDays', {});
+function tipRetired(key) {
+  const d = todayStr(), seen = Array.isArray(tipDays[key]) ? tipDays[key] : [];
+  if (seen.includes(d)) return false;
+  if (seen.length >= TIP_DAYS) { tipsClosed.add(key); saveLocal('tipsClosed', [...tipsClosed]); return true; }
+  tipDays = { ...tipDays, [key]: [...seen, d] }; saveLocal('tipDays', tipDays);
+  return false;
+}
+const tip = (key, html, cls = '') => (tipsClosed.has(key) || tipRetired(key) ? '' : `<div class="tip ${cls}" data-tipbox="${key}"><span>${html}</span><button class="tip-x" type="button" data-act="tip-close" data-tip="${key}" title="Скрыть подсказку" aria-label="Скрыть подсказку">✕</button></div>`);
 function closeTip(key) { tipsClosed.add(key); saveLocal('tipsClosed', [...tipsClosed]); document.querySelector(`[data-tipbox="${key}"]`)?.remove(); }
 // Where the tab panel sits: top, bottom or left; on the left it can shrink to icons only.
 const NAV_POS = [['top', 'Сверху'], ['bottom', 'Снизу'], ['left', 'Слева']];
@@ -520,13 +530,13 @@ function setCreateMenu(open) {
   $('#btn-create').setAttribute('aria-expanded', String(open));
   placeNavMenu($('#create-menu'), $('#btn-create'));
 }
-// The footer keeps only the search; journal, trash, data folder and help live in «Отчёты и данные».
+// The footer: the hint and the search (4.82: the search only when the status line is off — it has its own).
 function footer() {
   const hasDemo = !isSpec() && [...state.projects.values(), ...state.contractors.values(), ...state.tasks.values(), ...liveUsers()].some(x => x.demo);
   return `<div class="foot">
     ${tip('foot', 'Срок сорван — финиш прошёл, а работа не сдана на проверку и не принята. «Осталось» — в рабочих днях по производственному календарю.')}
     <span class="spacer"></span>
-    <button class="btn ghostbtn sm" data-act="open-search" type="button" title="Ctrl+K — поиск · Ctrl+N — новая карточка · Ctrl+Z — отменить · Alt+1…7 — вкладки · двойной щелчок по ячейке — правка">Поиск Ctrl+K</button>
+    ${statusBar ? '' : '<button class="btn ghostbtn sm" data-act="open-search" type="button" title="Ctrl+K — поиск · Ctrl+N — новая карточка · Ctrl+Z — отменить · Alt+1…7 — вкладки · двойной щелчок по ячейке — правка">Поиск Ctrl+K</button>'}
     ${hasDemo ? '<button class="btn ghostbtn sm" data-act="clear-demo" type="button">Удалить примеры</button>' : ''}
   </div>`;
 }
@@ -1680,13 +1690,13 @@ const term = (key, text) => (termsOn && TERMS[key] ? `<span class="term" tabinde
 const termHtml = (key, html) => (termsOn && TERMS[key] ? `<span class="term" tabindex="0" title="${esc(TERMS[key])}">${html}</span>` : html);
 onAct({ 'terms-on': ({ el }) => { termsOn = el.checked; saveLocal('termsOn', termsOn); renderNow(); } });
 /* ---------- 4.70: «Настройки» — the menu in groups, search with counts and highlights, «Подключения и здоровье» ---------- */
-const SET_GROUPS = [['Для вас', ['view', 'tabs', 'game', 'ov', 'cols', 'tips']], ['Для всей команды', ['roles', 'checks', 'cab', 'ai', 'mcp']], ['Система', ['health', 'about']]];
-const SET_SCOPE = { roles: 'team', checks: 'team', cab: 'team', ai: 'team', mcp: 'team', health: 'sys', about: 'sys' };
+const SET_GROUPS = [['Для вас', ['view', 'tabs', 'game', 'ov', 'cols', 'tips']], ['Для всей команды', ['roles', 'checks', 'cab', 'ai', 'mcp']], ['Система', ['health', 'data', 'about']]];
+const SET_SCOPE = { roles: 'team', checks: 'team', cab: 'team', ai: 'team', mcp: 'team', health: 'sys', data: 'sys', about: 'sys' };
 const SET_SCOPE_CHIP = { me: ['только у вас', 'Хранится на этом компьютере — коллеги не заметят'], team: ['у всей команды', 'Меняется сразу у всех, кого касается'], sys: ['система', 'Состояние Пульта и его подключений'] };
 // Words people use for a setting, by the beginning of the word → the section and what it is there.
 const SET_SYN = [['крупн', 'view', 'масштаб'], ['мелк', 'view', 'масштаб'], ['не вид', 'view', 'масштаб'], ['увелич', 'view', 'масштаб'], ['ноч', 'view', 'тема'], ['глаз', 'view', 'тема'], ['цвет', 'view', 'тема'],
   ['строк', 'view', 'плотность'], ['мешает', 'view', 'положение окна'], ['тормоз', 'view', 'анимации'], ['сбоку', 'tabs', 'где меню'], ['вкладк', 'tabs', 'где меню'],
-  ['бэкап', 'health', 'копии базы'], ['резерв', 'health', 'копии базы'], ['копи', 'health', 'копии базы'], ['связ', 'health', 'Сервер Пульта'], ['не работает', 'health', 'Сервер Пульта'], ['обнов', 'health', 'Этот Пульт'], ['верси', 'health', 'Этот Пульт'],
+  ['бэкап', 'data', 'копи'], ['резерв', 'data', 'копи'], ['копи', 'data', 'копи'], ['импорт', 'data', 'импорт'], ['excel', 'data', 'импорт'], ['корзин', 'data', 'корзина'], ['удален', 'data', 'корзина'], ['журнал', 'data', 'журнал'], ['истори', 'data', 'журнал'], ['связ', 'health', 'Сервер Пульта'], ['не работает', 'health', 'Сервер Пульта'], ['обнов', 'health', 'Этот Пульт'], ['верси', 'health', 'Этот Пульт'],
   ['деньг', 'roles', 'права ролей'], ['доступ', 'roles', 'права ролей'], ['чек', 'checks', 'самопроверка'], ['заказчик', 'cab', 'кабинет заказчика']];
 const setNorm = s => String(s).toLowerCase().replace(/ё/g, 'е');
 const setWords = () => setNorm(setQuery).trim().split(/\s+/).filter(Boolean);
@@ -1771,7 +1781,7 @@ function healthCards() {
     const old = r.outdated ? (r.outdated.who === 'server' ? 'Сервер устарел — обновите Сервер Пульта' : 'Пульт устарел — обновите Пульт') : '';
     const st = r.authLost || old || !r.online ? 'bad' : r.pending ? 'warn' : 'ok';
     out.push({ id: 'srv', name: 'Сервер Пульта', st, note: r.authLost ? 'Сеанс закончился — войдите заново.' : old || (!r.online ? `Нет связи${r.pending ? ` · ждут отправки ${r.pending}` : ''}` : r.pending ? `Ждут отправки: ${r.pending}` : ''),
-      kv: [['Адрес', r.url], ['Сервер', r.server ? `${r.server.name ? r.server.name + ' · ' : ''}версия ${r.server.version || '—'}` : ''], ['Сохранено', r.savedAt ? savedAgo(r.savedAt) : '']], btn: ['Проверить связь', 'health-check'] });
+      kv: [['Адрес', r.url], ['Сервер', r.server ? `${r.server.name ? r.server.name + ' · ' : ''}версия ${r.server.version || '—'}` : ''], ['Сохранено', r.savedAt ? savedAgo(r.savedAt) : '']], btn: ['Окно сервера…', 'server'], btn2: ['Проверить связь', 'health-check'] });
   } else out.push({ id: 'local', name: 'Данные', st: 'ok', kv: [['Где', 'на этом компьютере'], ['Общий доступ', 'нет — подключите Сервер Пульта']], btn: ['Сервер Пульта…', 'server'] });
   const next = [r?.server?.pult, r?.server?.pultNext].find(x => x && app && newerVersion(x.version, app));
   out.push({ id: 'app', name: 'Этот Пульт', st: next ? 'warn' : 'ok', note: next ? `Есть версия ${next.version} — Пульт скачает её и предложит перезапуск.` : '', kv: [['Версия', app ? `${app}${setAbout.platform ? ` (${setAbout.platform})` : ''}` : setAbout.web ? 'веб-версия' : ''], ['Пользователь', state.me ? `${state.me.name} — ${A.roleLabel(state.me) || ''}` : '']] });
@@ -1808,7 +1818,19 @@ function healthSectionHtml() {
     <div class="hl-grid">${list.map(c => `<div class="hl-card hl-${c.st}" data-hl="${c.id}"><div class="hl-top"><span class="lt-lamp tone-${c.st}"></span><b>${esc(c.name)}</b><span class="spacer"></span><span class="chip tone-${c.st === 'idle' ? 'idle' : c.st}">${HL_TONE[c.st]}</span></div>
       ${c.note ? `<p class="hl-note ${c.st === 'bad' ? 'neg' : 'warnv'}">${esc(c.note)}</p>` : ''}
       <div class="hl-kv">${c.kv.filter(x => x[1]).map(([k, v]) => `<span class="hint">${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>
-      ${c.btn || c.sec ? `<div class="hl-acts">${c.btn ? `<button class="btn sm" type="button" data-act="${c.btn[1]}">${esc(c.btn[0])}</button>` : ''}${c.sec ? `<button class="btn ghostbtn sm" type="button" data-act="set-cat" data-v="${c.sec}">Настройки →</button>` : ''}</div>` : ''}</div>`).join('')}</div></section>`;
+      ${c.btn || c.sec ? `<div class="hl-acts">${c.btn ? `<button class="btn sm" type="button" data-act="${c.btn[1]}">${esc(c.btn[0])}</button>` : ''}${c.btn2 ? `<button class="btn ghostbtn sm" type="button" data-act="${c.btn2[1]}">${esc(c.btn2[0])}</button>` : ''}${c.sec ? `<button class="btn ghostbtn sm" type="button" data-act="set-cat" data-v="${c.sec}">Настройки →</button>` : ''}</div>` : ''}</div>`).join('')}</div></section>`;
+}
+
+/* ---------- 4.82: «Данные и копии» — what was in «Отчёты и данные» besides the reports ---------- */
+function dataSectionHtml() {
+  const row = (act, title, note, extra = '') => `<div class="cab-row"><button class="btn sm" type="button" data-act="${act}"${extra}>${title}</button><span class="hint">${note}</span></div>`;
+  const gip = roleAllows('gip'), bak = healthAsync?.bak, n = trashCount();
+  const auto = bak?.web ? 'на сервере копии делает Сервер Пульта' : bak?.dir ? `включена: раз в день в «${esc(bak.dir)}»${bak.last ? `, последняя ${esc(cabTime(bak.last))}` : ''}` : 'выключена — копий никто не делает';
+  return `<section class="set-sec" data-sec-id="data" data-sec-label="Данные и копии"><h3>Данные и копии</h3>
+    ${gip ? `<div class="vm-sec"><span class="vm-h">Копии базы</span>${bak?.web ? '' : row('autobackup', 'Автокопия в папку…', auto)}${row('backup-save', 'Сохранить копию…', 'вся база одним файлом — на флешку или для переноса на другой ПК')}${row('backup-restore', 'Восстановить из копии…', 'текущие данные перед заменой сохраняются в папку backups')}</div>
+      <div class="vm-sec"><span class="vm-h">Перенос</span>${row('import', 'Импорт из Excel или CSV…', 'проекты и карточки из своей таблицы', ' data-close-set')}</div>` : ''}
+    <div class="vm-sec"><span class="vm-h">История</span>${row('open-journal', 'Журнал действий', 'что создано, перенесено, оплачено — по дням (Ctrl+J)', ' data-close-set')}${row('open-trash', n ? `Корзина (${n})` : 'Корзина', 'удалённое хранится 30 дней', ' data-close-set')}${api.openDataFolder && !setAbout.web ? row('open-data-folder', 'Папка с данными', 'файл базы и ежедневные копии') : ''}</div>
+    ${gip ? `<details class="set-more"><summary>Дополнительно</summary>${row('delete-all-projects', 'Удалить все проекты…', 'проекты и их карточки — в корзину, 30 дней можно восстановить', ' data-close-set')}</details>` : ''}</section>`;
 }
 
 onAct({
@@ -1850,7 +1872,7 @@ function openSettings(sec = '') {
       <div class="modal-f"><button class="btn primary" type="button" data-m="close">Готово</button><button class="btn ghostbtn" type="button" data-act="about">О программе</button><span class="hint">Настройки вида хранятся на этом компьютере.</span></div></div>`;
     document.body.append(root);
     root.addEventListener('click', e => {
-      if (e.target === root || e.target.dataset.m === 'close') { root.remove(); return; }
+      if (e.target === root || e.target.dataset.m === 'close' || e.target.closest('[data-close-set]')) { root.remove(); return; } // 4.82: a drawer opens instead
       setTimeout(renderSettings, 30); // after the global handler applied the change
     });
     root.addEventListener('change', () => setTimeout(renderSettings, 30));
@@ -1914,7 +1936,8 @@ function renderSettings() {
     ${mcpSectionHtml()}
     ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}
     ${tipsClosed.size ? `<section class="set-sec" data-sec-id="tips" data-sec-label="Подсказки"><h3>Подсказки</h3><p class="hint">Скрыто подсказок: ${tipsClosed.size}.</p><button class="btn ghostbtn sm" type="button" data-act="tips-reset">Показать снова</button></section>` : ''}`;
-  body.insertAdjacentHTML('beforeend', `${healthSectionHtml()}<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}</section>`);
+  body.insertAdjacentHTML('beforeend', `${healthSectionHtml()}${dataSectionHtml()}<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}
+    <div class="vm-sec"><span class="vm-h">Для разработчика</span><div class="cab-row"><button class="btn ghostbtn sm" type="button" data-act="usage" data-close-set>Статистика использования</button><span class="hint">что из программы вы реально используете</span></div><div class="cab-row"><button class="btn ghostbtn sm" type="button" data-fb="list" data-close-set>Пометки для разработчика…</button><span class="hint">список пометок и выгрузка одним файлом (Ctrl+Shift+F)</span></div></div></section>`);
   const secs = [...body.querySelectorAll('.set-sec[data-sec-id]')];
   if (!secs.some(x => x.dataset.secId === setCat)) setCat = 'view';
   // 4.30 → 4.70: «Найти настройку…» — every section stays in the menu with the number of hits; the open one stays while
@@ -2032,7 +2055,7 @@ const attention = () => {
 onAct({
   'about': () => { if (document.querySelector('.settings-modal')) { setCat = 'about'; setPage = true; renderSettings(); } else openAbout(); },
   'set-cat': ({ el }) => { setCat = el.dataset.v; setPage = true; saveLocal('setCat', setCat); const b = $('#set-body'); if (b) b.scrollTop = 0; renderSettings(); },
-  'tips-reset': () => { tipsClosed.clear(); saveLocal('tipsClosed', []); renderNow(); },
+  'tips-reset': () => { tipsClosed.clear(); saveLocal('tipsClosed', []); tipDays = {}; saveLocal('tipDays', {}); renderNow(); },
   'cols-pop': ({ el }) => { colsOpen = !colsOpen; el.closest('.cols-wrap').querySelector('.cols-menu').hidden = !colsOpen; },
   'settings': ({ el }) => { closeCardMenu(); openSettings(el.dataset.sec); },
   'set-backdrop': ({ el }) => { api.setBackdrop?.(el.dataset.v).then(ok => { if (ok === false) toast('Этот фон Windows здесь недоступен — осталась своя прозрачность.', true); }); },
@@ -2156,7 +2179,8 @@ function dayBlocks() {
     ai: () => aiBriefHtml(),
     ...(spec ? {} : { radar: () => radarHtml() }), // 4.60
     first: () => `<section class="panel"><div class="panel-h"><h3>Сначала это</h3></div><div class="day-list">${first.join('') || '<p class="hint day-empty">Ничего срочного — всё по плану.</p>'}</div></section>`,
-    mine: () => `<section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('') || `<p class="hint day-empty">${spec ? 'Карточек пока нет — их выдаёт главспец или ГИП.' : 'Лично на вас карточек нет.'}</p>`}</div></section>`,
+    // 4.82: an empty block is not shown — «Мои карточки 0» is in the counters above.
+    mine: () => (todo.length ? `<section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('')}</div></section>` : ''),
   };
   return { html, wrap: blocks => `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>
     ${launchCardHtml()}${favDayHtml()}${blocks}</section>` };
@@ -2292,15 +2316,20 @@ function loadAiBrief(force = false) {
   const day = state.today;
   api.aiBrief(aiFacts()).then(r => {
     if (r?.noServer) { aiBrief = { ...aiBrief, noServer: true, loading: false }; return; } // the file on this computer: no AI, nothing to redraw
-    aiBrief = r?.ok ? { day, text: r.text || 'Ничего срочного — всё по плану.', error: '', loading: false } : { day: '', text: aiBrief.text, error: r?.message || 'ИИ не ответил', loading: false };
+    aiBrief = r?.ok ? { day, text: r.text || 'Ничего срочного — всё по плану.', error: '', loading: false } : { day: '', text: aiBrief.text, error: r?.message || 'ИИ не ответил', loading: false, errAt: Date.now() };
     saveLocal('aiBrief', { day: aiBrief.day, text: aiBrief.text }); // «no server» is not kept: after connecting it is asked again
     if (state.tab === 'day') renderNow();
-  }).catch(e => { aiBrief = { ...aiBrief, loading: false, error: e?.message || 'ИИ не ответил' }; if (state.tab === 'day') renderNow(); });
+  }).catch(e => { aiBrief = { ...aiBrief, loading: false, error: e?.message || 'ИИ не ответил', errAt: Date.now() }; if (state.tab === 'day') renderNow(); });
 }
 function aiBriefHtml() {
   if (!api.aiBrief || !A.isGip(state.me) || aiBrief.noServer) return '';
   if ((aiBrief.day !== state.today || !aiBrief.text) && !aiBrief.loading && !aiBrief.error) setTimeout(() => loadAiBrief(), 0);
   const lines = String(aiBrief.text || '').split('\n').map(x => x.trim()).filter(Boolean);
+  // 4.82: the network is not on line and nothing is written yet — no empty block; asked again in 10 minutes.
+  if (!lines.length && aiBrief.error && !aiBrief.loading) {
+    if (Date.now() - (aiBrief.errAt || 0) > 6e5) setTimeout(() => loadAiBrief(true), 0);
+    return '';
+  }
   return `<section class="panel ai-brief"><div class="panel-h"><h3>✦ Обзор ИИ на сегодня</h3><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="ai-brief"${aiBrief.loading ? ' disabled' : ''}>${aiBrief.loading ? 'ИИ готовит…' : 'Обновить'}</button></div>
     <div class="ai-brief-b">${aiBrief.loading && !lines.length ? '<p class="hint">ИИ читает сроки, проверки и сообщения…</p>' : ''}${lines.map(l => `<p>${esc(l)}</p>`).join('')}
     ${aiBrief.error ? `<p class="hint">${esc(aiBrief.error)} Обзор появится, когда компьютер с нейросетью будет на связи («Настройки → ИИ»).</p>` : ''}</div></section>`;
@@ -12249,15 +12278,13 @@ function setUserMenu(open) {
     if (state.remote) {
       menu.innerHTML = `<div class="menu-h">${esc(state.me?.name || '')}</div><p class="role-hint">${esc(userTag(state.me || {}))} · общая база ${esc(state.remote.url || '')}, вход «${esc(state.remote.login || '')}»</p>
         <button role="menuitem" type="button" data-act="my-profile"><b>Моя анкета</b><small>Фото, о себе, контакты, программы</small></button>
-        ${PHONE_MQ?.matches && document.documentElement.classList.contains('web') && loadLocal('phoneOff', false) ? '<button role="menuitem" type="button" data-act="ph-phone"><b>Версия для телефона</b><small>Свои экраны: Мой день, проверка, карточки, проекты</small></button>' : ''}
-        <button role="menuitem" type="button" data-act="server"><b>Сервер Пульта…</b><small>Связь, пароль${A.isGip(state.me) ? ', кто может входить' : ''}</small></button>`;
+        ${PHONE_MQ?.matches && document.documentElement.classList.contains('web') && loadLocal('phoneOff', false) ? '<button role="menuitem" type="button" data-act="ph-phone"><b>Версия для телефона</b><small>Свои экраны: Мой день, проверка, карточки, проекты</small></button>' : ''}`; // 4.82: the server window — from the status line and «Настройки → Подключения»
       menu.hidden = !open; $('#btn-user').setAttribute('aria-expanded', String(open)); return;
     }
     menu.innerHTML = [['director', 'Директор'], ['gip', 'ГИП'], ['chief', 'Главспецы'], ['specialist', 'Специалисты']]
       .map(([r, l]) => usersByRole(r).length ? `<div class="menu-h">${l}</div>${usersByRole(r).map(item).join('')}` : '').join('')
       + (state.me ? '<button role="menuitem" type="button" data-act="my-profile"><b>Моя анкета</b><small>Фото, о себе, контакты, программы</small></button>' : '')
-      + '<p class="role-hint">Локальная версия: вход без пароля, роли разделяют интерфейс, но не защищают файл данных.</p>'
-      + (api.serverInfo ? '<button role="menuitem" type="button" data-act="server"><b>Сервер Пульта…</b><small>Общая база команды: подключиться или перенести</small></button>' : '');
+      + '<p class="role-hint">Локальная версия: вход без пароля, роли разделяют интерфейс, но не защищают файл данных. Общая база команды — «Сервер Пульта» в строке внизу окна.</p>';
   }
   menu.hidden = !open;
   $('#btn-user').setAttribute('aria-expanded', String(open));
@@ -12491,7 +12518,7 @@ async function submitUser() {
 onAct({
   'user-menu': () => { setUserMenu($('#user-menu').hidden); },
   'switch-user': ({ id }) => { switchUser(id); },
-  'server': () => { setUserMenu(false); setFileMenu(false); serverDialog(); },
+  'server': () => { setUserMenu(false); setFileMenu(false); document.querySelector('.settings-modal')?.remove(); serverDialog(); },
   'open-user': ({ id }) => { openUser(id); },
   'rates-edit': () => { ratesDialog(); },
   'new-user': ({ el }) => { setCreateMenu(false); openUser(null, el.dataset.role, el.dataset.chief); },
@@ -13915,14 +13942,24 @@ function setFileMenu(open) {
       + (staffArr().length ? `<optgroup label="Сотрудник (что сдал, в срок ли, замечания)">${staffArr().map(u => opt('u:' + u.id, u.name)).join('')}</optgroup>` : '');
     if (!$('#rep-scope').value) { state.reportScope = 'all'; $('#rep-scope').value = 'all'; }
     updateScopeLabels();
-    const trashN = state.trash.projects.length + state.trash.contractors.length + state.trash.tasks.filter(t => !t.deletedWith).length;
-    $('#mi-trash').textContent = trashN ? `Корзина (${trashN})` : 'Корзина';
+    setHelpMenu(false);
   }
   menu.hidden = !open;
   $('#btn-file').setAttribute('aria-expanded', String(open));
   placeNavMenu(menu, $('#btn-file'));
   if (open) $('#rep-scope').focus();
 }
+// 4.82: «Справка» — the «?» next to «Отчёты»: keys, the tour, the tech card, «О программе».
+function setHelpMenu(open) {
+  const menu = $('#help-menu');
+  if (!menu) return;
+  if (open) setFileMenu(false);
+  menu.hidden = !open;
+  $('#btn-help').setAttribute('aria-expanded', String(open));
+  placeNavMenu(menu, $('#btn-help'));
+  if (open) menu.querySelector('button')?.focus();
+}
+const trashCount = () => state.trash.projects.length + state.trash.contractors.length + state.trash.tasks.filter(t => !t.deletedWith).length;
 function updateScopeLabels() {
   const c = state.reportScope.startsWith('c:'), u = state.reportScope.startsWith('u:'), pr = state.reportScope.startsWith('p:');
   $('#mi-msproject')?.classList.toggle('dim', !pr);
@@ -14175,6 +14212,7 @@ async function backupRestore() {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'file-menu': () => { setFileMenu($('#file-menu').hidden); },
+  'help-menu': () => { setHelpMenu($('#help-menu').hidden); },
   'customer-pdf': () => { customerPdf(); },
   'autobackup': () => { autoBackupMenu(); },
   'set-font': ({ el }) => { brandFont = el.dataset.v === 'montserrat' ? 'montserrat' : 'golos'; saveLocal('brandFont', brandFont); applyBrandFont(); renderViewMenu(); if (document.querySelector('.settings-modal')) renderSettings(); },
@@ -14187,7 +14225,7 @@ onAct({
   'view-menu': () => { setViewMenu($('#view-menu').hidden); },
   'weekly': () => { setFileMenu(false); openWeekly(); },
   'usage': () => { setFileMenu(false); openUsage(); },
-  'help': () => { setFileMenu(false); openHelp(); },
+  'help': () => { setHelpMenu(false); openHelp(); },
   'set-dense': ({ el }) => { dense = el.dataset.v === '1'; saveLocal('dense', dense); applyDense(); renderViewMenu(); },
   'set-anim': ({ el }) => { anim = el.dataset.v === '1'; saveLocal('anim', anim); applyAnim(); renderViewMenu(); },
   'zoom-step': ({ el }) => { stepZoom(Number(el.dataset.dir)); },
@@ -14336,6 +14374,46 @@ function paletteCommands(text) {
   }
   return out.slice(0, 8);
 }
+
+/* ---------- 4.82: Ctrl+K finds the places too — sections (those taken off the menu as well), settings, reports, copies ---------- */
+// [title, where, extra words, how to open, who may]. The words: what people call it.
+const SET_PLACES = [['view', 'Внешний вид', 'тема масштаб шрифт плотность анимации тёмная'], ['tabs', 'Меню', 'пункты меню порядок убрать вернуть'], ['game', 'Поощрения', ''],
+  ['ov', 'Панели сводки', ''], ['cols', 'Столбцы таблиц', 'колонки'], ['roles', 'Права ролей', 'доступ роли деньги'], ['checks', 'Самопроверка', 'чек-лист'], ['cab', 'Кабинет заказчика', 'заказчик согласие политика'],
+  ['ai', 'ИИ', 'нейросеть'], ['health', 'Подключения и здоровье', 'сервер связь обновления'], ['data', 'Данные и копии', 'резервная копия бэкап импорт корзина журнал'], ['about', 'О программе', 'версия']];
+function placeList() {
+  const out = [], spec = isSpec(), gip = roleAllows('gip');
+  const run = (act, data = {}) => () => ACTIONS.get(act)?.({ e: {}, el: { dataset: data, checked: false }, id: data.id || '', act });
+  for (const t of orderedTabs()) {
+    if (t.act ? SOLO : !visibleTabs().includes(t)) continue;
+    out.push({ title: t.label, sub: hiddenTabs.includes(t.id) ? 'раздел · убран из меню' : 'раздел', tag: 'раздел', words: t.id === 'gantt' ? 'гант график сроки' : t.id === 'tasks' ? 'карточки список' : '', run: t.act ? run(t.act) : run('tab', { id: t.id }) });
+  }
+  const setOk = { cols: !spec, roles: !!A.canEditRoles?.(state.me, liveUsers()), checks: !!(A.canManageCatalog?.(state.me) ?? canEditFields()), cab: !!cab?.allowed, ai: !!api.aiInfo && A.isGip(state.me) };
+  for (const [id, label, words] of SET_PLACES) if (setOk[id] ?? true) out.push({ title: label, sub: 'Настройки', tag: 'настройка', words, run: () => openSettings(id) });
+  const act = (title, sub, words, a, data, ok = true) => { if (ok && !actDenied(a)) out.push({ title, sub, tag: 'действие', words, run: run(a, data) }); };
+  act('Отчёты: Excel, Word, MS Project', 'меню «Отчёты»', 'отчёт выгрузить печать акт сверки страница для заказчика', 'file-menu', {}, !spec);
+  act('Сводка за неделю', 'меню «Отчёты»', 'отчёт планёрка руководство', 'weekly');
+  act('Автокопия в папку…', 'Настройки → Данные и копии', 'резервная копия бэкап флешка', 'autobackup', {}, gip);
+  act('Сохранить резервную копию…', 'Настройки → Данные и копии', 'бэкап копия базы', 'backup-save', {}, gip);
+  act('Восстановить из копии…', 'Настройки → Данные и копии', 'бэкап откат', 'backup-restore', {}, gip);
+  act('Импорт из Excel или CSV…', 'Настройки → Данные и копии', 'таблица загрузить', 'import', {}, gip);
+  act('Журнал действий', 'Настройки → Данные и копии', 'история кто изменил ctrl+j', 'open-journal');
+  act('Корзина', 'Настройки → Данные и копии', 'удалённое восстановить', 'open-trash');
+  act('Окно сервера', 'Сервер Пульта', 'сервер подключиться пароль вход люди приглашение токен обновления', 'server', {}, !!api.serverInfo);
+  act('Горячие клавиши и словарь', 'Справка «?»', 'клавиши f1 термины помощь', 'help');
+  act('Знакомство с Пультом', 'Справка «?»', 'тур помощь', 'tour');
+  act('Техкарта проектирования', 'Справка «?»', 'этапы волны задания пд рд', 'techcard');
+  act('Статистика использования', 'Настройки → О программе', 'разработчик', 'usage');
+  return out;
+}
+function placeItems(query) {
+  const norm = v => String(v || '').toLowerCase().replace(/ё/g, 'е');
+  const words = norm(query).replace(/^>\s*/, '').split(/\s+/).filter(Boolean);
+  if (!words.length || words.join('').length < 2) return [];
+  // Every word starts a word of the place; the place whose title starts with the query goes before cards and projects.
+  const starts = (hay, w) => hay.startsWith(w) || hay.includes(' ' + w) || hay.includes('«' + w);
+  return placeList().filter(p => { const hay = norm(`${p.title} ${p.sub} ${p.words}`); return words.every(w => starts(hay, w)); })
+    .slice(0, 5).map(p => ({ kind: 'cmd', tag: p.tag, title: p.title, sub: p.sub, run: p.run, top: starts(norm(p.title), words[0]) }));
+}
 /* ---------- quick search (Ctrl+K) ---------- */
 /* ---------- 52: recently opened projects, cards and contractors come first in Ctrl+K ---------- */
 const RECENT_MAX = 12;
@@ -14467,7 +14545,7 @@ function openPalette(opts = {}) {
   root.innerHTML = `<div class="palette" role="dialog" aria-modal="true" aria-label="Поиск">
     <input id="pal-q" placeholder="Поиск: раздел, объект, подрядчик… · «+ ЭОМ #Корпус3 !15.12 @Орлов» — новая карточка" autocomplete="off" spellcheck="false">
     <div class="pal-list" id="pal-list" role="listbox"></div>
-    <div class="pal-foot hint">↑↓ — выбор · Enter — открыть · «+» — новая карточка · команды: «перенести ОВ склад на пт», «назначить Белову ВК», «гант склад», «тёмная тема»</div>
+    <div class="pal-foot hint">↑↓ — выбор · Enter — открыть · «+» — новая карточка · команды: «перенести ОВ склад на пт», «назначить Белову ВК», «гант склад» · находит и разделы, настройки, «копия», «импорт»</div>
   </div>`;
   document.body.append(root);
   const input = root.querySelector('#pal-q'), list = root.querySelector('#pal-list');
@@ -14484,10 +14562,11 @@ function openPalette(opts = {}) {
       return;
     }
     const empty = !input.value.trim();
-    items = empty ? recentItems() : [...paletteCommands(input.value), ...searchAll(input.value.replace(/^>\s*/, ''))];
+    const places = empty ? [] : placeItems(input.value);
+    items = empty ? recentItems() : [...paletteCommands(input.value), ...places.filter(x => x.top), ...searchAll(input.value.replace(/^>\s*/, '')), ...places.filter(x => !x.top)];
     sel = Math.min(sel, Math.max(0, items.length - 1));
     list.innerHTML = (empty && items.length ? `<div class="pal-h hint">${items[0].fav ? 'Избранное и недавние' : 'Недавние'}</div>` : '') + (items.length ? items.map((it, i) => `<div class="pal-item ${i === sel ? 'sel' : ''}" role="option" aria-selected="${i === sel}" data-i="${i}">
-        <span class="pal-kind">${kindLabel[it.kind]}</span><span class="pal-t">${esc(it.title)}</span><span class="pal-s hint">${esc(it.sub)}${!empty && recentRank(it) < RECENT_MAX ? ' · недавно' : ''}</span></div>`).join('')
+        <span class="pal-kind">${it.tag || kindLabel[it.kind]}</span><span class="pal-t">${esc(it.title)}</span><span class="pal-s hint">${esc(it.sub)}${!empty && recentRank(it) < RECENT_MAX ? ' · недавно' : ''}</span></div>`).join('')
       : `<div class="none">${input.value.trim() ? 'Ничего не найдено.' : 'Начните вводить — например «СКУД» или фамилию исполнителя.'}</div>`);
     list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
   };
@@ -15028,7 +15107,8 @@ document.addEventListener('click', e => {
   if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
   if (e.target.closest('.cell-edit')) return;
   if (!$('#view-menu').hidden && !e.target.closest('.view-wrap')) setViewMenu(false);
-  if (!$('#file-menu').hidden && !e.target.closest('.menu-wrap:not(.user-wrap)')) setFileMenu(false);
+  if (!$('#file-menu').hidden && !e.target.closest('.file-wrap')) setFileMenu(false);
+  if (!$('#help-menu').hidden && (!e.target.closest('.help-wrap') || e.target.closest('#help-menu [data-act]'))) setHelpMenu(false);
   if (!$('#user-menu').hidden && !e.target.closest('.user-wrap')) setUserMenu(false);
   if (attOpen && !e.target.closest('#att-wrap')) setAttMenu(false);
   if (!$('#create-menu').hidden && !e.target.closest('.create-wrap')) setCreateMenu(false);
@@ -15170,6 +15250,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#view-menu').hidden) { setViewMenu(false); $('#btn-view').focus(); return; }
   if (e.key === 'Escape' && !$('#user-menu').hidden) { setUserMenu(false); $('#btn-user').focus(); return; }
   if (e.key === 'Escape' && !$('#file-menu').hidden) { setFileMenu(false); $('#btn-file').focus(); return; }
+  if (e.key === 'Escape' && !$('#help-menu').hidden) { setHelpMenu(false); $('#btn-help').focus(); return; }
   if (e.key === 'Escape' && !$('#create-menu').hidden) { setCreateMenu(false); $('#btn-create').focus(); return; }
   if (e.key === 'Escape' && attOpen) { setAttMenu(false); return; }
   if (e.key === 'Escape' && state.drawer) { requestClose(); return; }
@@ -15469,10 +15550,10 @@ function renderSide() {
     return `<button class="ns-i${p.id === cur ? ' on' : ''}" type="button" data-act="project-page" data-id="${esc(p.id)}" title="${esc(p.name)}${p.code ? ' · ' + esc(p.code) : ''}"><span class="lt-lamp tone-${lt.light}"></span><span class="lbl">${esc(p.name)}</span></button>`; }).join('')
     || '<p class="hint ns-empty">Проектов пока нет.</p>';
   const pins = [...msgPins()].map(k => [k, navChatItem(k)]).filter(([, x]) => x);
-  const chats = pins.map(([k, x]) => `<button class="ns-i" type="button" data-act="ns-chat" data-id="${esc(k)}" title="${esc(x.title)}"><span class="ns-dot"></span><span class="lbl">${esc(x.title)}</span>${x.n ? `<span class="ns-u">${x.n}</span>` : ''}</button>`).join('')
-    || '<p class="hint ns-empty">Закрепите чат в «Сообщениях» (📌) — он будет здесь.</p>';
+  const chats = pins.map(([k, x]) => `<button class="ns-i" type="button" data-act="ns-chat" data-id="${esc(k)}" title="${esc(x.title)}"><span class="ns-dot"></span><span class="lbl">${esc(x.title)}</span>${x.n ? `<span class="ns-u">${x.n}</span>` : ''}</button>`).join('');
+  // 4.82: no pinned chats — no empty block (a chat is pinned with 📌 in «Сообщениях»).
   el.innerHTML = navSec('proj', 'Мои проекты', list.length, proj, from === 'stars' ? 'Отмеченные ☆ в «Проектах»' : 'Отметьте ☆ в «Проектах» — здесь останутся только они')
-    + navSec('chat', 'Закреплённые чаты', pins.length, chats);
+    + (pins.length ? navSec('chat', 'Закреплённые чаты', pins.length, chats) : '');
 }
 
 /* The status line: the server and what waits to be sent, the health of the connections, the search, the version. */

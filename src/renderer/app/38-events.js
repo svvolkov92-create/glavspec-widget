@@ -27,7 +27,8 @@ document.addEventListener('click', e => {
   if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
   if (e.target.closest('.cell-edit')) return;
   if (!$('#view-menu').hidden && !e.target.closest('.view-wrap')) setViewMenu(false);
-  if (!$('#file-menu').hidden && !e.target.closest('.menu-wrap:not(.user-wrap)')) setFileMenu(false);
+  if (!$('#file-menu').hidden && !e.target.closest('.file-wrap')) setFileMenu(false);
+  if (!$('#help-menu').hidden && (!e.target.closest('.help-wrap') || e.target.closest('#help-menu [data-act]'))) setHelpMenu(false);
   if (!$('#user-menu').hidden && !e.target.closest('.user-wrap')) setUserMenu(false);
   if (attOpen && !e.target.closest('#att-wrap')) setAttMenu(false);
   if (!$('#create-menu').hidden && !e.target.closest('.create-wrap')) setCreateMenu(false);
@@ -169,6 +170,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#view-menu').hidden) { setViewMenu(false); $('#btn-view').focus(); return; }
   if (e.key === 'Escape' && !$('#user-menu').hidden) { setUserMenu(false); $('#btn-user').focus(); return; }
   if (e.key === 'Escape' && !$('#file-menu').hidden) { setFileMenu(false); $('#btn-file').focus(); return; }
+  if (e.key === 'Escape' && !$('#help-menu').hidden) { setHelpMenu(false); $('#btn-help').focus(); return; }
   if (e.key === 'Escape' && !$('#create-menu').hidden) { setCreateMenu(false); $('#btn-create').focus(); return; }
   if (e.key === 'Escape' && attOpen) { setAttMenu(false); return; }
   if (e.key === 'Escape' && state.drawer) { requestClose(); return; }

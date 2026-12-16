@@ -104,7 +104,9 @@ app.on('browser-window-created', (_e, win) => {
       await step('automatic copy: state', async () => {
         const r = await js(`window.api.autoBackupGet()`);
         check('autobackup off by default', r && r.dir === '', JSON.stringify(r));
-        check('menu item for GIP', await js(`!!document.querySelector('[data-act="autobackup"]')`));
+        await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'data'; document.body.append(b); b.click(); b.remove(); })()`); await wait(400); 
+        check('menu item for GIP', await js(`!!document.querySelector('.set-sec[data-sec-id="data"] [data-act="autobackup"]')`));
+        await js(`document.querySelector('.settings-modal')?.remove()`);
       });
 
       await step('own view per user', async () => {

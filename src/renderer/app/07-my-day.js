@@ -59,7 +59,8 @@ function dayBlocks() {
     ai: () => aiBriefHtml(),
     ...(spec ? {} : { radar: () => radarHtml() }), // 4.60
     first: () => `<section class="panel"><div class="panel-h"><h3>Сначала это</h3></div><div class="day-list">${first.join('') || '<p class="hint day-empty">Ничего срочного — всё по плану.</p>'}</div></section>`,
-    mine: () => `<section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('') || `<p class="hint day-empty">${spec ? 'Карточек пока нет — их выдаёт главспец или ГИП.' : 'Лично на вас карточек нет.'}</p>`}</div></section>`,
+    // 4.82: an empty block is not shown — «Мои карточки 0» is in the counters above.
+    mine: () => (todo.length ? `<section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('')}</div></section>` : ''),
   };
   return { html, wrap: blocks => `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>
     ${launchCardHtml()}${favDayHtml()}${blocks}</section>` };
@@ -195,15 +196,20 @@ function loadAiBrief(force = false) {
   const day = state.today;
   api.aiBrief(aiFacts()).then(r => {
     if (r?.noServer) { aiBrief = { ...aiBrief, noServer: true, loading: false }; return; } // the file on this computer: no AI, nothing to redraw
-    aiBrief = r?.ok ? { day, text: r.text || 'Ничего срочного — всё по плану.', error: '', loading: false } : { day: '', text: aiBrief.text, error: r?.message || 'ИИ не ответил', loading: false };
+    aiBrief = r?.ok ? { day, text: r.text || 'Ничего срочного — всё по плану.', error: '', loading: false } : { day: '', text: aiBrief.text, error: r?.message || 'ИИ не ответил', loading: false, errAt: Date.now() };
     saveLocal('aiBrief', { day: aiBrief.day, text: aiBrief.text }); // «no server» is not kept: after connecting it is asked again
     if (state.tab === 'day') renderNow();
-  }).catch(e => { aiBrief = { ...aiBrief, loading: false, error: e?.message || 'ИИ не ответил' }; if (state.tab === 'day') renderNow(); });
+  }).catch(e => { aiBrief = { ...aiBrief, loading: false, error: e?.message || 'ИИ не ответил', errAt: Date.now() }; if (state.tab === 'day') renderNow(); });
 }
 function aiBriefHtml() {
   if (!api.aiBrief || !A.isGip(state.me) || aiBrief.noServer) return '';
   if ((aiBrief.day !== state.today || !aiBrief.text) && !aiBrief.loading && !aiBrief.error) setTimeout(() => loadAiBrief(), 0);
   const lines = String(aiBrief.text || '').split('\n').map(x => x.trim()).filter(Boolean);
+  // 4.82: the network is not on line and nothing is written yet — no empty block; asked again in 10 minutes.
+  if (!lines.length && aiBrief.error && !aiBrief.loading) {
+    if (Date.now() - (aiBrief.errAt || 0) > 6e5) setTimeout(() => loadAiBrief(true), 0);
+    return '';
+  }
   return `<section class="panel ai-brief"><div class="panel-h"><h3>✦ Обзор ИИ на сегодня</h3><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="ai-brief"${aiBrief.loading ? ' disabled' : ''}>${aiBrief.loading ? 'ИИ готовит…' : 'Обновить'}</button></div>
     <div class="ai-brief-b">${aiBrief.loading && !lines.length ? '<p class="hint">ИИ читает сроки, проверки и сообщения…</p>' : ''}${lines.map(l => `<p>${esc(l)}</p>`).join('')}
     ${aiBrief.error ? `<p class="hint">${esc(aiBrief.error)} Обзор появится, когда компьютер с нейросетью будет на связи («Настройки → ИИ»).</p>` : ''}</div></section>`;

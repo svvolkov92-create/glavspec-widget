@@ -43,13 +43,13 @@ function setCreateMenu(open) {
   $('#btn-create').setAttribute('aria-expanded', String(open));
   placeNavMenu($('#create-menu'), $('#btn-create'));
 }
-// The footer keeps only the search; journal, trash, data folder and help live in «Отчёты и данные».
+// The footer: the hint and the search (4.82: the search only when the status line is off — it has its own).
 function footer() {
   const hasDemo = !isSpec() && [...state.projects.values(), ...state.contractors.values(), ...state.tasks.values(), ...liveUsers()].some(x => x.demo);
   return `<div class="foot">
     ${tip('foot', 'Срок сорван — финиш прошёл, а работа не сдана на проверку и не принята. «Осталось» — в рабочих днях по производственному календарю.')}
     <span class="spacer"></span>
-    <button class="btn ghostbtn sm" data-act="open-search" type="button" title="Ctrl+K — поиск · Ctrl+N — новая карточка · Ctrl+Z — отменить · Alt+1…7 — вкладки · двойной щелчок по ячейке — правка">Поиск Ctrl+K</button>
+    ${statusBar ? '' : '<button class="btn ghostbtn sm" data-act="open-search" type="button" title="Ctrl+K — поиск · Ctrl+N — новая карточка · Ctrl+Z — отменить · Alt+1…7 — вкладки · двойной щелчок по ячейке — правка">Поиск Ctrl+K</button>'}
     ${hasDemo ? '<button class="btn ghostbtn sm" data-act="clear-demo" type="button">Удалить примеры</button>' : ''}
   </div>`;
 }

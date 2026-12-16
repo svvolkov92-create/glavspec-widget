@@ -131,7 +131,17 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && tabDrag?.o
 let game = loadLocal('game', true) !== false;
 // Closable hint paragraphs: once closed, a hint stays closed on this computer.
 const tipsClosed = new Set(loadLocal('tipsClosed', []));
-const tip = (key, html, cls = '') => (tipsClosed.has(key) ? '' : `<div class="tip ${cls}" data-tipbox="${key}"><span>${html}</span><button class="tip-x" type="button" data-act="tip-close" data-tip="${key}" title="Скрыть подсказку" aria-label="Скрыть подсказку">✕</button></div>`);
+// 4.82: a hint is shown on three days at most — then it retires by itself, like closed («Настройки → Подсказки» brings it back).
+const TIP_DAYS = 3;
+let tipDays = loadLocal('tipDays', {});
+function tipRetired(key) {
+  const d = todayStr(), seen = Array.isArray(tipDays[key]) ? tipDays[key] : [];
+  if (seen.includes(d)) return false;
+  if (seen.length >= TIP_DAYS) { tipsClosed.add(key); saveLocal('tipsClosed', [...tipsClosed]); return true; }
+  tipDays = { ...tipDays, [key]: [...seen, d] }; saveLocal('tipDays', tipDays);
+  return false;
+}
+const tip = (key, html, cls = '') => (tipsClosed.has(key) || tipRetired(key) ? '' : `<div class="tip ${cls}" data-tipbox="${key}"><span>${html}</span><button class="tip-x" type="button" data-act="tip-close" data-tip="${key}" title="Скрыть подсказку" aria-label="Скрыть подсказку">✕</button></div>`);
 function closeTip(key) { tipsClosed.add(key); saveLocal('tipsClosed', [...tipsClosed]); document.querySelector(`[data-tipbox="${key}"]`)?.remove(); }
 // Where the tab panel sits: top, bottom or left; on the left it can shrink to icons only.
 const NAV_POS = [['top', 'Сверху'], ['bottom', 'Снизу'], ['left', 'Слева']];

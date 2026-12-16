@@ -229,12 +229,14 @@ app.on('browser-window-created', (_e, win) => {
       });
 
       await step('backup', async () => {
-        await click('[data-act="file-menu"]'); await click('[data-act="backup-save"]'); await wait(500);
+        await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'data'; document.body.append(b); b.click(); b.remove(); })()`); await wait(400); await click('.set-sec[data-sec-id="data"] [data-act="backup-save"]'); await wait(500); // 4.82: «Настройки → Данные и копии»
+        await js(`document.querySelector('.settings-modal')?.remove()`);
         const bk = fs.readdirSync(outDir).find(f => f.endsWith('.json'));
         check('backup saved', !!bk && JSON.parse(fs.readFileSync(path.join(outDir, bk), 'utf8')).format === 'glavspec-backup', bk);
         await js(`window.api.write({ type: 'delete', col: 'tasks', id: 'demo-t5' })`); await wait(300);
         nextOpen = path.join(outDir, bk);
-        await click('[data-act="file-menu"]'); await click('[data-act="backup-restore"]'); await wait(700);
+        await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'data'; document.body.append(b); b.click(); b.remove(); })()`); await wait(400); await click('.set-sec[data-sec-id="data"] [data-act="backup-restore"]'); await wait(700);
+        await js(`document.querySelector('.settings-modal')?.remove()`);
         nextOpen = null;
         check('restored from backup', !!data().tasks['demo-t5'], 'before-restore: ' + fs.readdirSync(path.join(dataDir, 'backups')).filter(f => f.startsWith('before-restore')).length);
       });
@@ -324,7 +326,7 @@ app.on('browser-window-created', (_e, win) => {
         await click('tr.row[data-id="demo-t7"]'); await wait(300);
         await click('[data-act="ask-delete"]'); await wait(400); // 4.3: no confirmation, an undo plate instead
         check('soft deleted', !!data().tasks['demo-t7'].deletedAt);
-        await click('[data-act="open-trash"]'); await wait(200);
+        await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'data'; document.body.append(b); b.click(); b.remove(); })()`); await wait(400); await click('.set-sec[data-sec-id="data"] [data-act="open-trash"]'); await wait(300);
         await shot('10-trash');
         await click('[data-act="restore"][data-id="demo-t7"]'); await wait(400);
         check('restored', !data().tasks['demo-t7'].deletedAt);
@@ -371,7 +373,7 @@ app.on('browser-window-created', (_e, win) => {
           + ';СС, СКС;Пример: Новиков Д.;15.12.2026;не начат;120000;\r\n'
           + 'Итого;;;;;420000;90000\r\n');
         nextOpen = csv;
-        await click('[data-act="file-menu"]'); await click('[data-act="import"]'); await wait(600);
+        await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'data'; document.body.append(b); b.click(); b.remove(); })()`); await wait(400); await click('.set-sec[data-sec-id="data"] [data-act="import"]'); await wait(600);
         check('import preview', true, await js(`document.querySelector('#im-preview .kv').textContent.replace(/\\s+/g, ' ')`));
         await shot('13-import');
         await click('[data-act="do-import"]'); await wait(600);
@@ -846,8 +848,7 @@ app.on('browser-window-created', (_e, win) => {
       });
 
       await step('usage statistics', async () => {
-        await click('#btn-file'); await wait(150);
-        await click('[data-act="usage"]'); await wait(300);
+        await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'about'; document.body.append(b); b.click(); b.remove(); })()`); await wait(400); await click('.set-sec[data-sec-id="about"] [data-act="usage"]'); await wait(300);
         const txt = await js(`document.querySelector('.usage-modal').textContent`);
         check('usage window', /Пользуетесь/.test(txt) && /Вкладка «Сводка»/.test(txt) && /Открыть карточку/.test(txt), '');
         await shot('54-usage');

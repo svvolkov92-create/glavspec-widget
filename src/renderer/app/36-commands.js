@@ -52,3 +52,43 @@ function paletteCommands(text) {
   }
   return out.slice(0, 8);
 }
+
+/* ---------- 4.82: Ctrl+K finds the places too — sections (those taken off the menu as well), settings, reports, copies ---------- */
+// [title, where, extra words, how to open, who may]. The words: what people call it.
+const SET_PLACES = [['view', 'Внешний вид', 'тема масштаб шрифт плотность анимации тёмная'], ['tabs', 'Меню', 'пункты меню порядок убрать вернуть'], ['game', 'Поощрения', ''],
+  ['ov', 'Панели сводки', ''], ['cols', 'Столбцы таблиц', 'колонки'], ['roles', 'Права ролей', 'доступ роли деньги'], ['checks', 'Самопроверка', 'чек-лист'], ['cab', 'Кабинет заказчика', 'заказчик согласие политика'],
+  ['ai', 'ИИ', 'нейросеть'], ['health', 'Подключения и здоровье', 'сервер связь обновления'], ['data', 'Данные и копии', 'резервная копия бэкап импорт корзина журнал'], ['about', 'О программе', 'версия']];
+function placeList() {
+  const out = [], spec = isSpec(), gip = roleAllows('gip');
+  const run = (act, data = {}) => () => ACTIONS.get(act)?.({ e: {}, el: { dataset: data, checked: false }, id: data.id || '', act });
+  for (const t of orderedTabs()) {
+    if (t.act ? SOLO : !visibleTabs().includes(t)) continue;
+    out.push({ title: t.label, sub: hiddenTabs.includes(t.id) ? 'раздел · убран из меню' : 'раздел', tag: 'раздел', words: t.id === 'gantt' ? 'гант график сроки' : t.id === 'tasks' ? 'карточки список' : '', run: t.act ? run(t.act) : run('tab', { id: t.id }) });
+  }
+  const setOk = { cols: !spec, roles: !!A.canEditRoles?.(state.me, liveUsers()), checks: !!(A.canManageCatalog?.(state.me) ?? canEditFields()), cab: !!cab?.allowed, ai: !!api.aiInfo && A.isGip(state.me) };
+  for (const [id, label, words] of SET_PLACES) if (setOk[id] ?? true) out.push({ title: label, sub: 'Настройки', tag: 'настройка', words, run: () => openSettings(id) });
+  const act = (title, sub, words, a, data, ok = true) => { if (ok && !actDenied(a)) out.push({ title, sub, tag: 'действие', words, run: run(a, data) }); };
+  act('Отчёты: Excel, Word, MS Project', 'меню «Отчёты»', 'отчёт выгрузить печать акт сверки страница для заказчика', 'file-menu', {}, !spec);
+  act('Сводка за неделю', 'меню «Отчёты»', 'отчёт планёрка руководство', 'weekly');
+  act('Автокопия в папку…', 'Настройки → Данные и копии', 'резервная копия бэкап флешка', 'autobackup', {}, gip);
+  act('Сохранить резервную копию…', 'Настройки → Данные и копии', 'бэкап копия базы', 'backup-save', {}, gip);
+  act('Восстановить из копии…', 'Настройки → Данные и копии', 'бэкап откат', 'backup-restore', {}, gip);
+  act('Импорт из Excel или CSV…', 'Настройки → Данные и копии', 'таблица загрузить', 'import', {}, gip);
+  act('Журнал действий', 'Настройки → Данные и копии', 'история кто изменил ctrl+j', 'open-journal');
+  act('Корзина', 'Настройки → Данные и копии', 'удалённое восстановить', 'open-trash');
+  act('Окно сервера', 'Сервер Пульта', 'сервер подключиться пароль вход люди приглашение токен обновления', 'server', {}, !!api.serverInfo);
+  act('Горячие клавиши и словарь', 'Справка «?»', 'клавиши f1 термины помощь', 'help');
+  act('Знакомство с Пультом', 'Справка «?»', 'тур помощь', 'tour');
+  act('Техкарта проектирования', 'Справка «?»', 'этапы волны задания пд рд', 'techcard');
+  act('Статистика использования', 'Настройки → О программе', 'разработчик', 'usage');
+  return out;
+}
+function placeItems(query) {
+  const norm = v => String(v || '').toLowerCase().replace(/ё/g, 'е');
+  const words = norm(query).replace(/^>\s*/, '').split(/\s+/).filter(Boolean);
+  if (!words.length || words.join('').length < 2) return [];
+  // Every word starts a word of the place; the place whose title starts with the query goes before cards and projects.
+  const starts = (hay, w) => hay.startsWith(w) || hay.includes(' ' + w) || hay.includes('«' + w);
+  return placeList().filter(p => { const hay = norm(`${p.title} ${p.sub} ${p.words}`); return words.every(w => starts(hay, w)); })
+    .slice(0, 5).map(p => ({ kind: 'cmd', tag: p.tag, title: p.title, sub: p.sub, run: p.run, top: starts(norm(p.title), words[0]) }));
+}

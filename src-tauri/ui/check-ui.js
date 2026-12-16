@@ -806,7 +806,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const gipId = await js(() => [...window.AppBridge.state.users.values()].find(u => u.role === 'gip').id);
     await js(id => window.api.switchUser(id), gipId); await wait(400);
     const tasksLocal = await js(() => window.AppBridge.state.tasks.size);
-    await js(() => document.querySelector('[data-act="server"]').click()); await wait(300);
+    await js(() => { const b = document.createElement('button'); b.dataset.act = 'server'; document.body.append(b); b.click(); b.remove(); }); await wait(300); // 4.82: from the status line or «Настройки → Подключения»
     await js(() => document.querySelector('.srv-modal [data-st="move"]').click()); await wait(300);
     await js(([port, code]) => { const set = (s, v) => { document.querySelector(s).value = v; }; set('#sv-url', 'http://127.0.0.1:' + port); set('#sv-code', code); set('#sv-login', 'volkov'); set('#sv-pass', 'secret-123'); }, [PORT, pult.acc.setupCode]);
     await js(() => document.querySelector('.srv-modal [data-sv="move"]').click());
@@ -826,7 +826,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.keyboard.press('Escape'); await wait(300);
     // 4.76: a GitHub token (~93 characters) reaches the server whole.
     const ghTok = 'github_pat_' + 'A1b2C3d4E5'.repeat(8) + 'xy';
-    await js(() => document.querySelector('[data-act="server"]').click()); await wait(1200);
+    await js(() => { const b = document.createElement('button'); b.dataset.act = 'server'; document.body.append(b); b.click(); b.remove(); }); // 4.82: from the status line or «Настройки → Подключения»
+    for (let i = 0; i < 40 && !(await js(() => !!document.querySelector('[data-sv="upd-token"]'))); i++) await wait(200); // the window asks the server first
     await js(() => document.querySelector('[data-sv="upd-token"]').click()); await wait(300);
     await js(t => { const i = document.querySelector('#m-text'); i.value = t; i.closest('form').requestSubmit(); }, ghTok); await wait(1500);
     check('updates: a long GitHub token reaches the server whole', ghAuth === 'Bearer ' + ghTok && /подключён/.test(await js(() => document.querySelector('.srv-modal')?.textContent || '')), `${ghAuth.length} / ${ghTok.length + 7}`);
@@ -1003,7 +1004,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     }
     // The user picker: no switching on the server.
     await js(() => document.querySelector('#btn-user').click()); await wait(200);
-    check('server: no switching between people', await js(() => !document.querySelector('#user-menu [data-act="switch-user"]') && !!document.querySelector('#user-menu [data-act="server"]')));
+    check('server: no switching between people', await js(() => !document.querySelector('#user-menu [data-act="switch-user"]') && !!document.querySelector('#user-menu [data-act="my-profile"]') && !document.querySelector('#user-menu [data-act="server"]'))); // 4.82: the server window is not in the name menu
     await js(() => document.querySelector('#btn-user').click());
     // Back to the file on this computer.
     await js(() => window.api.serverDisconnect()); await wait(1800);

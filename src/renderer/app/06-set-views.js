@@ -1,11 +1,11 @@
 /* ---------- 4.70: «Настройки» — the menu in groups, search with counts and highlights, «Подключения и здоровье» ---------- */
-const SET_GROUPS = [['Для вас', ['view', 'tabs', 'game', 'ov', 'cols', 'tips']], ['Для всей команды', ['roles', 'checks', 'cab', 'ai', 'mcp']], ['Система', ['health', 'about']]];
-const SET_SCOPE = { roles: 'team', checks: 'team', cab: 'team', ai: 'team', mcp: 'team', health: 'sys', about: 'sys' };
+const SET_GROUPS = [['Для вас', ['view', 'tabs', 'game', 'ov', 'cols', 'tips']], ['Для всей команды', ['roles', 'checks', 'cab', 'ai', 'mcp']], ['Система', ['health', 'data', 'about']]];
+const SET_SCOPE = { roles: 'team', checks: 'team', cab: 'team', ai: 'team', mcp: 'team', health: 'sys', data: 'sys', about: 'sys' };
 const SET_SCOPE_CHIP = { me: ['только у вас', 'Хранится на этом компьютере — коллеги не заметят'], team: ['у всей команды', 'Меняется сразу у всех, кого касается'], sys: ['система', 'Состояние Пульта и его подключений'] };
 // Words people use for a setting, by the beginning of the word → the section and what it is there.
 const SET_SYN = [['крупн', 'view', 'масштаб'], ['мелк', 'view', 'масштаб'], ['не вид', 'view', 'масштаб'], ['увелич', 'view', 'масштаб'], ['ноч', 'view', 'тема'], ['глаз', 'view', 'тема'], ['цвет', 'view', 'тема'],
   ['строк', 'view', 'плотность'], ['мешает', 'view', 'положение окна'], ['тормоз', 'view', 'анимации'], ['сбоку', 'tabs', 'где меню'], ['вкладк', 'tabs', 'где меню'],
-  ['бэкап', 'health', 'копии базы'], ['резерв', 'health', 'копии базы'], ['копи', 'health', 'копии базы'], ['связ', 'health', 'Сервер Пульта'], ['не работает', 'health', 'Сервер Пульта'], ['обнов', 'health', 'Этот Пульт'], ['верси', 'health', 'Этот Пульт'],
+  ['бэкап', 'data', 'копи'], ['резерв', 'data', 'копи'], ['копи', 'data', 'копи'], ['импорт', 'data', 'импорт'], ['excel', 'data', 'импорт'], ['корзин', 'data', 'корзина'], ['удален', 'data', 'корзина'], ['журнал', 'data', 'журнал'], ['истори', 'data', 'журнал'], ['связ', 'health', 'Сервер Пульта'], ['не работает', 'health', 'Сервер Пульта'], ['обнов', 'health', 'Этот Пульт'], ['верси', 'health', 'Этот Пульт'],
   ['деньг', 'roles', 'права ролей'], ['доступ', 'roles', 'права ролей'], ['чек', 'checks', 'самопроверка'], ['заказчик', 'cab', 'кабинет заказчика']];
 const setNorm = s => String(s).toLowerCase().replace(/ё/g, 'е');
 const setWords = () => setNorm(setQuery).trim().split(/\s+/).filter(Boolean);
@@ -90,7 +90,7 @@ function healthCards() {
     const old = r.outdated ? (r.outdated.who === 'server' ? 'Сервер устарел — обновите Сервер Пульта' : 'Пульт устарел — обновите Пульт') : '';
     const st = r.authLost || old || !r.online ? 'bad' : r.pending ? 'warn' : 'ok';
     out.push({ id: 'srv', name: 'Сервер Пульта', st, note: r.authLost ? 'Сеанс закончился — войдите заново.' : old || (!r.online ? `Нет связи${r.pending ? ` · ждут отправки ${r.pending}` : ''}` : r.pending ? `Ждут отправки: ${r.pending}` : ''),
-      kv: [['Адрес', r.url], ['Сервер', r.server ? `${r.server.name ? r.server.name + ' · ' : ''}версия ${r.server.version || '—'}` : ''], ['Сохранено', r.savedAt ? savedAgo(r.savedAt) : '']], btn: ['Проверить связь', 'health-check'] });
+      kv: [['Адрес', r.url], ['Сервер', r.server ? `${r.server.name ? r.server.name + ' · ' : ''}версия ${r.server.version || '—'}` : ''], ['Сохранено', r.savedAt ? savedAgo(r.savedAt) : '']], btn: ['Окно сервера…', 'server'], btn2: ['Проверить связь', 'health-check'] });
   } else out.push({ id: 'local', name: 'Данные', st: 'ok', kv: [['Где', 'на этом компьютере'], ['Общий доступ', 'нет — подключите Сервер Пульта']], btn: ['Сервер Пульта…', 'server'] });
   const next = [r?.server?.pult, r?.server?.pultNext].find(x => x && app && newerVersion(x.version, app));
   out.push({ id: 'app', name: 'Этот Пульт', st: next ? 'warn' : 'ok', note: next ? `Есть версия ${next.version} — Пульт скачает её и предложит перезапуск.` : '', kv: [['Версия', app ? `${app}${setAbout.platform ? ` (${setAbout.platform})` : ''}` : setAbout.web ? 'веб-версия' : ''], ['Пользователь', state.me ? `${state.me.name} — ${A.roleLabel(state.me) || ''}` : '']] });
@@ -127,7 +127,19 @@ function healthSectionHtml() {
     <div class="hl-grid">${list.map(c => `<div class="hl-card hl-${c.st}" data-hl="${c.id}"><div class="hl-top"><span class="lt-lamp tone-${c.st}"></span><b>${esc(c.name)}</b><span class="spacer"></span><span class="chip tone-${c.st === 'idle' ? 'idle' : c.st}">${HL_TONE[c.st]}</span></div>
       ${c.note ? `<p class="hl-note ${c.st === 'bad' ? 'neg' : 'warnv'}">${esc(c.note)}</p>` : ''}
       <div class="hl-kv">${c.kv.filter(x => x[1]).map(([k, v]) => `<span class="hint">${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>
-      ${c.btn || c.sec ? `<div class="hl-acts">${c.btn ? `<button class="btn sm" type="button" data-act="${c.btn[1]}">${esc(c.btn[0])}</button>` : ''}${c.sec ? `<button class="btn ghostbtn sm" type="button" data-act="set-cat" data-v="${c.sec}">Настройки →</button>` : ''}</div>` : ''}</div>`).join('')}</div></section>`;
+      ${c.btn || c.sec ? `<div class="hl-acts">${c.btn ? `<button class="btn sm" type="button" data-act="${c.btn[1]}">${esc(c.btn[0])}</button>` : ''}${c.btn2 ? `<button class="btn ghostbtn sm" type="button" data-act="${c.btn2[1]}">${esc(c.btn2[0])}</button>` : ''}${c.sec ? `<button class="btn ghostbtn sm" type="button" data-act="set-cat" data-v="${c.sec}">Настройки →</button>` : ''}</div>` : ''}</div>`).join('')}</div></section>`;
+}
+
+/* ---------- 4.82: «Данные и копии» — what was in «Отчёты и данные» besides the reports ---------- */
+function dataSectionHtml() {
+  const row = (act, title, note, extra = '') => `<div class="cab-row"><button class="btn sm" type="button" data-act="${act}"${extra}>${title}</button><span class="hint">${note}</span></div>`;
+  const gip = roleAllows('gip'), bak = healthAsync?.bak, n = trashCount();
+  const auto = bak?.web ? 'на сервере копии делает Сервер Пульта' : bak?.dir ? `включена: раз в день в «${esc(bak.dir)}»${bak.last ? `, последняя ${esc(cabTime(bak.last))}` : ''}` : 'выключена — копий никто не делает';
+  return `<section class="set-sec" data-sec-id="data" data-sec-label="Данные и копии"><h3>Данные и копии</h3>
+    ${gip ? `<div class="vm-sec"><span class="vm-h">Копии базы</span>${bak?.web ? '' : row('autobackup', 'Автокопия в папку…', auto)}${row('backup-save', 'Сохранить копию…', 'вся база одним файлом — на флешку или для переноса на другой ПК')}${row('backup-restore', 'Восстановить из копии…', 'текущие данные перед заменой сохраняются в папку backups')}</div>
+      <div class="vm-sec"><span class="vm-h">Перенос</span>${row('import', 'Импорт из Excel или CSV…', 'проекты и карточки из своей таблицы', ' data-close-set')}</div>` : ''}
+    <div class="vm-sec"><span class="vm-h">История</span>${row('open-journal', 'Журнал действий', 'что создано, перенесено, оплачено — по дням (Ctrl+J)', ' data-close-set')}${row('open-trash', n ? `Корзина (${n})` : 'Корзина', 'удалённое хранится 30 дней', ' data-close-set')}${api.openDataFolder && !setAbout.web ? row('open-data-folder', 'Папка с данными', 'файл базы и ежедневные копии') : ''}</div>
+    ${gip ? `<details class="set-more"><summary>Дополнительно</summary>${row('delete-all-projects', 'Удалить все проекты…', 'проекты и их карточки — в корзину, 30 дней можно восстановить', ' data-close-set')}</details>` : ''}</section>`;
 }
 
 onAct({

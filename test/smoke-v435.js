@@ -29,6 +29,8 @@ app.on('browser-window-created', (_e, win) => {
       win.setSize(1500, 950); await wait(900);
       await js(`window.api.switchUser('u-gip')`); await wait(400);
       await click('[data-act="seed-demo"]'); await wait(800);
+      // 4.82: an empty «Мои карточки» is not shown — the GIP takes one card himself.
+      await js(`(() => { const t = [...window.AppBridge.state.tasks.values()].find(x => ['in_progress', 'not_started'].includes(x.status) && x.kind !== 'assign'); return window.api.write({ type: 'update', col: 'tasks', id: t.id, data: { ownerId: 'u-gip' } }); })()`); await wait(500);
       const pid = 'demo-p2';
       const task = Object.entries(data().tasks).find(([, t]) => t.projectId === pid && !t.deletedAt)[0];
       await js(`window.api.addComment(${JSON.stringify(task)}, 'Нужны нагрузки по вентиляции')`); await wait(500);
@@ -66,9 +68,9 @@ app.on('browser-window-created', (_e, win) => {
       await step('«Мой день»: blocks fold, widen, hide and move', async () => {
         await tab('day'); await wait(500);
         const keys = await js(`[...document.querySelectorAll('.day-grid .ov-blk')].map(b => b.dataset.ovKey)`);
-        check('the day is made of blocks', keys.includes('kpis') && keys.includes('first') && keys.includes('mine'), keys.join(','));
-        await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="mine"] [data-act="blk-fold"]').click()`); await wait(300);
-        check('▾ folds a block to its title', await js(`!!document.querySelector('.day-grid .ov-blk[data-ov-key="mine"] .panel.folded') && !document.querySelector('.day-grid .ov-blk[data-ov-key="mine"] .day-list')`));
+        check('the day is made of blocks', keys.includes('kpis') && keys.includes('first') && keys.includes('radar'), keys.join(',')); // 4.82: an empty «Мои карточки» is not shown
+        await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="radar"] [data-act="blk-fold"]').click()`); await wait(300);
+        check('▾ folds a block to its title', await js(`!!document.querySelector('.day-grid .ov-blk[data-ov-key="radar"] .panel.folded')`));
         await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="first"] [data-act="blk-wide"]').click()`); await wait(300);
         check('⇔ puts a block over the whole row', await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="first"]').classList.contains('wide')`));
         await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="kpis"] [data-act="ov-hide"]').click()`); await wait(300);

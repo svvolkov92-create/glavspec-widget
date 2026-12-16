@@ -37,7 +37,7 @@ app.on('browser-window-created', (_e, win) => {
         check('«Мой стол» right after «Мой день»', (await js(`[...document.querySelectorAll('#tabs .tab')].map(t => t.dataset.id).slice(0, 2).join()`)) === 'day,desk');
         await act('tab', { id: 'desk' }); await wait(700);
         const k = await keys();
-        check('pulse, «Сначала это», messages, my cards, projects', ['pulse', 'first', 'msgs', 'mine', 'projects'].every(x => k.includes(x)) && !k.includes('feed'), k.join(','));
+        check('pulse, «Сначала это», messages, my cards, projects', ['pulse', 'first', 'msgs', 'projects'].every(x => k.includes(x)) && !k.includes('feed'), k.join(','));
         check('the blocks have their tools', await js(`!!document.querySelector('.desk-grid .ov-blk [data-ov-grip]')`));
         check('«Сообщения» lists unread chats or says there are none', await js(`!!document.querySelector('.desk-msgs .desk-row, .desk-msgs .desk-empty')`));
         await shot('v473-01-desk');

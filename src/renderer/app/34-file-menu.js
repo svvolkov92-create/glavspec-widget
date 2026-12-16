@@ -9,14 +9,24 @@ function setFileMenu(open) {
       + (staffArr().length ? `<optgroup label="Сотрудник (что сдал, в срок ли, замечания)">${staffArr().map(u => opt('u:' + u.id, u.name)).join('')}</optgroup>` : '');
     if (!$('#rep-scope').value) { state.reportScope = 'all'; $('#rep-scope').value = 'all'; }
     updateScopeLabels();
-    const trashN = state.trash.projects.length + state.trash.contractors.length + state.trash.tasks.filter(t => !t.deletedWith).length;
-    $('#mi-trash').textContent = trashN ? `Корзина (${trashN})` : 'Корзина';
+    setHelpMenu(false);
   }
   menu.hidden = !open;
   $('#btn-file').setAttribute('aria-expanded', String(open));
   placeNavMenu(menu, $('#btn-file'));
   if (open) $('#rep-scope').focus();
 }
+// 4.82: «Справка» — the «?» next to «Отчёты»: keys, the tour, the tech card, «О программе».
+function setHelpMenu(open) {
+  const menu = $('#help-menu');
+  if (!menu) return;
+  if (open) setFileMenu(false);
+  menu.hidden = !open;
+  $('#btn-help').setAttribute('aria-expanded', String(open));
+  placeNavMenu(menu, $('#btn-help'));
+  if (open) menu.querySelector('button')?.focus();
+}
+const trashCount = () => state.trash.projects.length + state.trash.contractors.length + state.trash.tasks.filter(t => !t.deletedWith).length;
 function updateScopeLabels() {
   const c = state.reportScope.startsWith('c:'), u = state.reportScope.startsWith('u:'), pr = state.reportScope.startsWith('p:');
   $('#mi-msproject')?.classList.toggle('dim', !pr);
@@ -269,6 +279,7 @@ async function backupRestore() {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'file-menu': () => { setFileMenu($('#file-menu').hidden); },
+  'help-menu': () => { setHelpMenu($('#help-menu').hidden); },
   'customer-pdf': () => { customerPdf(); },
   'autobackup': () => { autoBackupMenu(); },
   'set-font': ({ el }) => { brandFont = el.dataset.v === 'montserrat' ? 'montserrat' : 'golos'; saveLocal('brandFont', brandFont); applyBrandFont(); renderViewMenu(); if (document.querySelector('.settings-modal')) renderSettings(); },
@@ -281,7 +292,7 @@ onAct({
   'view-menu': () => { setViewMenu($('#view-menu').hidden); },
   'weekly': () => { setFileMenu(false); openWeekly(); },
   'usage': () => { setFileMenu(false); openUsage(); },
-  'help': () => { setFileMenu(false); openHelp(); },
+  'help': () => { setHelpMenu(false); openHelp(); },
   'set-dense': ({ el }) => { dense = el.dataset.v === '1'; saveLocal('dense', dense); applyDense(); renderViewMenu(); },
   'set-anim': ({ el }) => { anim = el.dataset.v === '1'; saveLocal('anim', anim); applyAnim(); renderViewMenu(); },
   'zoom-step': ({ el }) => { stepZoom(Number(el.dataset.dir)); },

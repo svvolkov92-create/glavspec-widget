@@ -61,7 +61,7 @@ app.on('browser-window-created', (_e, win) => {
         await shot('v3-03-create-menu');
         await click('#btn-create'); await wait(100);
         await click('#btn-file'); await wait(150);
-        check('reports menu grouped', /Отчёты[\s\S]*Данные[\s\S]*Сервис/.test(await text('#file-menu')) && /Отчёты и данные/.test(await text('#btn-file')));
+        check('reports menu: only the reports (4.82)', /Excel[\s\S]*Word[\s\S]*Сводка за неделю/.test(await text('#file-menu')) && !/Резервн|Корзина|Сервер/.test(await text('#file-menu')) && (await text('#btn-file')).trim() === 'Отчёты');
         await shot('v3-04-reports-menu');
         await click('#btn-file'); await wait(100);
         check('tab «Люди», no «Офис» (removed in 4.18)', /Люди/.test(await text('#tabs')) && !/Офис/.test(await text('#tabs')));

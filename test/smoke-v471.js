@@ -36,11 +36,11 @@ app.on('browser-window-created', (_e, win) => {
         check('shell has nav-left', await js(`document.getElementById('shell').classList.contains('nav-left')`));
         check('the search sits on the panel, not in the header', await visible('.nav-search') && !(await visible('#top-search')));
         const secs = await js(`[...document.querySelectorAll('#nav-extra .ns-h .lbl')].map(x => x.textContent)`);
-        check('«Мои проекты» and «Закреплённые чаты» under the menu', secs.includes('Мои проекты') && secs.includes('Закреплённые чаты'), secs.join('|'));
+        check('«Мои проекты» under the menu; no empty «Закреплённые чаты» (4.82)', secs.includes('Мои проекты') && !secs.includes('Закреплённые чаты'), secs.join('|'));
         const n = await js(`document.querySelectorAll('#nav-extra .ns:first-child .ns-i').length`);
         const live = await js(`[...window.AppBridge.state.projects.values()].filter(p => !p.archived).length`);
         check('projects listed with a light', n >= 1 && n <= live && await js(`!!document.querySelector('#nav-extra .ns-i .lt-lamp[class*="tone-"]')`), `${n} of ${live}`);
-        check('an empty pinned list says how to pin', /Закрепите чат/.test(await txt('#nav-extra .ns:last-child')));
+        check('no pinned chats — no block', !/Закреп/.test(await txt('#nav-extra')));
         await shot('v471-01-panel');
       });
 

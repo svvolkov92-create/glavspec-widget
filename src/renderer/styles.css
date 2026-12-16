@@ -3876,3 +3876,19 @@ span.sb-i { cursor: default }
 .srv-modal .sv-qr .hint { color: #444 }
 .empty-srv { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; margin: 4px 0 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--accent) 6%, var(--surface)) }
 .empty-srv .hint { flex: 1 1 300px }
+/* ---------- 4.82: «Отчёты» and «?» side by side, «Данные и копии» in «Настройки», «Дополнительно» ---------- */
+.nav-pair { display: flex; gap: 8px; align-items: stretch }
+.nav-pair > .file-wrap { flex: 1; min-width: 0 }
+.nav-left .adds .nav-pair > .help-wrap { width: auto; flex: none }
+.nav-left .adds .nav-pair #btn-help { width: auto; justify-content: center; padding-left: 10px; padding-right: 10px }
+.help-q { font-weight: 700; width: 16px; text-align: center; line-height: 1 }
+#btn-help .lbl { display: none }
+.nav-mini .nav-pair { flex-direction: column; width: 100% }
+.nav-mini .adds .nav-pair > .help-wrap { width: 100% }
+.nav-mini .adds .nav-pair #btn-help { width: 100% }
+.help-menu { min-width: 300px }
+.shell:not(.nav-left) .help-menu { right: 0; left: auto }
+.set-more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px }
+.set-more > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; padding: 4px 0 }
+.set-more > .cab-row { margin-top: 6px }
+.set-more [data-act="delete-all-projects"] { color: var(--bad, #c0392b) }

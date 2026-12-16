@@ -38,10 +38,10 @@ function renderSide() {
     return `<button class="ns-i${p.id === cur ? ' on' : ''}" type="button" data-act="project-page" data-id="${esc(p.id)}" title="${esc(p.name)}${p.code ? ' · ' + esc(p.code) : ''}"><span class="lt-lamp tone-${lt.light}"></span><span class="lbl">${esc(p.name)}</span></button>`; }).join('')
     || '<p class="hint ns-empty">Проектов пока нет.</p>';
   const pins = [...msgPins()].map(k => [k, navChatItem(k)]).filter(([, x]) => x);
-  const chats = pins.map(([k, x]) => `<button class="ns-i" type="button" data-act="ns-chat" data-id="${esc(k)}" title="${esc(x.title)}"><span class="ns-dot"></span><span class="lbl">${esc(x.title)}</span>${x.n ? `<span class="ns-u">${x.n}</span>` : ''}</button>`).join('')
-    || '<p class="hint ns-empty">Закрепите чат в «Сообщениях» (📌) — он будет здесь.</p>';
+  const chats = pins.map(([k, x]) => `<button class="ns-i" type="button" data-act="ns-chat" data-id="${esc(k)}" title="${esc(x.title)}"><span class="ns-dot"></span><span class="lbl">${esc(x.title)}</span>${x.n ? `<span class="ns-u">${x.n}</span>` : ''}</button>`).join('');
+  // 4.82: no pinned chats — no empty block (a chat is pinned with 📌 in «Сообщениях»).
   el.innerHTML = navSec('proj', 'Мои проекты', list.length, proj, from === 'stars' ? 'Отмеченные ☆ в «Проектах»' : 'Отметьте ☆ в «Проектах» — здесь останутся только они')
-    + navSec('chat', 'Закреплённые чаты', pins.length, chats);
+    + (pins.length ? navSec('chat', 'Закреплённые чаты', pins.length, chats) : '');
 }
 
 /* The status line: the server and what waits to be sent, the health of the connections, the search, the version. */

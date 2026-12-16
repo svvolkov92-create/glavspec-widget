@@ -32,7 +32,7 @@ function openSettings(sec = '') {
       <div class="modal-f"><button class="btn primary" type="button" data-m="close">Готово</button><button class="btn ghostbtn" type="button" data-act="about">О программе</button><span class="hint">Настройки вида хранятся на этом компьютере.</span></div></div>`;
     document.body.append(root);
     root.addEventListener('click', e => {
-      if (e.target === root || e.target.dataset.m === 'close') { root.remove(); return; }
+      if (e.target === root || e.target.dataset.m === 'close' || e.target.closest('[data-close-set]')) { root.remove(); return; } // 4.82: a drawer opens instead
       setTimeout(renderSettings, 30); // after the global handler applied the change
     });
     root.addEventListener('change', () => setTimeout(renderSettings, 30));
@@ -96,7 +96,8 @@ function renderSettings() {
     ${mcpSectionHtml()}
     ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}
     ${tipsClosed.size ? `<section class="set-sec" data-sec-id="tips" data-sec-label="Подсказки"><h3>Подсказки</h3><p class="hint">Скрыто подсказок: ${tipsClosed.size}.</p><button class="btn ghostbtn sm" type="button" data-act="tips-reset">Показать снова</button></section>` : ''}`;
-  body.insertAdjacentHTML('beforeend', `${healthSectionHtml()}<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}</section>`);
+  body.insertAdjacentHTML('beforeend', `${healthSectionHtml()}${dataSectionHtml()}<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}
+    <div class="vm-sec"><span class="vm-h">Для разработчика</span><div class="cab-row"><button class="btn ghostbtn sm" type="button" data-act="usage" data-close-set>Статистика использования</button><span class="hint">что из программы вы реально используете</span></div><div class="cab-row"><button class="btn ghostbtn sm" type="button" data-fb="list" data-close-set>Пометки для разработчика…</button><span class="hint">список пометок и выгрузка одним файлом (Ctrl+Shift+F)</span></div></div></section>`);
   const secs = [...body.querySelectorAll('.set-sec[data-sec-id]')];
   if (!secs.some(x => x.dataset.secId === setCat)) setCat = 'view';
   // 4.30 → 4.70: «Найти настройку…» — every section stays in the menu with the number of hits; the open one stays while
@@ -214,7 +215,7 @@ const attention = () => {
 onAct({
   'about': () => { if (document.querySelector('.settings-modal')) { setCat = 'about'; setPage = true; renderSettings(); } else openAbout(); },
   'set-cat': ({ el }) => { setCat = el.dataset.v; setPage = true; saveLocal('setCat', setCat); const b = $('#set-body'); if (b) b.scrollTop = 0; renderSettings(); },
-  'tips-reset': () => { tipsClosed.clear(); saveLocal('tipsClosed', []); renderNow(); },
+  'tips-reset': () => { tipsClosed.clear(); saveLocal('tipsClosed', []); tipDays = {}; saveLocal('tipDays', {}); renderNow(); },
   'cols-pop': ({ el }) => { colsOpen = !colsOpen; el.closest('.cols-wrap').querySelector('.cols-menu').hidden = !colsOpen; },
   'settings': ({ el }) => { closeCardMenu(); openSettings(el.dataset.sec); },
   'set-backdrop': ({ el }) => { api.setBackdrop?.(el.dataset.v).then(ok => { if (ok === false) toast('Этот фон Windows здесь недоступен — осталась своя прозрачность.', true); }); },

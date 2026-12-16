@@ -184,8 +184,7 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('delete all projects', async () => {
         const n = Object.values(data().projects).filter(p => !p.deletedAt).length;
-        await click('#btn-file'); await wait(150);
-        await click('[data-act="delete-all-projects"]'); await wait(300);
+        await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'data'; document.body.append(b); b.click(); b.remove(); })()`); await wait(400); await click('.set-sec[data-sec-id="data"] [data-act="delete-all-projects"]'); await wait(300);
         check('confirm asked', /все проекты/.test(await text('.modal')));
         await click('.modal [data-m="yes"]'); await wait(900);
         const d = data();
