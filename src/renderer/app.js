@@ -8330,7 +8330,7 @@ function drawGanttLinks() {
   root.querySelector('.tl-links')?.remove();
   root.querySelector('.tl-lchips')?.remove();
   const box = root.getBoundingClientRect();
-  const paths = [], chips = [];
+  const paths = [];
   // 4.21: the bars looked up once (a selector per link was slow on thousands of bars).
   const bars = new Map([...root.querySelectorAll('.tl-bar[data-bar]')].map(b => [b.dataset.bar, b]));
   for (const t of tasksArr()) {
@@ -8346,15 +8346,10 @@ function drawGanttLinks() {
       const ra = a.getBoundingClientRect(), o = L.linkOpts(t, pid), bad = issues.get(pid);
       const y1 = ra.top + ra.height / 2 - box.top, y2 = rb.top + rb.height / 2 - box.top;
       const d = linkPath(o.type, ra.left - box.left, ra.right - box.left, y1, rb.left - box.left, rb.right - box.left, y2);
-      const lbl = L.linkLabel(o), pa = state.tasks.get(pid) || {};
-      const tip = `${marksText(t)} ← ${marksText(pa)} · ${L.LINK_TYPES[o.type].label}${o.lag ? ' ' + L.lagText(o) : ''}${o.soft ? ' · мягкая' : ''}${bad ? ' · ' + bad.text : ''} · щелчок — настроить, правый щелчок — убрать`;
+      const pa = state.tasks.get(pid) || {};
+      const tip = `${marksText(t)} ← ${marksText(pa)} · ${L.LINK_TYPES[o.type].label} (${L.linkLabel(o)})${o.soft ? ' · мягкая' : ''}${bad ? ' · ' + bad.text : ''} · щелчок — настроить, правый щелчок — убрать`;
       paths.push(`<path d="${d}" class="${bad ? 'bad' : ''}${o.soft ? ' soft' : ''}" marker-end="url(#${bad ? 'arr-bad' : 'arr'})"/><path d="${d}" class="hit" data-from="${esc(pid)}" data-to="${esc(t.id)}"><title>${esc(tip)}</title></path>`);
-      if (o.type !== 'FS' || o.lag || o.soft || (bad && bad.kind === 'overlap')) {
-        // the label sits by the vertical part of the line
-        const ex = o.type === 'SS' ? Math.min(ra.left, rb.left) - box.left - 8 : o.type === 'FF' ? Math.max(ra.right, rb.right) - box.left + 8 : o.type === 'SF' ? ra.left - box.left - 8 : ra.right - box.left + 7;
-        const txt = bad && bad.kind === 'overlap' ? `${lbl} · нарушена на ${bad.days}` : `${lbl}${o.soft ? ' · мягкая' : ''}`;
-        chips.push(`<button class="tl-lchip${bad ? ' bad' : ''}${o.soft ? ' soft' : ''}" type="button" data-act="link-edit" data-from="${esc(pid)}" data-to="${esc(t.id)}" style="left:${Math.round(ex + 4)}px;top:${Math.round((y1 + y2) / 2 - 9)}px" title="${esc(tip)}">${esc(txt)}</button>`);
-      }
+      // 4.87: no labels on the lines — the arrow is enough; the type, the shift and a breach are in its tip (red when broken).
     }
   }
   if (!paths.length) return;
@@ -8362,7 +8357,7 @@ function drawGanttLinks() {
     <defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="arr-head"/></marker>
     <marker id="arr-bad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="arr-head bad"/></marker></defs>
     ${paths.join('')}</svg>`;
-  root.insertAdjacentHTML('beforeend', svg + (chips.length ? `<div class="tl-lchips">${chips.join('')}</div>` : ''));
+  root.insertAdjacentHTML('beforeend', svg);
 }
 
 function setGantt(patch) {
@@ -8898,10 +8893,10 @@ function openProjectLinks(pid, mount = null) {
     q('#pl-table').innerHTML = `<table class="tbl pl-tbl"><thead><tr><th class="num">№</th><th>Раздел</th><th>Начало</th><th>Окончание</th><th class="num" title="Рабочих дней">Длит.</th>
         <th title="Как в MS Project: номер строки, тип связи (ОН — обычный, его можно не писать; НН, ОО, НО), сдвиг в рабочих днях (+2, -1), «к» — календарных. Через точку с запятой.">Предшественники <span class="hint">3; 5НН+2</span></th><th>Последователи</th><th>Задания</th><th></th></tr></thead><tbody>
       ${rows.map(t => { const id = t.id, out = asgs().filter(a => a.parentId === id).length, inc = asgs().filter(a => (a.toTaskIds || []).includes(id)).length, nb = brokenTo(id), on = openId === id;
-        return `<tr data-row="${esc(id)}" class="${nb ? 'bad' : ''}${on ? ' on' : ''}${t.status === 'done' ? ' done' : ''}"><td class="num">${numOf.get(id)}</td>
+        return `<tr data-row="${esc(id)}" title="Двойной щелчок или правый — «Сведения о задаче»: предшественники как в MS Project" class="${nb ? 'bad' : ''}${on ? ' on' : ''}${t.status === 'done' ? ' done' : ''}"><td class="num">${numOf.get(id)}</td>
           <td><button class="linkbtn pl-name" type="button" data-pl="open" data-id="${esc(id)}" aria-expanded="${on}" title="Предшественники, последователи, задания">${on ? '▾' : '▸'} <b>${esc(marksText(t))}</b></button>${t.status === 'done' ? ' <span class="chip ok">принят</span>' : ''}</td>
           ${dateCell(t, 'start')}${dateCell(t, 'finish')}<td class="num">${dur(after(id))}</td>
-          <td><input class="pl-pred" data-pred="${esc(id)}" value="${esc(L.predText(t, x => numOf.get(x) || 0))}" placeholder="—" aria-label="Предшественники строки ${numOf.get(id)}"${may ? '' : ' disabled'} spellcheck="false" autocomplete="off"></td>
+          <td><div class="pl-predc"><input class="pl-pred" data-pred="${esc(id)}" value="${esc(L.predText(t, x => numOf.get(x) || 0))}" placeholder="—" aria-label="Предшественники строки ${numOf.get(id)}"${may ? '' : ' disabled'} spellcheck="false" autocomplete="off">${may ? `<button class="pl-predb" type="button" data-pl="pick" data-id="${esc(id)}" title="Выбрать из списка" aria-label="Выбрать предшественников строки ${numOf.get(id)} из списка" aria-haspopup="listbox">▾</button>` : ''}</div></td>
           <td class="hint">${esc(succText(id))}</td>
           <td>${out || inc ? `<button class="linkbtn pl-asgc" type="button" data-pl="open" data-id="${esc(id)}" title="Выдаёт заданий: ${out} · получает: ${inc}">${out ? `↗${out}` : ''}${out && inc ? ' ' : ''}${inc ? `↘${inc}` : ''}</button>` : ''}</td>
           <td>${nb ? `<span class="chip bad">нарушено: ${nb}</span>` : res.dates.has(id) ? '<span class="chip soft">сдвинется</span>' : ''}</td></tr>${on ? details(t) : ''}`; }).join('')
@@ -8942,9 +8937,141 @@ function openProjectLinks(pid, mount = null) {
     edit(id, d => { d.dependsOn = [...hidden, ...r.deps]; d.depOpts = { ...Object.fromEntries(hidden.filter(h => d.depOpts[h]).map(h => [h, d.depOpts[h]])), ...r.depOpts }; });
     err = ''; drawAll();
   };
+  // 4.87: the predecessors of a row as a list to tick (▾ in the cell): a tick — a link «конец → начало», no tick — no link.
+  // The type and the shift of each — in «Сведения о задаче» (double or right click on the row).
+  const pop = { el: null };
+  const closePop = () => { pop.el?.remove(); pop.el = null; };
+  const placePop = (el, x, y) => { document.body.append(el); const r = el.getBoundingClientRect(); el.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`; el.style.top = `${y + r.height > innerHeight - 8 ? Math.max(8, y - r.height - 4) : y}px`; pop.el = el; };
+  const cycleErr = (id, list) => {
+    const byId = new Map(all().map(x => [x.id, x]));
+    const t = cur(state.tasks.get(id));
+    let mine = { ...t, dependsOn: L.depsOf(t).filter(x => !numOf.has(x)) };
+    for (const d of list) { byId.set(id, mine); if (L.wouldCycle(id, d, byId)) return `так получится круг — строка ${numOf.get(d)} уже ждёт строку ${numOf.get(id)} через другие`; mine = { ...mine, dependsOn: [...mine.dependsOn, d] }; }
+    return '';
+  };
+  const openPick = (id, anchor) => {
+    closePop();
+    const t = cur(state.tasks.get(id)), deps = new Set(L.depsOf(t));
+    const rows = sections().filter(x => x.id !== id).sort((a, b) => numOf.get(a.id) - numOf.get(b.id));
+    const el = document.createElement('div');
+    el.className = 'pl-pick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', `Предшественники строки ${numOf.get(id)}`);
+    el.innerHTML = `<div class="pl-pick-h">Предшественники · <b>${numOf.get(id)} ${esc(marksText(t))}</b></div><input type="search" class="pl-pick-q" placeholder="Найти: номер или раздел" aria-label="Найти раздел">
+      <div class="pl-pick-l" role="listbox" aria-multiselectable="true">${rows.map(x => { const on = deps.has(x.id), o = on ? L.linkOpts(t, x.id) : null;
+        return `<label class="pl-pick-i" data-s="${esc(`${numOf.get(x.id)} ${marksText(x)}`.toLowerCase())}"><input type="checkbox" data-pick="${esc(x.id)}"${on ? ' checked' : ''}><span class="num">${numOf.get(x.id)}</span><span class="pl-pick-n">${esc(marksText(x))}</span>${o && (o.type !== 'FS' || o.lag) ? `<span class="hint">${esc(L.linkLabel(o))}</span>` : ''}</label>`; }).join('') || '<p class="hint">Других разделов нет.</p>'}</div>
+      <p class="neg pl-pick-err" role="alert"></p><div class="pl-pick-f"><span class="hint">Тип и сдвиг — «Сведения о задаче»</span><button class="btn ghostbtn sm" type="button" data-pp="info">Сведения…</button><button class="btn sm" type="button" data-pp="done">Готово</button></div>`;
+    const r = anchor.getBoundingClientRect();
+    placePop(el, r.left, r.bottom + 4);
+    el.querySelector('.pl-pick-q').focus();
+    el.addEventListener('input', e => { if (!e.target.matches('.pl-pick-q')) return; const v = e.target.value.trim().toLowerCase(); el.querySelectorAll('.pl-pick-i').forEach(i => { i.hidden = !!v && !i.dataset.s.includes(v); }); });
+    el.addEventListener('change', e => {
+      const f = e.target.dataset.pick;
+      if (!f) return;
+      const now = L.depsOf(cur(state.tasks.get(id))).filter(x => numOf.has(x));
+      if (e.target.checked) {
+        const c = cycleErr(id, [...now, f]);
+        if (c) { e.target.checked = false; el.querySelector('.pl-pick-err').textContent = `Нельзя: ${c}.`; return; }
+        edit(id, d => { d.dependsOn = [...d.dependsOn, f]; d.depOpts[f] = { type: 'FS', lag: 0, unit: 'w', soft: false }; });
+      } else edit(id, d => { d.dependsOn = d.dependsOn.filter(x => x !== f); delete d.depOpts[f]; });
+      el.querySelector('.pl-pick-err').textContent = '';
+      err = ''; drawAll();
+    });
+    el.addEventListener('click', e => { const k = e.target.closest('[data-pp]')?.dataset.pp; if (k === 'done') closePop(); if (k === 'info') { closePop(); openInfo(id); } });
+    el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closePop(); anchor.focus?.(); } });
+  };
+  // The menu of the right click on a row.
+  const openMenu = (id, x, y) => {
+    closePop();
+    const el = document.createElement('div');
+    el.className = 'menu pl-ctx'; el.setAttribute('role', 'menu');
+    el.innerHTML = `<button role="menuitem" type="button" data-pp="info"><b>Сведения о задаче…</b><small>предшественники: тип связи и сдвиг — как в MS Project</small></button>
+      ${may ? '<button role="menuitem" type="button" data-pp="pick"><b>Выбрать предшественников…</b><small>список с галками</small></button>' : ''}
+      <button role="menuitem" type="button" data-pp="open"><b>${openId === id ? 'Свернуть подробности' : 'Подробности строки'}</b><small>последователи и задания</small></button>`;
+    placePop(el, x, y);
+    el.querySelector('button')?.focus();
+    el.addEventListener('click', e => {
+      const k = e.target.closest('[data-pp]')?.dataset.pp;
+      if (!k) return;
+      closePop();
+      if (k === 'info') openInfo(id);
+      else if (k === 'pick') { const b = q(`.pl-predb[data-id="${CSS.escape(id)}"]`); if (b) openPick(id, b); }
+      else { openId = openId === id ? '' : id; drawTable(); }
+    });
+    el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closePop(); } });
+  };
+  // «Сведения о задаче» — the window of one row as in MS Project: a table of predecessors (Ид., Название задачи, Тип,
+  // Запаздывание); the last row is empty — choose a section there to add one. «ОК» puts it into the draft.
+  const openInfo = id => {
+    const t = cur(state.tasks.get(id)), n0 = numOf.get(id), x0 = after(id);
+    const others = sections().filter(x => x.id !== id).sort((a, b) => numOf.get(a.id) - numOf.get(b.id));
+    let rows = L.depsOf(t).filter(f => numOf.has(f)).map(f => ({ f, ...L.linkOpts(t, f) }));
+    const ro = !may || t.status === 'done';
+    const TYPES = Object.entries(L.LINK_TYPES).map(([k, v]) => [k, `${v.label} (${v.short})`]);
+    const opt = (list, v) => list.map(([k, l]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('');
+    const rowHtml = (r, i) => `<tr data-i="${i}"><td><input class="ti-id num" type="number" min="1" value="${r.f ? numOf.get(r.f) : ''}" aria-label="Ид."${ro ? ' disabled' : ''}></td>
+      <td><select class="ti-name" aria-label="Название задачи"${ro ? ' disabled' : ''}><option value=""></option>${opt(others.map(x => [x.id, `${numOf.get(x.id)} · ${marksText(x)}`]), r.f)}</select></td>
+      <td><select class="ti-type" aria-label="Тип"${ro || !r.f ? ' disabled' : ''}>${opt(TYPES, r.type)}</select></td>
+      <td><div class="ti-lagc"><input class="ti-lag num" type="number" min="-365" max="365" step="1" value="${r.f ? r.lag : ''}" aria-label="Запаздывание"${ro || !r.f ? ' disabled' : ''}><select class="ti-unit" aria-label="Какие дни"${ro || !r.f ? ' disabled' : ''}>${opt([['w', 'р.д.'], ['c', 'дн.']], r.unit)}</select></div></td>
+      <td>${r.f && !ro ? '<button class="btn ghostbtn sm" type="button" data-ti="del" title="Удалить связь" aria-label="Удалить связь">✕</button>' : ''}</td></tr>`;
+    const succ = succOf(id).sort((a, b) => numOf.get(a.id) - numOf.get(b.id));
+    const { root: mr, q: mq, close: mclose } = openModal(`<form class="modal ti-modal" role="dialog" aria-modal="true" aria-labelledby="ti-t" novalidate>
+      <div class="ti-head"><h2 id="ti-t">Сведения о задаче</h2><button class="btn ghostbtn sm" type="button" data-m="close" aria-label="Закрыть">✕</button></div>
+      <div class="ti-tabs" role="tablist"><button type="button" role="tab" data-tt="gen" aria-selected="false">Общие</button><button type="button" role="tab" data-tt="pred" aria-selected="true">Предшественники</button><button type="button" role="tab" data-tt="succ" aria-selected="false">Последователи</button></div>
+      <div class="ti-top"><label>Название: <input value="${esc(`${n0} · ${marksText(t)}`)}" readonly></label><label>Длительность: <input class="num" value="${dur(x0)} р.д." readonly></label></div>
+      <div class="ti-pane" data-tp="gen" hidden><dl class="ti-dl"><dt>Начало</dt><dd>${isDate(x0.start) ? fmtDate(x0.start) : '—'}</dd><dt>Окончание</dt><dd>${isDate(x0.finish) ? fmtDate(x0.finish) : '—'}</dd><dt>Статус</dt><dd>${esc(STATUSES[t.status]?.label || t.status || '—')}</dd><dt>Исполнитель</dt><dd>${esc(executorOf(t)?.name || '—')}</dd></dl></div>
+      <div class="ti-pane" data-tp="pred"><span class="hint">Предшественники:</span><div class="ti-grid"><table><thead><tr><th>Ид.</th><th>Название задачи</th><th>Тип</th><th>Запаздывание</th><th></th></tr></thead><tbody id="ti-rows"></tbody></table></div>
+        <p class="hint">Запаздывание: +2 — через 2 дня после, −1 — с захлёстом на день. «р.д.» — рабочие дни, «дн.» — календарные.</p></div>
+      <div class="ti-pane" data-tp="succ" hidden>${succ.length ? `<ul class="ti-succ">${succ.map(x => `<li><span class="num">${numOf.get(x.id)}</span> ${esc(marksText(x))} <span class="hint">${esc(L.linkLabel(L.linkOpts(x, id)))}</span></li>`).join('')}</ul>` : '<p class="hint">Эту строку никто не ждёт.</p>'}</div>
+      <p class="neg" id="ti-err" role="alert"></p>
+      <div class="modal-f">${ro ? '' : '<button class="btn primary" type="submit">ОК</button>'}<button class="btn" type="button" data-m="cancel">${ro ? 'Закрыть' : 'Отмена'}</button></div></form>`);
+    const draw = () => { mq('#ti-rows').innerHTML = [...rows, ...(ro ? [] : [{ f: '', type: 'FS', lag: 0, unit: 'w', soft: false }])].map(rowHtml).join('') || '<tr><td colspan="5" class="hint">Предшественников нет.</td></tr>'; };
+    draw();
+    const setRow = (i, f) => {
+      if (f && rows.some((r, j) => j !== i && r.f === f)) { mq('#ti-err').textContent = `Строка ${numOf.get(f)} уже есть в списке.`; draw(); return; }
+      mq('#ti-err').textContent = '';
+      if (i >= rows.length) { if (f) rows.push({ f, type: 'FS', lag: 0, unit: 'w', soft: false }); } else if (f) rows[i] = { ...rows[i], f }; else rows.splice(i, 1);
+      draw();
+      mq(`#ti-rows tr[data-i="${Math.min(i + 1, rows.length)}"] .ti-name`)?.focus();
+    };
+    mr.addEventListener('change', e => {
+      const tr = e.target.closest('tr[data-i]'); if (!tr) return;
+      const i = Number(tr.dataset.i);
+      if (e.target.matches('.ti-name')) return setRow(i, e.target.value);
+      if (e.target.matches('.ti-id')) { const f = idOfNum(Number(e.target.value)); if (e.target.value && (!f || f === id)) { mq('#ti-err').textContent = f === id ? 'Строка не может ждать саму себя.' : `Строки ${e.target.value} нет.`; return; } return setRow(i, f); }
+      const r = rows[i]; if (!r) return;
+      if (e.target.matches('.ti-type')) r.type = e.target.value;
+      if (e.target.matches('.ti-lag')) r.lag = Math.max(-365, Math.min(365, Math.round(Number(e.target.value) || 0)));
+      if (e.target.matches('.ti-unit')) r.unit = e.target.value === 'c' ? 'c' : 'w';
+    });
+    mr.addEventListener('click', e => {
+      const tt = e.target.closest('[data-tt]')?.dataset.tt;
+      if (tt) { mr.querySelectorAll('[data-tt]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tt === tt))); mr.querySelectorAll('[data-tp]').forEach(p => { p.hidden = p.dataset.tp !== tt; }); return; }
+      if (e.target.closest('[data-ti="del"]')) { rows.splice(Number(e.target.closest('tr').dataset.i), 1); draw(); }
+    });
+    mr.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input.ti-id, input.ti-lag')) { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); } });
+    mr.addEventListener('submit', e => {
+      e.preventDefault();
+      const list = rows.map(r => r.f);
+      const c = cycleErr(id, list);
+      if (c) { mq('#ti-err').textContent = `Нельзя: ${c}.`; return; }
+      edit(id, d => {
+        const hidden = d.dependsOn.filter(x => !numOf.has(x));
+        d.dependsOn = [...hidden, ...list];
+        d.depOpts = { ...Object.fromEntries(hidden.filter(h => d.depOpts[h]).map(h => [h, d.depOpts[h]])), ...Object.fromEntries(rows.map(r => [r.f, { type: r.type, lag: r.lag, unit: r.unit, soft: r.soft }])) };
+      });
+      err = ''; mclose(); drawAll();
+    });
+    setTimeout(() => mq('#ti-rows .ti-name')?.focus(), 30);
+  };
+  const offPop = e => {
+    if (!root.isConnected) { closePop(); document.removeEventListener('mousedown', offPop, true); return; }
+    if (pop.el && !pop.el.contains(e.target) && !e.target.closest?.('.pl-predb')) closePop();
+  };
+  document.addEventListener('mousedown', offPop, true);
+  root.addEventListener('dblclick', e => { const tr = e.target.closest('tr[data-row]'); if (!tr || e.target.closest('input, select, button')) return; e.preventDefault(); openInfo(tr.dataset.row); });
+  root.addEventListener('contextmenu', e => { const tr = e.target.closest('tr[data-row]'); if (!tr) return; e.preventDefault(); e.stopPropagation(); openMenu(tr.dataset.row, e.clientX, e.clientY); });
   const fieldOf = (tr, f) => tr.querySelector(`[data-f="${f}"]`);
   const fromRow = tr => ({ type: fieldOf(tr, 'type').value, lag: Math.max(-365, Math.min(365, Math.round(Number(fieldOf(tr, 'lag').value) || 0))), unit: fieldOf(tr, 'unit').value === 'c' ? 'c' : 'w', soft: fieldOf(tr, 'soft').value === '1' });
-  const finish = () => { if (page) { draft.clear(); touched = false; chains = { changes: new Map(), count: 0 }; err = ''; } else close(); };
+  const finish = () => { closePop(); if (page) { draft.clear(); touched = false; chains = { changes: new Map(), count: 0 }; err = ''; } else close(); };
   root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('.pl-pred, .pl-sub input')) { e.preventDefault(); e.target.blur(); } });
   root.addEventListener('change', e => {
     if (e.target.id === 'pl-proj') {
@@ -8963,6 +9090,7 @@ function openProjectLinks(pid, mount = null) {
     const btn = e.target.closest('[data-pl]'), k = btn?.dataset.pl;
     if (!k) return;
     if (k === 'open') { openId = openId === btn.dataset.id ? '' : btn.dataset.id; drawTable(); return; }
+    if (k === 'pick') { if (pop.el?.classList.contains('pl-pick')) { closePop(); return; } openPick(btn.dataset.id, btn.closest('.pl-predc') || btn); return; }
     if (k === 'del') { const tr = btn.closest('tr[data-to]'); edit(tr.dataset.to, d => { d.dependsOn = d.dependsOn.filter(x => x !== tr.dataset.from); delete d.depOpts[tr.dataset.from]; }); drawAll(); return; }
     if (k === 'add') {
       const a = q('#pl-a').value, b = openId;
@@ -8980,7 +9108,7 @@ function openProjectLinks(pid, mount = null) {
       return;
     }
     if (k === 'dock') { linksPage = null; api.windowDock?.({ kind: 'links', id: pid }); return; }
-    if (k === 'cancel') { close(); return; } // a separate window closes too; nothing is saved
+    if (k === 'cancel') { closePop(); close(); return; } // a separate window closes too; nothing is saved
     if (k === 'ok') {
       const ops = linkWriteOps(draft, new Map([...res.dates, ...asgDates]), 'перестроено по связям проекта');
       const old = linkPlanOf(p);

@@ -413,7 +413,7 @@ function drawGanttLinks() {
   root.querySelector('.tl-links')?.remove();
   root.querySelector('.tl-lchips')?.remove();
   const box = root.getBoundingClientRect();
-  const paths = [], chips = [];
+  const paths = [];
   // 4.21: the bars looked up once (a selector per link was slow on thousands of bars).
   const bars = new Map([...root.querySelectorAll('.tl-bar[data-bar]')].map(b => [b.dataset.bar, b]));
   for (const t of tasksArr()) {
@@ -429,15 +429,10 @@ function drawGanttLinks() {
       const ra = a.getBoundingClientRect(), o = L.linkOpts(t, pid), bad = issues.get(pid);
       const y1 = ra.top + ra.height / 2 - box.top, y2 = rb.top + rb.height / 2 - box.top;
       const d = linkPath(o.type, ra.left - box.left, ra.right - box.left, y1, rb.left - box.left, rb.right - box.left, y2);
-      const lbl = L.linkLabel(o), pa = state.tasks.get(pid) || {};
-      const tip = `${marksText(t)} ← ${marksText(pa)} · ${L.LINK_TYPES[o.type].label}${o.lag ? ' ' + L.lagText(o) : ''}${o.soft ? ' · мягкая' : ''}${bad ? ' · ' + bad.text : ''} · щелчок — настроить, правый щелчок — убрать`;
+      const pa = state.tasks.get(pid) || {};
+      const tip = `${marksText(t)} ← ${marksText(pa)} · ${L.LINK_TYPES[o.type].label} (${L.linkLabel(o)})${o.soft ? ' · мягкая' : ''}${bad ? ' · ' + bad.text : ''} · щелчок — настроить, правый щелчок — убрать`;
       paths.push(`<path d="${d}" class="${bad ? 'bad' : ''}${o.soft ? ' soft' : ''}" marker-end="url(#${bad ? 'arr-bad' : 'arr'})"/><path d="${d}" class="hit" data-from="${esc(pid)}" data-to="${esc(t.id)}"><title>${esc(tip)}</title></path>`);
-      if (o.type !== 'FS' || o.lag || o.soft || (bad && bad.kind === 'overlap')) {
-        // the label sits by the vertical part of the line
-        const ex = o.type === 'SS' ? Math.min(ra.left, rb.left) - box.left - 8 : o.type === 'FF' ? Math.max(ra.right, rb.right) - box.left + 8 : o.type === 'SF' ? ra.left - box.left - 8 : ra.right - box.left + 7;
-        const txt = bad && bad.kind === 'overlap' ? `${lbl} · нарушена на ${bad.days}` : `${lbl}${o.soft ? ' · мягкая' : ''}`;
-        chips.push(`<button class="tl-lchip${bad ? ' bad' : ''}${o.soft ? ' soft' : ''}" type="button" data-act="link-edit" data-from="${esc(pid)}" data-to="${esc(t.id)}" style="left:${Math.round(ex + 4)}px;top:${Math.round((y1 + y2) / 2 - 9)}px" title="${esc(tip)}">${esc(txt)}</button>`);
-      }
+      // 4.87: no labels on the lines — the arrow is enough; the type, the shift and a breach are in its tip (red when broken).
     }
   }
   if (!paths.length) return;
@@ -445,7 +440,7 @@ function drawGanttLinks() {
     <defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="arr-head"/></marker>
     <marker id="arr-bad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="arr-head bad"/></marker></defs>
     ${paths.join('')}</svg>`;
-  root.insertAdjacentHTML('beforeend', svg + (chips.length ? `<div class="tl-lchips">${chips.join('')}</div>` : ''));
+  root.insertAdjacentHTML('beforeend', svg);
 }
 
 function setGantt(patch) {

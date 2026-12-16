@@ -69,12 +69,13 @@ app.on('browser-window-created', (_e, win) => {
         check('ОВ (НН +5) is fine and did not move', data().tasks['demo-t9'].start === t9a.start);
       });
 
-      await step('the chart: labels on the lines, a click opens the link', async () => {
+      await step('the chart: only arrows (4.87), the kind in the tip, a click opens the link', async () => {
         await wait(300);
-        const chips = await js(`[...document.querySelectorAll('#gantt .tl-lchip')].map(c => c.textContent)`);
-        check('labels «ОН +4 р.д.» and «НН +5 р.д.»', chips.includes('ОН +4 р.д.') && chips.includes('НН +5 р.д.'), JSON.stringify(chips));
+        check('no labels on the lines', await js(`!document.querySelector('#gantt .tl-lchip')`));
+        const tips = await js(`[...document.querySelectorAll('#gantt .tl-links path.hit title')].map(c => c.textContent)`);
+        check('tips «ОН +4 р.д.» and «НН +5 р.д.»', tips.some(x => x.includes('ОН +4 р.д.')) && tips.some(x => x.includes('НН +5 р.д.')), JSON.stringify(tips));
         await shot('459-02-gantt');
-        await js(`[...document.querySelectorAll('#gantt .tl-lchip')].find(c => c.textContent.startsWith('ОН')).click()`); await wait(400);
+        await js(`[...document.querySelectorAll('#gantt .tl-links path.hit')].find(c => c.dataset.to === 'demo-t7' && c.dataset.from === 'demo-t6').dispatchEvent(new MouseEvent('click', { bubbles: true }))`); await wait(400);
         check('the link window opens', await js(`!!document.querySelector('.link-modal')`));
         check('it says it in words', /не раньше чем через 4 рабочих дня после сдачи/.test(await js(`document.querySelector('#lk-say').textContent`)));
         await js(`document.querySelector('.link-modal [data-lt="SS"]').click()`); await wait(200);
