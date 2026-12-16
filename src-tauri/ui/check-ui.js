@@ -349,7 +349,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     lostCalls = 0; await tp2.close();
     check('4.1.1: taskbar number is set without errors', typeof (await js(() => typeof window.api.setBadge)) === 'string' && (await js(() => window.api.setBadge(3).then(r => typeof r))) === 'boolean');
     // A file from Explorer dropped on a Kanban card.
-    await js(() => document.querySelector('[data-act="tab"][data-id="kanban"]').click()); await wait(300);
+    await js(() => { const b = document.createElement('button'); b.dataset.act = 'tab'; b.dataset.id = 'kanban'; document.body.append(b); b.click(); b.remove(); }); await wait(300);
     const kid = await js(() => document.querySelector('[data-kb-id]')?.dataset.kbId);
     await js(() => {
       const dt = new DataTransfer();
@@ -413,7 +413,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // 4.3: no silent click in dialogs (45), undo instead of «are you sure?» (46), card drafts (47).
   {
     const actClick = (act, extra = {}) => js(([a, x]) => { const b = document.createElement('button'); b.dataset.act = a; Object.assign(b.dataset, x); document.body.append(b); b.click(); b.remove(); }, [act, extra]);
-    await js(() => document.querySelector('[data-act="tab"][data-id="tasks"]').click()); await wait(300);
+    await js(() => { const b = document.createElement('button'); b.dataset.act = 'tab'; b.dataset.id = 'tasks'; document.body.append(b); b.click(); b.remove(); }); await wait(300);
     const tid = await js(() => document.querySelector('#app [data-act="open-task"][data-id]')?.dataset.id);
     // 47: an edit kept after «Выйти без сохранения» is offered when the card is opened again.
     await actClick('open-task', { id: tid }); await wait(400);
@@ -531,9 +531,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // 4.12: the menu — items can be hidden; «Сообщения» in the menu opens the messenger over the whole window; «О программе».
     await js(() => { document.querySelector('.modal-back')?.remove(); const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'tabs'; document.body.append(b); b.click(); b.remove(); }); await wait(400);
     check('4.12: «Меню» in the settings lists «Сообщения», ticked', await js(() => { const i = document.querySelector('.settings-modal [data-act="tab-hide"][data-id="msgs"]'); return !!i && i.checked; }));
-    check('4.18: «Настройки» by categories — «Меню» chosen, other sections hidden', await js(() => !!document.querySelector('#set-nav .set-cat.on[data-v="tabs"]') && document.querySelector('.set-sec[data-sec-id="view"]').hidden && !document.querySelector('.set-sec[data-sec-id="tabs"]').hidden));
+    check('4.18: «Настройки» by categories — «Меню» chosen, other sections hidden', await js(() => !!document.querySelector('#set-nav .set-cat.on[data-v="look"]') /* 4.83: «Вид и меню» */ && document.querySelector('.set-sec[data-sec-id="health"]').hidden && !document.querySelector('.set-sec[data-sec-id="tabs"]').hidden));
     check('4.18: no «Офис» anywhere', !(await js(() => !!document.querySelector('[data-act="tab-hide"][data-id="office"], #tabs [data-id="office"]'))));
-    await js(() => document.querySelector('.settings-modal [data-act="tab-hide"][data-id="kanban"]').click()); await wait(300);
+    await js(() => { const i = document.querySelector('.settings-modal [data-act="tab-hide"][data-id="kanban"]'); if (i.checked) i.click(); }); await wait(300); // 4.83: off the GIP's menu by default
     check('4.12: «Сообщения» is in the menu, «Канбан» is not, the floating button stays', await js(() => !!document.querySelector('#tabs [data-act="msg-full"]') && !document.querySelector('#tabs [data-id="kanban"]') && !!document.querySelector('.msg-fab')));
     await js(() => document.querySelector('.settings-modal [data-act="nav-pos"][data-v="left"]').click()); await wait(300);
     check('4.18: «Где меню» in «Настройки → Меню» moves it', await js(() => document.getElementById('shell').classList.contains('nav-left')));
@@ -570,9 +570,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     check('4.12.1: the floating button opens the side panel', await js(() => !!document.querySelector('.msg-panel.side') && !document.querySelector('.msg-panel.max')));
     await js(() => document.querySelector('.msg-panel [data-act="msg-close"]').click()); await wait(400);
     // Right click on the menu; moving an item with the mouse.
-    await js(() => document.querySelector('#tabs [data-id="gantt"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 60 }))); await wait(200);
+    await js(() => document.querySelector('#tabs [data-id="people"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 60 }))); await wait(200);
     check('4.18: right click on the menu offers where the menu stands', await js(() => document.querySelectorAll('#card-menu [data-act="nav-pos-menu"]').length === 3));
-    check('4.12.1: right click on the menu offers «Убрать» and «Настроить меню…»', await js(() => !!document.querySelector('#card-menu [data-act="tab-hide-one"][data-id="gantt"]') && !!document.querySelector('#card-menu [data-act="settings"][data-sec="tabs"]')));
+    check('4.12.1: right click on the menu offers «Убрать» and «Настроить меню…»', await js(() => !!document.querySelector('#card-menu [data-act="tab-hide-one"][data-id="people"]') && !!document.querySelector('#card-menu [data-act="settings"][data-sec="tabs"]')));
     await js(() => document.querySelector('#card-menu')?.remove());
     check('4.12.1: «Настроить меню» button on the panel', await js(() => !!document.querySelector('#nav [data-act="settings"][data-sec="tabs"]')));
     const ord0 = await js(() => [...document.querySelectorAll('#tabs .tab')].map(t => t.dataset.id));
@@ -589,7 +589,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // Back as before for the later checks: «Офис» in the menu, the floating button instead of the menu item.
     await js(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'tabs'; document.body.append(b); b.click(); b.remove(); }); await wait(400);
     await js(() => document.querySelector('.settings-modal')?.remove()); await wait(200);
-    check('4.12: «Как было» — «Канбан» back in the menu', await js(() => !!document.querySelector('#tabs [data-id="kanban"]')));
+    check('4.83: «Как для роли» — the role\'s menu: «Карточки» in, «Канбан» a view of it', await js(() => !!document.querySelector('#tabs [data-id="tasks"]') && !document.querySelector('#tabs [data-id="kanban"]')));
     // 36: a notification with buttons when the window is not in front; «Открыть» opens the card
     const tid = await js(() => [...window.AppBridge.state.tasks.values()].find(t => !t.deletedAt)?.id);
     await js(() => { window.__win.focused = false; });
@@ -680,7 +680,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.mouse.click(300, 600); await wait(400);
     check('4.5: pinned — stays after a click outside', await js(() => !!document.querySelector('.msg-panel.side #msg-text') && !!document.querySelector('.msg-stick.on')));
     // drag a Kanban card into the chat
-    await js(() => document.querySelector('#tabs [data-id="kanban"]').click()); await wait(500);
+    await js(() => { const b = document.createElement('button'); b.dataset.act = 'tab'; b.dataset.id = 'kanban'; document.body.append(b); b.click(); b.remove(); }); await wait(500);
     const kid = await js(() => document.querySelector('[data-kb-id]')?.dataset.kbId);
     await js(() => {
       const card = document.querySelector('[data-kb-id]'), panel = document.querySelector('.msg-panel'), dt = new DataTransfer();
@@ -776,7 +776,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const kl = await js(() => window.api.cabinetGet());
   check('3.x cabinet key: asked again, address kept', kl.keyLost === true && kl.hasKey === false && kl.url === 'http://192.168.1.10:8080', JSON.stringify(kl).slice(0, 200));
   // 4.1 in the Tauri window: org structure (new «depts» collection through the Rust store), Kanban card view, density.
-  await js(() => document.querySelector('[data-act="tab"][data-id="people"]').click()); await wait(300);
+  await js(() => { const b = document.createElement('button'); b.dataset.act = 'tab'; b.dataset.id = 'people'; document.body.append(b); b.click(); b.remove(); }); await wait(300);
   await js(() => document.querySelector('[data-act="people-mode"][data-v="org"]').click()); await wait(300);
   check('4.1: org structure renders', await js(() => document.querySelectorAll('.org-card').length > 0));
   const orgBtn = await js(() => !!document.querySelector('[data-act="org-from-groups"]'));
@@ -785,7 +785,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const saved = disk.data || {};
     check('4.1: departments saved to data.json', Object.keys(saved.depts || {}).length > 0, Object.keys(saved));
   }
-  await js(() => document.querySelector('[data-act="tab"][data-id="kanban"]').click()); await wait(300);
+  await js(() => { const b = document.createElement('button'); b.dataset.act = 'tab'; b.dataset.id = 'kanban'; document.body.append(b); b.click(); b.remove(); }); await wait(300);
   check('4.1: Kanban card view menu and assignments switch', await js(() => !!document.querySelector('.kb-view') && !!document.querySelector('[data-act="show-assign"][data-v="kanban"]')));
   await p.screenshot({ path: require('os').tmpdir() + '/tauri-ui-check.png' });
   // «Сервер Пульта»: the GIP moves the base through the window, the window works with the shared base, live updates,
@@ -939,7 +939,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
           { type: 'set', col: 'orgs', id: 'chk-o2', data: { name: 'ИП Иванов', roles: ['contractor'], inn: '500100732259', contacts: [], createdAt: at } },
           { type: 'set', col: 'orgs', id: 'chk-o3', data: { name: 'Без ИНН', roles: ['customer'], contacts: [], createdAt: at } },
         ], { action: 'test' }), at); await wait(1500);
-        await js(() => document.querySelector('[data-act="tab"][data-id="orgs"]').click()); await wait(400);
+        await js(() => { const b = document.createElement('button'); b.dataset.act = 'tab'; b.dataset.id = 'orgs'; document.body.append(b); b.click(); b.remove(); }); await wait(400);
         check('4.9.2: no key on the server — no «Сверить с ЕГРЮЛ»', await js(() => !document.querySelector('[data-act="orgcheck"]')));
         await js(() => document.querySelector('#srv-chip').click()); await wait(700);
         check('4.9.2: the GIP sees «Реквизиты по ИНН» in «Сервер Пульта»', await js(() => !!document.querySelector('.srv-modal [data-sv="party-key"]')));
@@ -993,7 +993,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         // 4.31: «Обзор ИИ на сегодня» in «Мой день» — made by itself once a day.
         await js(() => document.querySelector('.settings-modal [data-m="close"]')?.click()); await wait(200);
         await js(() => localStorage.removeItem('glavspec.aiBrief'));
-        await js(() => document.querySelector('[data-act="tab"][data-id="day"]').click()); await wait(3000);
+        await js(() => { const b = document.createElement('button'); b.dataset.act = 'tab'; b.dataset.id = 'day'; document.body.append(b); b.click(); b.remove(); }); await wait(3000);
         const brief = await js(() => document.querySelector('.ai-brief')?.textContent.replace(/\s+/g, ' ') || '');
         check('4.31: «Обзор ИИ на сегодня» in «Мой день»', /Обзор ИИ на сегодня/.test(brief) && /Да, на связи/.test(brief), brief.slice(0, 160));
         await js(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'ai'; document.body.append(b); b.click(); b.remove(); }); await wait(900);

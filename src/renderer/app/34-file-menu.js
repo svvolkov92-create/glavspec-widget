@@ -199,8 +199,8 @@ function viewSectionsHtml(full) {
       <div class="vm-zoom"><button class="btn sm" type="button" data-act="zoom-step" data-dir="-1" title="Ctrl + −" ${zoom <= ZOOM_STEPS[0] ? 'disabled' : ''}>−</button>
         <b class="num">${Math.round(zoom * 100)}%</b>
         <button class="btn sm" type="button" data-act="zoom-step" data-dir="1" title="Ctrl + =" ${zoom >= ZOOM_STEPS.at(-1) ? 'disabled' : ''}>+</button>
-        <button class="btn ghostbtn sm" type="button" data-act="zoom-step" data-dir="0" title="Ctrl + 0">Сбросить</button></div></div>
-    <div class="vm-sec"><span class="vm-h">Анимации</span><div class="seg"><button class="btn sm ${anim ? 'on' : ''}" type="button" data-act="set-anim" data-v="1">Включены</button><button class="btn sm ${anim ? '' : 'on'}" type="button" data-act="set-anim" data-v="0">Выключены</button></div></div>`;
+        <button class="btn ghostbtn sm" type="button" data-act="zoom-step" data-dir="0" title="Ctrl + 0">Сбросить</button></div></div>`;
+  const animHtml = `<div class="vm-sec"><span class="vm-h">Анимации</span><div class="seg"><button class="btn sm ${anim ? 'on' : ''}" type="button" data-act="set-anim" data-v="1">Включены</button><button class="btn sm ${anim ? '' : 'on'}" type="button" data-act="set-anim" data-v="0">Выключены</button></div></div>`;
   const densHtml = `<div class="vm-sec"><span class="vm-h">Плотность интерфейса</span><div class="seg"><button class="btn sm ${dense ? '' : 'on'}" type="button" data-act="set-dense" data-v="0">Удобно</button><button class="btn sm ${dense ? 'on' : ''}" type="button" data-act="set-dense" data-v="1">Компактно</button></div><span class="hint">Компактно — мельче шрифт, плотнее строки, кнопки и отступы: больше помещается на экране.</span></div>`;
   // 32 (Windows): Mica / acrylic behind the window instead of the own translucency. 37: keep a side of the screen.
   const BACKDROP_L = { none: 'Своя прозрачность', mica: 'Mica', acrylic: 'Акрил' };
@@ -213,18 +213,15 @@ function viewSectionsHtml(full) {
   if (!full) return `<div class="vm-sec"><span class="vm-h">Тема</span><select id="vm-theme" class="vm-theme" aria-label="Тема">${THEMES.map(([k, l]) => `<option value="${k}"${w.theme === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="vm-sec vm-row"><span class="vm-h">Масштаб</span><div class="vm-zoom"><button class="btn sm" type="button" data-act="zoom-step" data-dir="-1" title="Ctrl + −" ${zoom <= ZOOM_STEPS[0] ? 'disabled' : ''}>−</button><b class="num">${Math.round(zoom * 100)}%</b><button class="btn sm" type="button" data-act="zoom-step" data-dir="1" title="Ctrl + =" ${zoom >= ZOOM_STEPS.at(-1) ? 'disabled' : ''}>+</button>${zoom !== 1 ? '<button class="btn ghostbtn sm" type="button" data-act="zoom-step" data-dir="0" title="Ctrl + 0">100%</button>' : ''}</div></div>
     <div class="vm-sec vm-row"><span class="vm-h">Плотность</span><div class="seg"><button class="btn sm ${dense ? '' : 'on'}" type="button" data-act="set-dense" data-v="0">Удобно</button><button class="btn sm ${dense ? 'on' : ''}" type="button" data-act="set-dense" data-v="1">Компактно</button></div></div>`;
-  // 4.55: hints for the words like «запас», «базовый план», «прогноз себестоимости».
-  const termsHtml = `<div class="vm-sec"><span class="vm-h">Подсказки к терминам</span><label class="chk"><input type="checkbox" data-act="terms-on"${termsOn ? ' checked' : ''}> Подчёркивать термины пунктиром и объяснять при наведении</label></div>`;
   const launchHtml = A.isGip(state.me) && loadLocal('launchHide', false) ? `<div class="vm-sec"><span class="vm-h">«Запуск мастерской»</span><button class="btn sm" type="button" data-act="launch-show">Вернуть в «Мой день»</button></div>` : '';
   // 4.71: the status line at the bottom; the compact widget's button — only for those who want it.
   const shellHtml = `<div class="vm-sec"><span class="vm-h">Строка состояния</span><label class="chk"><input type="checkbox" data-act="set-sbar"${statusBar ? ' checked' : ''}> Внизу окна: связь с сервером, что не отправлено, подключения, версия</label></div>
     <div class="vm-sec"><span class="vm-h">Компактный виджет</span><label class="chk"><input type="checkbox" data-act="set-widget"${widgetBtn ? ' checked' : ''}> Кнопка в заголовке: узкое окно поверх других, у края экрана</label></div>`;
-  return theme + backHtml + zoomHtml + densHtml + termsHtml + shellHtml + launchHtml + iconHtml + `
-    <div class="vm-sec"><span class="vm-h">Меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div>
-      ${nav.pos === 'left' ? `<label class="chk vm-mini"><input type="checkbox" data-act="nav-mini-chk"${nav.mini ? ' checked' : ''}> Только значки</label>` : ''}</div>
+  // 4.83: the frequent first — theme, scale, density; the rest under «Дополнительно». The terms — in «Подсказки».
+  return theme + zoomHtml + densHtml + `<details class="set-more"><summary>Дополнительно: фон окна, анимации, строка состояния, значок, положение окна</summary>` + backHtml + animHtml + shellHtml + launchHtml + iconHtml + `
     <div class="vm-sec"><span class="vm-h">Положение окна</span>
       ${LEVELS.map(([k, l, d]) => `<label class="vm-level ${k === 'desktop' && w.desktopSupported === false ? 'off' : ''}"><input type="radio" name="vm-level" value="${k}" ${w.level === k ? 'checked' : ''} ${k === 'desktop' && w.desktopSupported === false ? 'disabled' : ''}>
-        <span><b>${l}</b><small>${k === 'desktop' && w.desktopSupported === false ? 'Недоступно в этой системе' : d}</small></span></label>`).join('')}</div>`;
+        <span><b>${l}</b><small>${k === 'desktop' && w.desktopSupported === false ? 'Недоступно в этой системе' : d}</small></span></label>`).join('')}</div></details>`;
 }
 document.addEventListener('change', e => { if (e.target.id === 'vm-theme') api.setTheme(e.target.value); });
 function setViewMenu(open) {

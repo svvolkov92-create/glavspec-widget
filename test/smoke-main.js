@@ -37,7 +37,7 @@ app.on('browser-window-created', (_e, win) => {
   win.webContents.on('render-process-gone', (_ev, d) => log.push(`[crash] ${JSON.stringify(d)}`));
   win.webContents.once('did-finish-load', async () => {
     const js = code => win.webContents.executeJavaScript(code);
-    const click = sel => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error('no ${sel.replace(/'/g, '')}'); el.click(); })()`);
+    const click = sel => js(`(() => { let el = document.querySelector(${JSON.stringify(sel)}); const m = !el && ${JSON.stringify(sel)}.match(/\\[data-act="tab"\\]\\[data-id="(\\w+)"\\]$/); if (m) { el = document.createElement('button'); el.dataset.act = 'tab'; el.dataset.id = m[1]; document.body.append(el); } if (!el) throw new Error('no ${sel.replace(/'/g, '')}'); el.click(); if (m) el.remove(); })()`); // 4.83: a section off the role's menu opens as from Ctrl+K
     const shot = async name => fs.writeFileSync(path.join(outDir, name + '.png'), (await win.webContents.capturePage()).toPNG());
     const data = () => require('./read-base.js')(dataDir);
     const step = async (name, fn) => { try { await fn(); } catch (e) { check(name, false, e.message); } };
@@ -66,7 +66,7 @@ app.on('browser-window-created', (_e, win) => {
       });
       await step('gantt', async () => {
         await click('[data-act="tab"][data-id="gantt"]'); await wait(300);
-        check('gantt tab label', /Диаграмма Ганта/.test(await js(`document.querySelector('[data-act="tab"][data-id="gantt"]').textContent`)));
+        check('gantt view in «Карточки»', /Гант/.test(await js(`document.querySelector('.cv-bar [data-act="tab"][data-id="gantt"]').textContent`)) && /Диаграмма Ганта/.test(await js(`document.querySelector('#app .panel-h h3')?.textContent || ''`))); // 4.83
         check('gantt bars', await js(`document.querySelectorAll('.tl-bar').length`) >= 5);
         await shot('03-gantt');
         const meta = () => js(`document.querySelector('.panel-h .meta').textContent`);

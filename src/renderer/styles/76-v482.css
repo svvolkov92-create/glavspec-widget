@@ -14,3 +14,4 @@
 .set-more > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; padding: 4px 0 }
 .set-more > .cab-row { margin-top: 6px }
 .set-more [data-act="delete-all-projects"] { color: var(--bad, #c0392b) }
+

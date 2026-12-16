@@ -42,7 +42,7 @@ function paletteCommands(text) {
     if (p) out.push({ kind: 'cmd', title: `Открыть проект «${p.title}»`, sub: 'страница проекта', run: () => openProjectPage(p.id) });
   } else if (verb === 'календарь') out.push({ kind: 'cmd', title: 'Открыть: Календарь сдач', sub: 'Гант → Календарь', run: () => { state.gantt.mode = 'cal'; ACTIONS.get('tab')({ e: {}, id: 'gantt' }); } });
   else if (verb === 'канбан') tab('kanban', 'Канбан');
-  else if (verb === 'карточки') tab('tasks', 'Все карточки');
+  else if (verb === 'карточки') tab('tasks', 'Карточки');
   else if (verb === 'сводка') tab('overview', 'Сводка');
   else if (verb === 'мой день') tab('day', 'Мой день');
   else if (verb === 'люди') tab('people', 'Люди');
@@ -63,7 +63,7 @@ function placeList() {
   const run = (act, data = {}) => () => ACTIONS.get(act)?.({ e: {}, el: { dataset: data, checked: false }, id: data.id || '', act });
   for (const t of orderedTabs()) {
     if (t.act ? SOLO : !visibleTabs().includes(t)) continue;
-    out.push({ title: t.label, sub: hiddenTabs.includes(t.id) ? 'раздел · убран из меню' : 'раздел', tag: 'раздел', words: t.id === 'gantt' ? 'гант график сроки' : t.id === 'tasks' ? 'карточки список' : '', run: t.act ? run(t.act) : run('tab', { id: t.id }) });
+    out.push({ title: tabLabel(t), sub: tabHidden(t.id) ? 'раздел · не в меню' : 'раздел', tag: 'раздел', words: t.id === 'gantt' ? 'гант график сроки' : t.id === 'tasks' ? 'карточки список' : '', run: t.act ? run(t.act) : run('tab', { id: t.id }) });
   }
   const setOk = { cols: !spec, roles: !!A.canEditRoles?.(state.me, liveUsers()), checks: !!(A.canManageCatalog?.(state.me) ?? canEditFields()), cab: !!cab?.allowed, ai: !!api.aiInfo && A.isGip(state.me) };
   for (const [id, label, words] of SET_PLACES) if (setOk[id] ?? true) out.push({ title: label, sub: 'Настройки', tag: 'настройка', words, run: () => openSettings(id) });

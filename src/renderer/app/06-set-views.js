@@ -1,5 +1,9 @@
 /* ---------- 4.70: «Настройки» — the menu in groups, search with counts and highlights, «Подключения и здоровье» ---------- */
-const SET_GROUPS = [['Для вас', ['view', 'tabs', 'game', 'ov', 'cols', 'tips']], ['Для всей команды', ['roles', 'checks', 'cab', 'ai', 'mcp']], ['Система', ['health', 'data', 'about']]];
+// 4.83: 11 sections → 7 pages; a page holds one or several sections (the sections keep their ids: links and search).
+const SET_PAGES = [['look', 'Вид и меню', ['view', 'tabs', 'cols', 'tips']], ['team', 'Работа команды', ['ov', 'game', 'checks']], ['people', 'Люди и права', ['roles']],
+  ['cust', 'Заказчики', ['cab']], ['conn', 'Подключения', ['health', 'ai', 'mcp']], ['data', 'Данные и копии', ['data']], ['about', 'О программе', ['about']]];
+const SET_GROUPS = [['Для вас', ['look']], ['Для всей команды', ['team', 'people', 'cust']], ['Система', ['conn', 'data', 'about']]];
+const setPageOf = id => SET_PAGES.find(p => p[0] === id || p[2].includes(id))?.[0] || 'look';
 const SET_SCOPE = { roles: 'team', checks: 'team', cab: 'team', ai: 'team', mcp: 'team', health: 'sys', data: 'sys', about: 'sys' };
 const SET_SCOPE_CHIP = { me: ['только у вас', 'Хранится на этом компьютере — коллеги не заметят'], team: ['у всей команды', 'Меняется сразу у всех, кого касается'], sys: ['система', 'Состояние Пульта и его подключений'] };
 // Words people use for a setting, by the beginning of the word → the section and what it is there.
@@ -46,25 +50,28 @@ function setHighlight(sec) {
     n.replaceWith(f);
   }
 }
-// The menu in groups; while searching — the number of hits, the sections without them dimmed (still open on a click).
-function setNavHtml(secs, cur, hits) {
-  const q = setWords().length > 0, ids = secs.map(x => x.dataset.secId), listed = SET_GROUPS.flatMap(g => g[1]);
-  const groups = [...SET_GROUPS, ['Ещё', ids.filter(id => !listed.includes(id))]];
-  const lamp = healthWorst();
-  return groups.map(([g, list]) => { const v = list.filter(id => ids.includes(id)); return v.length ? `<div class="set-g">${g}</div>${v.map(id => { const s = secs.find(x => x.dataset.secId === id);
-    return `<button class="set-cat${id === cur ? ' on' : ''}${q && !hits[id] ? ' off' : ''}" type="button" data-act="set-cat" data-v="${id}" aria-current="${id === cur}">${esc(s.dataset.secLabel)}${q && hits[id] ? `<span class="set-n">${hits[id]}</span>` : id === 'health' && ['bad', 'warn'].includes(lamp) ? `<span class="lt-lamp tone-${lamp}" title="${lamp === 'bad' ? 'нужно действие' : 'проверьте'}"></span>` : ''}</button>`; }).join('')}` : ''; }).join('');
+// The menu in groups (pages); while searching — the number of hits, the pages without them dimmed (still open on a click).
+function setNavHtml(pages, cur, hits) {
+  const q = setWords().length > 0, lamp = healthWorst();
+  return SET_GROUPS.map(([g, list]) => { const v = list.filter(id => pages.includes(id)); return v.length ? `<div class="set-g">${g}</div>${v.map(id => { const label = SET_PAGES.find(p => p[0] === id)[1];
+    return `<button class="set-cat${id === cur ? ' on' : ''}${q && !hits[id] ? ' off' : ''}" type="button" data-act="set-cat" data-v="${id}" aria-current="${id === cur}">${esc(label)}${q && hits[id] ? `<span class="set-n">${hits[id]}</span>` : id === 'conn' && ['bad', 'warn'].includes(lamp) ? `<span class="lt-lamp tone-${lamp}" title="${lamp === 'bad' ? 'нужно действие' : 'проверьте'}"></span>` : ''}</button>`; }).join('')}` : ''; }).join('');
 }
-// The head of the open page: the scope, and what the search found here and elsewhere.
-function setPageHead(sec, secs, hits) {
-  const id = sec.dataset.secId, sc = SET_SCOPE[id] || 'me', [cl, ct] = SET_SCOPE_CHIP[sc];
-  sec.querySelector('h3')?.insertAdjacentHTML('beforeend', ` <span class="set-scope sc-${sc}" title="${ct}">${cl}</span>`);
-  sec.insertAdjacentHTML('afterbegin', '<button class="set-back" type="button" data-act="set-back">← Все разделы</button>');
+// The head of the open page: «← Все разделы», the scope of each section, what the search found here and elsewhere.
+function setPageHead(shown, pages, hits, cur) {
+  for (const sec of shown) {
+    const sc = SET_SCOPE[sec.dataset.secId] || 'me', [cl, ct] = SET_SCOPE_CHIP[sc];
+    sec.querySelector('h3')?.insertAdjacentHTML('beforeend', ` <span class="set-scope sc-${sc}" title="${ct}">${cl}</span>`);
+  }
+  const first = shown[0];
+  if (!first) return;
+  first.insertAdjacentHTML('afterbegin', '<button class="set-back" type="button" data-act="set-back">← Все разделы</button>');
   if (!setWords().length) return;
-  const others = secs.filter(x => x !== sec && hits[x.dataset.secId]), syn = setSyn().find(s => s[1] === id) || setSyn()[0];
-  const html = hits[id] || others.length
-    ? `<div class="set-found">${hits[id] ? `<b>Здесь: ${hits[id]}</b>` : '<b>Здесь не нашлось</b>'}${syn ? `<span class="hint">«${esc(setQuery.trim())}» — это ${esc(setNorm(syn[2]))}</span>` : ''}${others.length ? `<span class="hint">ещё в разделах:</span>${others.map(x => `<button class="btn sm" type="button" data-act="set-cat" data-v="${x.dataset.secId}">${esc(x.dataset.secLabel)} · ${hits[x.dataset.secId]}</button>`).join('')}` : ''}</div>`
+  const others = pages.filter(id => id !== cur && hits[id]), syn = setSyn().find(s => setPageOf(s[1]) === cur) || setSyn()[0];
+  const label = id => SET_PAGES.find(p => p[0] === id)[1];
+  const html = hits[cur] || others.length
+    ? `<div class="set-found">${hits[cur] ? `<b>Здесь: ${hits[cur]}</b>` : '<b>Здесь не нашлось</b>'}${syn ? `<span class="hint">«${esc(setQuery.trim())}» — это ${esc(setNorm(syn[2]))}</span>` : ''}${others.length ? `<span class="hint">ещё в разделах:</span>${others.map(id => `<button class="btn sm" type="button" data-act="set-cat" data-v="${id}">${esc(label(id))} · ${hits[id]}</button>`).join('')}` : ''}</div>`
     : '<div class="set-found"><b>Ничего не нашлось</b><span class="hint">Попробуйте иначе: «крупнее», «ночью», «копии», «права».</span></div>';
-  sec.querySelector('h3')?.insertAdjacentHTML('afterend', html);
+  first.querySelector('h3')?.insertAdjacentHTML('afterend', html);
 }
 
 /* ---------- «Подключения и здоровье»: the server, this Пульт, copies of the base, the cabinet, the neural networks ---------- */

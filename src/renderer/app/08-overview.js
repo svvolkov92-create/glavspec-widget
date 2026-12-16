@@ -397,7 +397,7 @@ onAct({
   'ov-move': ({ el }) => { moveOv(el.dataset.id, Number(el.dataset.dir)); },
   'ov-show': ({ el }) => { const b = BLK[blkScope(el)]; b.set({ hidden: b.prefs().hidden.filter(k => k !== el.dataset.id) }); },
   'ov-show-all': ({ el }) => { BLK[blkScope(el)].set({ hidden: [] }); },
-  'ov-hide': ({ el, id }) => { const b = BLK[blkScope(el)]; b.set({ hidden: [...new Set([...b.prefs().hidden, id])] }); toast(`«${b.titles[id] || id}» скрыт — вернуть: «показать все» внизу ${b.where} или правый щелчок по блоку`); },
+  'ov-hide': ({ el, id }) => { const b = BLK[blkScope(el)]; b.set({ hidden: [...new Set([...b.prefs().hidden, id])] }); toast(`«${b.titles[id] || id}» скрыт — вернуть: ${blkScope(el) === 'day' || blkScope(el) === 'desk' ? '«＋ Добавить блок» вверху' : `«показать все» внизу ${b.where}`} или правый щелчок по блоку`); },
   'ov-reset': () => { fdOnly = null; setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], feedOff: [], wide: {}, layout: {} }); },
 });
 
@@ -413,7 +413,7 @@ const PROJ_BLK_TITLES = { problems: 'Что мешает проекту', sum: '
 const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', radar: 'Радар рисков', first: 'Сначала это', mine: 'Мои карточки' };
 const BLK = {
   ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], feedOff: [], wide: {}, layout: {} }), where: 'сводки', defW: 4 },
-  day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [], wide: {}, layout: {} }), where: '«Моего дня»', defW: 6 },
+  day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [...DAY_EXTRA], wide: {}, layout: {} }), where: '«Моего дня»', defW: 6 },
   // 4.39: the head of a project page (summary and participants) — one layout for every project.
   pt: { prefs: () => projBlkPrefs, set: setProjBlkPrefs, titles: PROJ_BLK_TITLES, fold: 'pb:', reset: () => setProjBlkPrefs({ order: [], hidden: [], wide: {}, layout: {} }), where: 'страницы проекта', defW: 6 },
 };

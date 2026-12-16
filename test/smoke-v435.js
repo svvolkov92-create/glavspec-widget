@@ -19,11 +19,11 @@ app.on('browser-window-created', (_e, win) => {
   win.webContents.once('did-finish-load', async () => {
     if (win.webContents.getURL().startsWith('data:')) return;
     const js = code => win.webContents.executeJavaScript(code);
-    const click = sel => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error('no ${sel.replace(/'/g, '')}'); el.click(); })()`);
+    const click = sel => js(`(() => { let el = document.querySelector(${JSON.stringify(sel)}); const m = !el && ${JSON.stringify(sel)}.match(/\\[data-act="tab"\\]\\[data-id="(\\w+)"\\]$/); if (m) { el = document.createElement('button'); el.dataset.act = 'tab'; el.dataset.id = m[1]; document.body.append(el); } if (!el) throw new Error('no ${sel.replace(/'/g, '')}'); el.click(); if (m) el.remove(); })()`); // 4.83: a section off the role's menu opens as from Ctrl+K
     const shot = async name => fs.writeFileSync(path.join(outDir, name + '.png'), (await win.webContents.capturePage()).toPNG());
     const data = () => require('./read-base.js')(dataDir);
     const step = async (name, fn) => { try { await fn(); } catch (e) { check(name, false, e.message); } };
-    const tab = id => js(`document.querySelector('[data-act="tab"][data-id="${id}"]').click()`);
+    const tab = id => js(`(() => { const b = document.createElement('button'); b.dataset.act = 'tab'; b.dataset.id = '${id}'; document.body.append(b); b.click(); b.remove(); })()`); // 4.83: also a section off the role's menu
     const act = (a, extra = {}) => js(`(() => { const b = document.createElement('button'); b.dataset.act = ${JSON.stringify(a)}; Object.assign(b.dataset, ${JSON.stringify(extra)}); document.body.append(b); b.click(); b.remove(); })()`);
     try {
       win.setSize(1500, 950); await wait(900);
@@ -74,7 +74,9 @@ app.on('browser-window-created', (_e, win) => {
         await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="first"] [data-act="blk-wide"]').click()`); await wait(300);
         check('⇔ puts a block over the whole row', await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="first"]').classList.contains('wide')`));
         await js(`document.querySelector('.day-grid .ov-blk[data-ov-key="kpis"] [data-act="ov-hide"]').click()`); await wait(300);
-        check('✕ hides a block, the line below brings it back', await js(`!document.querySelector('.day-grid .ov-blk[data-ov-key="kpis"]') && /Счётчики/.test(document.querySelector('.ov-hidden')?.textContent || '')`));
+        await js(`document.querySelector('.day-h [data-act="day-add"]')?.click()`); await wait(300);
+        check('✕ hides a block, «＋ Добавить блок» brings it back (4.83)', await js(`!document.querySelector('.day-grid .ov-blk[data-ov-key="kpis"]') && /Счётчики/.test(document.querySelector('.day-add .menu')?.textContent || '')`));
+        await js(`document.querySelector('.day-h [data-act="day-add"]')?.click()`); await wait(200);
         const moved = await js(`(async () => {
           const blks = [...document.querySelectorAll('.day-grid .ov-blk')], first = blks[0], last = blks.at(-1), key = last.dataset.ovKey;
           // The grip shows on hover; the move is by the pointer's way: from the last block's corner to the first one's.

@@ -15,11 +15,21 @@ function idlePeople() {
   const scope = A.isGip(state.me) ? liveUsers().filter(u => !A.isGip(u)) : liveUsers().filter(u => u.chiefId === state.me?.id);
   return scope.filter(u => !busy.has(u.id) && !A.absencesOf(u).some(x => x.from <= state.today && x.to >= state.today)).sort(byName);
 }
+// 4.83: «Мой стол» joined «Мой день» — the blocks of «Сводка» and the messages are added here with «＋ Добавить блок».
+const DAY_EXTRA = ['pulse', 'feed', 'projects', 'progress', 'msgs'];
+let dayAddOpen = false;
 function viewDay() {
   if (isEmpty()) return emptyState();
-  const { html, wrap } = dayBlocks();
-  return wrap(blocksHtml('day', Object.keys(html), k => html[k](), { wide: k => k === 'kpis' || k === 'ai' }));
+  const { html, wrap } = dayBlocks(), list = tasksArr();
+  const all = { ...html, pulse: () => pulseBlock(), feed: () => fdBlock(), ...(isSpec() ? {} : { projects: () => projectsLights() }),
+    progress: () => (A.isGip(state.me) ? progressDashboard(list) : kpiStrip(list)), msgs: deskMsgsHtml };
+  const keys = Object.keys(all), hidden = dayPrefs.hidden.filter(k => keys.includes(k));
+  const add = hidden.length ? `<span class="menu-wrap day-add"><button class="btn sm" type="button" data-act="day-add" aria-haspopup="menu" aria-expanded="${dayAddOpen}">＋ Добавить блок</button>
+      ${dayAddOpen ? `<div class="menu" role="menu">${hidden.map(k => `<button role="menuitem" type="button" data-act="ov-show" data-scope="day" data-id="${k}">${esc(DAY_TITLES[k] || k)}</button>`).join('')}</div>` : ''}</span>` : '';
+  return wrap(blocksHtml('day', keys, k => all[k](), { wide: k => ['kpis', 'ai', 'pulse', 'progress'].includes(k), selfFold: k => k === 'projects', hiddenLine: '' }), add);
 }
+onAct({ 'day-add': () => { dayAddOpen = !dayAddOpen; renderNow(); } });
+document.addEventListener('click', e => { if (dayAddOpen && !e.target.closest?.('.day-add')) { dayAddOpen = false; if (state.tab === 'day') renderNow(); } });
 // 4.73: the blocks of «Мой день» — also for «Мой стол».
 function dayBlocks() {
   const a = attention(), me = state.me, spec = isSpec();
@@ -43,6 +53,12 @@ function dayBlocks() {
     ...week.slice(0, 6).map(t => row(`срок ${fmtDate(t.finish).slice(0, 5)}`, 'warn', t)),
     ...docs.slice(0, 4).map(({ p, d, left }) => `<div class="day-row"><span class="chip tone-${left < 0 ? 'bad' : 'warn'}">${left < 0 ? 'документ истёк' : `истекает через ${left} дн.`}</span><button class="linkbtn day-t" type="button" data-act="goto-project" data-id="${esc(p.id)}">${esc(d.title)}<span class="hint"> — ${esc(p.name)}</span></button>${A.canManageCatalog(state.me) && d.id ? (docLetter(p, d.id) ? `<span class="chip tone-work">${esc(letterNo(docLetter(p, d.id)))}</span>` : `<button class="btn ghostbtn sm" type="button" data-act="doc-renew-day" data-id="${esc(p.id)}" data-doc="${esc(d.id)}" title="Письмо на продление по шаблону">${icon('mail')} Запросить</button>`) : ''}</div>`),
   ];
+  // 4.83: what the header list «Требует внимания» had besides — new for me, missed milestones, payments due.
+  const nNew = tasksArr().filter(t => A.isUnread(t, me?.id)).length, nMs = spec ? 0 : (a.milestones || []).length, nPay = !spec && canMoney() ? (a.pay || []).length : 0;
+  const sumRow = (n, tone, tag, text, f) => `<div class="day-row"><span class="chip tone-${tone}">${tag}</span><span>${text}</span><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="counter" data-f="${f}">Показать ${n}</button></div>`;
+  if (nNew) first.push(sumRow(nNew, 'work', 'новое', `${plural(nNew, 'карточка', 'карточки', 'карточек')}: поручено, комментарии, сдачи — вы ещё не открыли`, 'new'));
+  if (nMs) first.push(sumRow(nMs, 'bad', 'КТ сорваны', `контрольные точки в ${plural(nMs, 'карточке', 'карточках', 'карточках')}`, 'att:milestones'));
+  if (nPay) first.push(sumRow(nPay, 'work', 'пора платить', 'подрядчикам по графику', 'att:pay'));
   // 4.15: remarks of the expertise this user answers.
   // 4.16: assignments issued to my sections — accept or return them.
   const asgIn = tasksArr().filter(t => t.kind === 'assign' && t.status === 'review' && asgTo(t).some(x => hasOwner(x, me?.id)));
@@ -62,7 +78,7 @@ function dayBlocks() {
     // 4.82: an empty block is not shown — «Мои карточки 0» is in the counters above.
     mine: () => (todo.length ? `<section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('')}</div></section>` : ''),
   };
-  return { html, wrap: blocks => `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>
+  return { html, wrap: (blocks, add = '') => `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span>${add}</div>
     ${launchCardHtml()}${favDayHtml()}${blocks}</section>` };
 }
 

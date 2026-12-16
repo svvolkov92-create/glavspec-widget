@@ -54,23 +54,36 @@ const userKinds = u => (u?.directions || []).map(d => (d === 'vk' ? 'water' : d)
 const userIcons = u => userKinds(u).map(k => kindIcon(k)).join('');
 const icon = id => `<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ICON[id] || ''}</svg>`;
 const fileSize = n => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`);
+// 4.83: the order of the menu by default — the day, the projects, the cards and their views, the people, the analytics.
 const TABS = [
   { id: 'day', label: 'Мой день' }, // 4.1.1 (item 48)
   { id: 'desk', label: 'Мой стол' }, // 4.73: blocks of «Мой день» and «Сводка», messages — each puts together his own
-  { id: 'overview', label: 'Сводка' },
   { id: 'projects', label: 'Проекты' },
-  { id: 'people', label: 'Люди' },
-  { id: 'orgs', label: 'Контрагенты' }, // 4.9 — only for those who work with customers or the budget
+  { id: 'tasks', label: 'Карточки' }, // 4.83: one section, the views Список · Канбан · Гант on top
   { id: 'gantt', label: 'Диаграмма Ганта' },
   { id: 'kanban', label: 'Канбан' },
-  { id: 'tasks', label: 'Все карточки' },
+  { id: 'people', label: 'Люди' },
+  { id: 'overview', label: 'Сводка' },
+  { id: 'orgs', label: 'Контрагенты' }, // 4.9 — only for those who work with customers or the budget
 ];
+// 4.83: the three views of the cards — one item «Карточки» in the menu, the switch on top of each.
+const CARD_VIEWS = ['tasks', 'kanban', 'gantt'];
 // 4.12: menu items that are not sections — «Сообщения» opens the messenger over the whole window.
 const MENU_EXTRA = [{ id: 'msgs', label: 'Сообщения', act: 'msg-full' }];
 // The user's own tab order (dragged on the panel or set in «Настройки»); new tabs join at their default place.
 let tabOrder = loadLocal('tabOrder', []);
 // 4.12: menu items the user took off the menu («Настройки → Меню»). The sections stay reachable from links.
 let hiddenTabs = loadLocal('hiddenTabs', []);
+// 4.83: the menu by role — the items not shown by default (the specialist keeps the Gantt: he plans his own work by it).
+// The person brings any back in «Настроить меню» (shownTabs); «Как было» returns the role's menu.
+const ROLE_MENU_OFF = { gip: ['desk', 'gantt', 'kanban'], chief: ['desk', 'gantt', 'kanban'], specialist: ['desk', 'overview', 'kanban'] };
+let shownTabs = loadLocal('shownTabs', []);
+// Who had set the menu up before 4.83 keeps it as it was: the role's defaults do not take his items away.
+if (!loadLocal('menu483', false)) {
+  if (hiddenTabs.length || tabOrder.length) shownTabs = [...new Set(Object.values(ROLE_MENU_OFF).flat())].filter(id => !hiddenTabs.includes(id));
+  else if (loadLocal('deskBlocks', null)) shownTabs = ['desk']; // «Мой стол» put together — it stays in the menu
+  saveLocal('shownTabs', shownTabs); saveLocal('menu483', true);
+}
 // 4.12.1: menu items move under the pointer — the item follows the mouse, the others make room smoothly
 // (along the panel: across on top or bottom, down on the left); released — the order is kept.
 let tabDrag = null;
@@ -144,7 +157,11 @@ function tipRetired(key) {
   tipDays = { ...tipDays, [key]: [...seen, d] }; saveLocal('tipDays', tipDays);
   return false;
 }
-const tip = (key, html, cls = '') => (tipsClosed.has(key) || tipRetired(key) ? '' : `<div class="tip ${cls}" data-tipbox="${key}"><span>${html}</span><button class="tip-x" type="button" data-act="tip-close" data-tip="${key}" title="Скрыть подсказку" aria-label="Скрыть подсказку">✕</button></div>`);
+// 4.83: «Подсказки» off — no plates and no lines under the fields («Настройки → Вид и меню»).
+let hintsOn = loadLocal('hintsOn', true) !== false;
+function applyHints() { document.documentElement.classList.toggle('no-hints', !hintsOn); }
+applyHints();
+const tip = (key, html, cls = '') => (!hintsOn || tipsClosed.has(key) || tipRetired(key) ? '' : `<div class="tip ${cls}" data-tipbox="${key}"><span>${html}</span><button class="tip-x" type="button" data-act="tip-close" data-tip="${key}" title="Скрыть подсказку" aria-label="Скрыть подсказку">✕</button></div>`);
 function closeTip(key) { tipsClosed.add(key); saveLocal('tipsClosed', [...tipsClosed]); document.querySelector(`[data-tipbox="${key}"]`)?.remove(); }
 // Where the tab panel sits: top, bottom or left; on the left it can shrink to icons only.
 const NAV_POS = [['top', 'Сверху'], ['bottom', 'Снизу'], ['left', 'Слева']];
@@ -186,7 +203,12 @@ const TRASH_DAYS = 30;
 // Tabs depend on the role: a specialist has no outside contractors or team management.
 const visibleTabs = () => orderedTabs().filter(t => !t.act && (t.id !== 'orgs' || A.canSeeOrgs(state.me))); // 4.1: «Люди» for everyone — a specialist sees staff and the org structure
 // What the menu shows: the user's sections and extra items in the user's order, without what the user hid.
-const menuItems = () => orderedTabs().filter(t => (t.act || visibleTabs().includes(t)) && !hiddenTabs.includes(t.id));
+const roleMenuOff = () => (ROLE_MENU_OFF[isSpec() ? 'specialist' : A.isChief(state.me) ? 'chief' : 'gip'] || []).filter(id => !shownTabs.includes(id));
+const tabHidden = id => hiddenTabs.includes(id) || roleMenuOff().includes(id);
+const tabLabel = t => (t.id === 'tasks' && isSpec() ? 'Мои карточки' : t.label);
+const menuItems = () => orderedTabs().filter(t => (t.act || visibleTabs().includes(t)) && !tabHidden(t.id));
+// The item lit for the open section: a view of the cards taken off the menu lights «Карточки».
+const tabOn = id => state.tab === id || (id === 'tasks' && CARD_VIEWS.includes(state.tab) && tabHidden(state.tab));
 const msgInMenu = () => !SOLO && menuItems().some(t => t.id === 'msgs');
 
 const state = {
@@ -510,8 +532,9 @@ function counters() {
   ].filter(x => x[1]);
   const total = items.reduce((s, x) => s + x[1], 0);
   const worst = items.some(x => x[2] === 'bad') ? 'bad' : items.length ? 'warn' : 'ok';
-  return `<button type="button" class="att-btn tone-${worst}" data-act="att-menu" aria-haspopup="menu" aria-expanded="${attOpen}" title="Что ждёт вашего решения">
-      ${total ? `Требует внимания <b class="num">${total}</b>` : 'Всё по плану'}<svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  // 4.83: not a fourth list of the same signals — the button opens «Мой день», where «Сначала это» has them all.
+  return `<button type="button" class="att-btn tone-${worst}" data-act="att-day" title="${total ? esc(items.map(x => `${x[3]}: ${x[1]}`).join(' · ')) + ' — открыть «Мой день»' : 'Открыть «Мой день»'}">
+      ${total ? `Требует внимания <b class="num">${total}</b>` : 'Всё по плану'}</button>
     <div class="menu att-menu" role="menu"${attOpen ? '' : ' hidden'}>${items.length ? items.map(([f, n, tone, label, sub]) => `<button role="menuitem" type="button" class="ccount" data-act="counter" data-f="${f}"><span class="att-n tone-${tone} num">${n}</span><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span></button>`).join('')
       : '<div class="none">Просрочек, проверок и платежей нет.</div>'}</div>`;
 }
@@ -539,6 +562,12 @@ function footer() {
     ${statusBar ? '' : '<button class="btn ghostbtn sm" data-act="open-search" type="button" title="Ctrl+K — поиск · Ctrl+N — новая карточка · Ctrl+Z — отменить · Alt+1…7 — вкладки · двойной щелчок по ячейке — правка">Поиск Ctrl+K</button>'}
     ${hasDemo ? '<button class="btn ghostbtn sm" data-act="clear-demo" type="button">Удалить примеры</button>' : ''}
   </div>`;
+}
+// 4.83: «Карточки» — the list, the Kanban and the Gantt are views of one section: the switch on top of each.
+function cardViewsBar() {
+  if (!CARD_VIEWS.includes(state.tab)) return '';
+  const L = { tasks: 'Список', kanban: 'Канбан', gantt: 'Гант' };
+  return `<div class="cv-bar"><div class="seg" role="tablist" aria-label="Вид карточек">${CARD_VIEWS.map(id => `<button class="btn sm${state.tab === id ? ' on' : ''}" type="button" role="tab" data-act="tab" data-id="${id}" aria-selected="${state.tab === id}">${icon(id)}<span>${L[id]}</span></button>`).join('')}</div></div>`;
 }
 const SKELETON = '<div class="skel" aria-label="Загружаем данные…" role="status"><i class="w3"></i><div class="sk-row"><i></i><i></i><i></i><i></i></div><i class="w9"></i><i class="w7"></i><i class="w9"></i><i class="w5"></i><i class="w7"></i></div>';
 function render() {
@@ -568,7 +597,7 @@ function renderNow() {
   $('#user-name').textContent = state.me ? `${state.me.name}${A.directionLabels(state.me).length ? ' · ' + A.directionLabels(state.me).join(', ') : ''}` : '—';
   document.querySelectorAll('[data-role-hide]').forEach(el => { el.hidden = !roleAllows(el.dataset.roleHide); });
   const mt = msgInMenu() ? msgTotals() : null;
-  $('#tabs').innerHTML = menuItems().map(t => t.act ? `<button class="tab tab-act" type="button" data-act="${t.act}" data-id="${t.id}" title="${t.label} — чаты на всё окно">${icon('chat')}<span class="lbl">${t.label}</span>${mt?.n ? `<span class="cnt">${mt.n}</span>` : ''}${mt?.at ? `<span class="cnt bad" title="Вас упомянули">@${mt.at}</span>` : ''}</button>` : `<button class="tab" role="tab" type="button" data-act="tab" data-id="${t.id}" aria-selected="${state.tab === t.id}" title="${t.label} — перетащите, чтобы поменять порядок вкладок">${icon(t.id)}<span class="lbl">${t.label}</span>${
+  $('#tabs').innerHTML = menuItems().map(t => t.act ? `<button class="tab tab-act" type="button" data-act="${t.act}" data-id="${t.id}" title="${t.label} — чаты на всё окно">${icon('chat')}<span class="lbl">${t.label}</span>${mt?.n ? `<span class="cnt">${mt.n}</span>` : ''}${mt?.at ? `<span class="cnt bad" title="Вас упомянули">@${mt.at}</span>` : ''}</button>` : `<button class="tab" role="tab" type="button" data-act="tab" data-id="${t.id}" aria-selected="${tabOn(t.id)}" title="${tabLabel(t)} — перетащите, чтобы поменять порядок вкладок">${icon(t.id)}<span class="lbl">${tabLabel(t)}</span>${
     t.id === 'tasks' ? `<span class="cnt">${tasksArr().length}</span>` : t.id === 'overview' && overdueCount ? `<span class="cnt bad">${overdueCount}</span>` : ''}</button>`).join('');
 
   renderSide(); renderStatusBar(); applyWidgetBtn(); // 4.71: «Мои проекты» and pinned chats; the status line
@@ -588,7 +617,7 @@ function renderNow() {
   if (state.tab === 'team') { state.tab = 'people'; peopleMode = 'tree'; } // «Команда» merged into «Исполнители» in 2.5
   const view = { day: viewDay, desk: viewDesk, overview: viewOverview, projects: viewProjects, people: viewPeople, orgs: viewOrgs, gantt: viewGantt, kanban: viewKanban, tasks: viewTasks }[state.tab] || viewOverview;
   const flip = flipBefore();
-  app.innerHTML = navBarHtml() + docTabsHtml() + view() + footer();
+  app.innerHTML = navBarHtml() + docTabsHtml() + cardViewsBar() + view() + footer();
   layoutBlocks(); // 4.36: «Мой день» and «Сводка» — blocks in their places
   renderMsg(); msgNotify(); renderFocus();
   if (active === 'f-q') { const el = $('#f-q'); el?.focus(); try { el.setSelectionRange(caret, caret); } catch { /* not a text input any more */ } }
@@ -607,6 +636,7 @@ function renderNow() {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'att-menu': () => { setAttMenu(!attOpen); },
+  'att-day': () => { ACTIONS.get('tab')({ e: {}, id: 'day' }); },
   'create-menu': () => { setCreateMenu($('#create-menu').hidden); },
   'att-go': ({ el }) => { state.tab = 'tasks'; state.filters.status = el.dataset.v; renderNow(); },
 });
@@ -1690,7 +1720,11 @@ const term = (key, text) => (termsOn && TERMS[key] ? `<span class="term" tabinde
 const termHtml = (key, html) => (termsOn && TERMS[key] ? `<span class="term" tabindex="0" title="${esc(TERMS[key])}">${html}</span>` : html);
 onAct({ 'terms-on': ({ el }) => { termsOn = el.checked; saveLocal('termsOn', termsOn); renderNow(); } });
 /* ---------- 4.70: «Настройки» — the menu in groups, search with counts and highlights, «Подключения и здоровье» ---------- */
-const SET_GROUPS = [['Для вас', ['view', 'tabs', 'game', 'ov', 'cols', 'tips']], ['Для всей команды', ['roles', 'checks', 'cab', 'ai', 'mcp']], ['Система', ['health', 'data', 'about']]];
+// 4.83: 11 sections → 7 pages; a page holds one or several sections (the sections keep their ids: links and search).
+const SET_PAGES = [['look', 'Вид и меню', ['view', 'tabs', 'cols', 'tips']], ['team', 'Работа команды', ['ov', 'game', 'checks']], ['people', 'Люди и права', ['roles']],
+  ['cust', 'Заказчики', ['cab']], ['conn', 'Подключения', ['health', 'ai', 'mcp']], ['data', 'Данные и копии', ['data']], ['about', 'О программе', ['about']]];
+const SET_GROUPS = [['Для вас', ['look']], ['Для всей команды', ['team', 'people', 'cust']], ['Система', ['conn', 'data', 'about']]];
+const setPageOf = id => SET_PAGES.find(p => p[0] === id || p[2].includes(id))?.[0] || 'look';
 const SET_SCOPE = { roles: 'team', checks: 'team', cab: 'team', ai: 'team', mcp: 'team', health: 'sys', data: 'sys', about: 'sys' };
 const SET_SCOPE_CHIP = { me: ['только у вас', 'Хранится на этом компьютере — коллеги не заметят'], team: ['у всей команды', 'Меняется сразу у всех, кого касается'], sys: ['система', 'Состояние Пульта и его подключений'] };
 // Words people use for a setting, by the beginning of the word → the section and what it is there.
@@ -1737,25 +1771,28 @@ function setHighlight(sec) {
     n.replaceWith(f);
   }
 }
-// The menu in groups; while searching — the number of hits, the sections without them dimmed (still open on a click).
-function setNavHtml(secs, cur, hits) {
-  const q = setWords().length > 0, ids = secs.map(x => x.dataset.secId), listed = SET_GROUPS.flatMap(g => g[1]);
-  const groups = [...SET_GROUPS, ['Ещё', ids.filter(id => !listed.includes(id))]];
-  const lamp = healthWorst();
-  return groups.map(([g, list]) => { const v = list.filter(id => ids.includes(id)); return v.length ? `<div class="set-g">${g}</div>${v.map(id => { const s = secs.find(x => x.dataset.secId === id);
-    return `<button class="set-cat${id === cur ? ' on' : ''}${q && !hits[id] ? ' off' : ''}" type="button" data-act="set-cat" data-v="${id}" aria-current="${id === cur}">${esc(s.dataset.secLabel)}${q && hits[id] ? `<span class="set-n">${hits[id]}</span>` : id === 'health' && ['bad', 'warn'].includes(lamp) ? `<span class="lt-lamp tone-${lamp}" title="${lamp === 'bad' ? 'нужно действие' : 'проверьте'}"></span>` : ''}</button>`; }).join('')}` : ''; }).join('');
+// The menu in groups (pages); while searching — the number of hits, the pages without them dimmed (still open on a click).
+function setNavHtml(pages, cur, hits) {
+  const q = setWords().length > 0, lamp = healthWorst();
+  return SET_GROUPS.map(([g, list]) => { const v = list.filter(id => pages.includes(id)); return v.length ? `<div class="set-g">${g}</div>${v.map(id => { const label = SET_PAGES.find(p => p[0] === id)[1];
+    return `<button class="set-cat${id === cur ? ' on' : ''}${q && !hits[id] ? ' off' : ''}" type="button" data-act="set-cat" data-v="${id}" aria-current="${id === cur}">${esc(label)}${q && hits[id] ? `<span class="set-n">${hits[id]}</span>` : id === 'conn' && ['bad', 'warn'].includes(lamp) ? `<span class="lt-lamp tone-${lamp}" title="${lamp === 'bad' ? 'нужно действие' : 'проверьте'}"></span>` : ''}</button>`; }).join('')}` : ''; }).join('');
 }
-// The head of the open page: the scope, and what the search found here and elsewhere.
-function setPageHead(sec, secs, hits) {
-  const id = sec.dataset.secId, sc = SET_SCOPE[id] || 'me', [cl, ct] = SET_SCOPE_CHIP[sc];
-  sec.querySelector('h3')?.insertAdjacentHTML('beforeend', ` <span class="set-scope sc-${sc}" title="${ct}">${cl}</span>`);
-  sec.insertAdjacentHTML('afterbegin', '<button class="set-back" type="button" data-act="set-back">← Все разделы</button>');
+// The head of the open page: «← Все разделы», the scope of each section, what the search found here and elsewhere.
+function setPageHead(shown, pages, hits, cur) {
+  for (const sec of shown) {
+    const sc = SET_SCOPE[sec.dataset.secId] || 'me', [cl, ct] = SET_SCOPE_CHIP[sc];
+    sec.querySelector('h3')?.insertAdjacentHTML('beforeend', ` <span class="set-scope sc-${sc}" title="${ct}">${cl}</span>`);
+  }
+  const first = shown[0];
+  if (!first) return;
+  first.insertAdjacentHTML('afterbegin', '<button class="set-back" type="button" data-act="set-back">← Все разделы</button>');
   if (!setWords().length) return;
-  const others = secs.filter(x => x !== sec && hits[x.dataset.secId]), syn = setSyn().find(s => s[1] === id) || setSyn()[0];
-  const html = hits[id] || others.length
-    ? `<div class="set-found">${hits[id] ? `<b>Здесь: ${hits[id]}</b>` : '<b>Здесь не нашлось</b>'}${syn ? `<span class="hint">«${esc(setQuery.trim())}» — это ${esc(setNorm(syn[2]))}</span>` : ''}${others.length ? `<span class="hint">ещё в разделах:</span>${others.map(x => `<button class="btn sm" type="button" data-act="set-cat" data-v="${x.dataset.secId}">${esc(x.dataset.secLabel)} · ${hits[x.dataset.secId]}</button>`).join('')}` : ''}</div>`
+  const others = pages.filter(id => id !== cur && hits[id]), syn = setSyn().find(s => setPageOf(s[1]) === cur) || setSyn()[0];
+  const label = id => SET_PAGES.find(p => p[0] === id)[1];
+  const html = hits[cur] || others.length
+    ? `<div class="set-found">${hits[cur] ? `<b>Здесь: ${hits[cur]}</b>` : '<b>Здесь не нашлось</b>'}${syn ? `<span class="hint">«${esc(setQuery.trim())}» — это ${esc(setNorm(syn[2]))}</span>` : ''}${others.length ? `<span class="hint">ещё в разделах:</span>${others.map(id => `<button class="btn sm" type="button" data-act="set-cat" data-v="${id}">${esc(label(id))} · ${hits[id]}</button>`).join('')}` : ''}</div>`
     : '<div class="set-found"><b>Ничего не нашлось</b><span class="hint">Попробуйте иначе: «крупнее», «ночью», «копии», «права».</span></div>';
-  sec.querySelector('h3')?.insertAdjacentHTML('afterend', html);
+  first.querySelector('h3')?.insertAdjacentHTML('afterend', html);
 }
 
 /* ---------- «Подключения и здоровье»: the server, this Пульт, copies of the base, the cabinet, the neural networks ---------- */
@@ -1884,12 +1921,13 @@ function openSettings(sec = '') {
     setPage = !!sec;
     healthFetch();
   }
-  if (sec) { setCat = sec; setPage = true; }
+  if (sec) { setCat = setPageOf(sec); setFocusSec = sec; setPage = true; }
   api.appInfo?.().then(i => { setAbout = i || {}; renderSettings(); }).catch(() => {});
   renderSettings();
 }
 // 4.18: «Настройки» by categories — the list on the left, the chosen one on the right (remembered on this computer).
-let setCat = loadLocal('setCat', 'view'), setAbout = {};
+// 4.83: setCat is a page (setPageOf turns an old section id into its page); setFocusSec — the section to scroll to.
+let setCat = setPageOf(loadLocal('setCat', 'look')), setAbout = {}, setFocusSec = '';
 function aboutHtml() {
   const i = setAbout, srv = state.remote?.server;
   const row = (k, v) => (v ? `<div class="about-row"><span class="hint">${k}</span><b>${esc(v)}</b></div>` : '');
@@ -1920,42 +1958,52 @@ function renderSettings() {
   const top = body.scrollTop;
   const tabs = orderedTabs().filter(t => t.act ? !SOLO : visibleTabs().includes(t));
   body.innerHTML = `<section class="set-sec" data-sec-id="view" data-sec-label="Внешний вид"><h3>Внешний вид</h3>${viewSectionsHtml(true)}<p class="hint">Прозрачность, «поверх окон» и сквозные клики — в меню «Окно» в заголовке.</p></section>
-    <section class="set-sec" data-sec-id="tabs" data-sec-label="Меню"><h3>Меню</h3><div class="vm-sec"><span class="vm-h">Где меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div></div><p class="hint">Снимите галку — пункт уйдёт из меню (раздел останется доступен по ссылкам). Порядок — стрелками или перетаскиванием прямо в меню.</p>${tabs.map((x, i) => `<div class="cols-row"><label class="chk"><input type="checkbox" data-act="tab-hide" data-id="${x.id}"${hiddenTabs.includes(x.id) ? '' : ' checked'}> ${icon(x.act ? 'chat' : x.id)} ${esc(x.label)}${x.act ? ' <span class="hint">— мессенджер на всё окно</span>' : ''}</label><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="-1"${i ? '' : ' disabled'}>↑</button><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="1"${i < tabs.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}
-      <button class="btn ghostbtn sm" type="button" data-act="tabs-reset">Как было</button></section>
+    <section class="set-sec" data-sec-id="tabs" data-sec-label="Меню"><h3>Меню</h3><div class="vm-sec"><span class="vm-h">Где меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div>${nav.pos === 'left' ? `<label class="chk vm-mini"><input type="checkbox" data-act="nav-mini-chk"${nav.mini ? ' checked' : ''}> Только значки</label>` : ''}</div><p class="hint">Снимите галку — пункт уйдёт из меню (раздел останется доступен по ссылкам и через Ctrl+K). Порядок — стрелками или перетаскиванием прямо в меню. По умолчанию у каждой роли своё короткое меню; Канбан и Гант — виды раздела «Карточки».</p>${tabs.map((x, i) => `<div class="cols-row"><label class="chk"><input type="checkbox" data-act="tab-hide" data-id="${x.id}"${tabHidden(x.id) ? '' : ' checked'}> ${icon(x.act ? 'chat' : x.id)} ${esc(tabLabel(x))}${x.act ? ' <span class="hint">— мессенджер на всё окно</span>' : ''}</label><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="-1"${i ? '' : ' disabled'}>↑</button><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="1"${i < tabs.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}
+      <button class="btn ghostbtn sm" type="button" data-act="tabs-reset">Как для роли</button></section>
+    ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}
+    <section class="set-sec" data-sec-id="tips" data-sec-label="Подсказки"><h3>Подсказки</h3>
+      <label class="chk"><input type="checkbox" data-act="set-hints"${hintsOn ? ' checked' : ''}> Показывать подсказки: плашки с пояснениями и строки под полями</label>
+      <label class="chk"><input type="checkbox" data-act="terms-on"${termsOn ? ' checked' : ''}> Подчёркивать термины пунктиром и объяснять при наведении</label>
+      ${tipsClosed.size ? `<div class="cab-row"><span class="hint">Скрыто плашек: ${tipsClosed.size}.</span><button class="btn ghostbtn sm" type="button" data-act="tips-reset">Показать снова</button></div>` : ''}</section>
+    <section class="set-sec" data-sec-id="ov" data-sec-label="Сводка"><h3>Панели сводки</h3>${ovRowsHtml()}</section>
     <section class="set-sec" data-sec-id="game" data-sec-label="Поощрения"><h3>Поощрения</h3><p class="hint">«Принято с первого раза», общая цель проекта и «Спасибо» в обсуждении. Считаются качество и общий результат, а не количество карточек.</p>
       <div class="seg"><button class="btn sm ${game ? 'on' : ''}" type="button" data-act="set-game" data-v="1">Показывать</button><button class="btn sm ${game ? '' : 'on'}" type="button" data-act="set-game" data-v="0">Выключить</button></div></section>
-    <section class="set-sec" data-sec-id="ov" data-sec-label="Сводка"><h3>Панели сводки</h3>${ovRowsHtml()}</section>
+    ${checksSectionHtml()}
+    ${aiSectionHtml()}
+    ${mcpSectionHtml()}
+    ${rolesSectionHtml()}
     ${cab?.allowed ? `<section class="set-sec" data-sec-id="cab" data-sec-label="Кабинет заказчика"><h3>Кабинет заказчика</h3><p class="hint">${cab.local ? '' : cab.configured ? `Подключён: ${esc(cab.url)}${cab.lastSync ? ` · связь ${cabTime(cab.lastSync)}` : ''}${cab.lastError ? ` · <span class="neg">${esc(cab.lastError)}</span>` : ''}` : cab.keyLost ? `<span class="neg">Адрес сервера ${esc(cab.url)} сохранён, а ключ команды из прошлой версии не переносится — откройте настройку кабинета и введите ключ заново.</span>` : 'Не подключён. Заказчик сможет смотреть свой проект в браузере или на телефоне.'}</p>
       ${cab.local ? `<p class="hint">Работает на этом компьютере · для заказчиков в офисе: ${esc(cab.publicUrl)}</p><button class="btn sm" type="button" data-act="cab-local-stop">Остановить</button><button class="btn ghostbtn sm" type="button" data-act="cab-settings">Подключить к отдельному серверу…</button>`
         : cab.configured ? '<button class="btn sm" type="button" data-act="cab-settings">Изменить подключение…</button>'
         : '<button class="btn primary sm" type="button" data-act="cab-local-start">Запустить на этом компьютере</button><button class="btn ghostbtn sm" type="button" data-act="cab-settings">Подключить к отдельному серверу…</button>'}
-      ${cab.configured ? '<div class="cab-row"><button class="btn ghostbtn sm" type="button" data-act="cab-legal">Согласие и политика…</button><span class="hint">галки «согласие на обработку данных» и «политика» при входе заказчика</span></div>' : ''}</section>` : ''}
-    ${rolesSectionHtml()}
-    ${checksSectionHtml()}
-    ${aiSectionHtml()}
-    ${mcpSectionHtml()}
-    ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}
-    ${tipsClosed.size ? `<section class="set-sec" data-sec-id="tips" data-sec-label="Подсказки"><h3>Подсказки</h3><p class="hint">Скрыто подсказок: ${tipsClosed.size}.</p><button class="btn ghostbtn sm" type="button" data-act="tips-reset">Показать снова</button></section>` : ''}`;
+      ${cab.configured ? '<div class="cab-row"><button class="btn ghostbtn sm" type="button" data-act="cab-legal">Согласие и политика…</button><span class="hint">галки «согласие на обработку данных» и «политика» при входе заказчика</span></div>' : ''}</section>` : ''}`;
   body.insertAdjacentHTML('beforeend', `${healthSectionHtml()}${dataSectionHtml()}<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}
     <div class="vm-sec"><span class="vm-h">Для разработчика</span><div class="cab-row"><button class="btn ghostbtn sm" type="button" data-act="usage" data-close-set>Статистика использования</button><span class="hint">что из программы вы реально используете</span></div><div class="cab-row"><button class="btn ghostbtn sm" type="button" data-fb="list" data-close-set>Пометки для разработчика…</button><span class="hint">список пометок и выгрузка одним файлом (Ctrl+Shift+F)</span></div></div></section>`);
+  for (const [, , ids] of SET_PAGES) for (const id of ids) { const x = body.querySelector(`.set-sec[data-sec-id="${id}"]`); if (x) body.append(x); } // in the order of the pages
   const secs = [...body.querySelectorAll('.set-sec[data-sec-id]')];
-  if (!secs.some(x => x.dataset.secId === setCat)) setCat = 'view';
-  // 4.30 → 4.70: «Найти настройку…» — every section stays in the menu with the number of hits; the open one stays while
-  // it has hits, otherwise the first with hits opens; the words are marked on the page.
-  const hits = Object.fromEntries(secs.map(x => [x.dataset.secId, setHits(x)]));
-  const q = setWords().length > 0, order = SET_GROUPS.flatMap(g => g[1]);
-  // A word people use («копии», «крупнее») points at its section first; otherwise the order of the menu.
-  const firstHit = setFirstHit = setSyn().map(x => x[1]).find(id => hits[id]) || secs.map(x => x.dataset.secId).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)).find(id => hits[id]) || '';
+  secs.forEach(x => { x.dataset.page = setPageOf(x.dataset.secId); });
+  const pages = SET_PAGES.map(p => p[0]).filter(id => secs.some(x => x.dataset.page === id));
+  if (!pages.includes(setCat)) setCat = 'look';
+  // 4.30 → 4.70 → 4.83: «Найти настройку…» — every page stays in the menu with the number of hits; the open one stays
+  // while it has hits, otherwise the first with hits opens; the words are marked on the page.
+  const secHits = Object.fromEntries(secs.map(x => [x.dataset.secId, setHits(x)]));
+  const hits = Object.fromEntries(pages.map(id => [id, secs.filter(x => x.dataset.page === id).reduce((n, x) => n + secHits[x.dataset.secId], 0)]));
+  const q = setWords().length > 0;
+  // A word people use («копии», «крупнее») points at its page first; otherwise the order of the menu.
+  const firstHit = setFirstHit = setSyn().map(x => setPageOf(x[1])).find(id => hits[id]) || pages.find(id => hits[id]) || '';
   const cur = q && !hits[setCat] && firstHit ? firstHit : setCat;
-  secs.forEach(x => { x.hidden = x.dataset.secId !== cur; });
-  const open = secs.find(x => x.dataset.secId === cur);
-  if (open) { if (q) setHighlight(open); setPageHead(open, secs, hits); } // marks first: the head quotes the query
+  secs.forEach(x => { x.hidden = x.dataset.page !== cur; });
+  const shown = secs.filter(x => !x.hidden);
+  if (q) shown.forEach(x => { if (secHits[x.dataset.secId]) { setHighlight(x); x.querySelectorAll('details').forEach(d => { if (d.querySelector('.set-hit, mark')) d.open = true; }); } }); // marks first: the head quotes the query
+  setPageHead(shown, pages, hits, cur);
   $('.settings .set-wrap')?.classList.toggle('show-page', setPage);
   const navEl = $('#set-nav');
-  if (navEl) navEl.innerHTML = setNavHtml(secs, cur, hits);
+  if (navEl) navEl.innerHTML = setNavHtml(pages, cur, hits);
   const qh = $('#set-qh');
-  if (qh) qh.textContent = q ? (firstHit ? `в ${Object.values(hits).filter(Boolean).length} ${plural(Object.values(hits).filter(Boolean).length, 'разделе', 'разделах', 'разделах')} · Enter — открыть первый` : 'Ничего не нашлось') : 'например: «крупнее», «копии», «права»';
+  const nHit = Object.values(hits).filter(Boolean).length;
+  if (qh) qh.textContent = q ? (firstHit ? `в ${nHit} ${plural(nHit, 'разделе', 'разделах', 'разделах')} · Enter — открыть первый` : 'Ничего не нашлось') : 'например: «крупнее», «копии», «права»';
   body.scrollTop = top;
+  if (setFocusSec) { const f = body.querySelector(`.set-sec[data-sec-id="${CSS.escape(setFocusSec)}"]`); setFocusSec = ''; if (f && !f.hidden && f !== shown[0]) f.scrollIntoView({ block: 'start' }); }
   fillAiBox(); // 4.29: its state comes from the server
   fillMcpBox(); // 4.51
 }
@@ -2054,7 +2102,8 @@ const attention = () => {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'about': () => { if (document.querySelector('.settings-modal')) { setCat = 'about'; setPage = true; renderSettings(); } else openAbout(); },
-  'set-cat': ({ el }) => { setCat = el.dataset.v; setPage = true; saveLocal('setCat', setCat); const b = $('#set-body'); if (b) b.scrollTop = 0; renderSettings(); },
+  'set-hints': ({ el }) => { hintsOn = !!el.checked; saveLocal('hintsOn', hintsOn); applyHints(); renderNow(); },
+  'set-cat': ({ el }) => { setCat = setPageOf(el.dataset.v); if (el.dataset.v !== setCat) setFocusSec = el.dataset.v; setPage = true; saveLocal('setCat', setCat); const b = $('#set-body'); if (b) b.scrollTop = 0; renderSettings(); },
   'tips-reset': () => { tipsClosed.clear(); saveLocal('tipsClosed', []); tipDays = {}; saveLocal('tipDays', {}); renderNow(); },
   'cols-pop': ({ el }) => { colsOpen = !colsOpen; el.closest('.cols-wrap').querySelector('.cols-menu').hidden = !colsOpen; },
   'settings': ({ el }) => { closeCardMenu(); openSettings(el.dataset.sec); },
@@ -2135,11 +2184,21 @@ function idlePeople() {
   const scope = A.isGip(state.me) ? liveUsers().filter(u => !A.isGip(u)) : liveUsers().filter(u => u.chiefId === state.me?.id);
   return scope.filter(u => !busy.has(u.id) && !A.absencesOf(u).some(x => x.from <= state.today && x.to >= state.today)).sort(byName);
 }
+// 4.83: «Мой стол» joined «Мой день» — the blocks of «Сводка» and the messages are added here with «＋ Добавить блок».
+const DAY_EXTRA = ['pulse', 'feed', 'projects', 'progress', 'msgs'];
+let dayAddOpen = false;
 function viewDay() {
   if (isEmpty()) return emptyState();
-  const { html, wrap } = dayBlocks();
-  return wrap(blocksHtml('day', Object.keys(html), k => html[k](), { wide: k => k === 'kpis' || k === 'ai' }));
+  const { html, wrap } = dayBlocks(), list = tasksArr();
+  const all = { ...html, pulse: () => pulseBlock(), feed: () => fdBlock(), ...(isSpec() ? {} : { projects: () => projectsLights() }),
+    progress: () => (A.isGip(state.me) ? progressDashboard(list) : kpiStrip(list)), msgs: deskMsgsHtml };
+  const keys = Object.keys(all), hidden = dayPrefs.hidden.filter(k => keys.includes(k));
+  const add = hidden.length ? `<span class="menu-wrap day-add"><button class="btn sm" type="button" data-act="day-add" aria-haspopup="menu" aria-expanded="${dayAddOpen}">＋ Добавить блок</button>
+      ${dayAddOpen ? `<div class="menu" role="menu">${hidden.map(k => `<button role="menuitem" type="button" data-act="ov-show" data-scope="day" data-id="${k}">${esc(DAY_TITLES[k] || k)}</button>`).join('')}</div>` : ''}</span>` : '';
+  return wrap(blocksHtml('day', keys, k => all[k](), { wide: k => ['kpis', 'ai', 'pulse', 'progress'].includes(k), selfFold: k => k === 'projects', hiddenLine: '' }), add);
 }
+onAct({ 'day-add': () => { dayAddOpen = !dayAddOpen; renderNow(); } });
+document.addEventListener('click', e => { if (dayAddOpen && !e.target.closest?.('.day-add')) { dayAddOpen = false; if (state.tab === 'day') renderNow(); } });
 // 4.73: the blocks of «Мой день» — also for «Мой стол».
 function dayBlocks() {
   const a = attention(), me = state.me, spec = isSpec();
@@ -2163,6 +2222,12 @@ function dayBlocks() {
     ...week.slice(0, 6).map(t => row(`срок ${fmtDate(t.finish).slice(0, 5)}`, 'warn', t)),
     ...docs.slice(0, 4).map(({ p, d, left }) => `<div class="day-row"><span class="chip tone-${left < 0 ? 'bad' : 'warn'}">${left < 0 ? 'документ истёк' : `истекает через ${left} дн.`}</span><button class="linkbtn day-t" type="button" data-act="goto-project" data-id="${esc(p.id)}">${esc(d.title)}<span class="hint"> — ${esc(p.name)}</span></button>${A.canManageCatalog(state.me) && d.id ? (docLetter(p, d.id) ? `<span class="chip tone-work">${esc(letterNo(docLetter(p, d.id)))}</span>` : `<button class="btn ghostbtn sm" type="button" data-act="doc-renew-day" data-id="${esc(p.id)}" data-doc="${esc(d.id)}" title="Письмо на продление по шаблону">${icon('mail')} Запросить</button>`) : ''}</div>`),
   ];
+  // 4.83: what the header list «Требует внимания» had besides — new for me, missed milestones, payments due.
+  const nNew = tasksArr().filter(t => A.isUnread(t, me?.id)).length, nMs = spec ? 0 : (a.milestones || []).length, nPay = !spec && canMoney() ? (a.pay || []).length : 0;
+  const sumRow = (n, tone, tag, text, f) => `<div class="day-row"><span class="chip tone-${tone}">${tag}</span><span>${text}</span><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="counter" data-f="${f}">Показать ${n}</button></div>`;
+  if (nNew) first.push(sumRow(nNew, 'work', 'новое', `${plural(nNew, 'карточка', 'карточки', 'карточек')}: поручено, комментарии, сдачи — вы ещё не открыли`, 'new'));
+  if (nMs) first.push(sumRow(nMs, 'bad', 'КТ сорваны', `контрольные точки в ${plural(nMs, 'карточке', 'карточках', 'карточках')}`, 'att:milestones'));
+  if (nPay) first.push(sumRow(nPay, 'work', 'пора платить', 'подрядчикам по графику', 'att:pay'));
   // 4.15: remarks of the expertise this user answers.
   // 4.16: assignments issued to my sections — accept or return them.
   const asgIn = tasksArr().filter(t => t.kind === 'assign' && t.status === 'review' && asgTo(t).some(x => hasOwner(x, me?.id)));
@@ -2182,7 +2247,7 @@ function dayBlocks() {
     // 4.82: an empty block is not shown — «Мои карточки 0» is in the counters above.
     mine: () => (todo.length ? `<section class="panel"><div class="panel-h"><h3>Мои карточки</h3><span class="meta">${mine.length}</span></div><div class="day-list">${todo.join('')}</div></section>` : ''),
   };
-  return { html, wrap: blocks => `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>
+  return { html, wrap: (blocks, add = '') => `<section class="day"><div class="day-h"><h2>${hello}${me?.name ? ', ' + esc(me.name.split(' ').slice(1).join(' ') || me.name) : ''}</h2><span class="hint">${esc(new Date(state.today + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</span>${add}</div>
     ${launchCardHtml()}${favDayHtml()}${blocks}</section>` };
 }
 
@@ -3086,7 +3151,7 @@ onAct({
   'ov-move': ({ el }) => { moveOv(el.dataset.id, Number(el.dataset.dir)); },
   'ov-show': ({ el }) => { const b = BLK[blkScope(el)]; b.set({ hidden: b.prefs().hidden.filter(k => k !== el.dataset.id) }); },
   'ov-show-all': ({ el }) => { BLK[blkScope(el)].set({ hidden: [] }); },
-  'ov-hide': ({ el, id }) => { const b = BLK[blkScope(el)]; b.set({ hidden: [...new Set([...b.prefs().hidden, id])] }); toast(`«${b.titles[id] || id}» скрыт — вернуть: «показать все» внизу ${b.where} или правый щелчок по блоку`); },
+  'ov-hide': ({ el, id }) => { const b = BLK[blkScope(el)]; b.set({ hidden: [...new Set([...b.prefs().hidden, id])] }); toast(`«${b.titles[id] || id}» скрыт — вернуть: ${blkScope(el) === 'day' || blkScope(el) === 'desk' ? '«＋ Добавить блок» вверху' : `«показать все» внизу ${b.where}`} или правый щелчок по блоку`); },
   'ov-reset': () => { fdOnly = null; setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], feedOff: [], wide: {}, layout: {} }); },
 });
 
@@ -3102,7 +3167,7 @@ const PROJ_BLK_TITLES = { problems: 'Что мешает проекту', sum: '
 const DAY_TITLES = { kpis: 'Счётчики', ai: 'Обзор ИИ на сегодня', radar: 'Радар рисков', first: 'Сначала это', mine: 'Мои карточки' };
 const BLK = {
   ov: { prefs: () => ovPrefs, set: setOvPrefs, titles: OV_TITLES, fold: 'o:', reset: () => setOvPrefs({ order: [], hidden: [...OV_DEFAULT_HIDDEN], feedOff: [], wide: {}, layout: {} }), where: 'сводки', defW: 4 },
-  day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [], wide: {}, layout: {} }), where: '«Моего дня»', defW: 6 },
+  day: { prefs: () => dayPrefs, set: setDayPrefs, titles: DAY_TITLES, fold: 'd:', reset: () => setDayPrefs({ order: [], hidden: [...DAY_EXTRA], wide: {}, layout: {} }), where: '«Моего дня»', defW: 6 },
   // 4.39: the head of a project page (summary and participants) — one layout for every project.
   pt: { prefs: () => projBlkPrefs, set: setProjBlkPrefs, titles: PROJ_BLK_TITLES, fold: 'pb:', reset: () => setProjBlkPrefs({ order: [], hidden: [], wide: {}, layout: {} }), where: 'страницы проекта', defW: 6 },
 };
@@ -3363,6 +3428,9 @@ document.addEventListener('click', e => { if (e.target.closest?.('#ov-menu butto
 const DESK_TITLES = { kpis: 'Счётчики', first: 'Сначала это', mine: 'Мои карточки', radar: 'Радар рисков', ai: 'Обзор ИИ на сегодня', pulse: 'Пульс', feed: 'Лента', projects: 'Проекты', progress: 'Выполнение', msgs: 'Сообщения' };
 const DESK_DEFAULT_HIDDEN = ['kpis', 'radar', 'ai', 'progress', 'feed'];
 let deskPrefs = { order: ['pulse', 'first', 'msgs', 'mine', 'projects'], hidden: [...DESK_DEFAULT_HIDDEN], wide: { pulse: true }, layout: {}, ...loadLocal('deskBlocks', {}) };
+// 4.83: the blocks of «Мой стол» can be added to «Мой день»; they start hidden there (each brings back what he needs).
+Object.assign(DAY_TITLES, { pulse: DESK_TITLES.pulse, feed: DESK_TITLES.feed, projects: DESK_TITLES.projects, progress: DESK_TITLES.progress, msgs: DESK_TITLES.msgs });
+if (!dayPrefs.ext483) { dayPrefs = { ...dayPrefs, hidden: [...new Set([...dayPrefs.hidden, ...DAY_EXTRA])], ext483: true }; saveLocal('dayBlocks', dayPrefs); }
 function setDeskPrefs(patch) { deskPrefs = { ...deskPrefs, ...patch }; saveLocal('deskBlocks', deskPrefs); renderNow(); }
 BLK.desk = { prefs: () => deskPrefs, set: setDeskPrefs, titles: DESK_TITLES, fold: 'k:', reset: () => setDeskPrefs({ order: [], hidden: [...DESK_DEFAULT_HIDDEN], wide: { pulse: true }, layout: {} }), where: 'стола', defW: 6 };
 
@@ -4080,7 +4148,7 @@ document.addEventListener('contextmenu', e => {
     <button role="menuitem" type="button" data-act="tab-hide-one" data-id="${esc(tab.dataset.id)}">Убрать «${esc(label)}» из меню</button>
     <div class="cm-pos"><span class="hint">Меню:</span>${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos-menu" data-v="${k}">${l}</button>`).join('')}</div>
     <button role="menuitem" type="button" data-act="settings" data-sec="tabs">Настроить меню…</button>
-    ${hiddenTabs.length || tabOrder.length ? '<button role="menuitem" type="button" data-act="tabs-reset">Вернуть меню как было</button>' : ''}`;
+    ${hiddenTabs.length || tabOrder.length || shownTabs.length ? '<button role="menuitem" type="button" data-act="tabs-reset">Вернуть меню как было</button>' : ''}`;
   document.body.append(m);
   const r = m.getBoundingClientRect();
   m.style.left = `${Math.max(4, Math.min(e.clientX, innerWidth - r.width - 6))}px`;
@@ -4090,8 +4158,11 @@ document.addEventListener('contextmenu', e => {
 // 4.12: hide or show a menu item; at least one section stays in the menu.
 function setTabHidden(id, hide) {
   const next = hide ? [...new Set([...hiddenTabs, id])] : hiddenTabs.filter(x => x !== id);
-  if (hide && !visibleTabs().some(t => !next.includes(t.id))) return toast('Хотя бы один раздел должен остаться в меню.', true);
+  const off = roleMenuOff().filter(x => x !== id);
+  if (hide && !visibleTabs().some(t => !next.includes(t.id) && !off.includes(t.id))) return toast('Хотя бы один раздел должен остаться в меню.', true);
   hiddenTabs = next; saveLocal('hiddenTabs', next);
+  // 4.83: an item the role does not show by default is put back by the person — remembered as his choice.
+  shownTabs = hide ? shownTabs.filter(x => x !== id) : [...new Set([...shownTabs, id])]; saveLocal('shownTabs', shownTabs);
   renderNow(); if (document.querySelector('.settings-modal')) renderSettings();
 }
 function setTabOrder(order) { tabOrder = order; saveLocal('tabOrder', order); renderNow(); if (document.querySelector('.settings-modal')) renderSettings(); }
@@ -4105,7 +4176,7 @@ function moveTab(id, dir) {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'tab-move': ({ el, id }) => { moveTab(id, Number(el.dataset.dir)); },
-  'tabs-reset': () => { closeCardMenu(); hiddenTabs = []; saveLocal('hiddenTabs', []); setTabOrder([]); },
+  'tabs-reset': () => { closeCardMenu(); hiddenTabs = []; saveLocal('hiddenTabs', []); shownTabs = []; saveLocal('shownTabs', []); setTabOrder([]); },
   'tab-hide': ({ el, id }) => { setTabHidden(id, !el.checked); },
   'nav-pos-menu': ({ el }) => { closeCardMenu(); setNav({ pos: el.dataset.v }); },
   'tab-hide-one': ({ id }) => { closeCardMenu(); setTabHidden(id, true); toast('Пункт убран из меню. Вернуть — правый щелчок по меню или «Настройки → Меню».'); },
@@ -12292,7 +12363,7 @@ function setUserMenu(open) {
 }
 // «Свой вид» (3.6): each person on this computer keeps their own tab, columns, sorting, folded blocks, Gantt and
 // view settings. Switching the user stores the current set under the old user and brings back the new one's.
-const VIEW_KEYS = ['tab', 'cols', 'sort', 'folded', 'gantt', 'kbLanes', 'overview', 'peopleMode', 'presets', 'dense', 'teamCollapsed', 'progWeight', 'quietDays', 'tabOrder', 'hiddenTabs', 'nav', 'scroll'];
+const VIEW_KEYS = ['tab', 'cols', 'sort', 'folded', 'gantt', 'kbLanes', 'overview', 'peopleMode', 'presets', 'dense', 'teamCollapsed', 'progWeight', 'quietDays', 'tabOrder', 'hiddenTabs', 'shownTabs', 'menu483', 'nav', 'scroll'];
 function swapView(fromId, toId) {
   try {
     if (fromId) localStorage.setItem('glavspec.view:' + fromId, JSON.stringify(Object.fromEntries(VIEW_KEYS.map(k => [k, localStorage.getItem('glavspec.' + k)]))));
@@ -12630,11 +12701,11 @@ function tourSteps() {
     search, msgs];
   if (chief) return [
     { sel: '#tabs [data-id="day"]', tab: 'day', title: 'Мой день', text: 'Ваша группа: что ждёт проверки, что горит, кто свободен.' },
-    { sel: '#tabs [data-id="kanban"]', title: 'Канбан', text: 'Перетаскивайте карточки между статусами; «Вид карточек» — что показывать на карточке.' },
+    { sel: '#tabs [data-id="tasks"]', title: 'Карточки', text: 'Наверху — Список, Канбан и Гант. В Канбане перетаскивайте карточки между статусами; «Вид карточек» — что показывать на карточке.' },
     search, msgs];
   return [
     { sel: '#tabs [data-id="day"]', tab: 'day', title: 'Мой день', text: 'Ваши карточки на сегодня. «Начать» — и карточка в работе.' },
-    { sel: '#tabs [data-id="tasks"]', title: 'Все карточки', text: 'В карточке — «Начать работу», готовность и «Сдать на проверку». Несохранённое не потеряется: предложим восстановить.' },
+    { sel: '#tabs [data-id="tasks"]', title: 'Мои карточки', text: 'Наверху — Список, Канбан и Гант. В карточке — «Начать работу», готовность и «Сдать на проверку». Несохранённое не потеряется: предложим восстановить.' },
     search, msgs];
 }
 let tour = null;
@@ -14132,8 +14203,8 @@ function viewSectionsHtml(full) {
       <div class="vm-zoom"><button class="btn sm" type="button" data-act="zoom-step" data-dir="-1" title="Ctrl + −" ${zoom <= ZOOM_STEPS[0] ? 'disabled' : ''}>−</button>
         <b class="num">${Math.round(zoom * 100)}%</b>
         <button class="btn sm" type="button" data-act="zoom-step" data-dir="1" title="Ctrl + =" ${zoom >= ZOOM_STEPS.at(-1) ? 'disabled' : ''}>+</button>
-        <button class="btn ghostbtn sm" type="button" data-act="zoom-step" data-dir="0" title="Ctrl + 0">Сбросить</button></div></div>
-    <div class="vm-sec"><span class="vm-h">Анимации</span><div class="seg"><button class="btn sm ${anim ? 'on' : ''}" type="button" data-act="set-anim" data-v="1">Включены</button><button class="btn sm ${anim ? '' : 'on'}" type="button" data-act="set-anim" data-v="0">Выключены</button></div></div>`;
+        <button class="btn ghostbtn sm" type="button" data-act="zoom-step" data-dir="0" title="Ctrl + 0">Сбросить</button></div></div>`;
+  const animHtml = `<div class="vm-sec"><span class="vm-h">Анимации</span><div class="seg"><button class="btn sm ${anim ? 'on' : ''}" type="button" data-act="set-anim" data-v="1">Включены</button><button class="btn sm ${anim ? '' : 'on'}" type="button" data-act="set-anim" data-v="0">Выключены</button></div></div>`;
   const densHtml = `<div class="vm-sec"><span class="vm-h">Плотность интерфейса</span><div class="seg"><button class="btn sm ${dense ? '' : 'on'}" type="button" data-act="set-dense" data-v="0">Удобно</button><button class="btn sm ${dense ? 'on' : ''}" type="button" data-act="set-dense" data-v="1">Компактно</button></div><span class="hint">Компактно — мельче шрифт, плотнее строки, кнопки и отступы: больше помещается на экране.</span></div>`;
   // 32 (Windows): Mica / acrylic behind the window instead of the own translucency. 37: keep a side of the screen.
   const BACKDROP_L = { none: 'Своя прозрачность', mica: 'Mica', acrylic: 'Акрил' };
@@ -14146,18 +14217,15 @@ function viewSectionsHtml(full) {
   if (!full) return `<div class="vm-sec"><span class="vm-h">Тема</span><select id="vm-theme" class="vm-theme" aria-label="Тема">${THEMES.map(([k, l]) => `<option value="${k}"${w.theme === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="vm-sec vm-row"><span class="vm-h">Масштаб</span><div class="vm-zoom"><button class="btn sm" type="button" data-act="zoom-step" data-dir="-1" title="Ctrl + −" ${zoom <= ZOOM_STEPS[0] ? 'disabled' : ''}>−</button><b class="num">${Math.round(zoom * 100)}%</b><button class="btn sm" type="button" data-act="zoom-step" data-dir="1" title="Ctrl + =" ${zoom >= ZOOM_STEPS.at(-1) ? 'disabled' : ''}>+</button>${zoom !== 1 ? '<button class="btn ghostbtn sm" type="button" data-act="zoom-step" data-dir="0" title="Ctrl + 0">100%</button>' : ''}</div></div>
     <div class="vm-sec vm-row"><span class="vm-h">Плотность</span><div class="seg"><button class="btn sm ${dense ? '' : 'on'}" type="button" data-act="set-dense" data-v="0">Удобно</button><button class="btn sm ${dense ? 'on' : ''}" type="button" data-act="set-dense" data-v="1">Компактно</button></div></div>`;
-  // 4.55: hints for the words like «запас», «базовый план», «прогноз себестоимости».
-  const termsHtml = `<div class="vm-sec"><span class="vm-h">Подсказки к терминам</span><label class="chk"><input type="checkbox" data-act="terms-on"${termsOn ? ' checked' : ''}> Подчёркивать термины пунктиром и объяснять при наведении</label></div>`;
   const launchHtml = A.isGip(state.me) && loadLocal('launchHide', false) ? `<div class="vm-sec"><span class="vm-h">«Запуск мастерской»</span><button class="btn sm" type="button" data-act="launch-show">Вернуть в «Мой день»</button></div>` : '';
   // 4.71: the status line at the bottom; the compact widget's button — only for those who want it.
   const shellHtml = `<div class="vm-sec"><span class="vm-h">Строка состояния</span><label class="chk"><input type="checkbox" data-act="set-sbar"${statusBar ? ' checked' : ''}> Внизу окна: связь с сервером, что не отправлено, подключения, версия</label></div>
     <div class="vm-sec"><span class="vm-h">Компактный виджет</span><label class="chk"><input type="checkbox" data-act="set-widget"${widgetBtn ? ' checked' : ''}> Кнопка в заголовке: узкое окно поверх других, у края экрана</label></div>`;
-  return theme + backHtml + zoomHtml + densHtml + termsHtml + shellHtml + launchHtml + iconHtml + `
-    <div class="vm-sec"><span class="vm-h">Меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div>
-      ${nav.pos === 'left' ? `<label class="chk vm-mini"><input type="checkbox" data-act="nav-mini-chk"${nav.mini ? ' checked' : ''}> Только значки</label>` : ''}</div>
+  // 4.83: the frequent first — theme, scale, density; the rest under «Дополнительно». The terms — in «Подсказки».
+  return theme + zoomHtml + densHtml + `<details class="set-more"><summary>Дополнительно: фон окна, анимации, строка состояния, значок, положение окна</summary>` + backHtml + animHtml + shellHtml + launchHtml + iconHtml + `
     <div class="vm-sec"><span class="vm-h">Положение окна</span>
       ${LEVELS.map(([k, l, d]) => `<label class="vm-level ${k === 'desktop' && w.desktopSupported === false ? 'off' : ''}"><input type="radio" name="vm-level" value="${k}" ${w.level === k ? 'checked' : ''} ${k === 'desktop' && w.desktopSupported === false ? 'disabled' : ''}>
-        <span><b>${l}</b><small>${k === 'desktop' && w.desktopSupported === false ? 'Недоступно в этой системе' : d}</small></span></label>`).join('')}</div>`;
+        <span><b>${l}</b><small>${k === 'desktop' && w.desktopSupported === false ? 'Недоступно в этой системе' : d}</small></span></label>`).join('')}</div></details>`;
 }
 document.addEventListener('change', e => { if (e.target.id === 'vm-theme') api.setTheme(e.target.value); });
 function setViewMenu(open) {
@@ -14364,7 +14432,7 @@ function paletteCommands(text) {
     if (p) out.push({ kind: 'cmd', title: `Открыть проект «${p.title}»`, sub: 'страница проекта', run: () => openProjectPage(p.id) });
   } else if (verb === 'календарь') out.push({ kind: 'cmd', title: 'Открыть: Календарь сдач', sub: 'Гант → Календарь', run: () => { state.gantt.mode = 'cal'; ACTIONS.get('tab')({ e: {}, id: 'gantt' }); } });
   else if (verb === 'канбан') tab('kanban', 'Канбан');
-  else if (verb === 'карточки') tab('tasks', 'Все карточки');
+  else if (verb === 'карточки') tab('tasks', 'Карточки');
   else if (verb === 'сводка') tab('overview', 'Сводка');
   else if (verb === 'мой день') tab('day', 'Мой день');
   else if (verb === 'люди') tab('people', 'Люди');
@@ -14385,7 +14453,7 @@ function placeList() {
   const run = (act, data = {}) => () => ACTIONS.get(act)?.({ e: {}, el: { dataset: data, checked: false }, id: data.id || '', act });
   for (const t of orderedTabs()) {
     if (t.act ? SOLO : !visibleTabs().includes(t)) continue;
-    out.push({ title: t.label, sub: hiddenTabs.includes(t.id) ? 'раздел · убран из меню' : 'раздел', tag: 'раздел', words: t.id === 'gantt' ? 'гант график сроки' : t.id === 'tasks' ? 'карточки список' : '', run: t.act ? run(t.act) : run('tab', { id: t.id }) });
+    out.push({ title: tabLabel(t), sub: tabHidden(t.id) ? 'раздел · не в меню' : 'раздел', tag: 'раздел', words: t.id === 'gantt' ? 'гант график сроки' : t.id === 'tasks' ? 'карточки список' : '', run: t.act ? run(t.act) : run('tab', { id: t.id }) });
   }
   const setOk = { cols: !spec, roles: !!A.canEditRoles?.(state.me, liveUsers()), checks: !!(A.canManageCatalog?.(state.me) ?? canEditFields()), cab: !!cab?.allowed, ai: !!api.aiInfo && A.isGip(state.me) };
   for (const [id, label, words] of SET_PLACES) if (setOk[id] ?? true) out.push({ title: label, sub: 'Настройки', tag: 'настройка', words, run: () => openSettings(id) });

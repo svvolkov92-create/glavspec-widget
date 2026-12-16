@@ -51,23 +51,36 @@ const userKinds = u => (u?.directions || []).map(d => (d === 'vk' ? 'water' : d)
 const userIcons = u => userKinds(u).map(k => kindIcon(k)).join('');
 const icon = id => `<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ICON[id] || ''}</svg>`;
 const fileSize = n => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`);
+// 4.83: the order of the menu by default — the day, the projects, the cards and their views, the people, the analytics.
 const TABS = [
   { id: 'day', label: 'Мой день' }, // 4.1.1 (item 48)
   { id: 'desk', label: 'Мой стол' }, // 4.73: blocks of «Мой день» and «Сводка», messages — each puts together his own
-  { id: 'overview', label: 'Сводка' },
   { id: 'projects', label: 'Проекты' },
-  { id: 'people', label: 'Люди' },
-  { id: 'orgs', label: 'Контрагенты' }, // 4.9 — only for those who work with customers or the budget
+  { id: 'tasks', label: 'Карточки' }, // 4.83: one section, the views Список · Канбан · Гант on top
   { id: 'gantt', label: 'Диаграмма Ганта' },
   { id: 'kanban', label: 'Канбан' },
-  { id: 'tasks', label: 'Все карточки' },
+  { id: 'people', label: 'Люди' },
+  { id: 'overview', label: 'Сводка' },
+  { id: 'orgs', label: 'Контрагенты' }, // 4.9 — only for those who work with customers or the budget
 ];
+// 4.83: the three views of the cards — one item «Карточки» in the menu, the switch on top of each.
+const CARD_VIEWS = ['tasks', 'kanban', 'gantt'];
 // 4.12: menu items that are not sections — «Сообщения» opens the messenger over the whole window.
 const MENU_EXTRA = [{ id: 'msgs', label: 'Сообщения', act: 'msg-full' }];
 // The user's own tab order (dragged on the panel or set in «Настройки»); new tabs join at their default place.
 let tabOrder = loadLocal('tabOrder', []);
 // 4.12: menu items the user took off the menu («Настройки → Меню»). The sections stay reachable from links.
 let hiddenTabs = loadLocal('hiddenTabs', []);
+// 4.83: the menu by role — the items not shown by default (the specialist keeps the Gantt: he plans his own work by it).
+// The person brings any back in «Настроить меню» (shownTabs); «Как было» returns the role's menu.
+const ROLE_MENU_OFF = { gip: ['desk', 'gantt', 'kanban'], chief: ['desk', 'gantt', 'kanban'], specialist: ['desk', 'overview', 'kanban'] };
+let shownTabs = loadLocal('shownTabs', []);
+// Who had set the menu up before 4.83 keeps it as it was: the role's defaults do not take his items away.
+if (!loadLocal('menu483', false)) {
+  if (hiddenTabs.length || tabOrder.length) shownTabs = [...new Set(Object.values(ROLE_MENU_OFF).flat())].filter(id => !hiddenTabs.includes(id));
+  else if (loadLocal('deskBlocks', null)) shownTabs = ['desk']; // «Мой стол» put together — it stays in the menu
+  saveLocal('shownTabs', shownTabs); saveLocal('menu483', true);
+}
 // 4.12.1: menu items move under the pointer — the item follows the mouse, the others make room smoothly
 // (along the panel: across on top or bottom, down on the left); released — the order is kept.
 let tabDrag = null;
@@ -141,7 +154,11 @@ function tipRetired(key) {
   tipDays = { ...tipDays, [key]: [...seen, d] }; saveLocal('tipDays', tipDays);
   return false;
 }
-const tip = (key, html, cls = '') => (tipsClosed.has(key) || tipRetired(key) ? '' : `<div class="tip ${cls}" data-tipbox="${key}"><span>${html}</span><button class="tip-x" type="button" data-act="tip-close" data-tip="${key}" title="Скрыть подсказку" aria-label="Скрыть подсказку">✕</button></div>`);
+// 4.83: «Подсказки» off — no plates and no lines under the fields («Настройки → Вид и меню»).
+let hintsOn = loadLocal('hintsOn', true) !== false;
+function applyHints() { document.documentElement.classList.toggle('no-hints', !hintsOn); }
+applyHints();
+const tip = (key, html, cls = '') => (!hintsOn || tipsClosed.has(key) || tipRetired(key) ? '' : `<div class="tip ${cls}" data-tipbox="${key}"><span>${html}</span><button class="tip-x" type="button" data-act="tip-close" data-tip="${key}" title="Скрыть подсказку" aria-label="Скрыть подсказку">✕</button></div>`);
 function closeTip(key) { tipsClosed.add(key); saveLocal('tipsClosed', [...tipsClosed]); document.querySelector(`[data-tipbox="${key}"]`)?.remove(); }
 // Where the tab panel sits: top, bottom or left; on the left it can shrink to icons only.
 const NAV_POS = [['top', 'Сверху'], ['bottom', 'Снизу'], ['left', 'Слева']];
@@ -183,7 +200,12 @@ const TRASH_DAYS = 30;
 // Tabs depend on the role: a specialist has no outside contractors or team management.
 const visibleTabs = () => orderedTabs().filter(t => !t.act && (t.id !== 'orgs' || A.canSeeOrgs(state.me))); // 4.1: «Люди» for everyone — a specialist sees staff and the org structure
 // What the menu shows: the user's sections and extra items in the user's order, without what the user hid.
-const menuItems = () => orderedTabs().filter(t => (t.act || visibleTabs().includes(t)) && !hiddenTabs.includes(t.id));
+const roleMenuOff = () => (ROLE_MENU_OFF[isSpec() ? 'specialist' : A.isChief(state.me) ? 'chief' : 'gip'] || []).filter(id => !shownTabs.includes(id));
+const tabHidden = id => hiddenTabs.includes(id) || roleMenuOff().includes(id);
+const tabLabel = t => (t.id === 'tasks' && isSpec() ? 'Мои карточки' : t.label);
+const menuItems = () => orderedTabs().filter(t => (t.act || visibleTabs().includes(t)) && !tabHidden(t.id));
+// The item lit for the open section: a view of the cards taken off the menu lights «Карточки».
+const tabOn = id => state.tab === id || (id === 'tasks' && CARD_VIEWS.includes(state.tab) && tabHidden(state.tab));
 const msgInMenu = () => !SOLO && menuItems().some(t => t.id === 'msgs');
 
 const state = {

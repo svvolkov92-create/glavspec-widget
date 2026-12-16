@@ -23,8 +23,9 @@ function counters() {
   ].filter(x => x[1]);
   const total = items.reduce((s, x) => s + x[1], 0);
   const worst = items.some(x => x[2] === 'bad') ? 'bad' : items.length ? 'warn' : 'ok';
-  return `<button type="button" class="att-btn tone-${worst}" data-act="att-menu" aria-haspopup="menu" aria-expanded="${attOpen}" title="Что ждёт вашего решения">
-      ${total ? `Требует внимания <b class="num">${total}</b>` : 'Всё по плану'}<svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  // 4.83: not a fourth list of the same signals — the button opens «Мой день», where «Сначала это» has them all.
+  return `<button type="button" class="att-btn tone-${worst}" data-act="att-day" title="${total ? esc(items.map(x => `${x[3]}: ${x[1]}`).join(' · ')) + ' — открыть «Мой день»' : 'Открыть «Мой день»'}">
+      ${total ? `Требует внимания <b class="num">${total}</b>` : 'Всё по плану'}</button>
     <div class="menu att-menu" role="menu"${attOpen ? '' : ' hidden'}>${items.length ? items.map(([f, n, tone, label, sub]) => `<button role="menuitem" type="button" class="ccount" data-act="counter" data-f="${f}"><span class="att-n tone-${tone} num">${n}</span><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span></button>`).join('')
       : '<div class="none">Просрочек, проверок и платежей нет.</div>'}</div>`;
 }
@@ -52,6 +53,12 @@ function footer() {
     ${statusBar ? '' : '<button class="btn ghostbtn sm" data-act="open-search" type="button" title="Ctrl+K — поиск · Ctrl+N — новая карточка · Ctrl+Z — отменить · Alt+1…7 — вкладки · двойной щелчок по ячейке — правка">Поиск Ctrl+K</button>'}
     ${hasDemo ? '<button class="btn ghostbtn sm" data-act="clear-demo" type="button">Удалить примеры</button>' : ''}
   </div>`;
+}
+// 4.83: «Карточки» — the list, the Kanban and the Gantt are views of one section: the switch on top of each.
+function cardViewsBar() {
+  if (!CARD_VIEWS.includes(state.tab)) return '';
+  const L = { tasks: 'Список', kanban: 'Канбан', gantt: 'Гант' };
+  return `<div class="cv-bar"><div class="seg" role="tablist" aria-label="Вид карточек">${CARD_VIEWS.map(id => `<button class="btn sm${state.tab === id ? ' on' : ''}" type="button" role="tab" data-act="tab" data-id="${id}" aria-selected="${state.tab === id}">${icon(id)}<span>${L[id]}</span></button>`).join('')}</div></div>`;
 }
 const SKELETON = '<div class="skel" aria-label="Загружаем данные…" role="status"><i class="w3"></i><div class="sk-row"><i></i><i></i><i></i><i></i></div><i class="w9"></i><i class="w7"></i><i class="w9"></i><i class="w5"></i><i class="w7"></i></div>';
 function render() {
@@ -81,7 +88,7 @@ function renderNow() {
   $('#user-name').textContent = state.me ? `${state.me.name}${A.directionLabels(state.me).length ? ' · ' + A.directionLabels(state.me).join(', ') : ''}` : '—';
   document.querySelectorAll('[data-role-hide]').forEach(el => { el.hidden = !roleAllows(el.dataset.roleHide); });
   const mt = msgInMenu() ? msgTotals() : null;
-  $('#tabs').innerHTML = menuItems().map(t => t.act ? `<button class="tab tab-act" type="button" data-act="${t.act}" data-id="${t.id}" title="${t.label} — чаты на всё окно">${icon('chat')}<span class="lbl">${t.label}</span>${mt?.n ? `<span class="cnt">${mt.n}</span>` : ''}${mt?.at ? `<span class="cnt bad" title="Вас упомянули">@${mt.at}</span>` : ''}</button>` : `<button class="tab" role="tab" type="button" data-act="tab" data-id="${t.id}" aria-selected="${state.tab === t.id}" title="${t.label} — перетащите, чтобы поменять порядок вкладок">${icon(t.id)}<span class="lbl">${t.label}</span>${
+  $('#tabs').innerHTML = menuItems().map(t => t.act ? `<button class="tab tab-act" type="button" data-act="${t.act}" data-id="${t.id}" title="${t.label} — чаты на всё окно">${icon('chat')}<span class="lbl">${t.label}</span>${mt?.n ? `<span class="cnt">${mt.n}</span>` : ''}${mt?.at ? `<span class="cnt bad" title="Вас упомянули">@${mt.at}</span>` : ''}</button>` : `<button class="tab" role="tab" type="button" data-act="tab" data-id="${t.id}" aria-selected="${tabOn(t.id)}" title="${tabLabel(t)} — перетащите, чтобы поменять порядок вкладок">${icon(t.id)}<span class="lbl">${tabLabel(t)}</span>${
     t.id === 'tasks' ? `<span class="cnt">${tasksArr().length}</span>` : t.id === 'overview' && overdueCount ? `<span class="cnt bad">${overdueCount}</span>` : ''}</button>`).join('');
 
   renderSide(); renderStatusBar(); applyWidgetBtn(); // 4.71: «Мои проекты» and pinned chats; the status line
@@ -101,7 +108,7 @@ function renderNow() {
   if (state.tab === 'team') { state.tab = 'people'; peopleMode = 'tree'; } // «Команда» merged into «Исполнители» in 2.5
   const view = { day: viewDay, desk: viewDesk, overview: viewOverview, projects: viewProjects, people: viewPeople, orgs: viewOrgs, gantt: viewGantt, kanban: viewKanban, tasks: viewTasks }[state.tab] || viewOverview;
   const flip = flipBefore();
-  app.innerHTML = navBarHtml() + docTabsHtml() + view() + footer();
+  app.innerHTML = navBarHtml() + docTabsHtml() + cardViewsBar() + view() + footer();
   layoutBlocks(); // 4.36: «Мой день» and «Сводка» — blocks in their places
   renderMsg(); msgNotify(); renderFocus();
   if (active === 'f-q') { const el = $('#f-q'); el?.focus(); try { el.setSelectionRange(caret, caret); } catch { /* not a text input any more */ } }
@@ -120,6 +127,7 @@ function renderNow() {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'att-menu': () => { setAttMenu(!attOpen); },
+  'att-day': () => { ACTIONS.get('tab')({ e: {}, id: 'day' }); },
   'create-menu': () => { setCreateMenu($('#create-menu').hidden); },
   'att-go': ({ el }) => { state.tab = 'tasks'; state.filters.status = el.dataset.v; renderNow(); },
 });

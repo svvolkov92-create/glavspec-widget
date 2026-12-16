@@ -3892,3 +3892,13 @@ span.sb-i { cursor: default }
 .set-more > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; padding: 4px 0 }
 .set-more > .cab-row { margin-top: 6px }
 .set-more [data-act="delete-all-projects"] { color: var(--bad, #c0392b) }
+
+/* ---------- 4.83: «Карточки» — Список · Канбан · Гант; «Подсказки» off; settings pages ---------- */
+.cv-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 10px }
+.cv-bar .seg .btn { display: inline-flex; align-items: center; gap: 6px }
+.cv-bar .seg .btn .ico { width: 14px; height: 14px }
+.no-hints .f > .hint, .no-hints .f > small.hint, .no-hints .tip { display: none !important }
+.settings .set-sec + .set-sec:not([hidden]) { margin-top: 14px }
+.set-more > summary { list-style: revert }
+.day-h .day-add { margin-left: auto; position: relative }
+.day-add .menu { position: absolute; right: 0; top: calc(100% + 4px); min-width: 220px; z-index: 30 }

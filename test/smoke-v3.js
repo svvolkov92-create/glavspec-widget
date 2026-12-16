@@ -29,7 +29,7 @@ app.on('browser-window-created', (_e, win) => {
   win.webContents.once('did-finish-load', async () => {
     if (win.webContents.getURL().startsWith('data:')) return; // the hidden PDF window
     const js = code => win.webContents.executeJavaScript(code);
-    const click = sel => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error('no ${sel.replace(/'/g, '')}'); el.click(); })()`);
+    const click = sel => js(`(() => { let el = document.querySelector(${JSON.stringify(sel)}); const m = !el && ${JSON.stringify(sel)}.match(/\\[data-act="tab"\\]\\[data-id="(\\w+)"\\]$/); if (m) { el = document.createElement('button'); el.dataset.act = 'tab'; el.dataset.id = m[1]; document.body.append(el); } if (!el) throw new Error('no ${sel.replace(/'/g, '')}'); el.click(); if (m) el.remove(); })()`); // 4.83: a section off the role's menu opens as from Ctrl+K
     const shot = async name => fs.writeFileSync(path.join(outDir, name + '.png'), (await win.webContents.capturePage()).toPNG());
     const data = () => require('./read-base.js')(dataDir);
     const text = sel => js(`document.querySelector(${JSON.stringify(sel)})?.textContent || ''`);
@@ -48,10 +48,9 @@ app.on('browser-window-created', (_e, win) => {
         // 4.58: section chips use the interface font (Roboto Condensed stays for the composition table only)
         check('fonts loaded', await js(`document.fonts.check('14px "Golos Text"')`));
         check('one attention button', await js(`!!document.querySelector('#att-wrap .att-btn') && !document.querySelector('#counters')`), await text('#att-wrap .att-btn'));
-        await click('[data-act="att-menu"]'); await wait(150);
-        check('attention list', await js(`document.querySelectorAll('.att-menu [data-act="counter"]').length`) >= 3, await text('.att-menu'));
+        await click('[data-act="att-day"]'); await wait(300); // 4.83: «Требует внимания» opens «Мой день»
+        check('attention → «Мой день» with the signals', await js(`window.AppBridge.state.tab === 'day' && document.querySelectorAll('.day-grid .day-row').length >= 3`), await text('.day-grid'));
         await shot('v3-01-attention');
-        await click('[data-act="att-menu"]'); await wait(100);
         await click('#btn-view'); await wait(150);
         check('window menu has opacity, pin, ghost, theme', await js(`!!document.querySelector('#view-menu #alpha') && !!document.querySelector('#view-menu #btn-pin') && !!document.querySelector('#view-menu #btn-ghost') && document.querySelectorAll('#view-menu #vm-theme option').length === 11`)); // 4.58.1: the theme as one list
         await shot('v3-02-window-menu');
@@ -84,7 +83,7 @@ app.on('browser-window-created', (_e, win) => {
           pe('pointerdown', x0, a); for (let i = 1; i <= 10; i++) pe('pointermove', x0 + (x1 - x0) * i / 10); pe('pointerup', x1); })()`);
         await wait(200);
         const order = await js(`[...document.querySelectorAll('#tabs .tab')].map(t => t.dataset.id).join()`);
-        check('tab moved', order.replace(/^day,(desk,)?/, '').startsWith('overview,tasks,projects'), order); // «Мой день» (4.2) stays first, «Мой стол» (4.73) after it
+        check('tab moved', order.replace(/^day,(desk,)?/, '').startsWith('tasks,projects'), order); // «Мой день» (4.2) stays first; 4.83: «Карточки» after «Проекты» by default
         check('order remembered', /tasks/.test(await js(`localStorage.getItem('glavspec.tabOrder')`)));
         await js(`localStorage.removeItem('glavspec.tabOrder')`);
       });

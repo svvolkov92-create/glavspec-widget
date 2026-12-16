@@ -206,7 +206,7 @@ document.addEventListener('contextmenu', e => {
     <button role="menuitem" type="button" data-act="tab-hide-one" data-id="${esc(tab.dataset.id)}">Убрать «${esc(label)}» из меню</button>
     <div class="cm-pos"><span class="hint">Меню:</span>${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos-menu" data-v="${k}">${l}</button>`).join('')}</div>
     <button role="menuitem" type="button" data-act="settings" data-sec="tabs">Настроить меню…</button>
-    ${hiddenTabs.length || tabOrder.length ? '<button role="menuitem" type="button" data-act="tabs-reset">Вернуть меню как было</button>' : ''}`;
+    ${hiddenTabs.length || tabOrder.length || shownTabs.length ? '<button role="menuitem" type="button" data-act="tabs-reset">Вернуть меню как было</button>' : ''}`;
   document.body.append(m);
   const r = m.getBoundingClientRect();
   m.style.left = `${Math.max(4, Math.min(e.clientX, innerWidth - r.width - 6))}px`;
@@ -216,8 +216,11 @@ document.addEventListener('contextmenu', e => {
 // 4.12: hide or show a menu item; at least one section stays in the menu.
 function setTabHidden(id, hide) {
   const next = hide ? [...new Set([...hiddenTabs, id])] : hiddenTabs.filter(x => x !== id);
-  if (hide && !visibleTabs().some(t => !next.includes(t.id))) return toast('Хотя бы один раздел должен остаться в меню.', true);
+  const off = roleMenuOff().filter(x => x !== id);
+  if (hide && !visibleTabs().some(t => !next.includes(t.id) && !off.includes(t.id))) return toast('Хотя бы один раздел должен остаться в меню.', true);
   hiddenTabs = next; saveLocal('hiddenTabs', next);
+  // 4.83: an item the role does not show by default is put back by the person — remembered as his choice.
+  shownTabs = hide ? shownTabs.filter(x => x !== id) : [...new Set([...shownTabs, id])]; saveLocal('shownTabs', shownTabs);
   renderNow(); if (document.querySelector('.settings-modal')) renderSettings();
 }
 function setTabOrder(order) { tabOrder = order; saveLocal('tabOrder', order); renderNow(); if (document.querySelector('.settings-modal')) renderSettings(); }
@@ -231,7 +234,7 @@ function moveTab(id, dir) {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'tab-move': ({ el, id }) => { moveTab(id, Number(el.dataset.dir)); },
-  'tabs-reset': () => { closeCardMenu(); hiddenTabs = []; saveLocal('hiddenTabs', []); setTabOrder([]); },
+  'tabs-reset': () => { closeCardMenu(); hiddenTabs = []; saveLocal('hiddenTabs', []); shownTabs = []; saveLocal('shownTabs', []); setTabOrder([]); },
   'tab-hide': ({ el, id }) => { setTabHidden(id, !el.checked); },
   'nav-pos-menu': ({ el }) => { closeCardMenu(); setNav({ pos: el.dataset.v }); },
   'tab-hide-one': ({ id }) => { closeCardMenu(); setTabHidden(id, true); toast('Пункт убран из меню. Вернуть — правый щелчок по меню или «Настройки → Меню».'); },

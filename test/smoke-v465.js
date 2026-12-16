@@ -18,7 +18,7 @@ app.on('browser-window-created', (_e, win) => {
   win.webContents.once('did-finish-load', async () => {
     if (win.webContents.getURL().startsWith('data:')) return;
     const js = code => win.webContents.executeJavaScript(code);
-    const click = sel => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error('no ${sel.replace(/'/g, '')}'); el.click(); })()`);
+    const click = sel => js(`(() => { let el = document.querySelector(${JSON.stringify(sel)}); const m = !el && ${JSON.stringify(sel)}.match(/\\[data-act="tab"\\]\\[data-id="(\\w+)"\\]$/); if (m) { el = document.createElement('button'); el.dataset.act = 'tab'; el.dataset.id = m[1]; document.body.append(el); } if (!el) throw new Error('no ${sel.replace(/'/g, '')}'); el.click(); if (m) el.remove(); })()`); // 4.83: a section off the role's menu opens as from Ctrl+K
     const shot = async name => fs.writeFileSync(path.join(outDir, name + '.png'), (await win.webContents.capturePage()).toPNG());
     const data = () => require('./read-base.js')(dataDir);
     const step = async (name, fn) => { try { await fn(); } catch (e) { check(name, false, e.message); } };
@@ -85,7 +85,7 @@ app.on('browser-window-created', (_e, win) => {
         await shot('465-06-brief');
         await js(`document.querySelector('.brief-modal [data-m="close"]').click()`); await wait(200);
         await click('.pt-top [data-act="project-kanban"]'); await wait(600);
-        check('the Kanban filtered to the project', (await js(`document.querySelector('.tab[aria-selected="true"]')?.dataset.id`)) === 'kanban' && (await js(`document.getElementById('kb-project')?.value`)) === 'demo-p2');
+        check('the Kanban filtered to the project', (await js(`window.AppBridge.state.tab`)) === 'kanban' /* 4.83: «Карточки» lit */ && (await js(`document.getElementById('kb-project')?.value`)) === 'demo-p2');
       });
     } catch (e) { log.push('[smoke error] ' + (e.stack || e)); }
     fs.writeFileSync(path.join(outDir, 'log.txt'), log.join('\n'));

@@ -19,12 +19,12 @@ app.on('browser-window-created', (_e, win) => {
   win.webContents.once('did-finish-load', async () => {
     if (win.webContents.getURL().startsWith('data:')) return;
     const js = code => win.webContents.executeJavaScript(code);
-    const click = sel => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error('no ${sel.replace(/'/g, '')}'); el.click(); })()`);
+    const click = sel => js(`(() => { let el = document.querySelector(${JSON.stringify(sel)}); const m = !el && ${JSON.stringify(sel)}.match(/\\[data-act="tab"\\]\\[data-id="(\\w+)"\\]$/); if (m) { el = document.createElement('button'); el.dataset.act = 'tab'; el.dataset.id = m[1]; document.body.append(el); } if (!el) throw new Error('no ${sel.replace(/'/g, '')}'); el.click(); if (m) el.remove(); })()`); // 4.83: a section off the role's menu opens as from Ctrl+K
     const act = (a, extra = {}) => js(`(() => { const b = document.createElement('button'); b.dataset.act = ${JSON.stringify(a)}; Object.assign(b.dataset, ${JSON.stringify(extra)}); document.body.append(b); b.click(); b.remove(); })()`);
     const shot = async name => fs.writeFileSync(path.join(outDir, name + '.png'), (await win.webContents.capturePage()).toPNG());
     const data = () => require('./read-base.js')(dataDir);
     const step = async (name, fn) => { try { await fn(); } catch (e) { check(name, false, e.message); } };
-    const tab = id => js(`document.querySelector('[data-act="tab"][data-id="${id}"]').click()`);
+    const tab = id => js(`(() => { const b = document.createElement('button'); b.dataset.act = 'tab'; b.dataset.id = '${id}'; document.body.append(b); b.click(); b.remove(); })()`); // 4.83: also a section off the role's menu
     try {
       win.setSize(1500, 950); await wait(900);
       await js(`window.api.switchUser('u-gip')`); await wait(400);
@@ -50,7 +50,7 @@ app.on('browser-window-created', (_e, win) => {
         await act('settings'); await wait(500);
         await js(`(() => { const i = document.querySelector('#set-q'); i.value = 'прозрачн'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`); await wait(300);
         const nav = await js(`[...document.querySelectorAll('#set-nav .set-cat:not(.off)')].map(b => b.dataset.v)`);
-        check('the sections with the words lit, the first is open', nav.length >= 1 && nav.length < 5 && nav.includes('view') && await js(`!document.querySelector('.set-sec[data-sec-id="view"]').hidden`), nav.join(', '));
+        check('the sections with the words lit, the first is open', nav.length >= 1 && nav.length < 5 && nav.includes('look') && /* 4.83: pages */ await js(`!document.querySelector('.set-sec[data-sec-id="view"]').hidden`), nav.join(', '));
         await shot('430-03-settings-search');
         await js(`(() => { const i = document.querySelector('#set-q'); i.value = 'абракадабра'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`); await wait(200);
         check('nothing found — said so', /Ничего не нашлось/.test(await js(`document.querySelector('#set-qh').textContent`)));

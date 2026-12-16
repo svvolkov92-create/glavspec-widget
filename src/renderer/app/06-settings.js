@@ -44,12 +44,13 @@ function openSettings(sec = '') {
     setPage = !!sec;
     healthFetch();
   }
-  if (sec) { setCat = sec; setPage = true; }
+  if (sec) { setCat = setPageOf(sec); setFocusSec = sec; setPage = true; }
   api.appInfo?.().then(i => { setAbout = i || {}; renderSettings(); }).catch(() => {});
   renderSettings();
 }
 // 4.18: «Настройки» by categories — the list on the left, the chosen one on the right (remembered on this computer).
-let setCat = loadLocal('setCat', 'view'), setAbout = {};
+// 4.83: setCat is a page (setPageOf turns an old section id into its page); setFocusSec — the section to scroll to.
+let setCat = setPageOf(loadLocal('setCat', 'look')), setAbout = {}, setFocusSec = '';
 function aboutHtml() {
   const i = setAbout, srv = state.remote?.server;
   const row = (k, v) => (v ? `<div class="about-row"><span class="hint">${k}</span><b>${esc(v)}</b></div>` : '');
@@ -80,42 +81,52 @@ function renderSettings() {
   const top = body.scrollTop;
   const tabs = orderedTabs().filter(t => t.act ? !SOLO : visibleTabs().includes(t));
   body.innerHTML = `<section class="set-sec" data-sec-id="view" data-sec-label="Внешний вид"><h3>Внешний вид</h3>${viewSectionsHtml(true)}<p class="hint">Прозрачность, «поверх окон» и сквозные клики — в меню «Окно» в заголовке.</p></section>
-    <section class="set-sec" data-sec-id="tabs" data-sec-label="Меню"><h3>Меню</h3><div class="vm-sec"><span class="vm-h">Где меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div></div><p class="hint">Снимите галку — пункт уйдёт из меню (раздел останется доступен по ссылкам). Порядок — стрелками или перетаскиванием прямо в меню.</p>${tabs.map((x, i) => `<div class="cols-row"><label class="chk"><input type="checkbox" data-act="tab-hide" data-id="${x.id}"${hiddenTabs.includes(x.id) ? '' : ' checked'}> ${icon(x.act ? 'chat' : x.id)} ${esc(x.label)}${x.act ? ' <span class="hint">— мессенджер на всё окно</span>' : ''}</label><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="-1"${i ? '' : ' disabled'}>↑</button><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="1"${i < tabs.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}
-      <button class="btn ghostbtn sm" type="button" data-act="tabs-reset">Как было</button></section>
+    <section class="set-sec" data-sec-id="tabs" data-sec-label="Меню"><h3>Меню</h3><div class="vm-sec"><span class="vm-h">Где меню</span><div class="seg">${NAV_POS.map(([k, l]) => `<button class="btn sm ${nav.pos === k ? 'on' : ''}" type="button" data-act="nav-pos" data-v="${k}">${l}</button>`).join('')}</div>${nav.pos === 'left' ? `<label class="chk vm-mini"><input type="checkbox" data-act="nav-mini-chk"${nav.mini ? ' checked' : ''}> Только значки</label>` : ''}</div><p class="hint">Снимите галку — пункт уйдёт из меню (раздел останется доступен по ссылкам и через Ctrl+K). Порядок — стрелками или перетаскиванием прямо в меню. По умолчанию у каждой роли своё короткое меню; Канбан и Гант — виды раздела «Карточки».</p>${tabs.map((x, i) => `<div class="cols-row"><label class="chk"><input type="checkbox" data-act="tab-hide" data-id="${x.id}"${tabHidden(x.id) ? '' : ' checked'}> ${icon(x.act ? 'chat' : x.id)} ${esc(tabLabel(x))}${x.act ? ' <span class="hint">— мессенджер на всё окно</span>' : ''}</label><span class="spacer"></span><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="-1"${i ? '' : ' disabled'}>↑</button><button class="btn ghostbtn sm" type="button" data-act="tab-move" data-id="${x.id}" data-dir="1"${i < tabs.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}
+      <button class="btn ghostbtn sm" type="button" data-act="tabs-reset">Как для роли</button></section>
+    ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}
+    <section class="set-sec" data-sec-id="tips" data-sec-label="Подсказки"><h3>Подсказки</h3>
+      <label class="chk"><input type="checkbox" data-act="set-hints"${hintsOn ? ' checked' : ''}> Показывать подсказки: плашки с пояснениями и строки под полями</label>
+      <label class="chk"><input type="checkbox" data-act="terms-on"${termsOn ? ' checked' : ''}> Подчёркивать термины пунктиром и объяснять при наведении</label>
+      ${tipsClosed.size ? `<div class="cab-row"><span class="hint">Скрыто плашек: ${tipsClosed.size}.</span><button class="btn ghostbtn sm" type="button" data-act="tips-reset">Показать снова</button></div>` : ''}</section>
+    <section class="set-sec" data-sec-id="ov" data-sec-label="Сводка"><h3>Панели сводки</h3>${ovRowsHtml()}</section>
     <section class="set-sec" data-sec-id="game" data-sec-label="Поощрения"><h3>Поощрения</h3><p class="hint">«Принято с первого раза», общая цель проекта и «Спасибо» в обсуждении. Считаются качество и общий результат, а не количество карточек.</p>
       <div class="seg"><button class="btn sm ${game ? 'on' : ''}" type="button" data-act="set-game" data-v="1">Показывать</button><button class="btn sm ${game ? '' : 'on'}" type="button" data-act="set-game" data-v="0">Выключить</button></div></section>
-    <section class="set-sec" data-sec-id="ov" data-sec-label="Сводка"><h3>Панели сводки</h3>${ovRowsHtml()}</section>
+    ${checksSectionHtml()}
+    ${aiSectionHtml()}
+    ${mcpSectionHtml()}
+    ${rolesSectionHtml()}
     ${cab?.allowed ? `<section class="set-sec" data-sec-id="cab" data-sec-label="Кабинет заказчика"><h3>Кабинет заказчика</h3><p class="hint">${cab.local ? '' : cab.configured ? `Подключён: ${esc(cab.url)}${cab.lastSync ? ` · связь ${cabTime(cab.lastSync)}` : ''}${cab.lastError ? ` · <span class="neg">${esc(cab.lastError)}</span>` : ''}` : cab.keyLost ? `<span class="neg">Адрес сервера ${esc(cab.url)} сохранён, а ключ команды из прошлой версии не переносится — откройте настройку кабинета и введите ключ заново.</span>` : 'Не подключён. Заказчик сможет смотреть свой проект в браузере или на телефоне.'}</p>
       ${cab.local ? `<p class="hint">Работает на этом компьютере · для заказчиков в офисе: ${esc(cab.publicUrl)}</p><button class="btn sm" type="button" data-act="cab-local-stop">Остановить</button><button class="btn ghostbtn sm" type="button" data-act="cab-settings">Подключить к отдельному серверу…</button>`
         : cab.configured ? '<button class="btn sm" type="button" data-act="cab-settings">Изменить подключение…</button>'
         : '<button class="btn primary sm" type="button" data-act="cab-local-start">Запустить на этом компьютере</button><button class="btn ghostbtn sm" type="button" data-act="cab-settings">Подключить к отдельному серверу…</button>'}
-      ${cab.configured ? '<div class="cab-row"><button class="btn ghostbtn sm" type="button" data-act="cab-legal">Согласие и политика…</button><span class="hint">галки «согласие на обработку данных» и «политика» при входе заказчика</span></div>' : ''}</section>` : ''}
-    ${rolesSectionHtml()}
-    ${checksSectionHtml()}
-    ${aiSectionHtml()}
-    ${mcpSectionHtml()}
-    ${isSpec() ? '' : `<section class="set-sec" data-sec-id="cols" data-sec-label="Столбцы таблиц"><h3>Столбцы в таблицах карточек</h3>${colRowsHtml()}</section>`}
-    ${tipsClosed.size ? `<section class="set-sec" data-sec-id="tips" data-sec-label="Подсказки"><h3>Подсказки</h3><p class="hint">Скрыто подсказок: ${tipsClosed.size}.</p><button class="btn ghostbtn sm" type="button" data-act="tips-reset">Показать снова</button></section>` : ''}`;
+      ${cab.configured ? '<div class="cab-row"><button class="btn ghostbtn sm" type="button" data-act="cab-legal">Согласие и политика…</button><span class="hint">галки «согласие на обработку данных» и «политика» при входе заказчика</span></div>' : ''}</section>` : ''}`;
   body.insertAdjacentHTML('beforeend', `${healthSectionHtml()}${dataSectionHtml()}<section class="set-sec" data-sec-id="about" data-sec-label="О программе"><h3>О программе</h3>${aboutHtml()}
     <div class="vm-sec"><span class="vm-h">Для разработчика</span><div class="cab-row"><button class="btn ghostbtn sm" type="button" data-act="usage" data-close-set>Статистика использования</button><span class="hint">что из программы вы реально используете</span></div><div class="cab-row"><button class="btn ghostbtn sm" type="button" data-fb="list" data-close-set>Пометки для разработчика…</button><span class="hint">список пометок и выгрузка одним файлом (Ctrl+Shift+F)</span></div></div></section>`);
+  for (const [, , ids] of SET_PAGES) for (const id of ids) { const x = body.querySelector(`.set-sec[data-sec-id="${id}"]`); if (x) body.append(x); } // in the order of the pages
   const secs = [...body.querySelectorAll('.set-sec[data-sec-id]')];
-  if (!secs.some(x => x.dataset.secId === setCat)) setCat = 'view';
-  // 4.30 → 4.70: «Найти настройку…» — every section stays in the menu with the number of hits; the open one stays while
-  // it has hits, otherwise the first with hits opens; the words are marked on the page.
-  const hits = Object.fromEntries(secs.map(x => [x.dataset.secId, setHits(x)]));
-  const q = setWords().length > 0, order = SET_GROUPS.flatMap(g => g[1]);
-  // A word people use («копии», «крупнее») points at its section first; otherwise the order of the menu.
-  const firstHit = setFirstHit = setSyn().map(x => x[1]).find(id => hits[id]) || secs.map(x => x.dataset.secId).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)).find(id => hits[id]) || '';
+  secs.forEach(x => { x.dataset.page = setPageOf(x.dataset.secId); });
+  const pages = SET_PAGES.map(p => p[0]).filter(id => secs.some(x => x.dataset.page === id));
+  if (!pages.includes(setCat)) setCat = 'look';
+  // 4.30 → 4.70 → 4.83: «Найти настройку…» — every page stays in the menu with the number of hits; the open one stays
+  // while it has hits, otherwise the first with hits opens; the words are marked on the page.
+  const secHits = Object.fromEntries(secs.map(x => [x.dataset.secId, setHits(x)]));
+  const hits = Object.fromEntries(pages.map(id => [id, secs.filter(x => x.dataset.page === id).reduce((n, x) => n + secHits[x.dataset.secId], 0)]));
+  const q = setWords().length > 0;
+  // A word people use («копии», «крупнее») points at its page first; otherwise the order of the menu.
+  const firstHit = setFirstHit = setSyn().map(x => setPageOf(x[1])).find(id => hits[id]) || pages.find(id => hits[id]) || '';
   const cur = q && !hits[setCat] && firstHit ? firstHit : setCat;
-  secs.forEach(x => { x.hidden = x.dataset.secId !== cur; });
-  const open = secs.find(x => x.dataset.secId === cur);
-  if (open) { if (q) setHighlight(open); setPageHead(open, secs, hits); } // marks first: the head quotes the query
+  secs.forEach(x => { x.hidden = x.dataset.page !== cur; });
+  const shown = secs.filter(x => !x.hidden);
+  if (q) shown.forEach(x => { if (secHits[x.dataset.secId]) { setHighlight(x); x.querySelectorAll('details').forEach(d => { if (d.querySelector('.set-hit, mark')) d.open = true; }); } }); // marks first: the head quotes the query
+  setPageHead(shown, pages, hits, cur);
   $('.settings .set-wrap')?.classList.toggle('show-page', setPage);
   const navEl = $('#set-nav');
-  if (navEl) navEl.innerHTML = setNavHtml(secs, cur, hits);
+  if (navEl) navEl.innerHTML = setNavHtml(pages, cur, hits);
   const qh = $('#set-qh');
-  if (qh) qh.textContent = q ? (firstHit ? `в ${Object.values(hits).filter(Boolean).length} ${plural(Object.values(hits).filter(Boolean).length, 'разделе', 'разделах', 'разделах')} · Enter — открыть первый` : 'Ничего не нашлось') : 'например: «крупнее», «копии», «права»';
+  const nHit = Object.values(hits).filter(Boolean).length;
+  if (qh) qh.textContent = q ? (firstHit ? `в ${nHit} ${plural(nHit, 'разделе', 'разделах', 'разделах')} · Enter — открыть первый` : 'Ничего не нашлось') : 'например: «крупнее», «копии», «права»';
   body.scrollTop = top;
+  if (setFocusSec) { const f = body.querySelector(`.set-sec[data-sec-id="${CSS.escape(setFocusSec)}"]`); setFocusSec = ''; if (f && !f.hidden && f !== shown[0]) f.scrollIntoView({ block: 'start' }); }
   fillAiBox(); // 4.29: its state comes from the server
   fillMcpBox(); // 4.51
 }
@@ -214,7 +225,8 @@ const attention = () => {
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
   'about': () => { if (document.querySelector('.settings-modal')) { setCat = 'about'; setPage = true; renderSettings(); } else openAbout(); },
-  'set-cat': ({ el }) => { setCat = el.dataset.v; setPage = true; saveLocal('setCat', setCat); const b = $('#set-body'); if (b) b.scrollTop = 0; renderSettings(); },
+  'set-hints': ({ el }) => { hintsOn = !!el.checked; saveLocal('hintsOn', hintsOn); applyHints(); renderNow(); },
+  'set-cat': ({ el }) => { setCat = setPageOf(el.dataset.v); if (el.dataset.v !== setCat) setFocusSec = el.dataset.v; setPage = true; saveLocal('setCat', setCat); const b = $('#set-body'); if (b) b.scrollTop = 0; renderSettings(); },
   'tips-reset': () => { tipsClosed.clear(); saveLocal('tipsClosed', []); tipDays = {}; saveLocal('tipDays', {}); renderNow(); },
   'cols-pop': ({ el }) => { colsOpen = !colsOpen; el.closest('.cols-wrap').querySelector('.cols-menu').hidden = !colsOpen; },
   'settings': ({ el }) => { closeCardMenu(); openSettings(el.dataset.sec); },

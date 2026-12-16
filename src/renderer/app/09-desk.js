@@ -3,6 +3,9 @@
 const DESK_TITLES = { kpis: 'Счётчики', first: 'Сначала это', mine: 'Мои карточки', radar: 'Радар рисков', ai: 'Обзор ИИ на сегодня', pulse: 'Пульс', feed: 'Лента', projects: 'Проекты', progress: 'Выполнение', msgs: 'Сообщения' };
 const DESK_DEFAULT_HIDDEN = ['kpis', 'radar', 'ai', 'progress', 'feed'];
 let deskPrefs = { order: ['pulse', 'first', 'msgs', 'mine', 'projects'], hidden: [...DESK_DEFAULT_HIDDEN], wide: { pulse: true }, layout: {}, ...loadLocal('deskBlocks', {}) };
+// 4.83: the blocks of «Мой стол» can be added to «Мой день»; they start hidden there (each brings back what he needs).
+Object.assign(DAY_TITLES, { pulse: DESK_TITLES.pulse, feed: DESK_TITLES.feed, projects: DESK_TITLES.projects, progress: DESK_TITLES.progress, msgs: DESK_TITLES.msgs });
+if (!dayPrefs.ext483) { dayPrefs = { ...dayPrefs, hidden: [...new Set([...dayPrefs.hidden, ...DAY_EXTRA])], ext483: true }; saveLocal('dayBlocks', dayPrefs); }
 function setDeskPrefs(patch) { deskPrefs = { ...deskPrefs, ...patch }; saveLocal('deskBlocks', deskPrefs); renderNow(); }
 BLK.desk = { prefs: () => deskPrefs, set: setDeskPrefs, titles: DESK_TITLES, fold: 'k:', reset: () => setDeskPrefs({ order: [], hidden: [...DESK_DEFAULT_HIDDEN], wide: { pulse: true }, layout: {} }), where: 'стола', defW: 6 };
 
