@@ -3738,7 +3738,7 @@ onAct({
 /* ---------- 4.65: the project page — a short head, «Действия ▾», five figures and tabs instead of one long page ----------
    Every tab is built (the hidden ones too), so links, counters and the parts of other modules keep working; the chosen tab
    is remembered per project. «Обзор» — the stages and «Что мешает проекту», «Разделы» — the tree, «Стена» or «Матрица». */
-const PT_TABS = [['over', 'Обзор'], ['sec', 'Разделы'], ['ird', 'Исходные данные'], ['asg', 'Задания'], ['exp', 'Экспертиза'], ['let', 'Письма'], ['money', 'Деньги'], ['people', 'Люди']];
+const PT_TABS = [['over', 'Обзор'], ['sec', 'Разделы'], ['cust', 'Заказчик'], ['ird', 'Исходные данные'], ['asg', 'Задания'], ['exp', 'Экспертиза'], ['let', 'Письма'], ['money', 'Деньги'], ['people', 'Люди']];
 let ptTabs = loadLocal('ptTabs', {}) || {};
 let ptSec = { stage: '', view: 'table', ...(loadLocal('ptSec', {}) || {}) };
 let ptFilter = ''; // 'late' | 'noexec' — only while the page is open
@@ -3749,18 +3749,20 @@ function ptHeadHtml(p, { comp, canEdit }) {
   const code = p.code || '';
   const chat = A.canChat(state.me, p) ? (() => { const c = chatById(projectChatId(p.id)), n = c ? msgUnread(c).length : 0; return `<button class="btn sm" type="button" data-act="msg-project" data-id="${esc(p.id)}">Чат проекта${n ? ` <span class="cnt bad">${n}</span>` : ''}</button>`; })() : '';
   const item = (act, label, hint, extra = '') => `<button type="button" role="menuitem" data-act="${act}" data-id="${esc(p.id)}"${extra}><b>${label}</b>${hint ? `<span class="hint">${hint}</span>` : ''}</button>`;
-  const groups = [
-    canEdit ? [item('project-timeline', 'Сроки…', 'этапы и вехи проекта'), comp ? item('autoplan', 'Предварительный график…', 'сроки по нормам, связи по техкарте') : '', item('project-links', 'Связи разделов…', 'как в MS Project')] : [],
-    [canEdit ? item('assign-board', 'Назначить исполнителей', 'кто какой раздел делает') : '', canEdit ? item('open-project-tab', 'Состав проекта', 'разделы ПД и РД', ' data-tab="comp"') : '', item('techcard', 'Техкарта', 'этапы, волны, задания смежникам')],
-    canEdit ? [item('ask-customer', 'Запросить у заказчика…', 'ТУ, решения, согласования'), item('open-project-tab', 'Для заказчика', 'кабинет, публикация', ' data-tab="cust"')] : [],
-    [item('project-brief', 'Справка по объекту', 'одна страница — напечатать или в PDF'), p.folder ? item('open-folder', 'Папка проекта', esc(p.folder)) : ''],
-    canEdit ? [item('open-project', 'Изменить проект…', 'название, шифр, заказчик, тип')] : [],
+  // 4.84: «Действия» — the four frequent ones; the rest under «Ещё» in the same menu.
+  const frequent = canEdit ? [item('assign-board', 'Назначить исполнителей', 'кто какой раздел делает'), item('project-timeline', 'Сроки…', 'этапы и вехи проекта'),
+    item('ask-customer', 'Запросить у заказчика…', 'ТУ, решения, согласования'), item('open-project', 'Изменить проект…', 'название, шифр, заказчик, сроки')] : [];
+  const rest = [
+    canEdit ? [comp ? item('autoplan', 'Предварительный график…', 'сроки по нормам, связи по техкарте') : '', item('project-links', 'Связи разделов…', 'как в MS Project'), item('open-project-tab', 'Состав проекта', 'разделы ПД и РД', ' data-tab="comp"')] : [],
+    canEdit ? [item('pt-cust', 'Для заказчика', 'кабинет, этапы, документы, что показывать', ' data-v="cab"')] : [],
+    [item('techcard', 'Техкарта', 'этапы, волны, задания смежникам'), item('project-brief', 'Справка по объекту', 'одна страница — напечатать или в PDF'), p.folder ? item('open-folder', 'Папка проекта', esc(p.folder)) : ''],
   ].map(g => g.filter(Boolean).join('')).filter(Boolean);
+  const menu = frequent.length ? `${frequent.join('')}<details class="pt-more"><summary>Ещё</summary>${rest.join('<hr>')}</details>` : rest.join('<hr>');
   return `<div class="pt-top">${SOLO ? '' : '<button class="btn ghostbtn sm" type="button" data-act="project-back">← Все проекты</button>'}
     ${projIcon(p).replace('proj-ic', 'proj-ic big')}<h2>${esc(p.name)}</h2>${favStar('p', p.id)}${p.archived ? '<span class="chip tone-idle">в архиве</span>' : projectStageChip(p)}${code ? `<span class="pcode mono">${esc(code)}</span>` : ''}${p.client ? `<span class="meta">${esc(p.client)}</span>` : ''}${projectGip(p) ? `<span class="meta">ГИП: ${esc(projectGip(p).name)}</span>` : ''}
     <span class="spacer"></span>${winBtn('project', p.id)}${chat}
     ${SOLO ? '' : `<button class="btn ghostbtn sm" type="button" data-act="project-gantt" data-id="${esc(p.id)}" title="Диаграмма Ганта только этого проекта: сроки разделов, критический путь, базовый план">${icon('gantt')} Гант проекта</button><button class="btn ghostbtn sm" type="button" data-act="project-kanban" data-id="${esc(p.id)}" title="Канбан только этого проекта: разделы по статусам">${icon('kanban')} Канбан проекта</button>`}
-    <span class="pt-acts"><button class="btn primary sm" type="button" data-act="pt-menu" aria-haspopup="menu" aria-expanded="false">Действия ▾</button><div class="pt-menu" role="menu" hidden>${groups.join('<hr>')}</div></span></div>`;
+    <span class="pt-acts"><button class="btn primary sm" type="button" data-act="pt-menu" aria-haspopup="menu" aria-expanded="false">Действия ▾</button><div class="pt-menu" role="menu" hidden>${menu}</div></span></div>`;
 }
 
 /* ---------- five figures over the tabs; each opens where to deal with it ---------- */
@@ -3858,6 +3860,21 @@ function ptSecHtml(p, { pdHtml, rdHtml, otherHtml, pdList, rdList, other }) {
   return tools + body;
 }
 
+/* ---------- 4.84: «Заказчик» — the customer's side of the project in four blocks; «Изменить…» opens its part ---------- */
+function ptCustHtml(p, now, reqOpen) {
+  const kv = rows => `<div class="pc-kv">${rows.filter(r => r[1] !== '' && r[1] != null).map(([k, v]) => `<span class="hint">${k}</span><span>${v}</span>`).join('')}</div>`;
+  const blk = (title, rows, v, label) => `<section class="panel"><div class="panel-h"><h3>${title}</h3></div>${kv(rows)}<div class="pc-acts"><button class="btn sm" type="button" data-act="pt-cust" data-id="${esc(p.id)}" data-v="${v}">${label}</button></div></section>`;
+  const cabOn = !!(cab?.configured || cab?.local), show = p.show || {}, shown = ['plan', 'sections', 'advice', 'revisions', 'ird', 'meetings', 'team', 'finance'].filter(k => show[k]).length + (show.passport !== false ? 1 : 0);
+  const docs = (p.docs || []).filter(d => isDate(d.until)), late = docs.filter(d => d.until < state.today).length, soon = docs.filter(d => d.until >= state.today && dayNum(d.until) - dayNum(state.today) <= (d.remind ?? 60)).length;
+  const ird = (p.irdFiles || []).filter(f => irdStatus(f)[0] === 'bad').length;
+  const pass = Object.values(p.passport || {}).filter(v => String(v || '').trim()).length;
+  return `<div class="pt-cust-grid">
+    ${blk('Доступ', [['Кабинет заказчика', cabOn ? 'подключён' : '<span class="warnv">не запущен — «Настройки → Заказчики»</span>'], ['Заказчик', esc(p.client || '—')]], 'cab', 'Кто видит проект и вход…')}
+    ${blk('Этапы и запросы', [['Сейчас', now.planned ? `${esc(now.current?.label || '—')}${now.behind ? ` · <span class="neg">отставание ${now.behind} дн.</span>` : ' · по графику'}` : 'этапы не заданы'], ['Ближайшая веха', now.next ? `«${esc(now.next.title)}» · ${fmtDate(now.next.date)}` : '—'], ['Ждём от заказчика', reqOpen.length ? `<span class="warnv">${reqOpen.length}</span>` : 'ничего'], ['Исходные данные', ird ? `<span class="neg">срок истёк у ${ird}</span>` : 'в порядке']], 'flow', 'Этапы, вехи, запросы…')}
+    ${blk('Документы и договор', [['Сроки документов', docs.length ? `${docs.length}${late ? ` · <span class="neg">истекли ${late}</span>` : ''}${soon ? ` · <span class="warnv">скоро ${soon}</span>` : ''}` : 'не заданы'], ...(A.seesProjectMoney(state.me, p) ? [['Договор', p.contract?.no ? `№ ${esc(p.contract.no)}${isDate(p.contract.date) ? ` от ${fmtDate(p.contract.date)}` : ''}` : 'не заполнен']] : [])], 'docs', 'Документы и договор…')}
+    ${blk('Что показывать', [['Заказчику видно', `${shown} ${plural(shown, 'пункт', 'пункта', 'пунктов')}`], ['Паспорт объекта', pass ? `заполнено полей: ${pass}` : 'не заполнен']], 'show', 'Что показывать…')}</div>`;
+}
+
 /* ---------- the whole page ---------- */
 function ptPageHtml(p, parts) {
   const { tasks, now, reqOpen, comp, canEdit, summary, people, noComp } = parts;
@@ -3870,12 +3887,12 @@ function ptPageHtml(p, parts) {
     people: memberIds(p).length || '',
   };
   const red = { ird: 1, asg: 1, let: 1 };
-  const tabs = PT_TABS.filter(([k]) => k !== 'money' || money);
+  const tabs = PT_TABS.filter(([k]) => (k !== 'money' || money) && (k !== 'cust' || canEdit));
   const over = ptRoadHtml(p, now) + blocksHtml('pt', ['problems', 'sum'], k => (k === 'problems' ? ptProblemsHtml(p, tasks, now, reqOpen) : summary), { wide: () => false }) + noComp;
   const pane = (k, html) => `<div class="pt-pane" data-pane="${k}"${k === tab ? '' : ' hidden'}>${html || '<section class="panel"><p class="hint">Здесь пока пусто.</p></section>'}</div>`;
   return `<div class="pt-page" data-pid="${esc(p.id)}">${ptHeadHtml(p, { comp, canEdit })}${ptStripHtml(p, tasks, now, reqOpen)}
     <div class="pt-tabs" role="tablist">${tabs.map(([k, l]) => `<button class="pt-tab${k === tab ? ' on' : ''}" type="button" role="tab" aria-selected="${k === tab}" data-act="pt-tab" data-id="${esc(p.id)}" data-v="${k}">${l}${n[k] ? `<i class="${red[k] ? 'bad' : ''}">${n[k]}</i>` : ''}</button>`).join('')}</div>
-    ${pane('over', over)}${pane('sec', ptSecHtml(p, parts))}${pane('ird', irdBlock(p) + surveysBlock(p))}${pane('asg', assignmentsBlock(p))}${pane('exp', expertiseBlock(p))}${pane('let', lettersBlock(p))}${money ? pane('money', costBlock(p)) : ''}${pane('people', people)}</div>`;
+    ${pane('over', over)}${pane('sec', ptSecHtml(p, parts))}${canEdit ? pane('cust', ptCustHtml(p, now, reqOpen)) : ''}${pane('ird', irdBlock(p) + surveysBlock(p))}${pane('asg', assignmentsBlock(p))}${pane('exp', expertiseBlock(p))}${pane('let', lettersBlock(p))}${money ? pane('money', costBlock(p)) : ''}${pane('people', people)}</div>`;
 }
 // A tab without redrawing the page: the panes are there, only shown or hidden.
 function ptShowTab(pid, v) {
@@ -3936,6 +3953,7 @@ onAct({
   'pt-view': ({ el }) => { ptSec = { ...ptSec, view: el.dataset.v }; saveLocal('ptSec', ptSec); render(); },
   'pt-filter': ({ el }) => { ptFilter = ptFilter === el.dataset.v ? '' : el.dataset.v; render(); },
   'project-brief': ({ id }) => { const p = state.projects.get(id); if (p) projectBrief(p); },
+  'pt-cust': ({ id, el }) => { custSec = el.dataset.v || 'cab'; saveLocal('custSec', custSec); openProject(id, 'cust'); },
   'project-links': ({ id }) => { openProjectLinks(id); },
   // 4.65: the Kanban of this project only (the filter «Проект» over the board)
   'project-kanban': ({ id }) => { if (!state.projects.has(id)) return; state.kanban.project = id; ACTIONS.get('tab')({ e: {}, id: 'kanban' }); },
@@ -10357,14 +10375,11 @@ function taskStrip(t) {
   const note = keys.includes('submit') ? (isSpec() ? 'Что сделано — отчёт для проверяющего (обязательно)' : 'Что сделано — уйдёт проверяющему') : keys.includes('remarks') ? 'Суть замечаний (необязательно)' : 'Комментарий (необязательно)';
   return `<div class="stamp">
     <div class="st-grid">
-      ${cell('Объект', `${esc(p?.name || '—')}${p?.code ? ` <span class="mono hint">${esc(p.code)}</span>` : ''}`, 'st-obj')}
-      ${cell('Раздел', marksHtml(t), 'st-mark')}
-      ${cell('Стадия', p ? projectStageChip(p) : '—', 'st-stage')}
-      ${cell('Ответственный', o ? `${userIcons(o)}<b>${esc(o.name)}</b>${coOwnersOf(t).length ? ` +${coOwnersOf(t).length}` : ''}` : '<span class="hint">не назначен</span>', 'st-owner')}
-      ${cell('Исполнитель', executorOf(t) ? execLine(t) : '<span class="hint">—</span>', 'st-contr')}
-      ${cell('Финиш', `${isDate(t.finish) ? `<span class="num">${fmtDate(t.finish)}</span><br>` : ''}<span class="due ${tm.cls}">${esc(tm.text)}</span>`)}
+      ${cell('Проект', `${esc(p?.name || '—')}${p?.code ? ` <span class="mono hint">${esc(p.code)}</span>` : ''}${p ? `<br>${projectStageChip(p)}` : ''}`, 'st-obj')}
+      ${cell('Раздел', `${marksHtml(t)}${rev ? ` <span class="hint num" title="Изменение от ${fmtDate(rev.date)}${rev.note ? ': ' + esc(rev.note) : ''}">изм. ${esc(rev.no)}</span>` : ''}`, 'st-mark')}
+      ${cell('Исполнитель', `${executorOf(t) ? execLine(t) : '<span class="hint">—</span>'}${o && executorOf(t)?.u?.id !== o.id ? `<br><span class="hint" title="Ответственный">отв. ${esc(o.name)}${coOwnersOf(t).length ? ` +${coOwnersOf(t).length}` : ''}</span>` : !o ? '<br><span class="hint">ответственный не назначен</span>' : ''}`, 'st-contr')}
+      ${cell('Финиш', `${isDate(t.finish) ? `<span class="num">${fmtDate(t.finish)}</span><br>` : ''}<span class="due ${tm.cls}">${esc(tm.text)}</span>`, 'st-fin')}
       ${cell('Статус', `${statusChip(t)} <span class="num hint" title="Готовность">${L.readiness(t)}%</span>`, 'st-status')}
-      ${cell('Изм.', rev ? `<b class="num" title="от ${fmtDate(rev.date)}${rev.note ? ': ' + esc(rev.note) : ''}">${esc(rev.no)}</b><br><span class="hint num">${fmtDate(rev.date).slice(0, 5)}</span>` : '<span class="hint">—</span>', 'st-rev')}
     </div>
     ${(w => (w.length ? `<div class="st-wait"><span class="chip tone-bad">ждёт исходные данные</span> ${esc(irdWaitText(w))} <button class="linkbtn" type="button" data-act="goto-ird" data-id="${esc(t.projectId)}">к списку ИД</button></div>` : ''))(irdWaitOf(t))}
     ${selfCheckBox(t)}
@@ -10404,13 +10419,17 @@ function openTask(id, preset = {}, tab = 'main') {
   // 4.47: «Часы» — the plan of hours, the time logged and (with the budget) the payback of the section.
   const hoursTab = !isNew && t.kind !== 'assign';
   const moneyOn = taskMoneyOn(t), cost = costOn(projectOf(t));
-  const tabsDef = [['main', 'Основное'], ['time', 'Сроки и проверка'], ...(hoursTab ? [['hours', cost ? 'Часы и окупаемость' : 'Часы']] : []), ...(moneyOn ? [['money', 'Оплата и документы']] : []), ...(isNew ? [] : [['talk', 'Обсуждение'], ['log', 'Журнал']])];
+  // 4.84: three tabs — «Основное», «Обсуждение», «Ещё»; the dates, hours, payment and journal live inside «Ещё».
+  const subsDef = [['time', 'Сроки и проверка'], ...(hoursTab ? [['hours', cost ? 'Часы и окупаемость' : 'Часы']] : []), ...(moneyOn ? [['money', 'Оплата и документы']] : []), ...(isNew ? [] : [['log', 'Журнал']])];
+  const tabsDef = [['main', 'Основное'], ...(isNew ? [] : [['talk', 'Обсуждение']]), ['more', 'Ещё']];
+  const top = subsDef.some(([k]) => k === tab) ? 'more' : tab;
   const sh = isNew ? null : L.shiftsOf(t);
   const badge = k => {
     if (isNew) return '';
     if (k === 'time') { const n = L.milestonesOf(t, state.today).overdue.length; return n ? `<span class="cnt bad">${n}</span>` : sh.count ? `<span class="cnt">↻${sh.count}</span>` : ''; }
     if (k === 'talk') { const n = (t.comments || []).length; return n ? `<span class="cnt${unread(t) ? ' bad' : ''}">${n}</span>` : ''; }
     if (k === 'money') { const d = L.paymentPlan(t, state.today).dueNow; return d > 0 ? '<span class="cnt warn">₽</span>' : ''; }
+    if (k === 'more') return subsDef.map(([x]) => badge(x)).join('');
     return '';
   };
   drawerShell({
@@ -10418,7 +10437,8 @@ function openTask(id, preset = {}, tab = 'main') {
     wide: true,
     nav: navHtml,
     head: isNew ? '' : taskStrip(t),
-    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" data-act="dtab" data-id="${k}" aria-selected="${k === tab}">${l}${badge(k)}</button>`).join('')}<button class="fold-subs" type="button" data-act="card-fold-all" title="Свернуть блоки карточки" aria-label="Свернуть блоки карточки"></button></div>
+    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" ${k === 'more' ? 'data-act="dtab-more" data-top="more"' : `data-act="dtab" data-id="${k}" data-top="${k}"`} aria-selected="${k === top}">${l}${badge(k)}</button>`).join('')}<button class="fold-subs" type="button" data-act="card-fold-all" title="Свернуть блоки карточки" aria-label="Свернуть блоки карточки"></button></div>
+      <div class="dsubs seg"${top === 'more' ? '' : ' hidden'}>${subsDef.map(([k, l]) => `<button class="btn sm dsub${k === tab ? ' on' : ''}" type="button" data-act="dtab" data-id="${k}" aria-pressed="${k === tab}">${l}${badge(k)}</button>`).join('')}</div>
       <div class="dpanel" data-panel="main" ${tab === 'main' ? '' : 'hidden'}>${taskMainPanel(t, isNew)}</div>
       <div class="dpanel" data-panel="time" ${tab === 'time' ? '' : 'hidden'}>${taskTimePanel(t, isNew)}</div>
       ${hoursTab ? `<div class="dpanel" data-panel="hours" ${tab === 'hours' ? '' : 'hidden'}>${taskHoursPanel(t)}</div>` : ''}
@@ -10466,7 +10486,12 @@ function setDrawerTab(k) {
   state.drawer.tab = k;
   // The composition table needs the whole window.
   if (state.drawer.kind === 'project') $('#dform')?.classList.toggle('full', k === 'comp');
-  $$('.dtab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.id === k)));
+  // 4.84: the card — a tab inside «Ещё» lights «Ещё» and its own button in the row under the tabs.
+  const subs = $$('.dsub').map(b => b.dataset.id), inMore = subs.includes(k);
+  if (inMore) saveLocal('cardMoreTab', k);
+  const dsubs = $('.dsubs'); if (dsubs) dsubs.hidden = !inMore;
+  $$('.dsub').forEach(b => { b.classList.toggle('on', b.dataset.id === k); b.setAttribute('aria-pressed', String(b.dataset.id === k)); });
+  $$('.dtab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.top ? b.dataset.top === (inMore ? 'more' : k) : b.dataset.id === k)));
   $$('.dpanel').forEach(p => { p.hidden = p.dataset.panel !== k; });
   if (k === 'log' && state.drawer.kind === 'task') loadTaskLog(state.drawer.id);
 }
@@ -10767,6 +10792,7 @@ onAct({
   'task-step': ({ el }) => { stepTask(Number(el.dataset.dir)); },
   'new-task': ({ el }) => { setCreateMenu(false); openTask(null, { projectId: el.dataset.project }); },
   'dtab': ({ id }) => { setDrawerTab(id); },
+  'dtab-more': () => { const subs = $$('.dsub').map(b => b.dataset.id), last = loadLocal('cardMoreTab', 'time'); setDrawerTab(subs.includes(last) ? last : subs[0]); },
   'request-close': () => { requestClose(); },
   'discard': () => { flushTaskDraft(); closeDrawer(); },
   'draft-restore': () => { restoreTaskDraft(); },
@@ -11214,6 +11240,13 @@ function taskMainPanel(t, isNew) {
             <button class="btn" data-act="pick-task-folder" type="button">Выбрать…</button>${projectOf(t)?.folder ? '<button class="btn ghostbtn" data-act="suggest-task-folder" type="button" title="Папка проекта + раздел">Из папки проекта</button>' : ''}</div>
           <span class="hint">Чертежи и файлы раздела. Кнопка «Папка» в шапке карточки откроет её в Проводнике.</span></div>`;
   const note = `<div class="f wide"><label for="t-note">Примечание</label><textarea id="t-note" name="note" maxlength="2000">${esc(t.note || '')}</textarea></div>`;
+  // 4.84: readiness, budget and repeat — the rare ones — under «Ещё поля» too (a new card shows them).
+  const rare = `${canEditFields() && t.kind !== 'assign' ? repeatField(t) : ''}
+      <div class="f"><label for="t-ready">Готовность, %</label>
+        <div class="ready-in"><input type="range" id="t-ready-r" min="${L.READY_MIN}" max="${L.READY_MAX}" step="5" value="${L.readinessManual(t.status) ? L.readiness(t) : L.READY_MIN}" data-transient aria-label="Готовность, ползунок">
+          <input id="t-ready" name="readiness" type="number" min="${L.READY_MIN}" max="${L.READY_MAX}" step="1" value="${L.readinessManual(t.status) ? L.readiness(t) : ''}"></div>
+        <span class="hint" id="ready-hint"></span></div>
+      ${taskMoneyOn(t) ? `<div class="f"><label for="t-budget">Бюджет, ₽</label><input id="t-budget" name="budget" inputmode="decimal" value="${t.budget ? esc(String(t.budget).replace('.', ',')) : ''}" placeholder="150 000"></div>` : ''}`;
   const moreOpen = !t.projectId || !marks.length || !!loadLocal('cardMore', false);
   return `
     ${!projects.length ? '<div class="note-box">Сначала добавьте проект — карточка всегда относится к проекту.</div>' : ''}
@@ -11233,7 +11266,6 @@ function taskMainPanel(t, isNew) {
       </fieldset>
       <div class="f"><label for="t-start">Старт работ</label><input id="t-start" name="start" type="date" value="${esc(t.start || '')}"></div>
       <div class="f"><label for="t-finish">Плановый финиш</label><input id="t-finish" name="finish" type="date" value="${esc(t.finish || '')}" data-orig="${esc(isNew ? '' : t.finish || '')}">${canEditFields() ? quickDatesHtml('t-finish', t) : ''}</div>
-      ${canEditFields() && t.kind !== 'assign' ? repeatField(t) : ''}
       <div class="f wide shift" id="shift-box" hidden>
         <div class="shift-h">Срок переносится: <b id="shift-text"></b></div>
         <div class="fgrid">
@@ -11244,13 +11276,9 @@ function taskMainPanel(t, isNew) {
       </div>
       <div class="f"><span class="lbl">Статус</span>${isNew ? `<label class="chk"><input type="checkbox" id="t-start-now" name="startNow"> Сразу в работу</label><input type="hidden" id="t-status" name="status" value="not_started">`
         : `<div class="status-ro">${statusChip(t)}<input type="hidden" id="t-status" name="status" value="${esc(t.status)}"></div><span class="hint">Меняется кнопками в шапке карточки. «Срок сорван» ставится сам.</span>`}</div>
-      <div class="f"><label for="t-ready">Готовность, %</label>
-        <div class="ready-in"><input type="range" id="t-ready-r" min="${L.READY_MIN}" max="${L.READY_MAX}" step="5" value="${L.readinessManual(t.status) ? L.readiness(t) : L.READY_MIN}" data-transient aria-label="Готовность, ползунок">
-          <input id="t-ready" name="readiness" type="number" min="${L.READY_MIN}" max="${L.READY_MAX}" step="1" value="${L.readinessManual(t.status) ? L.readiness(t) : ''}"></div>
-        <span class="hint" id="ready-hint"></span></div>
-      ${taskMoneyOn(t) ? `<div class="f"><label for="t-budget">Бюджет, ₽</label><input id="t-budget" name="budget" inputmode="decimal" value="${t.budget ? esc(String(t.budget).replace('.', ',')) : ''}" placeholder="150 000"></div>` : ''}
+      ${isNew ? rare : ''}
       ${isNew ? `<details class="f wide more"${t.title || t.note || t.folder ? ' open' : ''}><summary>Дополнительно: уточнение, папка раздела, примечание</summary><div class="fgrid">${extra}${note}</div></details>`
-        : `${note}<details class="f wide more more-fields"${moreOpen ? ' open' : ''}><summary>Ещё поля: проект, раздел, уточнение, папка</summary><div class="fgrid">${where}${extra}</div></details>`}
+        : `${note}<details class="f wide more more-fields"${moreOpen ? ' open' : ''}><summary>Ещё поля: проект, раздел, уточнение, папка, готовность, бюджет, повтор</summary><div class="fgrid">${where}${extra}${rare}</div></details>`}
       ${taskFilesHtml(t)}
     </div>`;
 }
@@ -12930,8 +12958,11 @@ const pdChk = (path, on, label = '') => `<label class="chk"><input type="checkbo
 /* ---------- 4.6 (item 1): «Для заказчика» by tabs; a mark where the customer has written something new ---------- */
 // 4.17: «Паспорт объекта» — what the customer sees on one page: the object, ТЭП, stages, expertise.
 const PASSPORT_FIELDS = [['address', 'Адрес', 'г. Хабаровск, ул. Северная, 14'], ['purpose', 'Назначение', 'Многоквартирный жилой дом с подземной автостоянкой'], ['level', 'Уровень ответственности', 'нормальный'], ['area', 'Площадь участка', '0,86 га'], ['built', 'Площадь застройки', '1 940 м²'], ['total', 'Общая площадь', '18 450 м²'], ['floors', 'Этажность', '17 эт.'], ['units', 'Квартир / помещений', '236'], ['parking', 'Машино-мест', '84'], ['volume', 'Строительный объём', '62 000 м³']];
-const CUST_SECS = [['cab', 'Кабинет'], ['plan', 'Этапы и вехи'], ['pass', 'Паспорт объекта'], ['req', 'Нужно от заказчика'], ['ird', 'Исходные данные'], ['meet', 'Договорённости и встречи'], ['docs', 'Сроки документов'], ['money', 'Договор и финансы'], ['show', 'Что показывать']];
 let custSec = loadLocal('custSec', 'plan');
+// 4.84: 9 tabs → 4 groups; custSec may still name one part (from «Ждём от заказчика», «Исходные данные») — its group opens
+// and the page scrolls to that part once.
+const CUST_GROUPS = [['cab', 'Доступ', ['cab']], ['flow', 'Этапы и запросы', ['plan', 'req', 'ird', 'meet']], ['docs', 'Документы и договор', ['docs', 'money']], ['show', 'Что показывать', ['pass', 'show']]];
+const custGroupOf = k => CUST_GROUPS.find(g => g[0] === k || g[2].includes(k))?.[0] || 'flow';
 // Unread messages of the customer for this project, by the tab they belong to.
 function custUnread(pid) {
   const out = {};
@@ -12946,13 +12977,12 @@ function custUnread(pid) {
 function custNav() {
   const panel = $('.dpanel[data-panel="cust"]');
   if (!panel) return;
-  const secs = CUST_SECS.filter(([k]) => k !== 'money' || projMoney());
-  if (!secs.some(([k]) => k === custSec)) custSec = 'plan';
-  const unread = custUnread(state.drawer?.id);
+  const grp = custGroupOf(custSec), un = custUnread(state.drawer?.id), unread = {};
+  for (const [k, n] of Object.entries(un)) unread[custGroupOf(k)] = (unread[custGroupOf(k)] || 0) + n;
   let nav = panel.querySelector('.cust-nav');
   if (!nav) { nav = document.createElement('nav'); nav.className = 'cust-nav'; nav.setAttribute('role', 'tablist'); panel.prepend(nav); }
-  nav.innerHTML = secs.map(([k, l]) => `<button class="btn sm${k === custSec ? ' on' : ''}" type="button" role="tab" aria-selected="${k === custSec}" data-act="cust-sec" data-v="${k}">${l}${unread[k] ? `<i class="cust-new" title="Новое от заказчика: ${unread[k]}">${unread[k]}</i>` : ''}</button>`).join('');
-  panel.dataset.cs = custSec;
+  nav.innerHTML = CUST_GROUPS.map(([k, l]) => `<button class="btn sm${k === grp ? ' on' : ''}" type="button" role="tab" aria-selected="${k === grp}" data-act="cust-sec" data-v="${k}">${l}${unread[k] ? `<i class="cust-new" title="Новое от заказчика: ${unread[k]}">${unread[k]}</i>` : ''}</button>`).join('');
+  panel.dataset.cs = grp;
 }
 function renderCustomer() {
   const box = $('#cust-box'), d = state.draft;
@@ -13012,6 +13042,8 @@ function renderCustomer() {
         <div class="f"><label>Контакт на странице</label><select data-pd="contactId"><option value="">— не показывать —</option>${staff.map(u => `<option value="${esc(u.id)}"${u.id === d.contactId ? ' selected' : ''}>${esc(u.name)}${u.phone ? '' : ' (нет телефона)'}</option>`).join('')}</select><span class="hint">Телефон и почта — из карточки сотрудника.</span></div></div></div>
     <div class="sub" data-cs="show"><h3>Что показывать заказчику</h3><div class="pd-show">${pdChk('show.plan', d.show.plan, ' план и вехи')}${pdChk('show.sections', d.show.sections, ' разделы проекта')}${pdChk('show.advice', d.show.advice, ' рекомендация ГИПа')}${pdChk('show.revisions', d.show.revisions, ' номера изменений')}${pdChk('show.ird', d.show.ird, ' исходные данные')}${pdChk('show.meetings', d.show.meetings, ' встречи и протокол')}${pdChk('show.team', d.show.team, ' команда проекта (участники)')}${projMoney() ? pdChk('show.finance', d.show.finance, ' договор и финансы') : ''}${pdChk('show.soon', d.show.soon, ' «Навигатор» и «3D-модель» с пометкой «скоро»')}</div>
       <p class="hint">Подрядчики, бюджеты подрядчиков и внутренние замечания на странице не показываются никогда; договор заказчика — только если ГИП его заполнил и включил.</p></div>`;
+  // 4.84: a part named directly (from «Ждём от заказчика», «Исходные данные») — its group is open; scrolled to it once.
+  if (!CUST_GROUPS.some(g => g[0] === custSec)) { const part = custSec; custSec = custGroupOf(part); setTimeout(() => box.querySelector(`.sub[data-cs="${part}"]`)?.scrollIntoView({ block: 'start' }), 0); }
 }
 // Source data and requests: a row is «asked» when an open request points to it.
 // 4.13: a document that runs out — «Запросить актуализацию» makes an outgoing letter by the template, tied to the document.

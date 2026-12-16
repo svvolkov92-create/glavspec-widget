@@ -110,7 +110,7 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('card stamp and actions', async () => {
         await js(`document.querySelector('#app [data-act="open-task"][data-id="demo-t1"]').click()`); await wait(500);
-        check('stamp', await js(`document.querySelectorAll('.stamp .st-c').length`) === 8 && /Объект/.test(await text('.stamp')));
+        check('stamp: five fields (4.84)', await js(`document.querySelectorAll('.stamp .st-c').length`) === 5 && /Проект/.test(await text('.stamp')));
         check('no status list in card', !(await js(`!!document.querySelector('select#t-status')`)));
         check('actions for «в работе»', (await js(`[...document.querySelectorAll('.st-acts [data-act="quick"]')].map(b => b.dataset.q).join()`)) === 'submit,pause');
         check('rare fields folded', await js(`!!document.querySelector('details.more #t-title')`));
@@ -127,7 +127,7 @@ app.on('browser-window-created', (_e, win) => {
         const t1 = data().tasks['demo-t1'];
         check('folder and revision saved', t1.folder.endsWith('ЭОМ') && t1.revisions?.[0]?.no === '1' && t1.revisions[0].note === 'по замечаниям экспертизы');
         await js(`document.querySelector('#app [data-act="open-task"][data-id="demo-t1"]').click()`); await wait(400);
-        check('stamp shows revision', /Изм\.\s*1/.test(await text('.stamp')));
+        check('stamp shows revision', /изм\.\s*1/.test(await text('.stamp')));
         await click('[data-act="open-task-folder"]'); await wait(200);
         check('section folder opened', opened.some(p => p.endsWith('ЭОМ')), opened.join());
         await shot('v3-08-stamp');

@@ -55,7 +55,7 @@ app.on('browser-window-created', (_e, win) => {
         const r = await js(`window.api.write([{ type: 'update', col: 'tasks', id: 'demo-t3', data: { note: 'Проверка журнала карточки' } }], { action: 'Примечание' })`);
         check('edit saved', r && r.ok);
         await openTask('demo-t3');
-        await click('.dtab[data-id="log"]'); await wait(600);
+        await click('.dsub[data-id="log"]'); /* 4.84: inside «Ещё» */ await wait(600);
         const t = await text('#tlog-box');
         check('«Журнал» shows the card entries', /Примечание/.test(t) && /ГИП/.test(t) && /создано/.test(t), t.slice(0, 200));
         await shot('39-01-card-journal');
@@ -81,7 +81,7 @@ app.on('browser-window-created', (_e, win) => {
         check('Esc cancels the edit, card stays open', !(await js(`!!document.querySelector('#talk-edit')`)) && (await js(`!!document.querySelector('#dform')`)));
         const other = await js(`window.api.editComment('demo-t3', 'cm1', 'чужое')`);
         check('someone else\'s message cannot be changed', !other.ok, JSON.stringify(other));
-        await click('.dtab[data-id="log"]'); await wait(600);
+        await click('.dsub[data-id="log"]'); /* 4.84: inside «Ещё» */ await wait(600);
         check('correction in the card journal', /Комментарий исправлен/.test(await text('#tlog-box')));
         await shot('39-02-talk-edit');
         await js(`document.querySelector('[data-act="discard"]')?.click()`); await wait(200);

@@ -128,7 +128,7 @@ app.on('browser-window-created', (_e, win) => {
         await W([{ type: 'update', col: 'tasks', id: 'demo-t8', data: { finish: nf, history: hist } }]); await wait(700);
         await act('open-task', { id: 'demo-t8' }); await wait(800);
         check('no «История» block in «Сроки и проверка»', await js(`!document.querySelector('#dform ol.hist') && ![...document.querySelectorAll('#dform .sub h3')].some(h => h.textContent.trim() === 'История')`));
-        await click('.dtab[data-id="log"]'); await wait(800);
+        await click('.dsub[data-id="log"]'); /* 4.84: inside «Ещё» */ await wait(800);
         const log = await js(`document.querySelector('#tlog-box')?.textContent || ''`);
         check('the «Финиш» line carries the reason and the comment', /Финиш:[^]*Задержка исходных данных[^]*нет ТУ на тепло/i.test(log), log.slice(0, 400));
         check('an older history event without a journal entry is there too', /старое событие до журнала/.test(log));

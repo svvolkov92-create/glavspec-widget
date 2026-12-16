@@ -99,6 +99,13 @@ function taskMainPanel(t, isNew) {
             <button class="btn" data-act="pick-task-folder" type="button">Выбрать…</button>${projectOf(t)?.folder ? '<button class="btn ghostbtn" data-act="suggest-task-folder" type="button" title="Папка проекта + раздел">Из папки проекта</button>' : ''}</div>
           <span class="hint">Чертежи и файлы раздела. Кнопка «Папка» в шапке карточки откроет её в Проводнике.</span></div>`;
   const note = `<div class="f wide"><label for="t-note">Примечание</label><textarea id="t-note" name="note" maxlength="2000">${esc(t.note || '')}</textarea></div>`;
+  // 4.84: readiness, budget and repeat — the rare ones — under «Ещё поля» too (a new card shows them).
+  const rare = `${canEditFields() && t.kind !== 'assign' ? repeatField(t) : ''}
+      <div class="f"><label for="t-ready">Готовность, %</label>
+        <div class="ready-in"><input type="range" id="t-ready-r" min="${L.READY_MIN}" max="${L.READY_MAX}" step="5" value="${L.readinessManual(t.status) ? L.readiness(t) : L.READY_MIN}" data-transient aria-label="Готовность, ползунок">
+          <input id="t-ready" name="readiness" type="number" min="${L.READY_MIN}" max="${L.READY_MAX}" step="1" value="${L.readinessManual(t.status) ? L.readiness(t) : ''}"></div>
+        <span class="hint" id="ready-hint"></span></div>
+      ${taskMoneyOn(t) ? `<div class="f"><label for="t-budget">Бюджет, ₽</label><input id="t-budget" name="budget" inputmode="decimal" value="${t.budget ? esc(String(t.budget).replace('.', ',')) : ''}" placeholder="150 000"></div>` : ''}`;
   const moreOpen = !t.projectId || !marks.length || !!loadLocal('cardMore', false);
   return `
     ${!projects.length ? '<div class="note-box">Сначала добавьте проект — карточка всегда относится к проекту.</div>' : ''}
@@ -118,7 +125,6 @@ function taskMainPanel(t, isNew) {
       </fieldset>
       <div class="f"><label for="t-start">Старт работ</label><input id="t-start" name="start" type="date" value="${esc(t.start || '')}"></div>
       <div class="f"><label for="t-finish">Плановый финиш</label><input id="t-finish" name="finish" type="date" value="${esc(t.finish || '')}" data-orig="${esc(isNew ? '' : t.finish || '')}">${canEditFields() ? quickDatesHtml('t-finish', t) : ''}</div>
-      ${canEditFields() && t.kind !== 'assign' ? repeatField(t) : ''}
       <div class="f wide shift" id="shift-box" hidden>
         <div class="shift-h">Срок переносится: <b id="shift-text"></b></div>
         <div class="fgrid">
@@ -129,13 +135,9 @@ function taskMainPanel(t, isNew) {
       </div>
       <div class="f"><span class="lbl">Статус</span>${isNew ? `<label class="chk"><input type="checkbox" id="t-start-now" name="startNow"> Сразу в работу</label><input type="hidden" id="t-status" name="status" value="not_started">`
         : `<div class="status-ro">${statusChip(t)}<input type="hidden" id="t-status" name="status" value="${esc(t.status)}"></div><span class="hint">Меняется кнопками в шапке карточки. «Срок сорван» ставится сам.</span>`}</div>
-      <div class="f"><label for="t-ready">Готовность, %</label>
-        <div class="ready-in"><input type="range" id="t-ready-r" min="${L.READY_MIN}" max="${L.READY_MAX}" step="5" value="${L.readinessManual(t.status) ? L.readiness(t) : L.READY_MIN}" data-transient aria-label="Готовность, ползунок">
-          <input id="t-ready" name="readiness" type="number" min="${L.READY_MIN}" max="${L.READY_MAX}" step="1" value="${L.readinessManual(t.status) ? L.readiness(t) : ''}"></div>
-        <span class="hint" id="ready-hint"></span></div>
-      ${taskMoneyOn(t) ? `<div class="f"><label for="t-budget">Бюджет, ₽</label><input id="t-budget" name="budget" inputmode="decimal" value="${t.budget ? esc(String(t.budget).replace('.', ',')) : ''}" placeholder="150 000"></div>` : ''}
+      ${isNew ? rare : ''}
       ${isNew ? `<details class="f wide more"${t.title || t.note || t.folder ? ' open' : ''}><summary>Дополнительно: уточнение, папка раздела, примечание</summary><div class="fgrid">${extra}${note}</div></details>`
-        : `${note}<details class="f wide more more-fields"${moreOpen ? ' open' : ''}><summary>Ещё поля: проект, раздел, уточнение, папка</summary><div class="fgrid">${where}${extra}</div></details>`}
+        : `${note}<details class="f wide more more-fields"${moreOpen ? ' open' : ''}><summary>Ещё поля: проект, раздел, уточнение, папка, готовность, бюджет, повтор</summary><div class="fgrid">${where}${extra}${rare}</div></details>`}
       ${taskFilesHtml(t)}
     </div>`;
 }

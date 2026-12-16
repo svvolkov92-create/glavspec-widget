@@ -45,7 +45,7 @@ app.on('browser-window-created', (_e, win) => {
 
       await step('the card: plan of hours and the share are saved with it', async () => {
         await act('open-task', { id: tid, tab: 'hours' }); await wait(500);
-        check('the tab «Часы и окупаемость» opens', await js(`document.querySelector('.dtab[data-id="hours"]')?.getAttribute('aria-selected') === 'true'`));
+        check('the tab «Часы и окупаемость» opens', await js(`document.querySelector('.dsub[data-id="hours"]')?.getAttribute('aria-pressed') === 'true' /* 4.84: inside «Ещё» */`));
         await type('#t-plan-h', '100'); await type('#t-share', '300 000');
         await click('[data-act="save-stay"]'); await wait(700);
         const t = data().tasks[tid];

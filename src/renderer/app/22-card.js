@@ -205,14 +205,11 @@ function taskStrip(t) {
   const note = keys.includes('submit') ? (isSpec() ? 'Что сделано — отчёт для проверяющего (обязательно)' : 'Что сделано — уйдёт проверяющему') : keys.includes('remarks') ? 'Суть замечаний (необязательно)' : 'Комментарий (необязательно)';
   return `<div class="stamp">
     <div class="st-grid">
-      ${cell('Объект', `${esc(p?.name || '—')}${p?.code ? ` <span class="mono hint">${esc(p.code)}</span>` : ''}`, 'st-obj')}
-      ${cell('Раздел', marksHtml(t), 'st-mark')}
-      ${cell('Стадия', p ? projectStageChip(p) : '—', 'st-stage')}
-      ${cell('Ответственный', o ? `${userIcons(o)}<b>${esc(o.name)}</b>${coOwnersOf(t).length ? ` +${coOwnersOf(t).length}` : ''}` : '<span class="hint">не назначен</span>', 'st-owner')}
-      ${cell('Исполнитель', executorOf(t) ? execLine(t) : '<span class="hint">—</span>', 'st-contr')}
-      ${cell('Финиш', `${isDate(t.finish) ? `<span class="num">${fmtDate(t.finish)}</span><br>` : ''}<span class="due ${tm.cls}">${esc(tm.text)}</span>`)}
+      ${cell('Проект', `${esc(p?.name || '—')}${p?.code ? ` <span class="mono hint">${esc(p.code)}</span>` : ''}${p ? `<br>${projectStageChip(p)}` : ''}`, 'st-obj')}
+      ${cell('Раздел', `${marksHtml(t)}${rev ? ` <span class="hint num" title="Изменение от ${fmtDate(rev.date)}${rev.note ? ': ' + esc(rev.note) : ''}">изм. ${esc(rev.no)}</span>` : ''}`, 'st-mark')}
+      ${cell('Исполнитель', `${executorOf(t) ? execLine(t) : '<span class="hint">—</span>'}${o && executorOf(t)?.u?.id !== o.id ? `<br><span class="hint" title="Ответственный">отв. ${esc(o.name)}${coOwnersOf(t).length ? ` +${coOwnersOf(t).length}` : ''}</span>` : !o ? '<br><span class="hint">ответственный не назначен</span>' : ''}`, 'st-contr')}
+      ${cell('Финиш', `${isDate(t.finish) ? `<span class="num">${fmtDate(t.finish)}</span><br>` : ''}<span class="due ${tm.cls}">${esc(tm.text)}</span>`, 'st-fin')}
       ${cell('Статус', `${statusChip(t)} <span class="num hint" title="Готовность">${L.readiness(t)}%</span>`, 'st-status')}
-      ${cell('Изм.', rev ? `<b class="num" title="от ${fmtDate(rev.date)}${rev.note ? ': ' + esc(rev.note) : ''}">${esc(rev.no)}</b><br><span class="hint num">${fmtDate(rev.date).slice(0, 5)}</span>` : '<span class="hint">—</span>', 'st-rev')}
     </div>
     ${(w => (w.length ? `<div class="st-wait"><span class="chip tone-bad">ждёт исходные данные</span> ${esc(irdWaitText(w))} <button class="linkbtn" type="button" data-act="goto-ird" data-id="${esc(t.projectId)}">к списку ИД</button></div>` : ''))(irdWaitOf(t))}
     ${selfCheckBox(t)}
@@ -252,13 +249,17 @@ function openTask(id, preset = {}, tab = 'main') {
   // 4.47: «Часы» — the plan of hours, the time logged and (with the budget) the payback of the section.
   const hoursTab = !isNew && t.kind !== 'assign';
   const moneyOn = taskMoneyOn(t), cost = costOn(projectOf(t));
-  const tabsDef = [['main', 'Основное'], ['time', 'Сроки и проверка'], ...(hoursTab ? [['hours', cost ? 'Часы и окупаемость' : 'Часы']] : []), ...(moneyOn ? [['money', 'Оплата и документы']] : []), ...(isNew ? [] : [['talk', 'Обсуждение'], ['log', 'Журнал']])];
+  // 4.84: three tabs — «Основное», «Обсуждение», «Ещё»; the dates, hours, payment and journal live inside «Ещё».
+  const subsDef = [['time', 'Сроки и проверка'], ...(hoursTab ? [['hours', cost ? 'Часы и окупаемость' : 'Часы']] : []), ...(moneyOn ? [['money', 'Оплата и документы']] : []), ...(isNew ? [] : [['log', 'Журнал']])];
+  const tabsDef = [['main', 'Основное'], ...(isNew ? [] : [['talk', 'Обсуждение']]), ['more', 'Ещё']];
+  const top = subsDef.some(([k]) => k === tab) ? 'more' : tab;
   const sh = isNew ? null : L.shiftsOf(t);
   const badge = k => {
     if (isNew) return '';
     if (k === 'time') { const n = L.milestonesOf(t, state.today).overdue.length; return n ? `<span class="cnt bad">${n}</span>` : sh.count ? `<span class="cnt">↻${sh.count}</span>` : ''; }
     if (k === 'talk') { const n = (t.comments || []).length; return n ? `<span class="cnt${unread(t) ? ' bad' : ''}">${n}</span>` : ''; }
     if (k === 'money') { const d = L.paymentPlan(t, state.today).dueNow; return d > 0 ? '<span class="cnt warn">₽</span>' : ''; }
+    if (k === 'more') return subsDef.map(([x]) => badge(x)).join('');
     return '';
   };
   drawerShell({
@@ -266,7 +267,8 @@ function openTask(id, preset = {}, tab = 'main') {
     wide: true,
     nav: navHtml,
     head: isNew ? '' : taskStrip(t),
-    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" data-act="dtab" data-id="${k}" aria-selected="${k === tab}">${l}${badge(k)}</button>`).join('')}<button class="fold-subs" type="button" data-act="card-fold-all" title="Свернуть блоки карточки" aria-label="Свернуть блоки карточки"></button></div>
+    body: `<div class="dtabs" role="tablist">${tabsDef.map(([k, l]) => `<button class="dtab" role="tab" type="button" ${k === 'more' ? 'data-act="dtab-more" data-top="more"' : `data-act="dtab" data-id="${k}" data-top="${k}"`} aria-selected="${k === top}">${l}${badge(k)}</button>`).join('')}<button class="fold-subs" type="button" data-act="card-fold-all" title="Свернуть блоки карточки" aria-label="Свернуть блоки карточки"></button></div>
+      <div class="dsubs seg"${top === 'more' ? '' : ' hidden'}>${subsDef.map(([k, l]) => `<button class="btn sm dsub${k === tab ? ' on' : ''}" type="button" data-act="dtab" data-id="${k}" aria-pressed="${k === tab}">${l}${badge(k)}</button>`).join('')}</div>
       <div class="dpanel" data-panel="main" ${tab === 'main' ? '' : 'hidden'}>${taskMainPanel(t, isNew)}</div>
       <div class="dpanel" data-panel="time" ${tab === 'time' ? '' : 'hidden'}>${taskTimePanel(t, isNew)}</div>
       ${hoursTab ? `<div class="dpanel" data-panel="hours" ${tab === 'hours' ? '' : 'hidden'}>${taskHoursPanel(t)}</div>` : ''}
@@ -314,7 +316,12 @@ function setDrawerTab(k) {
   state.drawer.tab = k;
   // The composition table needs the whole window.
   if (state.drawer.kind === 'project') $('#dform')?.classList.toggle('full', k === 'comp');
-  $$('.dtab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.id === k)));
+  // 4.84: the card — a tab inside «Ещё» lights «Ещё» and its own button in the row under the tabs.
+  const subs = $$('.dsub').map(b => b.dataset.id), inMore = subs.includes(k);
+  if (inMore) saveLocal('cardMoreTab', k);
+  const dsubs = $('.dsubs'); if (dsubs) dsubs.hidden = !inMore;
+  $$('.dsub').forEach(b => { b.classList.toggle('on', b.dataset.id === k); b.setAttribute('aria-pressed', String(b.dataset.id === k)); });
+  $$('.dtab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.top ? b.dataset.top === (inMore ? 'more' : k) : b.dataset.id === k)));
   $$('.dpanel').forEach(p => { p.hidden = p.dataset.panel !== k; });
   if (k === 'log' && state.drawer.kind === 'task') loadTaskLog(state.drawer.id);
 }
@@ -615,6 +622,7 @@ onAct({
   'task-step': ({ el }) => { stepTask(Number(el.dataset.dir)); },
   'new-task': ({ el }) => { setCreateMenu(false); openTask(null, { projectId: el.dataset.project }); },
   'dtab': ({ id }) => { setDrawerTab(id); },
+  'dtab-more': () => { const subs = $$('.dsub').map(b => b.dataset.id), last = loadLocal('cardMoreTab', 'time'); setDrawerTab(subs.includes(last) ? last : subs[0]); },
   'request-close': () => { requestClose(); },
   'discard': () => { flushTaskDraft(); closeDrawer(); },
   'draft-restore': () => { restoreTaskDraft(); },

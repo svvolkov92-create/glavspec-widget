@@ -103,8 +103,11 @@ const pdChk = (path, on, label = '') => `<label class="chk"><input type="checkbo
 /* ---------- 4.6 (item 1): «Для заказчика» by tabs; a mark where the customer has written something new ---------- */
 // 4.17: «Паспорт объекта» — what the customer sees on one page: the object, ТЭП, stages, expertise.
 const PASSPORT_FIELDS = [['address', 'Адрес', 'г. Хабаровск, ул. Северная, 14'], ['purpose', 'Назначение', 'Многоквартирный жилой дом с подземной автостоянкой'], ['level', 'Уровень ответственности', 'нормальный'], ['area', 'Площадь участка', '0,86 га'], ['built', 'Площадь застройки', '1 940 м²'], ['total', 'Общая площадь', '18 450 м²'], ['floors', 'Этажность', '17 эт.'], ['units', 'Квартир / помещений', '236'], ['parking', 'Машино-мест', '84'], ['volume', 'Строительный объём', '62 000 м³']];
-const CUST_SECS = [['cab', 'Кабинет'], ['plan', 'Этапы и вехи'], ['pass', 'Паспорт объекта'], ['req', 'Нужно от заказчика'], ['ird', 'Исходные данные'], ['meet', 'Договорённости и встречи'], ['docs', 'Сроки документов'], ['money', 'Договор и финансы'], ['show', 'Что показывать']];
 let custSec = loadLocal('custSec', 'plan');
+// 4.84: 9 tabs → 4 groups; custSec may still name one part (from «Ждём от заказчика», «Исходные данные») — its group opens
+// and the page scrolls to that part once.
+const CUST_GROUPS = [['cab', 'Доступ', ['cab']], ['flow', 'Этапы и запросы', ['plan', 'req', 'ird', 'meet']], ['docs', 'Документы и договор', ['docs', 'money']], ['show', 'Что показывать', ['pass', 'show']]];
+const custGroupOf = k => CUST_GROUPS.find(g => g[0] === k || g[2].includes(k))?.[0] || 'flow';
 // Unread messages of the customer for this project, by the tab they belong to.
 function custUnread(pid) {
   const out = {};
@@ -119,13 +122,12 @@ function custUnread(pid) {
 function custNav() {
   const panel = $('.dpanel[data-panel="cust"]');
   if (!panel) return;
-  const secs = CUST_SECS.filter(([k]) => k !== 'money' || projMoney());
-  if (!secs.some(([k]) => k === custSec)) custSec = 'plan';
-  const unread = custUnread(state.drawer?.id);
+  const grp = custGroupOf(custSec), un = custUnread(state.drawer?.id), unread = {};
+  for (const [k, n] of Object.entries(un)) unread[custGroupOf(k)] = (unread[custGroupOf(k)] || 0) + n;
   let nav = panel.querySelector('.cust-nav');
   if (!nav) { nav = document.createElement('nav'); nav.className = 'cust-nav'; nav.setAttribute('role', 'tablist'); panel.prepend(nav); }
-  nav.innerHTML = secs.map(([k, l]) => `<button class="btn sm${k === custSec ? ' on' : ''}" type="button" role="tab" aria-selected="${k === custSec}" data-act="cust-sec" data-v="${k}">${l}${unread[k] ? `<i class="cust-new" title="Новое от заказчика: ${unread[k]}">${unread[k]}</i>` : ''}</button>`).join('');
-  panel.dataset.cs = custSec;
+  nav.innerHTML = CUST_GROUPS.map(([k, l]) => `<button class="btn sm${k === grp ? ' on' : ''}" type="button" role="tab" aria-selected="${k === grp}" data-act="cust-sec" data-v="${k}">${l}${unread[k] ? `<i class="cust-new" title="Новое от заказчика: ${unread[k]}">${unread[k]}</i>` : ''}</button>`).join('');
+  panel.dataset.cs = grp;
 }
 function renderCustomer() {
   const box = $('#cust-box'), d = state.draft;
@@ -185,6 +187,8 @@ function renderCustomer() {
         <div class="f"><label>Контакт на странице</label><select data-pd="contactId"><option value="">— не показывать —</option>${staff.map(u => `<option value="${esc(u.id)}"${u.id === d.contactId ? ' selected' : ''}>${esc(u.name)}${u.phone ? '' : ' (нет телефона)'}</option>`).join('')}</select><span class="hint">Телефон и почта — из карточки сотрудника.</span></div></div></div>
     <div class="sub" data-cs="show"><h3>Что показывать заказчику</h3><div class="pd-show">${pdChk('show.plan', d.show.plan, ' план и вехи')}${pdChk('show.sections', d.show.sections, ' разделы проекта')}${pdChk('show.advice', d.show.advice, ' рекомендация ГИПа')}${pdChk('show.revisions', d.show.revisions, ' номера изменений')}${pdChk('show.ird', d.show.ird, ' исходные данные')}${pdChk('show.meetings', d.show.meetings, ' встречи и протокол')}${pdChk('show.team', d.show.team, ' команда проекта (участники)')}${projMoney() ? pdChk('show.finance', d.show.finance, ' договор и финансы') : ''}${pdChk('show.soon', d.show.soon, ' «Навигатор» и «3D-модель» с пометкой «скоро»')}</div>
       <p class="hint">Подрядчики, бюджеты подрядчиков и внутренние замечания на странице не показываются никогда; договор заказчика — только если ГИП его заполнил и включил.</p></div>`;
+  // 4.84: a part named directly (from «Ждём от заказчика», «Исходные данные») — its group is open; scrolled to it once.
+  if (!CUST_GROUPS.some(g => g[0] === custSec)) { const part = custSec; custSec = custGroupOf(part); setTimeout(() => box.querySelector(`.sub[data-cs="${part}"]`)?.scrollIntoView({ block: 'start' }), 0); }
 }
 // Source data and requests: a row is «asked» when an open request points to it.
 // 4.13: a document that runs out — «Запросить актуализацию» makes an outgoing letter by the template, tied to the document.

@@ -33,7 +33,7 @@ app.on('browser-window-created', (_e, win) => {
         await act('open-task', { id: 'demo-t8' }); await wait(800);
         const h = await js(`document.querySelector('.dtabs').getBoundingClientRect().height`);
         check('the tab strip is whole', h > 28, String(h));
-        check('the GIP sees «Часы и окупаемость» and «Оплата и документы»', await js(`!!document.querySelector('.dtab[data-id="money"]') && /окупаемость/.test(document.querySelector('.dtab[data-id="hours"]').textContent)`));
+        check('the GIP sees «Часы и окупаемость» and «Оплата и документы»', await js(`!!document.querySelector('.dsub[data-id="money"]') && /окупаемость/.test(document.querySelector('.dsub[data-id="hours"]').textContent)`));
         await shot('454-01-card-tabs');
         await act('discard'); await wait(300);
       });
@@ -64,7 +64,7 @@ app.on('browser-window-created', (_e, win) => {
         await act('project-page', { id: 'demo-p2' }); await wait(600);
         check('the chief does not', await js(`!document.querySelector('.pt-cost')`));
         await act('open-task', { id: 'demo-t8' }); await wait(700);
-        check('his card: «Часы» without payback, the budget tab kept (he has the budget)', await js(`document.querySelector('.dtab[data-id="hours"]').textContent.trim().startsWith('Часы') && !/окупаемость/.test(document.querySelector('.dtab[data-id="hours"]').textContent) && !!document.querySelector('.dtab[data-id="money"]') && !document.getElementById('t-share')`));
+        check('his card: «Часы» without payback, the budget tab kept (he has the budget)', await js(`document.querySelector('.dsub[data-id="hours"]').textContent.trim().startsWith('Часы') && !/окупаемость/.test(document.querySelector('.dsub[data-id="hours"]').textContent) && !!document.querySelector('.dsub[data-id="money"]') && !document.getElementById('t-share')`));
         check('no rates in his view', await js(`(async () => { const d = await window.api.getData(); return Object.values(d.data.users).every(u => u.rate === undefined && u.rates === undefined); })()`));
         await act('discard'); await wait(300);
         await js(`window.api.switchUser('u-gip')`); await wait(900);

@@ -723,12 +723,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await clickAct('open-project', { id: pid }); await wait(500);
     await js(() => document.querySelector('.dtabs [data-act="dtab"][data-id="cust"]')?.click()); await wait(500);
     const cn = await js(() => ({ tabs: [...document.querySelectorAll('.cust-nav [data-act="cust-sec"]')].map(b => b.textContent.replace(/\d+$/, '')), shown: [...document.querySelectorAll('#cust-box .sub[data-cs]')].filter(x => x.offsetParent).map(x => x.dataset.cs) }));
-    check('4.6: «Для заказчика» is split into tabs', cn.tabs.includes('Нужно от заказчика') && cn.tabs.includes('Сроки документов') && new Set(cn.shown).size === 1, JSON.stringify(cn));
+    check('4.84: «Для заказчика» in four groups', JSON.stringify(cn.tabs) === JSON.stringify(['Доступ', 'Этапы и запросы', 'Документы и договор', 'Что показывать']) && cn.shown.length > 0 && cn.shown.every(x => ['plan', 'req', 'ird', 'meet'].includes(x)), JSON.stringify(cn));
     await js(() => document.querySelector('.cust-nav [data-v="docs"]').click()); await wait(200);
-    check('4.6: a tab shows only its block', await js(() => [...document.querySelectorAll('#cust-box .sub[data-cs]')].filter(x => x.offsetParent).every(x => x.dataset.cs === 'docs') && !!document.querySelector('#cust-box .sub[data-cs="docs"]').offsetParent));
+    check('4.84: a group shows only its blocks', await js(() => [...document.querySelectorAll('#cust-box .sub[data-cs]')].filter(x => x.offsetParent).every(x => ['docs', 'money'].includes(x.dataset.cs)) && !!document.querySelector('#cust-box .sub[data-cs="docs"]').offsetParent));
     await js(() => document.querySelector('.cust-nav [data-v="cab"]').click()); await wait(200);
     check('4.6: «Кабинет» shows the cabinet box', await js(() => !!document.querySelector('#cab-box').offsetParent && ![...document.querySelectorAll('#cust-box .sub[data-cs]')].some(x => x.offsetParent)));
-    await js(() => document.querySelector('.cust-nav [data-v="plan"]').click());
+    await js(() => document.querySelector('.cust-nav [data-v="flow"]').click());
     // 11: switch the project to «делаем мы»
     await js(() => document.querySelector('.dtabs [data-act="dtab"][data-id="main"]')?.click()); await wait(200);
     await js(() => { const r = document.querySelector('#dform [name="surveys"][value="ours"]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(200);

@@ -3902,3 +3902,24 @@ span.sb-i { cursor: default }
 .set-more > summary { list-style: revert }
 .day-h .day-add { margin-left: auto; position: relative }
 .day-add .menu { position: absolute; right: 0; top: calc(100% + 4px); min-width: 220px; z-index: 30 }
+/* ---------- 4.84: the card — a head of five, three tabs with «Ещё»; the project — «Действия» 4 + «Ещё», «Заказчик» ---------- */
+.stamp .st-grid { grid-template-columns: 1.45fr 1.1fr 1.5fr 1fr 1.35fr }
+.stamp .st-grid > .st-c { grid-column: auto; border-bottom: 0 }
+.stamp .st-grid > .st-c:last-child { border-right: 0 }
+.stamp .st-obj .st-v { white-space: normal }
+.stamp .st-obj .st-v .chip { margin-top: 2px }
+.dsubs { display: flex; flex-wrap: wrap; gap: 0; margin: 10px 0 4px }
+.dsubs[hidden] { display: none }
+.dsubs .dsub .cnt { margin-left: 4px }
+.pt-menu .pt-more > summary { cursor: pointer; padding: 6px 10px; color: var(--muted); font-size: 12.5px; list-style: revert }
+.pt-menu .pt-more[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 4px }
+.pt-cust-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.pt-cust-grid .panel { margin: 0 }
+.pt-cust-grid .pc-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 4px 14px 10px; font-size: 13px }
+.pt-cust-grid .pc-kv .hint { white-space: nowrap }
+.pt-cust-grid .pc-acts { padding: 0 14px 12px }
+@media (max-width: 900px) { .pt-cust-grid { grid-template-columns: 1fr } }
+/* «Для заказчика»: 4 groups instead of 9 tabs */
+.dpanel[data-panel="cust"][data-cs="flow"] .sub:is([data-cs="plan"], [data-cs="req"], [data-cs="ird"], [data-cs="meet"]),
+.dpanel[data-panel="cust"][data-cs="docs"] .sub[data-cs="money"],
+.dpanel[data-panel="cust"][data-cs="show"] .sub[data-cs="pass"] { display: block }

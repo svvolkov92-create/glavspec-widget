@@ -1,7 +1,7 @@
 /* ---------- 4.65: the project page — a short head, «Действия ▾», five figures and tabs instead of one long page ----------
    Every tab is built (the hidden ones too), so links, counters and the parts of other modules keep working; the chosen tab
    is remembered per project. «Обзор» — the stages and «Что мешает проекту», «Разделы» — the tree, «Стена» or «Матрица». */
-const PT_TABS = [['over', 'Обзор'], ['sec', 'Разделы'], ['ird', 'Исходные данные'], ['asg', 'Задания'], ['exp', 'Экспертиза'], ['let', 'Письма'], ['money', 'Деньги'], ['people', 'Люди']];
+const PT_TABS = [['over', 'Обзор'], ['sec', 'Разделы'], ['cust', 'Заказчик'], ['ird', 'Исходные данные'], ['asg', 'Задания'], ['exp', 'Экспертиза'], ['let', 'Письма'], ['money', 'Деньги'], ['people', 'Люди']];
 let ptTabs = loadLocal('ptTabs', {}) || {};
 let ptSec = { stage: '', view: 'table', ...(loadLocal('ptSec', {}) || {}) };
 let ptFilter = ''; // 'late' | 'noexec' — only while the page is open
@@ -12,18 +12,20 @@ function ptHeadHtml(p, { comp, canEdit }) {
   const code = p.code || '';
   const chat = A.canChat(state.me, p) ? (() => { const c = chatById(projectChatId(p.id)), n = c ? msgUnread(c).length : 0; return `<button class="btn sm" type="button" data-act="msg-project" data-id="${esc(p.id)}">Чат проекта${n ? ` <span class="cnt bad">${n}</span>` : ''}</button>`; })() : '';
   const item = (act, label, hint, extra = '') => `<button type="button" role="menuitem" data-act="${act}" data-id="${esc(p.id)}"${extra}><b>${label}</b>${hint ? `<span class="hint">${hint}</span>` : ''}</button>`;
-  const groups = [
-    canEdit ? [item('project-timeline', 'Сроки…', 'этапы и вехи проекта'), comp ? item('autoplan', 'Предварительный график…', 'сроки по нормам, связи по техкарте') : '', item('project-links', 'Связи разделов…', 'как в MS Project')] : [],
-    [canEdit ? item('assign-board', 'Назначить исполнителей', 'кто какой раздел делает') : '', canEdit ? item('open-project-tab', 'Состав проекта', 'разделы ПД и РД', ' data-tab="comp"') : '', item('techcard', 'Техкарта', 'этапы, волны, задания смежникам')],
-    canEdit ? [item('ask-customer', 'Запросить у заказчика…', 'ТУ, решения, согласования'), item('open-project-tab', 'Для заказчика', 'кабинет, публикация', ' data-tab="cust"')] : [],
-    [item('project-brief', 'Справка по объекту', 'одна страница — напечатать или в PDF'), p.folder ? item('open-folder', 'Папка проекта', esc(p.folder)) : ''],
-    canEdit ? [item('open-project', 'Изменить проект…', 'название, шифр, заказчик, тип')] : [],
+  // 4.84: «Действия» — the four frequent ones; the rest under «Ещё» in the same menu.
+  const frequent = canEdit ? [item('assign-board', 'Назначить исполнителей', 'кто какой раздел делает'), item('project-timeline', 'Сроки…', 'этапы и вехи проекта'),
+    item('ask-customer', 'Запросить у заказчика…', 'ТУ, решения, согласования'), item('open-project', 'Изменить проект…', 'название, шифр, заказчик, сроки')] : [];
+  const rest = [
+    canEdit ? [comp ? item('autoplan', 'Предварительный график…', 'сроки по нормам, связи по техкарте') : '', item('project-links', 'Связи разделов…', 'как в MS Project'), item('open-project-tab', 'Состав проекта', 'разделы ПД и РД', ' data-tab="comp"')] : [],
+    canEdit ? [item('pt-cust', 'Для заказчика', 'кабинет, этапы, документы, что показывать', ' data-v="cab"')] : [],
+    [item('techcard', 'Техкарта', 'этапы, волны, задания смежникам'), item('project-brief', 'Справка по объекту', 'одна страница — напечатать или в PDF'), p.folder ? item('open-folder', 'Папка проекта', esc(p.folder)) : ''],
   ].map(g => g.filter(Boolean).join('')).filter(Boolean);
+  const menu = frequent.length ? `${frequent.join('')}<details class="pt-more"><summary>Ещё</summary>${rest.join('<hr>')}</details>` : rest.join('<hr>');
   return `<div class="pt-top">${SOLO ? '' : '<button class="btn ghostbtn sm" type="button" data-act="project-back">← Все проекты</button>'}
     ${projIcon(p).replace('proj-ic', 'proj-ic big')}<h2>${esc(p.name)}</h2>${favStar('p', p.id)}${p.archived ? '<span class="chip tone-idle">в архиве</span>' : projectStageChip(p)}${code ? `<span class="pcode mono">${esc(code)}</span>` : ''}${p.client ? `<span class="meta">${esc(p.client)}</span>` : ''}${projectGip(p) ? `<span class="meta">ГИП: ${esc(projectGip(p).name)}</span>` : ''}
     <span class="spacer"></span>${winBtn('project', p.id)}${chat}
     ${SOLO ? '' : `<button class="btn ghostbtn sm" type="button" data-act="project-gantt" data-id="${esc(p.id)}" title="Диаграмма Ганта только этого проекта: сроки разделов, критический путь, базовый план">${icon('gantt')} Гант проекта</button><button class="btn ghostbtn sm" type="button" data-act="project-kanban" data-id="${esc(p.id)}" title="Канбан только этого проекта: разделы по статусам">${icon('kanban')} Канбан проекта</button>`}
-    <span class="pt-acts"><button class="btn primary sm" type="button" data-act="pt-menu" aria-haspopup="menu" aria-expanded="false">Действия ▾</button><div class="pt-menu" role="menu" hidden>${groups.join('<hr>')}</div></span></div>`;
+    <span class="pt-acts"><button class="btn primary sm" type="button" data-act="pt-menu" aria-haspopup="menu" aria-expanded="false">Действия ▾</button><div class="pt-menu" role="menu" hidden>${menu}</div></span></div>`;
 }
 
 /* ---------- five figures over the tabs; each opens where to deal with it ---------- */
@@ -121,6 +123,21 @@ function ptSecHtml(p, { pdHtml, rdHtml, otherHtml, pdList, rdList, other }) {
   return tools + body;
 }
 
+/* ---------- 4.84: «Заказчик» — the customer's side of the project in four blocks; «Изменить…» opens its part ---------- */
+function ptCustHtml(p, now, reqOpen) {
+  const kv = rows => `<div class="pc-kv">${rows.filter(r => r[1] !== '' && r[1] != null).map(([k, v]) => `<span class="hint">${k}</span><span>${v}</span>`).join('')}</div>`;
+  const blk = (title, rows, v, label) => `<section class="panel"><div class="panel-h"><h3>${title}</h3></div>${kv(rows)}<div class="pc-acts"><button class="btn sm" type="button" data-act="pt-cust" data-id="${esc(p.id)}" data-v="${v}">${label}</button></div></section>`;
+  const cabOn = !!(cab?.configured || cab?.local), show = p.show || {}, shown = ['plan', 'sections', 'advice', 'revisions', 'ird', 'meetings', 'team', 'finance'].filter(k => show[k]).length + (show.passport !== false ? 1 : 0);
+  const docs = (p.docs || []).filter(d => isDate(d.until)), late = docs.filter(d => d.until < state.today).length, soon = docs.filter(d => d.until >= state.today && dayNum(d.until) - dayNum(state.today) <= (d.remind ?? 60)).length;
+  const ird = (p.irdFiles || []).filter(f => irdStatus(f)[0] === 'bad').length;
+  const pass = Object.values(p.passport || {}).filter(v => String(v || '').trim()).length;
+  return `<div class="pt-cust-grid">
+    ${blk('Доступ', [['Кабинет заказчика', cabOn ? 'подключён' : '<span class="warnv">не запущен — «Настройки → Заказчики»</span>'], ['Заказчик', esc(p.client || '—')]], 'cab', 'Кто видит проект и вход…')}
+    ${blk('Этапы и запросы', [['Сейчас', now.planned ? `${esc(now.current?.label || '—')}${now.behind ? ` · <span class="neg">отставание ${now.behind} дн.</span>` : ' · по графику'}` : 'этапы не заданы'], ['Ближайшая веха', now.next ? `«${esc(now.next.title)}» · ${fmtDate(now.next.date)}` : '—'], ['Ждём от заказчика', reqOpen.length ? `<span class="warnv">${reqOpen.length}</span>` : 'ничего'], ['Исходные данные', ird ? `<span class="neg">срок истёк у ${ird}</span>` : 'в порядке']], 'flow', 'Этапы, вехи, запросы…')}
+    ${blk('Документы и договор', [['Сроки документов', docs.length ? `${docs.length}${late ? ` · <span class="neg">истекли ${late}</span>` : ''}${soon ? ` · <span class="warnv">скоро ${soon}</span>` : ''}` : 'не заданы'], ...(A.seesProjectMoney(state.me, p) ? [['Договор', p.contract?.no ? `№ ${esc(p.contract.no)}${isDate(p.contract.date) ? ` от ${fmtDate(p.contract.date)}` : ''}` : 'не заполнен']] : [])], 'docs', 'Документы и договор…')}
+    ${blk('Что показывать', [['Заказчику видно', `${shown} ${plural(shown, 'пункт', 'пункта', 'пунктов')}`], ['Паспорт объекта', pass ? `заполнено полей: ${pass}` : 'не заполнен']], 'show', 'Что показывать…')}</div>`;
+}
+
 /* ---------- the whole page ---------- */
 function ptPageHtml(p, parts) {
   const { tasks, now, reqOpen, comp, canEdit, summary, people, noComp } = parts;
@@ -133,12 +150,12 @@ function ptPageHtml(p, parts) {
     people: memberIds(p).length || '',
   };
   const red = { ird: 1, asg: 1, let: 1 };
-  const tabs = PT_TABS.filter(([k]) => k !== 'money' || money);
+  const tabs = PT_TABS.filter(([k]) => (k !== 'money' || money) && (k !== 'cust' || canEdit));
   const over = ptRoadHtml(p, now) + blocksHtml('pt', ['problems', 'sum'], k => (k === 'problems' ? ptProblemsHtml(p, tasks, now, reqOpen) : summary), { wide: () => false }) + noComp;
   const pane = (k, html) => `<div class="pt-pane" data-pane="${k}"${k === tab ? '' : ' hidden'}>${html || '<section class="panel"><p class="hint">Здесь пока пусто.</p></section>'}</div>`;
   return `<div class="pt-page" data-pid="${esc(p.id)}">${ptHeadHtml(p, { comp, canEdit })}${ptStripHtml(p, tasks, now, reqOpen)}
     <div class="pt-tabs" role="tablist">${tabs.map(([k, l]) => `<button class="pt-tab${k === tab ? ' on' : ''}" type="button" role="tab" aria-selected="${k === tab}" data-act="pt-tab" data-id="${esc(p.id)}" data-v="${k}">${l}${n[k] ? `<i class="${red[k] ? 'bad' : ''}">${n[k]}</i>` : ''}</button>`).join('')}</div>
-    ${pane('over', over)}${pane('sec', ptSecHtml(p, parts))}${pane('ird', irdBlock(p) + surveysBlock(p))}${pane('asg', assignmentsBlock(p))}${pane('exp', expertiseBlock(p))}${pane('let', lettersBlock(p))}${money ? pane('money', costBlock(p)) : ''}${pane('people', people)}</div>`;
+    ${pane('over', over)}${pane('sec', ptSecHtml(p, parts))}${canEdit ? pane('cust', ptCustHtml(p, now, reqOpen)) : ''}${pane('ird', irdBlock(p) + surveysBlock(p))}${pane('asg', assignmentsBlock(p))}${pane('exp', expertiseBlock(p))}${pane('let', lettersBlock(p))}${money ? pane('money', costBlock(p)) : ''}${pane('people', people)}</div>`;
 }
 // A tab without redrawing the page: the panes are there, only shown or hidden.
 function ptShowTab(pid, v) {
@@ -199,6 +216,7 @@ onAct({
   'pt-view': ({ el }) => { ptSec = { ...ptSec, view: el.dataset.v }; saveLocal('ptSec', ptSec); render(); },
   'pt-filter': ({ el }) => { ptFilter = ptFilter === el.dataset.v ? '' : el.dataset.v; render(); },
   'project-brief': ({ id }) => { const p = state.projects.get(id); if (p) projectBrief(p); },
+  'pt-cust': ({ id, el }) => { custSec = el.dataset.v || 'cab'; saveLocal('custSec', custSec); openProject(id, 'cust'); },
   'project-links': ({ id }) => { openProjectLinks(id); },
   // 4.65: the Kanban of this project only (the filter «Проект» over the board)
   'project-kanban': ({ id }) => { if (!state.projects.has(id)) return; state.kanban.project = id; ACTIONS.get('tab')({ e: {}, id: 'kanban' }); },

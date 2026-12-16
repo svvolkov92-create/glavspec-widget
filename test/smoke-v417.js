@@ -43,7 +43,7 @@ app.on('browser-window-created', (_e, win) => {
         await js(`document.querySelector('[data-act="project-back"]')?.click()`); await wait(150);
         await click('[data-act="open-project"][data-id="demo-p1"]'); await wait(500);
         await click('[data-act="dtab"][data-id="cust"]'); await wait(300);
-        await click('[data-act="cust-sec"][data-v="pass"]'); await wait(300);
+        await click('[data-act="cust-sec"][data-v="show"]'); /* 4.84: the passport is in «Что показывать» */ await wait(300);
         await setVal('[data-pd="passport.address"]', 'г. Хабаровск, ул. Северная, 14');
         await setVal('[data-pd="passport.purpose"]', 'Многоквартирный жилой дом');
         await setVal('[data-pd="passport.total"]', '18 450 м²'); await setVal('[data-pd="passport.floors"]', '17 эт.');
