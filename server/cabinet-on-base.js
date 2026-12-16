@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-module.exports = function cabinetOnBase({ cfg, store, core, asUser, inTurnAs, A, L, LIB, acc, ai = null }) {
+module.exports = function cabinetOnBase({ cfg, store, core, asUser, inTurnAs, A, L, LIB, acc, ai = null, onBaseChange = null, onFresh = null }) {
   const { createServer } = require('./cabinet-server.js');
   const { Cabinet, normalizeUrl, isLocalHost, KINDS } = require(path.join(LIB, 'cabinet.js'));
   const { pageModel } = require(path.join(LIB, 'report', 'customer.js'));
@@ -15,7 +15,9 @@ module.exports = function cabinetOnBase({ cfg, store, core, asUser, inTurnAs, A,
   const createFiles = require(path.join(LIB, 'core', 'files.js'));
 
   const cabDir = path.join(cfg.dataDir, 'cabinet');
+  // 1.34: a customer's message is taken at once (onInbox), not at the next round.
   const inner = createServer({ dataDir: cabDir, port: cfg.cabinetPort, host: '127.0.0.1', trustProxy: true, title: cfg.cabinetTitle || 'Мой Тандем', configFile: path.join(cabDir, 'config.json'),
+    onInbox: () => soon(300),
     // 4.29: the assistant in the cabinet, when the AI node is on and the GIP did not switch it off.
     ai: ai ? { available: () => ai.customerOn(), ask: (messages, o) => ai.ask(messages, o) } : null, aiCompany: cfg.aiCompany || '' });
   inner.server.listen(cfg.cabinetPort, '127.0.0.1');
@@ -86,10 +88,27 @@ module.exports = function cabinetOnBase({ cfg, store, core, asUser, inTurnAs, A,
     return f(...(args || []));
   }
 
-  // Every two minutes, as the first GIP with a login: re-send changed projects, take new messages.
-  const tick = () => { const g = gipId(); if (g) asUser(g, () => rules.sync({ quiet: true })).catch(e => console.error('Кабинет:', e.message)); };
+  // As the first GIP with a login: re-send changed projects, take new messages. 1.34: soon after a change of the base
+  // (a reply in the chat, a new request) and after a customer's message — the customer's open page and the Пульты
+  // see it in seconds; every two minutes as before, in case something was missed.
+  let running = false, again = false, timer = null;
+  async function tick() {
+    if (running) { again = true; return; }
+    const g = gipId();
+    if (!g) return;
+    running = true;
+    try {
+      const r = await asUser(g, () => rules.sync({ quiet: true }));
+      if (r?.fresh) onFresh?.();
+    } catch (e) { console.error('Кабинет:', e.message); } finally {
+      running = false;
+      if (again) { again = false; soon(1000); }
+    }
+  }
+  function soon(ms) { if (timer) return; timer = setTimeout(() => { timer = null; tick(); }, ms); timer.unref?.(); }
+  onBaseChange?.(() => soon(1500));
   const timers = [setInterval(tick, 2 * 60e3), setTimeout(tick, 10e3)];
   for (const t of timers) t.unref?.();
 
-  return { call, rules, inner, client, changedAt: () => changedAt, stop: () => { for (const t of timers) clearInterval(t); inner.store.flush?.(); inner.server.close(); } };
+  return { call, rules, inner, client, changedAt: () => changedAt, stop: () => { for (const t of timers) clearInterval(t); clearTimeout(timer); inner.store.flush?.(); inner.server.close(); } };
 };

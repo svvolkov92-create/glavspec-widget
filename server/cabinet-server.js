@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const VERSION = '1.13.0';
+const VERSION = '1.14.0';
 // The key «Мой Тандем» for Android is signed with (the GitHub secret ANDROID_KEYSTORE_B64), see android/.
 const ANDROID_APPS = [{ package: 'ru.tandem.kabinet', sha256: 'D6:FB:E3:83:91:06:6B:14:FC:D7:BF:DC:F2:FF:34:C9:26:65:B3:8D:A9:F3:A4:60:21:E6:92:DA:BB:CE:F1:94' }];
 // Shared code: in the repository it lives in ../src, in the server package in ./lib.
@@ -310,9 +310,10 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         D().projects[id] = { ...body.model, receivedAt: new Date().toISOString() };
         store.save();
         pushNews(id, before, body.model);
+        bump(id);
         return json(res, 200, { ok: true });
       }
-      if (req.method === 'DELETE') { delete D().projects[id]; dropProjectFiles(safeId(id) || '_'); store.save(); return json(res, 200, { ok: true }); }
+      if (req.method === 'DELETE') { delete D().projects[id]; dropProjectFiles(safeId(id) || '_'); store.save(); bump(id); return json(res, 200, { ok: true }); }
     }
     if (parts[0] === 'customers') {
       const id = parts[1] && decodeURIComponent(parts[1]);
@@ -329,6 +330,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
       const c = id && D().customers[id];
       if (!c) return json(res, 404, { ok: false, message: 'Заказчик не найден.' });
       if (req.method === 'PATCH') {
+        const had = [...(c.projectIds || [])];
         if (body.name !== undefined) c.name = str(body.name, 120) || c.name;
         if (Array.isArray(body.projectIds)) c.projectIds = body.projectIds.map(x => str(x, 60)).slice(0, 200);
         if (body.disabled !== undefined) c.disabled = !!body.disabled;
@@ -339,9 +341,11 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         // 4.48: the phone with the authenticator app is lost — the GIP turns the code off; the person sets it up again.
         if (body.resetTotp) { delete c.totp; delete c.totpNew; }
         store.save();
+        bump(...new Set([...had, ...(c.projectIds || [])])); // what the person sees, and who is in «Команда», changed
         return json(res, 200, { ok: true, customer: publicCustomer(c), ...(password ? { password } : {}) });
       }
       if (req.method === 'DELETE') {
+        bump(...(c.projectIds || []));
         delete D().customers[id];
         for (const [k, s] of Object.entries(D().sessions)) if (s.customerId === id) delete D().sessions[k];
         store.save();
@@ -384,7 +388,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         addMessage(s, pid, 'ai', `Вопрос: ${item.q}\nОтвет ИИ: ${a}`, null, { aiId: item.id });
       })
       .catch(() => toGip('ИИ не смог ответить — вопрос передан ГИПу'))
-      .finally(() => store.save());
+      .finally(() => { store.save(); bump(pid); });
   }
   const KINDS = { answer: 'Ответ на запрос', call: 'Просьба перезвонить', urgent: 'Горящий вопрос', question: 'Вопрос', meeting: 'Перенос встречи', reopen: 'Просьба открыть проект снова', chat: 'Сообщение в чате', extend: 'Просьба продлить срок', invite: 'Пригласить коллегу', ai: 'Ответ ИИ заказчику' };
   // 4.25: a model without what is closed to this person (the page is built from it, so nothing closed leaks into it).
@@ -401,7 +405,41 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
       customerId: s.customerId, customerName: s.customer.name, projectName: m?.project?.name || '', ts: new Date().toISOString() });
     if (D().inbox.length > 5000) D().inbox.splice(0, D().inbox.length - 5000);
     store.save();
+    bump(projectId);
+    // 1.14: the Сервер Пульта takes it at once (not at its next round in two minutes).
+    try { cfg.onInbox?.(); } catch (e) { console.error('onInbox:', e.message); }
   }
+
+  // 1.14: live pages. Every change a customer may see raises the version of its project; an open page waits on
+  // /c/wait and loads the new content as soon as its version moved (or after 25 s with the same one).
+  const BOOT = Date.now();
+  let verSeq = BOOT;
+  const vers = new Map(), waiters = new Set();
+  const pageVer = pids => Math.max(BOOT, ...pids.map(id => vers.get(id) || 0));
+  function bump(...pids) {
+    for (const id of pids) if (id) vers.set(String(id), ++verSeq);
+    for (const w of [...waiters]) if (pageVer(w.pids) !== w.v) w.finish();
+  }
+  const WAIT_MS = cfg.waitMs || 25_000, WAIT_MAX = 2000, WAIT_PER_SESSION = 4;
+  function wait(req, res, s, url) {
+    const pid = str(url.searchParams.get('p'), 60);
+    const mine = s.customer.projectIds || [];
+    const pids = pid && mine.includes(pid) ? [pid] : mine.map(String);
+    const v = pageVer(pids), since = Number(url.searchParams.get('v'));
+    if (since !== v) return json(res, 200, { v });
+    // One person with many tabs, or many people: the oldest waits are answered first (they ask again).
+    const ofSession = [...waiters].filter(w => w.sid === s.sid);
+    if (ofSession.length >= WAIT_PER_SESSION) ofSession[0].finish();
+    if (waiters.size >= WAIT_MAX) [...waiters][0].finish();
+    const w = { sid: s.sid, pids, v, finish: null };
+    let done = false;
+    const end = () => { done = true; waiters.delete(w); clearTimeout(t); };
+    w.finish = () => { if (done) return; end(); json(res, 200, { v: pageVer(pids) }); };
+    const t = setTimeout(w.finish, WAIT_MS);
+    waiters.add(w);
+    req.on('close', end);
+  }
+  const liveTag = (s, pid) => { const mine = (s.customer.projectIds || []).map(String); return `<meta name="cab-live" data-p="${esc(pid || '')}" data-v="${pageVer(pid ? [pid] : mine)}"><script src="/live.js" defer></script>`; };
 
   async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
@@ -414,6 +452,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
       if (p === '/manifest.webmanifest') return send(res, 200, JSON.stringify({ name: cfg.title, short_name: 'Кабинет', start_url: '/', display: 'standalone', background_color: '#F2F4F7', theme_color: '#F26A1F', lang: 'ru', icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }] }), 'application/manifest+json');
       if (p === '/sw.js') return send(res, 200, SW, 'text/javascript; charset=utf-8', { 'Service-Worker-Allowed': '/' });
       if (p === '/push.js') return send(res, 200, PUSH_JS, 'text/javascript; charset=utf-8', { 'Cache-Control': 'no-cache' });
+      if (p === '/live.js') return send(res, 200, LIVE_JS, 'text/javascript; charset=utf-8', { 'Cache-Control': 'no-cache' });
       if (p === '/sw-register.js') return send(res, 200, "if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});", 'text/javascript; charset=utf-8');
       if (p === '/health') return json(res, 200, { ok: true });
       // 1.31: the Android app «Мой Тандем» (android/) is ours: Chrome opens the cabinet in it full screen, without
@@ -460,6 +499,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         return redirect(res, '/', { 'Set-Cookie': startSession(res, req, c.id) });
       }
       const s = sessionOf(req);
+      if (p === '/c/wait' && req.method === 'GET') return s ? wait(req, res, s, url) : json(res, 401, { ok: false, login: true });
       if (!s) return req.method === 'GET' ? redirect(res, '/login') : send(res, 401, loginPage('Сессия закончилась, войдите снова.'));
       if (req.method === 'POST') {
         if (!sameOrigin(req)) return send(res, 403, 'Форма отправлена не с этого сайта.', 'text/plain; charset=utf-8');
@@ -631,7 +671,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         // 4.25: «Мои проекты» by stage of life, with what waits for the customer on each.
         const items = list.map(x => ({ m: forCustomer(x, s.customer), sent: D().sent[s.customerId]?.[x.project.id] || {} }));
         return send(res, 200, pushBar(s, renderProjects(items, { today: today(), logoSvg, fontName, fontUrl: '/font.ttf', cabinet: { csrf: s.csrf, base: '', customerName: s.customer.name, title: cfg.title === 'Кабинет заказчика' ? 'Мой Тандем' : cfg.title } })
-          .replace('</head>', '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#F26A1F"><link rel="icon" href="/icon.svg"><script src="/sw-register.js" defer></script></head>')));
+          .replace('</head>', `<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#F26A1F"><link rel="icon" href="/icon.svg"><script src="/sw-register.js" defer></script>${liveTag(s, '')}</head>`)));
       }
       // A file attached to a request of a project this customer sees.
       const fm = p.match(/^\/p\/([^/]+)\/f\/([^/]+)$/);
@@ -686,7 +726,7 @@ a.pr b{display:block;font-size:16px}.wrap:has(.doc){max-width:760px}.doc h2{font
         const aiItems = cfg.ai && !hidden.includes('q') ? aiOf(pid).filter(x => x.customerId === s.customerId).slice(-8).reverse() : [];
         const aiThinking = aiItems.some(x => x.status === 'wait');
         const html = renderPage(forCustomer(m, s.customer), { today: today(), logoSvg, fontName, fontUrl: '/font.ttf', cabinet: { csrf: s.csrf, base: '', flash, sent: D().sent[s.customerId]?.[pid] || {}, rated: D().rated?.[s.customerId]?.[pid] || {}, customerName: s.customer.name, projects: list.length, switch: list.length > 1 ? list.map(x => projectBrief({ m: forCustomer(x, s.customer), sent: D().sent[s.customerId]?.[x.project.id] || {} }, today())) : null, messages, chat: hidden.includes('chat') ? null : chat, decisions, extend, people, invites, hide: hidden, ai: cfg.ai && !hidden.includes('q') ? { on: cfg.ai.available(), items: aiItems } : null, title: cfg.title === 'Кабинет заказчика' ? 'Мой Тандем' : cfg.title } })
-          .replace('</head>', `<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#F26A1F"><link rel="icon" href="/icon.svg"><script src="/sw-register.js" defer></script>${aiThinking ? `<meta http-equiv="refresh" content="4;url=/p/${encodeURIComponent(pid)}#ai">` : ''}</head>`);
+          .replace('</head>', `<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#F26A1F"><link rel="icon" href="/icon.svg"><script src="/sw-register.js" defer></script>${liveTag(s, pid)}${aiThinking ? `<meta http-equiv="refresh" content="4;url=/p/${encodeURIComponent(pid)}#ai">` : ''}</head>`);
         return send(res, 200, pushBar(s, html));
       }
       return send(res, 404, shell(cfg.title, '<div class="card"><p>Страница не найдена.</p><p><a href="/">← Мои проекты</a></p></div>'));
@@ -742,6 +782,106 @@ const PUSH_JS = `(() => {
       } catch (e) { b.textContent = 'Не удалось включить уведомления'; b.disabled = false; }
     });
   });
+})();`;
+
+// 1.14: a live page. Waits on /c/wait; when the version of the page moved, loads it again and puts the new content in
+// place: the scroll, open blocks and what the person has typed stay. While the person types in a field, nothing is
+// swapped — a bar «Есть новое» waits for the field to be left (or for a click on it).
+const LIVE_JS = `(() => {
+  const meta = document.querySelector('meta[name="cab-live"]');
+  if (!meta || !window.fetch || !window.DOMParser) return;
+  const pid = meta.dataset.p || '';
+  let v = meta.dataset.v, delay = 3000, ctl = null, stale = false, bar = null, loading = false;
+  const FIELDS = 'textarea, select, input:not([type=hidden]):not([type=submit]):not([type=button])';
+  const typing = () => { const a = document.activeElement; return !!a && a.matches && a.matches('textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]), select'); };
+  const keyOf = (el, i) => (el.form ? el.form.getAttribute('action') || '' : '') + '|' + (el.name || '') + '|' + i;
+  const kept = root => {
+    const out = new Map(), seen = {};
+    for (const el of root.querySelectorAll(FIELDS)) {
+      const k0 = keyOf(el, 0); seen[k0] = (seen[k0] || 0) + 1;
+      const dirty = el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked
+        : el.tagName === 'SELECT' ? [...el.options].some(o => o.selected !== o.defaultSelected) : el.value !== el.defaultValue;
+      if (dirty) out.set(keyOf(el, seen[k0]), el.type === 'checkbox' || el.type === 'radio' ? { checked: el.checked } : { value: el.value });
+    }
+    return out;
+  };
+  const restore = (root, map) => {
+    const seen = {};
+    for (const el of root.querySelectorAll(FIELDS)) {
+      const k0 = keyOf(el, 0); seen[k0] = (seen[k0] || 0) + 1;
+      const x = map.get(keyOf(el, seen[k0]));
+      if (!x) continue;
+      if ('checked' in x) el.checked = x.checked; else el.value = x.value;
+    }
+  };
+  const swappable = el => el.nodeType === 1 && el.tagName !== 'SCRIPT' && el.id !== 'push-on' && el.id !== 'cab-live-bar';
+  async function apply() {
+    if (loading) return;
+    loading = true;
+    try {
+      const r = await fetch(location.pathname + location.search, { credentials: 'same-origin', cache: 'no-store' });
+      if (r.redirected || !r.ok) { location.reload(); return; }
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      const m2 = doc.querySelector('meta[name="cab-live"]');
+      if (!m2) { location.reload(); return; }
+      const fields = kept(document.body);
+      const a = typing() ? document.activeElement : null;
+      const focusKey = a ? [...document.body.querySelectorAll(FIELDS)].filter(e => keyOf(e, 0) === keyOf(a, 0)).indexOf(a) : -1;
+      const focus = a ? { k0: keyOf(a, 0), i: focusKey, s: a.selectionStart, e: a.selectionEnd } : null;
+      const opened = new Set([...document.querySelectorAll('details[open] > summary')].map(x => x.textContent.trim()));
+      const scrolls = ['.cl', '.side'].map(sel => [...document.querySelectorAll(sel)].map(e => e.scrollTop));
+      const y = window.scrollY;
+      const first = [...document.body.children].find(e => e.tagName === 'SCRIPT' || e.id === 'push-on') || null;
+      for (const el of [...document.body.children]) if (swappable(el)) el.remove();
+      for (const el of [...doc.body.children]) if (swappable(el)) document.body.insertBefore(document.adoptNode(el), first);
+      // Blocks switch by :target, and a new element is not the target: point the address at it again (no history entry).
+      const h = location.hash;
+      if (h.length > 1) { const u = location.pathname + location.search; history.replaceState(history.state, '', u); location.replace(u + h); }
+      restore(document.body, fields);
+      for (const d of document.querySelectorAll('details')) { const sm = d.querySelector(':scope > summary'); if (sm && opened.has(sm.textContent.trim())) d.open = true; }
+      ['.cl', '.side'].forEach((sel, i) => [...document.querySelectorAll(sel)].forEach((e, j) => { if (scrolls[i][j] != null) e.scrollTop = scrolls[i][j]; }));
+      window.scrollTo(0, y);
+      if (focus) {
+        const el = [...document.body.querySelectorAll(FIELDS)].filter(e => keyOf(e, 0) === focus.k0)[focus.i];
+        if (el) { el.focus({ preventScroll: true }); try { if (focus.s != null) el.setSelectionRange(focus.s, focus.e); } catch (x) { /* not a text field */ } }
+      }
+      v = m2.dataset.v;
+      stale = false;
+      if (bar) { bar.remove(); bar = null; }
+    } catch (e) { /* the next wait tries again */ } finally { loading = false; }
+  }
+  function news() {
+    if (!typing()) return apply();
+    stale = true;
+    if (bar) return;
+    bar = document.createElement('button');
+    bar.type = 'button'; bar.id = 'cab-live-bar';
+    bar.textContent = 'Есть новое — показать';
+    bar.setAttribute('style', 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:60;border:0;background:#F26A1F;color:#fff;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)');
+    bar.addEventListener('mousedown', e => e.preventDefault()); // the field keeps the text and the focus
+    bar.addEventListener('click', () => apply());
+    document.body.appendChild(bar);
+  }
+  document.addEventListener('focusout', () => setTimeout(() => { if (stale && !typing()) apply(); }, 150));
+  async function loop() {
+    for (;;) {
+      ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 40000);
+      try {
+        const r = await fetch('/c/wait?p=' + encodeURIComponent(pid) + '&v=' + encodeURIComponent(v), { credentials: 'same-origin', cache: 'no-store', signal: ctl.signal });
+        if (r.status === 401) { location.reload(); return; }
+        const j = r.ok ? await r.json() : null;
+        if (!j || j.v == null) throw new Error('bad');
+        delay = 3000;
+        if (String(j.v) !== String(v)) { v = String(j.v); await news(); }
+      } catch (e) {
+        if (!(e && e.name === 'AbortError')) { await new Promise(res => setTimeout(res, delay)); delay = Math.min(delay * 2, 30000); }
+      } finally { clearTimeout(t); }
+    }
+  }
+  // Back to the tab (a phone woke up): ask at once instead of waiting out a wait the system may have frozen.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ctl) ctl.abort(); });
+  loop();
 })();`;
 
 module.exports = { createServer, hashPassword, checkPassword, newPassword, VERSION };

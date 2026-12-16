@@ -123,3 +123,26 @@ test('remote: own comment and chat message without a connection are shown at onc
   assert.equal(r.view().chats.find(x => x.id === 'project:p9')?.messages.length, 1, 'a project chat not created yet appears too');
   assert.equal(r.state.queue.length, 3);
 });
+
+test('4.88: remote — the customers\' number from /api/wait: a move calls onCabinet, the first one does not', async () => {
+  const urls = [];
+  const answers = [{ rev: 5, cab: 100 }, { rev: 5, cab: 100 }, { rev: 5, cab: 101 }];
+  let n = 0, news = 0;
+  const fetch = async url => {
+    urls.push(url);
+    if (url.endsWith('/api/view')) return res(200, { ok: true, rev: 5, data: VIEW(), server: { protocol: createRemote.PROTOCOL } });
+    if (url.includes('/api/wait')) { await tick(5); return res(200, answers[Math.min(n++, answers.length - 1)]); }
+    return res(404, {});
+  };
+  const r = createRemote({ url: 'https://x', token: 't', fetch, onCabinet: () => { news++; }, storage: { load: () => ({ view: VIEW(), rev: 5, queue: [] }), save() {} } });
+  r.start(); await tick(60); r.stop();
+  const waits = urls.filter(u => u.includes('/api/wait'));
+  assert.ok(!waits[0].includes('cab='), 'the first wait does not know the number yet');
+  assert.ok(waits[1].includes('cab=100'), 'then it sends it');
+  assert.equal(news, 1, 'one move — one call');
+  // Without onCabinet (the web version) nothing is sent.
+  const urls2 = [];
+  const r2 = createRemote({ url: 'https://x', token: 't', fetch: async url => { urls2.push(url); return fetch(url); }, storage: { load: () => ({ view: VIEW(), rev: 5, queue: [] }), save() {} } });
+  r2.start(); await tick(30); r2.stop();
+  assert.ok(urls2.filter(u => u.includes('/api/wait')).every(u => !u.includes('cab=')));
+});

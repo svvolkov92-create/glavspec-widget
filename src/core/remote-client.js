@@ -5,7 +5,7 @@
 //   Versions: every request says which version of the exchange this Пульт speaks (PROTOCOL); a server that no longer
 //   accepts it answers 426 → «Пульт устарел» (state.outdated), the changes stay in the queue until the update.
 //   A server older than MIN_SERVER → «Сервер устарел» the same way.
-// deps: { url, token, fetch, storage: { load() → obj|null, save(obj) }, onChanged(), onAuthLost(message), onConflict(list), onQueued() }
+// deps: { url, token, fetch, storage: { load() → obj|null, save(obj) }, onChanged(), onAuthLost(message), onConflict(list), onQueued(), onCabinet() }
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory;
   else root.createRemote = factory;
@@ -216,18 +216,25 @@ function createRemote(deps) {
 
   /* ---------- live updates and reconnecting ---------- */
   let stopped = false, delay = 2000;
+  // 4.88: the number of the customers' messages on the server (1.34+): when it moves, onCabinet() takes them at once.
+  let cab = null;
   async function loop() {
     while (!stopped) {
       try {
         if (!state.view || !state.online) await refresh();
         if (state.queue.length) await sendQueue();
-        const r = await request('GET', `/api/wait?rev=${state.rev}`, undefined, { timeout: 40000 });
+        const r = await request('GET', `/api/wait?rev=${state.rev}${deps.onCabinet && cab !== null ? `&cab=${cab}` : ''}`, undefined, { timeout: 40000 });
         // Anything but the server's answer (a proxy page, an error) is waited out like no connection — never a
         // refresh straight away, which would go round without a pause.
         if (!r || typeof r.rev !== 'number') throw new NetError(r?.message || 'сервер ответил не так, как ждали');
         goneOnline();
         delay = 2000;
         if (r.rev !== state.rev) await refresh();
+        if (typeof r.cab === 'number') {
+          const moved = cab !== null && r.cab !== cab;
+          cab = r.cab;
+          if (moved) { try { deps.onCabinet?.(); } catch (e) { console.error(e); } }
+        }
       } catch (e) {
         if (e.auth || e.outdated) return;
         goneOffline(e.message);

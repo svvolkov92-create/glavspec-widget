@@ -14,7 +14,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
-const VERSION = '1.33.0';
+const VERSION = '1.34.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -136,9 +136,9 @@ function openBase(dir) {
   const saveAcc = () => writeAtomic(accFile, JSON.stringify(acc, null, 1));
   if (!fs.existsSync(accFile)) saveAcc();
   // Waiting clients (GET /api/wait): answered as soon as the base changes.
-  const waiters = new Set();
-  function wake() { for (const w of waiters) w(); waiters.clear(); }
-  return { store, journal, acc, saveAcc, flush, waiters, wake, dir, db };
+  const waiters = new Set(), listeners = new Set();
+  function wake() { for (const w of waiters) w(); waiters.clear(); for (const l of listeners) l(); }
+  return { store, journal, acc, saveAcc, flush, waiters, listeners, wake, dir, db };
 }
 
 /* ---------------- nightly copies: backups/data-YYYY-MM-DD.json (the base as JSON — readable by any Пульт), kept N days ---------------- */
@@ -557,7 +557,10 @@ function createServer(cfgIn = {}) {
   const projectVisible = (userId, pid) => viewOf(userId).projects.some(p => p.id === pid);
 
   /* ----- the customer cabinet on this base ----- */
-  const cabinet = cfg.cabinetPort ? require('./cabinet-on-base.js')({ cfg, store, core, asUser, inTurnAs, A, L, LIB, attachDir, acc, ai }) : null;
+  // 1.34: new customers' messages raise cabRev — the Пульты waiting on /api/wait?cab= take them at once.
+  let cabRev = Date.now();
+  const cabinet = cfg.cabinetPort ? require('./cabinet-on-base.js')({ cfg, store, core, asUser, inTurnAs, A, L, LIB, attachDir, acc, ai,
+    onBaseChange: fn => base.listeners.add(fn), onFresh: () => { cabRev++; for (const w of base.waiters) w(); base.waiters.clear(); } }) : null;
   RPC.cabinet = cabinet ? (me, fn, ...args) => cabinet.call(me, fn, args) : () => ({ ok: false, allowed: false, message: 'Кабинет заказчика на этом сервере не включён.' });
 
   /* ----- 4.51: MCP — the team's neural network reads with a person's rights and proposes; the project's GIP decides ----- */
@@ -808,9 +811,12 @@ a.p{background:#F26A1F;color:#fff}a.s{border:1px solid #DFE4EA;color:#1D1E21}cod
       // Live updates: answers when the base changes (or after 25 s with the same number).
       if (p === '/api/wait') {
         const since = Number(url.searchParams.get('rev'));
-        if (since !== store.rev) return json(res, 200, { rev: store.rev });
+        // 1.34: «cab» — the number of the customers' messages; a Пульт that does not send it gets the answer as before.
+        const cabSince = url.searchParams.has('cab') ? Number(url.searchParams.get('cab')) : null;
+        const answer = () => (cabinet ? { rev: store.rev, cab: cabRev } : { rev: store.rev });
+        if (since !== store.rev || (cabinet && cabSince !== null && cabSince !== cabRev)) return json(res, 200, answer());
         let done = false;
-        const finish = () => { if (done) return; done = true; base.waiters.delete(finish); clearTimeout(t); json(res, 200, { rev: store.rev }); };
+        const finish = () => { if (done) return; done = true; base.waiters.delete(finish); clearTimeout(t); json(res, 200, answer()); };
         const t = setTimeout(finish, 25_000);
         base.waiters.add(finish);
         req.on('close', () => { done = true; base.waiters.delete(finish); clearTimeout(t); });

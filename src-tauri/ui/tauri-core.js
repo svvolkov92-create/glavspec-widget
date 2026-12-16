@@ -300,9 +300,11 @@
     let cacheTimer = null;
     const storage = { load: () => cache, save: obj => { cache = { ...obj, login: srv.login }; clearTimeout(cacheTimer); cacheTimer = setTimeout(() => io.writeFile(cacheFile, JSON.stringify(cache)).catch(e => console.error('Копия данных сервера:', e)), 400); } };
     let authLost = '';
+    let cabinetNews = () => {}; // set below, when the cabinet calls exist
     const remote = window.createRemote({
       url: srv.url, token: await unprotect(srv.token), storage,
       onChanged: () => { rebuild(); onChanged(); }, onAuthLost: m => { authLost = m; onChanged(); }, onConflict: () => onChanged(),
+      onCabinet: () => cabinetNews(),
     });
     // What the report and page code reads: a copy of the part of the base this person sees, nothing more.
     const store = {
@@ -421,6 +423,11 @@
       view: async () => { const v = await cab('view'); return v && v.ok === false && v.offline ? { allowed: false, offline: true } : v; },
       async sync() {
         const r = await cab('sync');
+        await cabinet.news();
+        return r;
+      },
+      // New messages of customers: the server took them (4.88: told at once through /api/wait) — show and notify.
+      async news() {
         const v = await cab('view');
         // New messages of customers → a Windows notification, as the local cabinet does.
         if (v?.allowed && Array.isArray(v.messages)) {
@@ -432,7 +439,6 @@
           seenMsgs = ids;
         }
         onCabinet?.();
-        return r;
       },
       publish: id => cab('publish', id), unpublish: id => cab('unpublish', id), customers: () => cab('customers'),
       customerCreate: c => cab('customerCreate', c), customerUpdate: (id, p) => cab('customerUpdate', id, p), customerDelete: id => cab('customerDelete', id),
@@ -443,6 +449,7 @@
       open: async projectId => { const v = await cab('view'); const url = v?.publicUrl; if (!url) return { ok: false, message: 'Адрес кабинета не задан на сервере.' }; await invoke('open_url', { url: projectId ? `${url}/p/${encodeURIComponent(projectId)}` : url }); return { ok: true }; },
       model: () => null, canUse: u => !!u && !window.Access.isSpecialist(u),
     };
+    cabinetNews = () => cabinet.news().catch(e => console.error('cabinet news:', e));
     remote.start();
     const ai = aiNodeOf({ settings, serverUrl: srv.url, remote });
     const ctx = {
@@ -452,7 +459,7 @@
     };
     return ctx;
   }
-  const APP_VERSION = '4.87.0';
+  const APP_VERSION = '4.88.0';
   // Sign in / join / move the base (no ctx yet, or switching from the local file).
   const server = {
     async signIn({ url, login, password, code }) {
