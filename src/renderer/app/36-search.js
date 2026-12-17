@@ -191,6 +191,13 @@ function quickEntry(o = {}) {
 function openTarget(target) {
   const s = String(target || ''), i = s.indexOf(':'), kind = i < 0 ? s : s.slice(0, i), id = i < 0 ? '' : s.slice(i + 1);
   if (state.win.compact) { api.setCompact(false); state.win.compact = false; }
+  // 4.90: a push on a phone opens the phone's own screens.
+  if (phoneOn()) {
+    if (kind === 'task' && state.tasks.has(id)) return phGo('task', id);
+    if (kind === 'chat' && chatById(id)) return phChat(id);
+    if (kind === 'cust' && custMsgs(id).length) return phChat('c:' + id);
+    return phGo(kind === 'msgs' || kind === 'chat' || kind === 'cust' ? 'msgs' : 'day');
+  }
   // 4.12.2: a chat, a customer's messages, the messenger.
   if (kind === 'chat') return msgOpen(chatById(id) ? id : '');
   if (kind === 'cust') return msgOpen(custMsgs(id).length ? 'c:' + id : '');

@@ -192,7 +192,16 @@ function cardLinks(html, preview = false) {
 // 4.37: search of chats by name — over the list, every section (a project's line matches by its topics' names too).
 const msgQ = () => String(msg.q || '').trim().toLowerCase().replace(/ё/g, 'е');
 const msgHit = (title, extra = '') => { const q = msgQ(); return !q || `${title} ${extra}`.toLowerCase().replace(/ё/g, 'е').includes(q); };
-const msgSearchBox = (ph = 'Найти чат по названию…') => `<div class="mc-search">${icon('find')}<input id="mc-q" type="search" placeholder="${ph}" value="${esc(msg.q || '')}" aria-label="Поиск чатов по названию" autocomplete="off">${msg.q ? '<button class="btn ghostbtn xs" type="button" data-act="mc-q-clear" aria-label="Очистить">✕</button>' : ''}</div>`;
+const msgSearchBox = (ph = 'Найти чат или человека…') => `<div class="mc-search">${icon('find')}<input id="mc-q" type="search" placeholder="${ph}" value="${esc(msg.q || '')}" aria-label="Поиск чатов и людей" autocomplete="off">${msg.q ? '<button class="btn ghostbtn xs" type="button" data-act="mc-q-clear" aria-label="Очистить">✕</button>' : ''}</div>`;
+// 4.90: the search finds people too — a colleague with no conversation yet opens a personal chat right away
+// (chatDirect makes it on the first open). Those whose personal chat is already in the found list are not repeated.
+const directWith = uid => 'd_' + [state.me?.id || '', uid].sort().join('_');
+function msgPeopleHits(shownKeys = new Set()) {
+  if (!msgQ()) return [];
+  return liveUsers().filter(u => u.id !== state.me?.id && !shownKeys.has(directWith(u.id)) && msgHit(u.name, `${u.position || ''} ${A.roleLabel(u) || ''} ${A.directionLabels?.(u)?.join(' ') || ''}`)).sort(byName).slice(0, 12);
+}
+const msgPersonRow = u => `<div class="mc-row"><button class="mc-item mc-person" type="button" data-act="msg-direct" data-id="${esc(u.id)}">${avatarHtml(u, 'sm')}<span class="mc-body"><span class="mc-top"><b>${esc(u.name)}</b><span class="hint">написать</span></span><span class="mc-prev">${esc(u.position || A.roleLabel(u) || '')}</span></span></button></div>`;
+const msgPeopleBlock = list => (list.length ? `<div class="mc-sep">Люди · ${list.length}</div>${list.map(msgPersonRow).join('')}` : '');
 // The number on a section: unread in it (for «@» — mentions, for «Ждут ответа» — threads).
 const msgCount = (all, k) => (k === 'at' ? all.filter(t => !t.nested).reduce((a, t) => a + t.at, 0) : k === 'wait' ? all.filter(t => t.wait).length : all.filter(t => (k === 'all' || t.sec === k) && (k === 'task' || !t.nested)).reduce((a, t) => a + t.unread, 0));
 function msgListHtml() {
@@ -215,8 +224,9 @@ function msgListHtml() {
   const pinned = list.filter(t => pins.has(t.key)), rest = list.filter(t => !pins.has(t.key));
   const withMsg = rest.filter(t => t.last), empty = rest.filter(t => !t.last);
   const emptyText = { all: 'Сообщений пока нет.', wait: 'Все ответы даны — ждущих вас сообщений нет.', cust: 'От заказчиков сообщений нет.', proj: 'Чатов проектов нет.', task: 'Обсуждений в задачах пока нет. Они появляются, когда в задаче пишут во вкладке «Обсуждение».', other: 'Личных и групповых чатов нет. «+ Новый чат» — создать.' }[msg.filter];
-  if (msgQ() && !list.length) return msgSearchBox() + tabs + `<div class="mc-list"><p class="hint mc-empty">Чатов с «${esc(msg.q)}» в названии нет${msg.filter !== 'all' ? ' в этом разделе' : ''}.</p></div>`;
-  return msgSearchBox() + tabs + `<div class="mc-list">${pinned.length ? `<div class="mc-sep">Закреплённые</div>${pinned.map(item).join('')}${withMsg.length || empty.length ? '<div class="mc-sep">Остальные</div>' : ''}` : ''}${withMsg.map(item).join('')}${empty.length ? `<div class="mc-sep">Без сообщений</div>${empty.map(item).join('')}` : ''}${list.length ? '' : `<p class="hint mc-empty">${emptyText}</p>`}</div>`;
+  const people = msgPeopleHits(new Set(list.map(t => t.key)));
+  if (msgQ() && !list.length) return msgSearchBox() + tabs + `<div class="mc-list">${msgPeopleBlock(people)}${people.length ? '' : `<p class="hint mc-empty">Нет ни чатов, ни людей с «${esc(msg.q)}»${msg.filter !== 'all' ? ' в этом разделе' : ''}.</p>`}</div>`;
+  return msgSearchBox() + tabs + `<div class="mc-list">${people.length ? `${msgPeopleBlock(people)}<div class="mc-sep">Чаты</div>` : ''}${pinned.length ? `<div class="mc-sep">Закреплённые</div>${pinned.map(item).join('')}${withMsg.length || empty.length ? '<div class="mc-sep">Остальные</div>' : ''}` : ''}${withMsg.map(item).join('')}${empty.length ? `<div class="mc-sep">Без сообщений</div>${empty.map(item).join('')}` : ''}${list.length ? '' : `<p class="hint mc-empty">${emptyText}</p>`}</div>`;
 }
 // 4.35: a project's chats, as one hub: «Все», «Чаты задач», «Чаты проекта»; «+ Чат проекта» — a topic chat.
 const MSG_SUBS = [['all', 'Все'], ['tasks', 'Чаты задач'], ['topics', 'Чаты проекта']];
@@ -386,6 +396,10 @@ function renderMsg() {
   if (SOLO?.kind === 'msgs') msg.mode = 'full'; // its own window: always the whole messenger
   // 4.36: the messenger is in its own window — here only the button, which brings that window forward.
   if (!SOLO && msgDetached && msg.mode !== 'pill') msg.mode = 'pill';
+  // 4.90: on a phone the messenger shows one conversation (or a project's chats) over the whole screen; its own list
+  // is the phone's «Сообщения», so «←» from a chat brings that back instead of a second list.
+  if (phoneOn() && msg.mode !== 'pill' && msg.chatId !== 'new' && !msg.chatId && !msg.proj) msg.mode = 'pill';
+  if (phoneOn() && msg.mode === 'full') msg.mode = 'side';
   const focus = document.activeElement?.id === 'msg-text', caret = focus ? document.activeElement.selectionStart : 0;
   const sFocus = ['mc-q', 'mc-find', 'mt-title', 'mf-q', 'ms-q', 'ib-text'].includes(document.activeElement?.id) ? document.activeElement.id : '', sCaret = sFocus ? document.activeElement.selectionStart : 0;
   const editFocus = document.activeElement?.id === 'mc-edit';

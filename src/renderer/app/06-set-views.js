@@ -1,8 +1,8 @@
 /* ---------- 4.70: «Настройки» — the menu in groups, search with counts and highlights, «Подключения и здоровье» ---------- */
 // 4.83: 11 sections → 7 pages; a page holds one or several sections (the sections keep their ids: links and search).
-const SET_PAGES = [['look', 'Вид и меню', ['view', 'tabs', 'cols', 'tips']], ['team', 'Работа команды', ['ov', 'game', 'checks']], ['people', 'Люди и права', ['roles']],
+const SET_PAGES = [['look', 'Вид и меню', ['view', 'tabs', 'cols', 'tips']], ['notify', 'Уведомления', ['push']], ['team', 'Работа команды', ['ov', 'game', 'checks']], ['people', 'Люди и права', ['roles']],
   ['cust', 'Заказчики', ['cab']], ['conn', 'Подключения', ['health', 'ai', 'mcp']], ['data', 'Данные и копии', ['data']], ['about', 'О программе', ['about']]];
-const SET_GROUPS = [['Для вас', ['look']], ['Для всей команды', ['team', 'people', 'cust']], ['Система', ['conn', 'data', 'about']]];
+const SET_GROUPS = [['Для вас', ['look', 'notify']], ['Для всей команды', ['team', 'people', 'cust']], ['Система', ['conn', 'data', 'about']]];
 const setPageOf = id => SET_PAGES.find(p => p[0] === id || p[2].includes(id))?.[0] || 'look';
 const SET_SCOPE = { roles: 'team', checks: 'team', cab: 'team', ai: 'team', mcp: 'team', health: 'sys', data: 'sys', about: 'sys' };
 const SET_SCOPE_CHIP = { me: ['только у вас', 'Хранится на этом компьютере — коллеги не заметят'], team: ['у всей команды', 'Меняется сразу у всех, кого касается'], sys: ['система', 'Состояние Пульта и его подключений'] };
@@ -10,7 +10,7 @@ const SET_SCOPE_CHIP = { me: ['только у вас', 'Хранится на �
 const SET_SYN = [['крупн', 'view', 'масштаб'], ['мелк', 'view', 'масштаб'], ['не вид', 'view', 'масштаб'], ['увелич', 'view', 'масштаб'], ['ноч', 'view', 'тема'], ['глаз', 'view', 'тема'], ['цвет', 'view', 'тема'],
   ['строк', 'view', 'плотность'], ['мешает', 'view', 'положение окна'], ['тормоз', 'view', 'анимации'], ['сбоку', 'tabs', 'где меню'], ['вкладк', 'tabs', 'где меню'],
   ['бэкап', 'data', 'копи'], ['резерв', 'data', 'копи'], ['копи', 'data', 'копи'], ['импорт', 'data', 'импорт'], ['excel', 'data', 'импорт'], ['корзин', 'data', 'корзина'], ['удален', 'data', 'корзина'], ['журнал', 'data', 'журнал'], ['истори', 'data', 'журнал'], ['связ', 'health', 'Сервер Пульта'], ['не работает', 'health', 'Сервер Пульта'], ['обнов', 'health', 'Этот Пульт'], ['верси', 'health', 'Этот Пульт'],
-  ['деньг', 'roles', 'права ролей'], ['доступ', 'roles', 'права ролей'], ['чек', 'checks', 'самопроверка'], ['заказчик', 'cab', 'кабинет заказчика']];
+  ['деньг', 'roles', 'права ролей'], ['доступ', 'roles', 'права ролей'], ['чек', 'checks', 'самопроверка'], ['заказчик', 'cab', 'кабинет заказчика'], ['уведомл', 'push', 'уведомления'], ['пуш', 'push', 'уведомления']];
 const setNorm = s => String(s).toLowerCase().replace(/ё/g, 'е');
 const setWords = () => setNorm(setQuery).trim().split(/\s+/).filter(Boolean);
 const setSyn = () => { const q = setNorm(setQuery).trim(); return q ? SET_SYN.filter(([w]) => q.includes(w)) : []; };

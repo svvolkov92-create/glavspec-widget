@@ -1,6 +1,7 @@
 // 4.23 — Пульт on a phone (item 64): the web version at 390 px has its own screens. Against a real server:
-// Мой день, the review queue (accept, return only with a remark), the board, a project with its critical path and a
-// moved deadline, «Ещё», the switch to the full version and back. Screenshots go to <tmp>/phone-*.png.
+// Мой день, the review queue (accept, return only with a remark), the tasks (4.90: a filtered list and a task screen),
+// a project with its critical path and a moved deadline, «Сообщения» (4.90: one flow; a person found by the search
+// opens a personal chat), «Ещё», the switch to the full version and back. Screenshots go to <tmp>/phone-*.png.
 // Run: node test/phone-check.js (Playwright Chromium).
 const { chromium } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -50,7 +51,8 @@ const { createServer } = require(path.join(root, 'server/pult-server.js'));
 
     check('phone screens instead of the desktop', await p.evaluate(() => document.documentElement.classList.contains('phone') && !!document.querySelector('#phone .ph-nav') && getComputedStyle(document.getElementById('shell')).display === 'none'));
     const dayTxt = await text('#phone .ph-body');
-    check('Мой день: greeting, 2 on review, overdue, «Сначала это» with the source data (4.40: no remarks of the expertise)', dayTxt.includes('Сергей Вадимович') && /2\s*на проверке/i.test(dayTxt) && !dayTxt.includes('Замечание экспертизы 14.3') && dayTxt.includes('Ответ на замечания экспертизы'), dayTxt.replace(/\s+/g, ' ').slice(0, 300));
+    check('Мой день: greeting, 2 to review, overdue, «Сначала это» with the source data (4.40: no remarks of the expertise)', dayTxt.includes('Сергей Вадимович') && /2\s*проверить/i.test(dayTxt) && !dayTxt.includes('Замечание экспертизы 14.3') && dayTxt.includes('Ответ на замечания экспертизы'), dayTxt.replace(/\s+/g, ' ').slice(0, 300));
+    check('4.90: four figures in one row, a dark header', await p.evaluate(() => { const k = [...document.querySelectorAll('.ph-kpi')]; return k.length === 4 && new Set(k.map(x => Math.round(x.getBoundingClientRect().top))).size === 1 && getComputedStyle(document.querySelector('.ph-hdr')).backgroundColor === 'rgb(31, 36, 48)'; }));
     check('free people to give work to', dayTxt.includes('Кузнецова'));
     await shot('day');
 
@@ -65,14 +67,26 @@ const { createServer } = require(path.join(root, 'server/pult-server.js'));
     check('accepted; the queue is empty', app.store.data.tasks.t3.status === 'done' && (await text('.ph-body')).includes('Очередь пуста'));
 
     await tap('.ph-nav [data-v="cards"]');
-    const cols = await p.evaluate(() => [...document.querySelectorAll('.ph-col .ch span:first-child')].map(e => e.textContent).join('|'));
-    check('board: four columns, cards in them', cols === 'Очередь|В работе|На проверке|Готово' && await p.evaluate(() => document.querySelectorAll('.ph-kc').length) >= 5, cols);
-    check('a critical card is marked', await p.evaluate(() => !!document.querySelector('.ph-kc.cp')));
+    await tap('.ph-chips [data-id="all"]');
+    const chips = await p.evaluate(() => [...document.querySelectorAll('.ph-chips button')].map(e => e.firstChild.textContent).join('|'));
+    check('4.90: tasks as a list with filters', chips === 'Мои|Все|На проверке|Просрочено|Скоро|Сделано' && await p.evaluate(() => document.querySelectorAll('#ph-tl .ph-r').length) >= 3, chips);
+    check('a critical task is marked', (await text('#ph-tl')).includes('крит. путь'));
     await shot('cards');
-    await tap('.ph-chips [data-id="p2"]');
-    check('filter by project', !(await text('#ph-kb')).includes('Цех металлоконструкций') && (await text('#ph-kb')).includes('Склад'));
-    await tap('.ph-kc');
-    check('a card opens the card form', await p.evaluate(() => !!document.querySelector('.drawer')));
+    await p.fill('#ph-tq', 'Склад'); await p.waitForTimeout(400);
+    check('search by project', !(await text('#ph-tl')).includes('Цех металлоконструкций') && (await text('#ph-tl')).includes('Склад'));
+    await p.fill('#ph-tq', ''); await p.waitForTimeout(300);
+    await tap('#ph-tl .ph-r[data-id="t2"]');
+    check('4.90: a task opens its own phone screen', (await text('.ph-body')).includes('Задача целиком') && (await text('.ph-body')).includes('Обсуждение'));
+    await shot('task');
+    await p.fill('#ph-cm', 'С телефона: жду ТУ'); await tap('[data-act="ph-comment"]'); await p.waitForTimeout(700);
+    check('a comment from the task screen', (app.store.data.tasks.t2.comments || []).some(c => c.text === 'С телефона: жду ТУ'));
+    await tap('[data-act="ph-quick"][data-q="submit"]'); await p.waitForTimeout(800);
+    check('the next step from the task screen', app.store.data.tasks.t2.status === 'review', app.store.data.tasks.t2.status);
+    await tap('.ph-hdr [data-act="ph-back"]');
+    check('«←» goes back to the list', !!(await p.$('#ph-tl')));
+    await tap('#ph-tl .ph-r');
+    await tap('[data-act="open-task"]');
+    check('«Задача целиком» opens the card form', await p.evaluate(() => !!document.querySelector('.drawer')));
     await p.keyboard.press('Escape'); await p.waitForTimeout(400);
     await p.evaluate(() => document.querySelector('[data-act="discard"]')?.click()); await p.waitForTimeout(300);
 
@@ -92,13 +106,29 @@ const { createServer } = require(path.join(root, 'server/pult-server.js'));
     check('the deadline and the follower moved', app.store.data.tasks.t2.finish === day(2) && app.store.data.tasks.t4.start > day(2), JSON.stringify({ t2: app.store.data.tasks.t2.finish, t4: app.store.data.tasks.t4.start }));
 
     await tap('.ph-nav [data-v="more"]');
-    check('«Ещё»: letters with one waiting', (await text('.ph-body')).includes('1 ждут ответа'));
+    check('«Ещё»: letters with one waiting', (await text('.ph-body')).includes('1 ждут'));
     await tap('[data-act="ph-go"][data-v="people"]');
     check('people with their state', (await text('.ph-body')).includes('Кузнецова Наталья'));
     await tap('.ph-nav [data-v="msgs"]');
-    check('«Сообщения» opens the messenger over the whole screen', await p.evaluate(() => !!document.querySelector('#msg-root .msg-panel.full')));
+    const mchips = await p.evaluate(() => [...document.querySelectorAll('.ph-chips button')].map(e => e.firstChild.textContent).join('|'));
+    check('4.90: «Сообщения» — one flow with filters', mchips.startsWith('Все|Непрочитанные|@мне') && mchips.endsWith('Проекты') && (await text('#ph-ml')).includes('Цех металлоконструкций'), mchips);
     await shot('msgs');
-    await p.evaluate(() => document.querySelector('#msg-root [data-act="msg-close"], #msg-root .mp-x')?.click()); await p.waitForTimeout(300);
+    await p.fill('#ph-mq', 'кузн'); await p.waitForTimeout(400);
+    check('4.90: the search finds a person with no chat yet', (await text('#ph-ml')).includes('Кузнецова Наталья') && (await text('#ph-ml')).includes('написать'));
+    await shot('msgs-search');
+    await tap('#ph-ml [data-act="msg-direct"]'); await p.waitForTimeout(900);
+    check('…and opens a personal chat over the whole screen', await p.evaluate(() => { const el = document.querySelector('#msg-root .msg-panel.side'); return !!el && el.getBoundingClientRect().width >= 389 && (el.textContent || '').includes('Кузнецова'); }) && !!app.store.data.chats['d_g_s2']);
+    await shot('chat');
+    await tap('#msg-root [data-act="msg-back"]');
+    check('«←» in the chat brings back «Сообщения»', await p.evaluate(() => !document.querySelector('#msg-root .msg-panel')) && !!(await p.$('#ph-ml')));
+    await tap('.ph-nav [data-v="more"]');
+    await tap('[data-act="settings"][data-sec="push"]'); await p.waitForTimeout(600);
+    check('4.90: «Ещё → Уведомления» opens the push settings of this device', await p.evaluate(() => { const s = document.querySelector('.set-sec[data-sec-id="push"]'); return !!s && !s.hidden && /Пуш-уведомления/.test(s.textContent) && /Чаты/.test(s.textContent); }), await text('.set-sec[data-sec-id="push"]'));
+    await shot('push');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await p.goto(B + '/app/?from=push#open=task:t1'); await p.waitForTimeout(2500);
+    check('4.90: a tap on a push (#open=task:…) opens that task', (await text('.ph-hdr')).includes('Расчёт рам') && !(await p.evaluate(() => location.hash)), await text('.ph-hdr'));
+    check('4.90: no «update» toasts in the browser', !(await p.evaluate(() => document.getElementById('toast')?.textContent || '')).includes('обновление'));
     await p.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'ph-full'; document.body.append(b); b.click(); b.remove(); }); await p.waitForTimeout(500);
     check('«Полная версия» shows the desktop screens', await p.evaluate(() => !document.documentElement.classList.contains('phone') && !document.getElementById('phone') && getComputedStyle(document.getElementById('shell')).display !== 'none'));
     await p.reload(); await p.waitForTimeout(2000);

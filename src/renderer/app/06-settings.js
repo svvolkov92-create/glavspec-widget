@@ -94,6 +94,7 @@ function renderSettings() {
     ${checksSectionHtml()}
     ${aiSectionHtml()}
     ${mcpSectionHtml()}
+    ${pushSectionHtml()}
     ${rolesSectionHtml()}
     ${cab?.allowed ? `<section class="set-sec" data-sec-id="cab" data-sec-label="Кабинет заказчика"><h3>Кабинет заказчика</h3><p class="hint">${cab.local ? '' : cab.configured ? `Подключён: ${esc(cab.url)}${cab.lastSync ? ` · связь ${cabTime(cab.lastSync)}` : ''}${cab.lastError ? ` · <span class="neg">${esc(cab.lastError)}</span>` : ''}` : cab.keyLost ? `<span class="neg">Адрес сервера ${esc(cab.url)} сохранён, а ключ команды из прошлой версии не переносится — откройте настройку кабинета и введите ключ заново.</span>` : 'Не подключён. Заказчик сможет смотреть свой проект в браузере или на телефоне.'}</p>
       ${cab.local ? `<p class="hint">Работает на этом компьютере · для заказчиков в офисе: ${esc(cab.publicUrl)}</p><button class="btn sm" type="button" data-act="cab-local-stop">Остановить</button><button class="btn ghostbtn sm" type="button" data-act="cab-settings">Подключить к отдельному серверу…</button>`
@@ -129,6 +130,7 @@ function renderSettings() {
   if (setFocusSec) { const f = body.querySelector(`.set-sec[data-sec-id="${CSS.escape(setFocusSec)}"]`); setFocusSec = ''; if (f && !f.hidden && f !== shown[0]) f.scrollIntoView({ block: 'start' }); }
   fillAiBox(); // 4.29: its state comes from the server
   fillMcpBox(); // 4.51
+  fillPushBox(); // 4.90
 }
 // «⚙ Столбцы» opens right next to the table; headers can also be dragged to a new place.
 let colsOpen = false;

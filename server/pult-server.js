@@ -14,7 +14,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
-const VERSION = '1.35.0';
+const VERSION = '1.36.0';
 // The version of the exchange with Пульты (src/core/remote-client.js: PROTOCOL). MIN_CLIENT — the oldest one this
 // server still accepts: raise it when old Пульты would write something the server no longer understands.
 // 2 (4.22): remarks and letters are collections of their own — an older Пульт would edit the old copies inside projects.
@@ -53,6 +53,7 @@ function loadConfig(overrides = {}) {
     updateFetch: null, // tests: a stand-in for fetch to GitHub
     updateKey: '',     // tests: their own public key
     linkFetch: null,   // tests: a stand-in for opening a page (link cards)
+    pushSubject: fromFile.pushSubject || '', // 1.36: who sends the pushes (mailto:… or https://…); by default publicUrl
     webDir: fromFile.webDir || path.join(__dirname, 'web'),
     rendererDir: fromFile.rendererDir || path.join(LIB, 'renderer'),
     ...overrides,
@@ -414,6 +415,11 @@ function createServer(cfgIn = {}) {
     chatUpdate: (me, chatId, input) => chats.update(chatId, input),
     chatLeave: (me, chatId) => chats.leave(chatId),
     chatSeedDemo: me => chats.seedDemo(),
+    // 1.36: push notifications to the phones and browsers of the team (server/pult-push.js).
+    pushKey: () => ({ ok: true, key: push.publicKey() }),
+    pushSubscribe: (me, sub, device) => push.subscribe(me, sub, device),
+    pushUnsubscribe: (me, endpoint) => push.unsubscribe(me, endpoint),
+    pushPrefs: (me, patch) => push.prefs(me, patch),
     // Accounts — the GIP: who has a login, invitations, turning off, the devices someone is signed in on.
     accounts: me => {
       if (!A.canManageUsers(me.user)) return { ok: false, message: 'Входом в Пульт управляет ГИП.' };
@@ -548,6 +554,7 @@ function createServer(cfgIn = {}) {
     linkPreview: (me, url) => links.preview(url, me.userId),
     updToken: (me, token) => (A.isGip(store.data.users[me.userId]) ? updates.setToken(token) : { ok: false, message: 'Токен GitHub вводит ГИП.' }),
     updCheck: async me => (A.isGip(store.data.users[me.userId]) ? { ok: true, ...(await updates.check()) } : { ok: false, message: 'Обновлениями управляет ГИП.' }),
+    pushTest: me => push.test(me), // 1.36: a test push to my own devices
   };
 
   /* ----- files: <data>/attachments/<project>/<file id> — the same layout as on a Пульт's computer ----- */
@@ -559,8 +566,16 @@ function createServer(cfgIn = {}) {
   /* ----- the customer cabinet on this base ----- */
   // 1.34: new customers' messages raise cabRev — the Пульты waiting on /api/wait?cab= take them at once.
   let cabRev = Date.now();
+  let push = null;
   const cabinet = cfg.cabinetPort ? require('./cabinet-on-base.js')({ cfg, store, core, asUser, inTurnAs, A, L, LIB, attachDir, acc, ai,
-    onBaseChange: fn => base.listeners.add(fn), onFresh: () => { cabRev++; for (const w of base.waiters) w(); base.waiters.clear(); } }) : null;
+    onBaseChange: fn => base.listeners.add(fn), onFresh: () => { cabRev++; for (const w of base.waiters) w(); base.waiters.clear(); push?.soon(); } }) : null;
+  // 1.36: push notifications — looked at a little after every change of the base and every new customer's message.
+  push = require('./pult-push.js')({ dataDir: cfg.dataDir, store, A, L,
+    sessionAlive: (key, uid) => acc.sessions[key]?.userId === uid && !!acc.byUser[uid] && !acc.byUser[uid].disabled,
+    sees: (uid, pid) => projectVisible(uid, pid), cabMessages: () => cabinet?.client?.state?.messages || [],
+    subject: cfg.pushSubject || (cfg.publicUrl && /^https:/.test(cfg.publicUrl) ? cfg.publicUrl : 'mailto:noreply@pult.local'),
+    ...(cfg.pushSend ? { sendImpl: cfg.pushSend } : {}), ...(cfg.pushDelay != null ? { delayMs: cfg.pushDelay } : {}) });
+  base.listeners.add(() => push.soon());
   RPC.cabinet = cabinet ? (me, fn, ...args) => cabinet.call(me, fn, args) : () => ({ ok: false, allowed: false, message: 'Кабинет заказчика на этом сервере не включён.' });
 
   /* ----- 4.51: MCP — the team's neural network reads with a person's rights and proposes; the project's GIP decides ----- */
@@ -918,7 +933,7 @@ a.p{background:#F26A1F;color:#fff}a.s{border:1px solid #DFE4EA;color:#1D1E21}cod
   // 4.42: GitHub — once an hour (and a minute after the start); nothing is asked without the GIP's token.
   if (!cfg.updateFetch) timers.push(setInterval(() => updates.check(), 60 * 60e3), setTimeout(() => updates.check(), 60e3));
   for (const t of timers) t.unref?.();
-  return { server, cfg, base, store, acc, core, cabinet, updates, close: () => { for (const t of timers) clearInterval(t); base.flush(); base.db.close(); cabinet?.stop(); } };
+  return { server, cfg, base, store, acc, core, cabinet, updates, close: () => { for (const t of timers) clearInterval(t); push?.stop(); base.flush(); base.db.close(); cabinet?.stop(); } };
 }
 
 module.exports = { createServer, loadConfig, hashPassword, checkPassword, backupNow, VERSION, PROTOCOL, MIN_CLIENT };

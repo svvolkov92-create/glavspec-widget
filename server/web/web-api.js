@@ -146,6 +146,7 @@
     setBadge: async n => { try { if (n) await navigator.setAppBadge?.(n); else await navigator.clearAppBadge?.(); } catch { /* not supported */ } },
     notifyMe: async (text, target) => {
       if (document.visibilityState === 'visible' || typeof Notification === 'undefined') return false;
+      if (LS.get('pushActive') === true && LS.get('pushOff') !== true) return false; // 4.90: the server's push tells instead (no second one)
       if (Notification.permission !== 'granted') return false;
       const n = new Notification('Пульт', { body: text, icon: 'brand/tandem-logo.svg', tag: target || 'pult' });
       n.onclick = () => { window.focus(); window.AppBridge?.openTarget?.(target); };
@@ -158,6 +159,10 @@
     openLastReport: desktopOnly('Последний отчёт'), docDefaults: async () => ({}), mailOpen: async req => { if (req?.mailto) location.href = req.mailto; return { ok: !!req?.mailto }; },
     openContact: async req => { if (req?.url) window.open(req.url, '_blank', 'noopener'); return { ok: !!req?.url }; },
     windowOpen: desktopOnly('Отдельные окна'), windowDock: async () => {},
+    // 4.90: the desktop's own updates are not the browser's business (the proxy below would answer «on the computer»).
+    updatePending: undefined, updateFetch: undefined, updateApply: undefined,
+    // 4.90: push notifications on this device (see the part below).
+    pushState: () => pushState(), pushSet: on => (on ? pushOn() : pushOffNow()), pushPrefs: patch => C('pushPrefs', patch || null), pushTest: () => C('pushTest'),
   };
   window.api = new Proxy(known, {
     get(t, k) {
@@ -183,6 +188,66 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', begin); else begin();
   // A phone: install to the home screen (the service worker only makes it installable; nothing is cached).
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  // Notifications while the tab is in the background: asked once, after the first click.
-  document.addEventListener('click', () => { if (typeof Notification !== 'undefined' && Notification.permission === 'default' && LS.get('askedNotify') !== true) { LS.set('askedNotify', true); Notification.requestPermission().catch(() => {}); } }, { once: true });
+
+  /* ---------- 4.90: push notifications from the server — on at once, turned off in «Настройки → Уведомления» ---------- */
+  function pushOk() { return 'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined' && window.isSecureContext; }
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => !!(window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true);
+  const deviceName = () => `${phone() ? 'Телефон' : 'Браузер'} (${navigator.platform || 'веб'})`;
+  const keyBytes = b64 => { const s = String(b64).replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s + '='.repeat((4 - (s.length % 4)) % 4)), c => c.charCodeAt(0)); };
+  const sameKey = (buf, b64) => { if (!buf) return false; const a = new Uint8Array(buf), b = keyBytes(b64); return a.length === b.length && a.every((x, i) => x === b[i]); };
+  // The subscription of this browser for this server's key (a subscription for another key is replaced).
+  async function pushSub(create) {
+    const r = await C('pushKey');
+    if (!r?.key) throw new Error(r?.message || 'сервер не дал ключ уведомлений — обновите сервер');
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && !sameKey(sub.options?.applicationServerKey, r.key)) { await sub.unsubscribe().catch(() => {}); sub = null; }
+    if (!sub && create) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(r.key) });
+    return sub;
+  }
+  const iosHint = 'На iPhone уведомления работают, когда Пульт добавлен на экран «Домой»: «Поделиться» → «На экран Домой», затем откройте Пульт оттуда.';
+  async function pushOn() {
+    if (!pushOk()) return { ok: false, message: ios && !standalone() ? iosHint : !window.isSecureContext ? 'Уведомления работают только по защищённому адресу (https).' : 'Этот браузер не умеет пуш-уведомления.' };
+    if (Notification.permission === 'denied') return { ok: false, message: 'Уведомления для этого сайта запрещены в браузере — разрешите их в настройках сайта и попробуйте снова.' };
+    if (Notification.permission !== 'granted' && await Notification.requestPermission().catch(() => 'denied') !== 'granted') return { ok: false, message: 'Браузер не дал разрешения на уведомления.' };
+    try {
+      const sub = await pushSub(true);
+      const r = await C('pushSubscribe', sub.toJSON(), deviceName());
+      if (r?.ok) { LS.set('pushOff', false); LS.set('pushActive', true); }
+      return r;
+    } catch (e) { return { ok: false, message: `Не получилось включить уведомления: ${e.message}` }; }
+  }
+  async function pushOffNow() {
+    LS.set('pushOff', true); LS.set('pushActive', false);
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = await reg?.pushManager.getSubscription();
+      if (sub) { await C('pushUnsubscribe', sub.endpoint).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+    } catch { /* nothing to undo */ }
+    return { ok: true };
+  }
+  async function pushState() {
+    const st = { supported: pushOk(), permission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported', off: LS.get('pushOff') === true, ios, standalone: standalone(), on: false, hint: ios && !standalone() ? iosHint : '' };
+    if (st.supported) {
+      try { const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription(); st.on = !!sub && !st.off && st.permission === 'granted'; } catch { /* unknown */ }
+    }
+    return st;
+  }
+  // On at once: an allowed browser renews its subscription at every start (it follows the session); the first tap
+  // after signing in asks for the permission (a browser asks only from a tap). «Выключить» is remembered on the device.
+  readyP.then(async () => {
+    if (!pushOk() || LS.get('pushOff') === true) return;
+    if (Notification.permission === 'granted') { pushOn().catch(() => {}); return; }
+    if (Notification.permission !== 'default' || LS.get('askedNotify') === true) return;
+    document.addEventListener('click', () => {
+      LS.set('askedNotify', true);
+      Notification.requestPermission().then(p => { if (p === 'granted') pushOn(); }).catch(() => {});
+    }, { once: true });
+  });
+  // A tap on a notification: the conversation or the task opens (a new window gets it in the address).
+  function openFromPush(target) { const go = () => (window.AppBridge?.state?.loaded ? window.AppBridge.openTarget(target) : setTimeout(go, 200)); go(); }
+  navigator.serviceWorker?.addEventListener?.('message', e => { if (typeof e.data?.pultOpen === 'string') openFromPush(e.data.pultOpen); });
+  const opened = (/#open=([^&]+)/.exec(location.hash) || [])[1];
+  if (opened) { history.replaceState(null, '', location.pathname); readyP.then(() => openFromPush(decodeURIComponent(opened))); }
 })();

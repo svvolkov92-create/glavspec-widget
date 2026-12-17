@@ -1,0 +1,4 @@
+/* 4.90: the search in «Сообщения» finds people — a line «написать» opens a personal chat */
+.mc-person > .ava, .ms-person > .ava { width: 32px; height: 32px; margin: 0; font-size: 12px; flex: none }
+.mc-person .mc-top .hint { color: var(--accent) }
+.ms-person { display: flex; align-items: center; gap: 10px }
