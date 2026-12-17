@@ -58,6 +58,7 @@ function msgfDraw(key) {
   if (!box || box.dataset.key !== key) return;
   box.innerHTML = msgfPendingHtml(key);
   box.hidden = !(msgAtt[key] || []).length;
+  cxSync(); // 4.91: a file alone turns 🎤 into ➤
 }
 // Over the compose field: what is waiting to go; in it: 📎 and the hidden file picker.
 const msgfAttArea = key => (msgfCan(key) ? `<div class="mc-att" id="mc-att" data-key="${esc(key)}"${(msgAtt[key] || []).length ? '' : ' hidden'}>${msgfPendingHtml(key)}</div>` : '');

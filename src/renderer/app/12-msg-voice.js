@@ -11,7 +11,8 @@ const voiceCan = key => !!key && !key.startsWith('t:') && !key.startsWith('c:') 
 const voiceTime = s => { const n = Math.max(0, Math.round(Number(s) || 0)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 // The short text of a message for lists and previews: its text, or what it carries.
 function msgShort(m, max = 80) {
-  const t = String(quoteSplit(m?.text || '').rest || '').trim();
+  // 4.91: an attached task reads «✓ АР» in the lists, not its token.
+  const t = String(quoteSplit(m?.text || '').rest || '').replace(CARD_TOKEN, (x, id) => `✓ ${state.tasks.get(id) ? marksText(state.tasks.get(id)) : 'задача'}`).replace(/\s+/g, ' ').trim();
   if (t) return t.slice(0, max);
   const files = (m?.files || []).filter(f => f && f.id);
   const v = files.find(isVoice);

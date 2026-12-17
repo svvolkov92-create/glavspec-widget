@@ -17,6 +17,8 @@ const ICON = {
   warn: '<path d="M8 2.2 14.3 13H1.7z" stroke-linejoin="round"/><path d="M8 6.5v3.2M8 11.4v.1" stroke-linecap="round"/>',
   edit: '<path d="m10.8 2.7 2.5 2.5-7.6 7.6-3.1.6.6-3.1z" stroke-linejoin="round"/>',
   find: '<circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14" stroke-linecap="round"/>',
+  at: '<circle cx="8" cy="8" r="2.6"/><path d="M10.6 8v1a1.8 1.8 0 0 0 3.6 0V8a6.2 6.2 0 1 0-2.4 4.9" stroke-linecap="round"/>', // 4.91
+  taskchk: '<rect x="2.3" y="2.3" width="11.4" height="11.4" rx="2.4"/><path d="m5.3 8.2 1.9 1.9 3.6-4" stroke-linecap="round" stroke-linejoin="round"/>', // 4.91
   mic: '<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.2" stroke-linecap="round"/>',
   send: '<path d="M2.5 8 13.5 2.5 10 13.5 8 9 2.5 8Z" stroke-linejoin="round"/>',
   clip: '<path d="M13 7.5 8 12.5a3.2 3.2 0 0 1-4.5-4.5l5.2-5.2a2.1 2.1 0 0 1 3 3L6.6 10.9a1 1 0 0 1-1.5-1.5l4.6-4.6" stroke-linecap="round" stroke-linejoin="round"/>',

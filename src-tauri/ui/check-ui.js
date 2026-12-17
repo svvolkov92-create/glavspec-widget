@@ -689,7 +689,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       panel.querySelector('#msg-text').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
       card.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
     }); await wait(200);
-    check('4.5: a Kanban card dropped into the chat goes into the message', await js(() => document.querySelector('#msg-text').value).then(v => v.includes(`[[task:${kid}]]`)));
+    check('4.5 → 4.91: a Kanban card dropped into the chat stands above the field', await js(k => !!document.querySelector(`#cx-att .cx-tk[data-id="${k}"]`), kid));
     await js(() => document.querySelector('.msg-panel [data-act="mc-send"]').click()); await wait(800);
     const chip = await js(() => { const b = document.querySelector('.msg-panel .msg-card[data-act="open-task"]'); return b && { id: b.dataset.id, text: b.textContent }; });
     check('4.5: the reader sees the card and opens it with a click', !!chip && chip.id === kid, JSON.stringify(chip));
