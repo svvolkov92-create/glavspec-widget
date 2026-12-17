@@ -12,7 +12,7 @@ async function viewUrl(pid, fid, name) {
   if (!api.attachRead) throw new Error('Просмотр здесь недоступен.');
   const r = await api.attachRead(pid, fid);
   if (!r?.ok) throw new Error(r?.message || 'Не удалось прочитать файл.');
-  const url = URL.createObjectURL(new Blob([bytesFrom(r.data)], { type: VIEW_TYPES[extOfName(name || r.name)] || 'application/octet-stream' }));
+  const url = URL.createObjectURL(new Blob([bytesFrom(r.data)], { type: viewUrlType(name || r.name) }));
   if (viewUrls.size >= 60) { const [k, u] = viewUrls.entries().next().value; URL.revokeObjectURL(u); viewUrls.delete(k); }
   viewUrls.set(fid, url);
   return url;

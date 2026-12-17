@@ -20,6 +20,8 @@ const ICON = {
   warn: '<path d="M8 2.2 14.3 13H1.7z" stroke-linejoin="round"/><path d="M8 6.5v3.2M8 11.4v.1" stroke-linecap="round"/>',
   edit: '<path d="m10.8 2.7 2.5 2.5-7.6 7.6-3.1.6.6-3.1z" stroke-linejoin="round"/>',
   find: '<circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14" stroke-linecap="round"/>',
+  mic: '<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.2" stroke-linecap="round"/>',
+  send: '<path d="M2.5 8 13.5 2.5 10 13.5 8 9 2.5 8Z" stroke-linejoin="round"/>',
   clip: '<path d="M13 7.5 8 12.5a3.2 3.2 0 0 1-4.5-4.5l5.2-5.2a2.1 2.1 0 0 1 3 3L6.6 10.9a1 1 0 0 1-1.5-1.5l4.6-4.6" stroke-linecap="round" stroke-linejoin="round"/>',
   file: '<path d="M4 1.8h5.4L12.6 5v9.2H4z" stroke-linejoin="round"/><path d="M9.2 1.8V5.2h3.4" stroke-linejoin="round"/>',
   pin: '<path d="M6 2h4l-.6 4 2.4 2.2v1.2H4.2V8.2L6.6 6z" stroke-linejoin="round"/><path d="M8 9.4V14" stroke-linecap="round"/>',
@@ -1590,7 +1592,7 @@ function peekHtml(t) {
     <div class="pk-r">${statusChip(t)}<span class="num">${L.readiness(t)} %</span></div>
     <div class="pk-r"><span class="hint">Отв.</span> ${esc(o?.name || 'не назначен')}${e ? ` <span class="hint">· исп.</span> ${esc(e.name)}` : ''}</div>
     <div class="pk-r"><span class="num">${fmtDate(t.start)} → ${fmtDate(t.finish)}</span> <span class="due ${tm.cls}">${esc(tm.text)}</span></div>
-    ${last ? `<div class="pk-c">«${esc(String(last.text).slice(0, 140))}» <span class="hint">— ${esc(atSurname(last.user || ''))}, ${fmtDate(String(last.ts).slice(0, 10)).slice(0, 5)}</span></div>` : ''}`;
+    ${last ? `<div class="pk-c">«${esc(msgShort(last, 140))}» <span class="hint">— ${esc(atSurname(last.user || ''))}, ${fmtDate(String(last.ts).slice(0, 10)).slice(0, 5)}</span></div>` : ''}`;
 }
 function peekHide() { clearTimeout(peekTimer); peekFor = ''; $('#peek')?.remove(); for (const el of $$('[data-peek-title]')) { el.title = el.dataset.peekTitle; delete el.dataset.peekTitle; } }
 document.addEventListener('mouseover', e => {
@@ -4362,7 +4364,7 @@ function msgThreadsBuild() {
   const me = state.me?.id, out = [];
   const all = chatsAll();
   for (const c of all) {
-    if (c.kind === 'topic') { if (!c.closed) { const last = (c.messages || []).at(-1); out.push({ key: c.id, sec: 'proj', nested: c.projectId, title: `${chatTitle(c)} · ${state.projects.get(c.projectId)?.name || ''}`, icon: chatIcon(c), last: last?.ts || '', unread: msgUnread(c).length, at: msgMentions(c).length, wait: msgMentions(c).length > 0, prev: last ? `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(last.text.slice(0, 80))}` : '' }); } continue; }
+    if (c.kind === 'topic') { if (!c.closed) { const last = (c.messages || []).at(-1); out.push({ key: c.id, sec: 'proj', nested: c.projectId, title: `${chatTitle(c)} · ${state.projects.get(c.projectId)?.name || ''}`, icon: chatIcon(c), last: last?.ts || '', unread: msgUnread(c).length, at: msgMentions(c).length, wait: msgMentions(c).length > 0, prev: last ? `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(msgShort(last))}` : '' }); } continue; }
     let last = (c.messages || []).at(-1), unreadN = msgUnread(c).length, atN = msgMentions(c).length, lastFrom = c.title;
     // A project's line sums up everything inside it: its topic chats and its cards' discussions.
     if (c.kind === 'project') {
@@ -4378,7 +4380,7 @@ function msgThreadsBuild() {
     const inner = c.kind === 'project' && last && !(c.messages || []).includes(last) ? `<span class="mc-sub">${esc(lastFrom || '')}</span> ` : '';
     out.push({ key: c.id, sec: c.kind === 'project' ? 'proj' : 'other', title: chatTitle(c), icon: chatIcon(c), last: last?.ts || '', unread: unreadN, at: atN,
       wait: !!last && last.userId !== me && (c.kind === 'direct' || msgMentions(c).length > 0),
-      prev: last ? `${inner}${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(quoteSplit(last.text).rest).slice(0, 80))}` : `<span class="hint">${c.kind === 'project' ? 'чат проекта · сообщений нет' : 'сообщений нет'}</span>` });
+      prev: last ? `${inner}${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(msgShort(last))}` : `<span class="hint">${c.kind === 'project' ? 'чат проекта · сообщений нет' : 'сообщений нет'}</span>` });
   }
   for (const t of state.tasks.values()) {
     const last = (t.comments || []).at(-1);
@@ -4386,7 +4388,7 @@ function msgThreadsBuild() {
     // A card of a project lives inside the project's line; on its own — only in «Задачи», «Ждут ответа».
     const nested = t.projectId && state.projects.has(t.projectId) && A.canChat(state.me, state.projects.get(t.projectId)) ? t.projectId : '';
     out.push({ key: 't:' + t.id, sec: 'task', nested, title: `${marksText(t) || t.title || 'Задача'} · ${projectOf(t)?.name || ''}`, icon: '<span class="mc-ic task">✎</span>', last: last.ts, unread: taskUnreadN(t), at: 0, wait: last.userId !== me && taskUnreadN(t) > 0,
-      prev: `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(quoteSplit(last.text).rest).slice(0, 80))}` });
+      prev: `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(msgShort(last))}` });
   }
   if (cab?.allowed) {
     const byProject = new Map();
@@ -4525,7 +4527,7 @@ function msgHubHtml(pid) {
   const main = chatById(projectChatId(pid)), topics = projTopics(pid), tasks = projTasks(pid);
   let rowN = 0;
   const line = (key, ic, title, last, unreadN, sub = '') => !msgHit(title) ? '' : `<div class="mc-row" style="--i:${Math.min(rowN++, 14)}"><button class="mc-item${unreadN ? ' unread' : ''}${msg.chatId === key ? ' sel' : ''}" type="button" data-act="msg-chat" data-id="${esc(key)}">${ic}<span class="mc-body"><span class="mc-top"><b>${esc(title)}</b><span class="hint">${last ? timeOf(localTs(last.ts)) : ''}</span></span>
-      <span class="mc-prev">${last ? `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(String(quoteSplit(last.text).rest).slice(0, 80))}` : `<span class="hint">${sub || 'сообщений нет'}</span>`}</span></span>${unreadN ? `<i class="mc-n">${unreadN}</i>` : ''}</button></div>`;
+      <span class="mc-prev">${last ? `${last.userId === me ? 'Вы' : esc(surnameOf(last.user))}: ${esc(msgShort(last))}` : `<span class="hint">${sub || 'сообщений нет'}</span>`}</span></span>${unreadN ? `<i class="mc-n">${unreadN}</i>` : ''}</button></div>`;
   const mainLine = main ? line(main.id, chatIcon(main), 'Общий чат проекта', (main.messages || []).at(-1), msgUnread(main).length) : '';
   const topicLines = topics.sort((a, b) => String((b.messages || []).at(-1)?.ts || b.createdAt || '').localeCompare(String((a.messages || []).at(-1)?.ts || a.createdAt || ''))).map(c => line(c.id, '<span class="mc-ic grp">#</span>', chatTitle(c), (c.messages || []).at(-1), msgUnread(c).length, 'чат проекта · сообщений нет'));
   const byLast = (a, b) => String(taskLast(b)?.ts || '').localeCompare(String(taskLast(a)?.ts || '')) || (marksText(a) || a.title || '').localeCompare(marksText(b) || b.title || '', 'ru');
@@ -4594,7 +4596,7 @@ function msgChatShell(c, subT, info, rows) {
   return `<div class="mc-chat"><div class="mc-head">${msg.mode === 'side' ? '<button class="btn ghostbtn sm" type="button" data-act="msg-back" aria-label="К списку чатов">←</button>' : ''}${c.kind === 'topic' ? '<span class="mc-ic grp">#</span>' : chatIcon(c)}<span class="mc-ht"><b>${esc(chatTitle(c))}</b><span class="hint">${subT}</span></span>
       ${msgfPanelBtn(c)}${msgFindBtn(c.id)}${msgPinBtn(c.id)}${winBtn('chat', c.id)}${SOLO || docTabs.includes('chat:' + c.id) ? '' : `<button class="btn ghostbtn sm mc-tb" type="button" data-act="ws-chat" data-id="${esc(c.id)}" title="Положить чат во вкладки сверху — рядом с проектами и разделами" aria-label="Во вкладку">${icon('dock')}<span class="mc-lbl">Во вкладку</span></button>`}<button class="btn ghostbtn sm mc-tb" type="button" data-act="msg-info" aria-pressed="${msg.info}" title="${msg.mode === 'full' ? 'Сведения: участники, файлы, задачи' : 'Участники и настройки чата'}" aria-label="Участники">${icon('people')}<span class="mc-lbl">${msg.mode === 'full' ? 'Сведения' : 'Участники'}</span></button></div>${msgFindBar(c.id)}${info}
     <div class="mc-msgs" id="mc-msgs">${rows || `<p class="hint mc-empty">Напишите первое сообщение. «@» и фамилия — упомянуть коллегу${c.kind !== 'direct' ? ', «@все» — всех' : ''}.</p>`}</div>
-    ${msgfPanelHtml(c)}${msgfAttArea(c.id)}${msgReplyBar(c.id)}<div class="mc-compose"><div class="mc-ac" id="mc-ac" hidden></div>${msgfClip(c.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение… Enter — отправить, Shift+Enter — новая строка, @ — упомянуть${msgfCan(c.id) ? ', 📎 или Ctrl+V — файлы' : ''}">${esc(msg.drafts[c.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div></div>`;
+    ${msgfPanelHtml(c)}${msgfAttArea(c.id)}${voicePendHtml(c.id)}${msgReplyBar(c.id)}${rec?.key === c.id ? voiceBarHtml() : `<div class="mc-compose"><div class="mc-ac" id="mc-ac" hidden></div>${msgfClip(c.id)}${voiceBtn(c.id)}<textarea id="msg-text" rows="2" maxlength="2000" placeholder="Сообщение… Enter — отправить, Shift+Enter — новая строка, @ — упомянуть${msgfCan(c.id) ? ', 📎 или Ctrl+V — файлы' : ''}${voiceCan(c.id) ? ', 🎤 — голосовое' : ''}">${esc(msg.drafts[c.id] || '')}</textarea><button class="btn primary sm" type="button" data-act="mc-send">Отправить</button></div>`}</div>`;
 }
 // A card discussion inside the messenger: the same messages as the card's «Обсуждение».
 function msgTaskHtml(t) {
@@ -5238,10 +5240,11 @@ function msgfFilesHtml(c, m) {
   const files = (m.files || []).filter(f => f && f.id);
   if (!files.length) return '';
   const web = !window.__TAURI__, scope = chatScope(c.id);
-  const imgs = files.filter(f => viewKind(f) === 'img' && f.size <= THUMB_MAX), rest = files.filter(f => !imgs.includes(f));
+  const voices = files.filter(isVoice); // 4.89
+  const imgs = files.filter(f => viewKind(f) === 'img' && f.size <= THUMB_MAX), rest = files.filter(f => !imgs.includes(f) && !voices.includes(f));
   const pics = imgs.length ? `<div class="mf-imgs n${Math.min(imgs.length, 4)}">${imgs.slice(0, 4).map((f, i) => `<button class="mf-img" type="button" data-act="mc-file" data-chat="${esc(c.id)}" data-fid="${esc(f.id)}" title="${esc(f.name)}">${fileThumb(scope, f, extBadge(f.name), 'mc-file', ` data-chat="${esc(c.id)}"`)}${i === 3 && imgs.length > 4 ? `<span class="mf-more">+${imgs.length - 4}</span>` : ''}</button>`).join('')}</div>` : '';
   const cards = rest.map(f => { const risky = !web && riskyName(f.name); return `<button class="mf-file${risky ? ' mf-risky' : ''}" type="button" data-act="mc-file" data-chat="${esc(c.id)}" data-fid="${esc(f.id)}" title="${esc(f.name)}">${extBadge(f.name)}<span class="mf-n"><b>${esc(f.name)}</b><span class="hint">${fileSize(f.size)}${risky ? ' · программа: Пульт её не запускает' : viewKind(f) === 'pdf' ? ' · откроется в Пульте' : ''}</span></span><span class="mf-open">${risky ? 'Показать в папке' : viewKind(f) || !web ? 'Открыть' : 'Скачать'}</span></button>`; }).join('');
-  return `<div class="mf-box">${pics}${cards}</div>`;
+  return `<div class="mf-box">${voices.map(f => voiceHtml(scope, f, ` data-chat="${esc(c.id)}"`)).join('')}${pics}${cards}</div>`;
 }
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"«»]+[^\s<>"«».,;:!?)\]]/gi;
@@ -5673,6 +5676,241 @@ onAct({
   'ib-snooze': ({ id }) => { saveLocal(ibStore('msgSnooze'), { ...ibSnoozed(), [id]: addDays(state.today, 1) }); if (msg.ibOpen === id) msg.ibOpen = ''; renderMsg(); toast('Вернётся во «Входящие» завтра'); },
   'ib-open': ({ id }) => { msgOpen(id); },
   'ms-open': ({ el }) => { const key = el.dataset.key; msgOpen(key); msg.find = { key, q: String(msg.sq || '').trim(), i: null, mid: el.dataset.mid || '' }; renderMsg(); },
+});
+/* ---------- 4.89: voice messages in chats ---------- */
+// 🎤 next to 📎: a click starts the recording, «Отправить» sends it at once, ✕ or Esc throws it away (up to 5 minutes).
+// A voice message is an ordinary chat file (Opus in WebM, 32 kbit/s — about 240 KB a minute) with its length and
+// a little wave ({ dur, wave } beside the file in the message; an older Пульт or server shows it as a file).
+// One player for the whole window: ▶ / ❚❚, a click on the wave jumps there, 1× / 1,5× / 2×.
+const AUDIO_TYPES = { webm: 'audio/webm', ogg: 'audio/ogg', opus: 'audio/ogg', oga: 'audio/ogg', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', aac: 'audio/aac' };
+const isVoice = f => !!AUDIO_TYPES[extOfName(f?.name)];
+const VOICE_MAX = 300; // seconds
+const VOICE_BARS = 40;
+const voiceCan = key => !!key && !key.startsWith('t:') && !key.startsWith('c:') && msgfCan(key) && !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+const voiceTime = s => { const n = Math.max(0, Math.round(Number(s) || 0)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
+// The short text of a message for lists and previews: its text, or what it carries.
+function msgShort(m, max = 80) {
+  const t = String(quoteSplit(m?.text || '').rest || '').trim();
+  if (t) return t.slice(0, max);
+  const files = (m?.files || []).filter(f => f && f.id);
+  const v = files.find(isVoice);
+  if (v) return `🎤 Голосовое${v.dur ? ' ' + voiceTime(v.dur) : ''}`;
+  return files.length ? `📎 ${files.length === 1 ? files[0].name : `файлов: ${files.length}`}`.slice(0, max) : '';
+}
+
+/* ---------- recording ---------- */
+let rec = null;           // { key, mr, stream, chunks, t0, levels, mime, ctx, an, buf, timer }
+const voiceFailed = {};   // chat key → { blob, name, dur, wave, error } — kept to try again
+let voiceBusy = '';       // the chat key whose voice message is being sent
+const voiceBtn = key => (voiceCan(key) ? `<button class="btn ghostbtn sm mc-mic" type="button" data-act="vr-start" title="Голосовое сообщение (до 5 минут)" aria-label="Записать голосовое сообщение">${icon('mic')}</button>` : '');
+function voiceBarHtml() {
+  const secs = rec ? (Date.now() - rec.t0) / 1000 : 0;
+  return `<div class="mc-compose vr-bar" id="vr-bar" role="group" aria-label="Запись голосового сообщения">
+    <button class="btn ghostbtn sm" type="button" data-act="vr-cancel" title="Не отправлять (Esc)" aria-label="Не отправлять">✕</button>
+    <span class="vr-dot" aria-hidden="true"></span><span class="vr-time num" id="vr-time" aria-live="off">${voiceTime(secs)}</span>
+    <span class="vr-wave" id="vr-wave" aria-hidden="true">${(rec?.levels || []).slice(-60).map(l => `<i style="height:${Math.max(2, Math.round(l * 22))}px"></i>`).join('')}</span>
+    <span class="hint vr-max">до ${voiceTime(VOICE_MAX)}</span>
+    <button class="btn primary sm" type="button" data-act="vr-send">${icon('send')}Отправить</button></div>`;
+}
+function voicePendHtml(key) {
+  if (voiceBusy === key) return '<div class="vr-pend"><span class="hint">🎤 Голосовое отправляется…</span></div>';
+  const f = voiceFailed[key];
+  if (!f) return '';
+  return `<div class="vr-pend err" role="alert"><span>🎤 Голосовое ${voiceTime(f.dur)} не отправлено: ${esc(f.error)}</span><button class="btn sm" type="button" data-act="vr-retry">Отправить ещё раз</button><button class="btn ghostbtn sm" type="button" data-act="vr-drop" aria-label="Удалить запись">✕</button></div>`;
+}
+const MIC_ERRORS = {
+  NotAllowedError: 'Нет доступа к микрофону. Разрешите его Пульту: Windows → «Параметры» → «Конфиденциальность» → «Микрофон» (в браузере — значок замка у адреса).',
+  SecurityError: 'Нет доступа к микрофону. Разрешите его Пульту: Windows → «Параметры» → «Конфиденциальность» → «Микрофон» (в браузере — значок замка у адреса).',
+  NotFoundError: 'Микрофон не найден — подключите его и попробуйте ещё раз.',
+  NotReadableError: 'Микрофон занят другой программой (звонок?) или не отвечает.',
+};
+async function voiceStart(key = msg.chatId) {
+  if (rec || voiceBusy) return;
+  if (!voiceCan(key)) return toast('Голосовое здесь не записать.', true);
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { return toast(MIC_ERRORS[e?.name] || `Микрофон не включился: ${e?.message || e}`, true); }
+  if (rec || msg.chatId !== key) { stream.getTracks().forEach(t => t.stop()); return; } // pressed twice, or left the chat meanwhile
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+  let mr;
+  try { mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined); }
+  catch (e) { stream.getTracks().forEach(t => t.stop()); return toast(`Запись не началась: ${e?.message || e}`, true); }
+  const r = { key, mr, stream, chunks: [], t0: Date.now(), levels: [], mime: mr.mimeType || mime || 'audio/webm' };
+  mr.ondataavailable = e => { if (e.data?.size) r.chunks.push(e.data); };
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    r.ctx = new AC();
+    r.an = r.ctx.createAnalyser(); r.an.fftSize = 512; r.buf = new Uint8Array(r.an.fftSize);
+    r.ctx.createMediaStreamSource(stream).connect(r.an);
+  } catch { r.an = null; } // no level meter — the recording itself goes on
+  mr.start(250);
+  rec = r;
+  delete voiceFailed[key];
+  renderMsg();
+  r.timer = setInterval(voiceTick, 100);
+}
+function voiceLevel() {
+  if (!rec?.an) return 0.15;
+  rec.an.getByteTimeDomainData(rec.buf);
+  let s = 0;
+  for (const v of rec.buf) { const x = (v - 128) / 128; s += x * x; }
+  return Math.min(1, Math.sqrt(s / rec.buf.length) * 4);
+}
+function voiceTick() {
+  if (!rec) return;
+  // The conversation was left or the panel closed: the recording is not sent anywhere.
+  if (msg.chatId !== rec.key || !document.getElementById('vr-bar')) { voiceStop(false); return toast('Запись голосового отменена.'); }
+  const lv = voiceLevel();
+  rec.levels.push(lv);
+  const secs = (Date.now() - rec.t0) / 1000;
+  const t = document.getElementById('vr-time'); if (t) t.textContent = voiceTime(secs);
+  const w = document.getElementById('vr-wave');
+  if (w) { const i = document.createElement('i'); i.style.height = `${Math.max(2, Math.round(lv * 22))}px`; w.append(i); while (w.children.length > 60) w.firstChild.remove(); }
+  if (secs >= VOICE_MAX) { toast('5 минут — запись остановлена и отправляется.'); voiceStop(true); }
+}
+function voiceRelease(r) {
+  clearInterval(r.timer);
+  r.stream.getTracks().forEach(t => t.stop());
+  r.ctx?.close?.().catch(() => {});
+}
+// Levels every 0.1 s → VOICE_BARS heights 0…15 (relative to the loudest moment).
+function voiceWave(levels, n = VOICE_BARS) {
+  if (!levels.length) return [];
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * levels.length / n), b = Math.max(a + 1, Math.floor((i + 1) * levels.length / n));
+    out.push(Math.max(...levels.slice(a, b)));
+  }
+  const top = Math.max(...out) || 1;
+  return out.map(v => Math.round(v / top * 15));
+}
+async function voiceStop(send) {
+  const r = rec;
+  if (!r) return;
+  rec = null;
+  clearInterval(r.timer);
+  const stopped = new Promise(res => { r.mr.onstop = res; setTimeout(res, 2000); });
+  try { if (r.mr.state !== 'inactive') r.mr.stop(); } catch { /* already stopped */ }
+  await stopped;
+  voiceRelease(r);
+  const dur = Math.round((Date.now() - r.t0) / 100) / 10;
+  if (!send) { renderMsg(); return; }
+  if (dur < 0.8 || !r.chunks.length) { renderMsg(); return toast('Слишком коротко — говорите хотя бы секунду.'); }
+  const blob = new Blob(r.chunks, { type: r.mime.split(';')[0] });
+  const ext = /mp4/.test(r.mime) ? 'm4a' : /ogg/.test(r.mime) ? 'ogg' : 'webm';
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  const stamp = `${p2(d.getDate())}.${p2(d.getMonth() + 1)} ${p2(d.getHours())}-${p2(d.getMinutes())}`;
+  await voiceSend(r.key, { blob, name: `Голосовое ${stamp}.${ext}`, dur, wave: voiceWave(r.levels) });
+}
+async function voiceSend(key, v) {
+  const c = chatById(key);
+  if (!c) return;
+  voiceBusy = key; delete voiceFailed[key];
+  renderMsg();
+  let error = '';
+  try {
+    const up = await api.attachBytes(msgfScope(key), v.name, new Uint8Array(await v.blob.arrayBuffer()));
+    if (!up?.ok) throw new Error(up?.message || 'файл не загрузился');
+    const file = { id: up.file.id, name: up.file.name, size: up.file.size, type: up.file.type || '', dur: v.dur, wave: v.wave };
+    // Heard at once from the memory: the bytes are here already.
+    if (!viewUrls.has(file.id)) viewUrls.set(file.id, URL.createObjectURL(v.blob));
+    const r = await api.chatSend(c.id, withReply(c.id, ''), c.kind === 'project' ? c.projectId : undefined, [file]);
+    if (!r?.ok) throw new Error(r?.message || 'не отправлено');
+  } catch (e) { error = e?.message || String(e); }
+  voiceBusy = '';
+  if (error) { voiceFailed[key] = { ...v, error }; renderMsg(); return toast(`Голосовое не отправлено: ${error}`, true); }
+  await refresh();
+}
+
+/* ---------- listening ---------- */
+const vp = { audio: null, scope: '', fid: '', dur: 0, raf: 0, seekTo: null };
+const voiceRate = () => { const r = Number(loadLocal('voiceRate', 1)); return [1, 1.5, 2].includes(r) ? r : 1; };
+// Bars of a voice message: its own wave, or a quiet even one (an older Пульт sent none).
+function voiceBars(f) {
+  const w = Array.isArray(f.wave) && f.wave.length ? f.wave : Array.from({ length: VOICE_BARS }, (_, i) => 4 + ((i * 7 + String(f.id).length) % 5));
+  return w.map(h => `<i style="height:${Math.max(3, Math.round(Math.min(15, Math.max(0, Number(h) || 0)) / 15 * 22))}px"></i>`).join('');
+}
+function voiceHtml(scope, f, attrs) {
+  const on = vp.fid === f.id && vp.audio && !vp.audio.paused;
+  return `<div class="vm${on ? ' play' : ''}" data-vfid="${esc(f.id)}">
+    <button class="vm-play" type="button" data-act="vm-play" data-scope="${esc(scope)}" data-fid="${esc(f.id)}" data-name="${esc(f.name)}" data-dur="${Number(f.dur) || 0}"${attrs} aria-label="${on ? 'Пауза' : 'Слушать голосовое'}${f.dur ? ', ' + voiceTime(f.dur) : ''}">${on ? '❚❚' : '▶'}</button>
+    <span class="vm-wave" data-act="vm-seek" data-scope="${esc(scope)}" data-fid="${esc(f.id)}" data-name="${esc(f.name)}" data-dur="${Number(f.dur) || 0}" title="Нажмите, чтобы перейти к месту">${voiceBars(f)}</span>
+    <span class="vm-time num">${f.dur ? voiceTime(f.dur) : ''}</span>
+    <button class="vm-rate" type="button" data-act="vm-rate" title="Скорость">${String(voiceRate()).replace('.', ',')}×</button></div>`;
+}
+function vpAudio() {
+  if (vp.audio) return vp.audio;
+  const a = vp.audio = new Audio();
+  a.preload = 'auto';
+  // A recording from the browser has no length in its header: ask for the end once, the browser finds it.
+  a.addEventListener('loadedmetadata', () => { if (a.duration === Infinity) { a.currentTime = 1e7; a.addEventListener('timeupdate', function fix() { a.removeEventListener('timeupdate', fix); a.currentTime = vp.seekTo || 0; vp.seekTo = null; }); } else if (vp.seekTo) { a.currentTime = vp.seekTo; vp.seekTo = null; } });
+  a.addEventListener('play', vpPaint); a.addEventListener('pause', vpPaint);
+  a.addEventListener('ended', () => { vpPaint(); vpProgress(0); });
+  a.addEventListener('error', () => { if (vp.fid) toast('Голосовое не воспроизводится на этом компьютере.', true); });
+  return a;
+}
+const vpLen = () => { const d = vp.audio?.duration; return Number.isFinite(d) && d > 0 ? d : vp.dur || 0; };
+function vpProgress(frac) {
+  for (const el of document.querySelectorAll(`.vm[data-vfid="${CSS.escape(vp.fid)}"]`)) {
+    const bars = el.querySelectorAll('.vm-wave i'), n = bars.length, k = Math.round(frac * n);
+    bars.forEach((b, i) => b.classList.toggle('on', i < k));
+    const t = el.querySelector('.vm-time');
+    if (t) t.textContent = frac > 0 && vp.audio && !vp.audio.ended ? voiceTime(vp.audio.currentTime) : vp.dur ? voiceTime(vp.dur) : '';
+  }
+}
+function vpPaint() {
+  for (const el of document.querySelectorAll('.vm')) {
+    const on = el.dataset.vfid === vp.fid && vp.audio && !vp.audio.paused;
+    el.classList.toggle('play', on);
+    const b = el.querySelector('.vm-play'); if (b) b.textContent = on ? '❚❚' : '▶';
+  }
+  cancelAnimationFrame(vp.raf);
+  if (vp.audio && !vp.audio.paused) {
+    const step = () => { const L = vpLen(); vpProgress(L ? Math.min(1, vp.audio.currentTime / L) : 0); vp.raf = requestAnimationFrame(step); };
+    step();
+  }
+}
+async function voicePlay(scope, fid, name, dur, at = null) {
+  const a = vpAudio();
+  if (vp.fid === fid && a.src) {
+    if (at !== null && vpLen()) a.currentTime = at * vpLen();
+    if (a.paused) a.play().catch(e => toast(`Не воспроизводится: ${e?.message || e}`, true)); else if (at === null) a.pause();
+    return;
+  }
+  a.pause();
+  const prev = vp.fid;
+  Object.assign(vp, { scope, fid, dur: Number(dur) || 0, seekTo: at !== null && dur ? at * dur : null });
+  if (prev) { const old = vp.fid; vp.fid = prev; vpProgress(0); vp.fid = old; }
+  let url;
+  try { url = await viewUrl(scope, fid, name); } catch (e) { vp.fid = ''; return toast(e?.message || 'Не удалось прочитать запись.', true); }
+  if (vp.fid !== fid) return; // another one was pressed meanwhile
+  a.src = url;
+  a.playbackRate = voiceRate();
+  a.play().catch(e => { if (e?.name !== 'AbortError') toast(`Не воспроизводится: ${e?.message || e}`, true); });
+}
+// The blob of a voice message gets its audio type (viewUrl knows pictures and PDF).
+const viewUrlType = name => VIEW_TYPES[extOfName(name)] || AUDIO_TYPES[extOfName(name)] || 'application/octet-stream';
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && rec) { e.preventDefault(); e.stopPropagation(); voiceStop(false); }
+}, true);
+// Leaving the window mid-recording: the microphone is let go.
+window.addEventListener('pagehide', () => { if (rec) voiceStop(false); });
+
+onAct({
+  'vr-start': () => voiceStart(msg.chatId),
+  'vr-cancel': () => voiceStop(false),
+  'vr-send': () => voiceStop(true),
+  'vr-retry': () => { const f = voiceFailed[msg.chatId]; if (f) voiceSend(msg.chatId, f); },
+  'vr-drop': () => { delete voiceFailed[msg.chatId]; renderMsg(); },
+  'vm-play': ({ el }) => voicePlay(el.dataset.scope, el.dataset.fid, el.dataset.name, el.dataset.dur),
+  'vm-seek': ({ el, e }) => { const r = el.getBoundingClientRect(); const at = Math.min(0.99, Math.max(0, ((e?.clientX ?? r.left) - r.left) / (r.width || 1))); voicePlay(el.dataset.scope, el.dataset.fid, el.dataset.name, el.dataset.dur, at); },
+  'vm-rate': () => {
+    const next = { 1: 1.5, 1.5: 2, 2: 1 }[voiceRate()] || 1;
+    saveLocal('voiceRate', next);
+    if (vp.audio) vp.audio.playbackRate = next;
+    for (const b of document.querySelectorAll('.vm-rate')) b.textContent = `${String(next).replace('.', ',')}×`;
+  },
 });
 /* ---------- 4.16: «Задания смежникам» — one list per project: выдал → получил → принял / вернул ---------- */
 // The assignments are cards (kind 'assign', from the composition by the tech card). Their statuses read here as the
@@ -12249,7 +12487,7 @@ async function viewUrl(pid, fid, name) {
   if (!api.attachRead) throw new Error('Просмотр здесь недоступен.');
   const r = await api.attachRead(pid, fid);
   if (!r?.ok) throw new Error(r?.message || 'Не удалось прочитать файл.');
-  const url = URL.createObjectURL(new Blob([bytesFrom(r.data)], { type: VIEW_TYPES[extOfName(name || r.name)] || 'application/octet-stream' }));
+  const url = URL.createObjectURL(new Blob([bytesFrom(r.data)], { type: viewUrlType(name || r.name) }));
   if (viewUrls.size >= 60) { const [k, u] = viewUrls.entries().next().value; URL.revokeObjectURL(u); viewUrls.delete(k); }
   viewUrls.set(fid, url);
   return url;

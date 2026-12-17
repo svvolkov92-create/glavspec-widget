@@ -140,8 +140,9 @@ async function start() {
     });
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 1320, height: 860 }, acceptDownloads: true, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0' });
+  // 4.89: a fake microphone (a tone) that is allowed without asking — for the voice messages.
+  browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await browser.newContext({ permissions: ['microphone'], viewport: { width: 1320, height: 860 }, acceptDownloads: true, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0' });
   await ctx.exposeBinding('__rust', (_s, cmd, args) => rust(cmd, args || {}));
   // Events between windows: every page of the context gets every event; new windows are not opened here.
   await ctx.exposeBinding('__bus', (_s, name, payload) => {

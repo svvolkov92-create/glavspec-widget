@@ -44,10 +44,17 @@
   // 4.43: files of a message — kept beside the chat (<data>/attachments/chats/<chat>/<id>), the message has
   // { id, name, size, type } of each, up to 10 files of up to 50 MB.
   const CHAT_FILE_MAX = 50 * 1024 * 1024;
+  // 4.89: a voice message — its length (s, up to 5 min) and a wave of up to 48 bars 0…15; anything else is dropped.
+  function voiceOf(f) {
+    const dur = Number(f.dur);
+    if (!(dur > 0 && dur <= 310)) return {};
+    const wave = Array.isArray(f.wave) ? f.wave.slice(0, 48).map(v => Math.min(15, Math.max(0, Math.round(Number(v) || 0)))) : [];
+    return { dur: Math.round(dur * 10) / 10, ...(wave.length ? { wave } : {}) };
+  }
   function cleanFiles(list) {
     if (!Array.isArray(list)) return [];
     return list.slice(0, 10).filter(f => f && typeof f.id === 'string' && /^f[a-z0-9]{6,40}$/.test(f.id) && typeof f.name === 'string' && Number.isFinite(f.size) && f.size > 0 && f.size <= CHAT_FILE_MAX)
-      .map(f => ({ id: f.id, name: f.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200) || 'файл', size: f.size, type: String(f.type || '').slice(0, 100) }));
+      .map(f => ({ id: f.id, name: f.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200) || 'файл', size: f.size, type: String(f.type || '').slice(0, 100), ...voiceOf(f) }));
   }
   // A chat the person may see — also the project chat that has no messages yet (it is made by its first message).
   function chatFor(chatId, me) {

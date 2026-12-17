@@ -8,7 +8,7 @@ function peekHtml(t) {
     <div class="pk-r">${statusChip(t)}<span class="num">${L.readiness(t)} %</span></div>
     <div class="pk-r"><span class="hint">Отв.</span> ${esc(o?.name || 'не назначен')}${e ? ` <span class="hint">· исп.</span> ${esc(e.name)}` : ''}</div>
     <div class="pk-r"><span class="num">${fmtDate(t.start)} → ${fmtDate(t.finish)}</span> <span class="due ${tm.cls}">${esc(tm.text)}</span></div>
-    ${last ? `<div class="pk-c">«${esc(String(last.text).slice(0, 140))}» <span class="hint">— ${esc(atSurname(last.user || ''))}, ${fmtDate(String(last.ts).slice(0, 10)).slice(0, 5)}</span></div>` : ''}`;
+    ${last ? `<div class="pk-c">«${esc(msgShort(last, 140))}» <span class="hint">— ${esc(atSurname(last.user || ''))}, ${fmtDate(String(last.ts).slice(0, 10)).slice(0, 5)}</span></div>` : ''}`;
 }
 function peekHide() { clearTimeout(peekTimer); peekFor = ''; $('#peek')?.remove(); for (const el of $$('[data-peek-title]')) { el.title = el.dataset.peekTitle; delete el.dataset.peekTitle; } }
 document.addEventListener('mouseover', e => {

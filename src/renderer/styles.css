@@ -4023,3 +4023,36 @@ span.sb-i { cursor: default }
 .ti-succ { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px }
 .ti-modal #ti-err:empty { display: none }
 @media (max-width: 560px) { .ti-top { grid-template-columns: minmax(0, 1fr) } }
+/* 4.89: voice messages in chats (12-msg-voice.js) */
+.mc-compose:has(.mc-mic) { grid-template-columns: auto auto minmax(0, 1fr) auto }
+.mc-mic { align-self: end; padding: 8px 8px }
+.mc-mic svg { width: 17px; height: 17px }
+
+/* recording */
+.mc-compose.vr-bar { grid-template-columns: auto auto auto minmax(0, 1fr) auto auto; align-items: center; min-height: 65px }
+.vr-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); animation: vr-blink 1.1s ease-in-out infinite }
+@keyframes vr-blink { 50% { opacity: .25 } }
+@media (prefers-reduced-motion: reduce) { .vr-dot { animation: none } }
+.vr-time { font-weight: 600; min-width: 38px }
+.vr-wave { display: flex; align-items: center; justify-content: flex-end; gap: 2px; height: 26px; overflow: hidden; min-width: 0 }
+.vr-wave i { flex: none; width: 3px; border-radius: 2px; background: var(--bad); opacity: .75 }
+.vr-max { font-size: 12px; white-space: nowrap }
+.vr-bar .btn.primary { display: inline-flex; gap: 6px; align-items: center }
+.vr-bar .btn.primary svg { width: 14px; height: 14px }
+.vr-pend { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px 0; border-top: 1px solid var(--line); font-size: 12.5px }
+.vr-pend.err span { color: var(--bad) }
+.vr-pend + .mc-compose, .vr-pend + .mc-replybar { border-top: 0 }
+
+/* listening */
+.vm { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; width: 100%; max-width: 360px; padding: 6px 10px 6px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface) }
+.vm-play { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 12px; cursor: pointer; display: grid; place-items: center; padding: 0 0 0 2px }
+.vm.play .vm-play { padding: 0; letter-spacing: -2px }
+.vm-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.vm-wave { display: flex; align-items: center; gap: 2px; height: 26px; cursor: pointer; min-width: 0; overflow: hidden }
+.vm-wave i { flex: 1 1 0; min-width: 2px; max-width: 4px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 45%, transparent); pointer-events: none }
+.vm-wave i.on { background: var(--accent) }
+.vm-time { font-size: 12px; color: var(--muted); min-width: 32px; text-align: right }
+.vm-rate { border: 1px solid var(--line); background: var(--sunk); color: var(--muted); border-radius: 999px; font-size: 11px; font-weight: 600; padding: 1px 7px; cursor: pointer }
+.vm-rate:hover { color: var(--ink) }
+[data-theme="tandem"] .vm, [data-theme="tandem"] .vm-rate { border-radius: 2px }
+[data-theme="tandem"] .vm-play { border-radius: 2px }
