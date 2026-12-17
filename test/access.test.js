@@ -198,7 +198,7 @@ test('4.12: several GIPs and a director — own projects in full, invited ones w
   assert.match(A.checkWrite(g1, 'projects', projects[2], { ...projects[2], name: 'x' }, people, 'p3', projects), /другого ГИПа/);
   assert.match(A.checkWrite(g1, 'projects', projects[1], { ...projects[1], contract: { sum: 1 } }, people, 'p2', projects), /Договор/);
   assert.equal(A.checkWrite(g1, 'projects', projects[1], { ...projects[1], name: 'Новое' }, people, 'p2', projects), null);
-  assert.match(A.checkWrite(g1, 'projects', projects[1], null, people, 'p2', projects), /удаляет/);
+  assert.match(A.checkWrite(g1, 'projects', projects[1], null, people, 'p2', projects), /нельзя удалить/); // 4.92: nobody deletes a project
   assert.match(A.checkWrite(g1, 'tasks', t[2], { ...t[2], title: 'x' }, people, 't3', projects), /другого ГИПа/);
   assert.match(A.checkWrite(g1, 'tasks', t[1], { ...t[1], budget: 99 }, people, 't2', projects), /Бюджет/);
   assert.equal(A.checkWrite(g1, 'tasks', t[1], { ...t[1], title: 'ok' }, people, 't2', projects), null);

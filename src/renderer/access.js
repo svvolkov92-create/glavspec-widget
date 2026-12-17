@@ -499,11 +499,13 @@
       if (changedKeys(before, after).some(k => k !== 'updatedAt' && !may.has(k))) return 'Эти сведения о контрагенте вам не открыты.';
       return orgDataError(after);
     }
+    // 4.92: a project is never deleted, not even into the trash — it goes to the archive and comes back from it.
+    // (A project already in the trash may come out of it. The samples go with «Удалить примеры», past these rules.)
+    if (col === 'projects' && before && (!after || (after.deletedAt && !before.deletedAt))) return 'Проект нельзя удалить — его можно убрать в архив и вернуть оттуда.';
     if (col === 'projects' && isGipOnly(user) && before) {
       const role = projectRole(user, before);
       if (!role) return 'Это проект другого ГИПа — он может пригласить вас в участники.';
       if (role === 'member') {
-        if (!after) return 'Проект удаляет его ГИП.';
         if (['contract', 'payments', 'bills', 'gipId'].some(k => k in after && !same(before[k], after[k]))) return 'Договор, деньги и ГИПа проекта меняет его ГИП.';
       }
     }

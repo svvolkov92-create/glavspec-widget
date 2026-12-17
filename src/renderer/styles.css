@@ -3972,7 +3972,6 @@ span.sb-i { cursor: default }
 .set-more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px }
 .set-more > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; padding: 4px 0 }
 .set-more > .cab-row { margin-top: 6px }
-.set-more [data-act="delete-all-projects"] { color: var(--bad, #c0392b) }
 
 /* ---------- 4.83: «Задачи» — Список · Канбан · Гант; «Подсказки» off; settings pages ---------- */
 .cv-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 10px }

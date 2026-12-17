@@ -79,8 +79,12 @@
     const cutoff = Date.now() - TRASH_DAYS * 864e5;
     const snap = store.snapshot();
     const ops = [];
-    for (const col of ['tasks', 'projects', 'contractors', 'users', 'orgs']) {
+    // 4.92: projects are never erased — one that got into the trash before stays there until brought back,
+    // and so do the tasks that went with it.
+    const keep = new Set(snap.projects.map(p => p.id));
+    for (const col of ['tasks', 'contractors', 'users', 'orgs']) {
       for (const d of snap[col]) {
+        if (col === 'tasks' && d.deletedWith && keep.has(d.deletedWith)) continue;
         const at = Date.parse(d.deletedAt);
         if (d.deletedAt && Number.isFinite(at) && at < cutoff) ops.push({ type: 'delete', col, id: d.id });
       }

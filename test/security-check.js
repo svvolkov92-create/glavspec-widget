@@ -130,6 +130,9 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     expect('C5 a specialist edits a card of a project he does not see', (await w(spec2, [{ type: 'update', col: 'tasks', id: 't3', data: { title: 'взлом' } }])).ok === false);
     expect('C6 a specialist «set» of a hidden card', (await w(spec2, [{ type: 'set', col: 'tasks', id: 't3', data: { projectId: 'p2', title: 'взлом', ownerId: 'u-spec' } }])).ok === false);
     expect('C7 a specialist deletes a project', (await w(spec2, [{ type: 'delete', col: 'projects', id: 'p1' }])).ok === false);
+    // 4.92: a project is never deleted — not by the GIP either, not even into the trash.
+    expect('C7a the GIP deletes a project', (await w(gip, [{ type: 'delete', col: 'projects', id: 'p2' }])).ok === false && !!app.store.data.projects.p2);
+    expect('C7b the GIP puts a project into the trash', (await w(gip, [{ type: 'update', col: 'projects', id: 'p2', data: { deletedAt: new Date().toISOString() } }])).ok === false && !app.store.data.projects.p2.deletedAt);
     expect('C8 a specialist sets a budget on his own card', (await w(spec2, [{ type: 'update', col: 'tasks', id: 't2', data: { budget: 1 } }])).ok === false || app.store.data.tasks.t2.budget === 300000);
     const c9 = await w(chief, [{ type: 'set', col: 'projects', id: 'p1', data: { name: 'Цех', code: '25-047', gipId: 'u-gip', members: ['u-chief', 'u-spec'] } }]);
     expect('C9 a chief\'s «set» of a project keeps the contract he cannot see', app.store.data.projects.p1.contract?.sum === 9000000, JSON.stringify(c9));

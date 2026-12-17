@@ -70,3 +70,16 @@ test('who keeps the table and what it accepts', () => {
   assert.match(A.checkWrite(dir, 'users', { name: 'Z', role: 'gip' }, { name: 'Z', role: 'chief', roleId: 'zam' }, users, 'z') || '', /Роль не найдена/, 'roleId must match the base');
   assert.equal(A.checkWrite(dir, 'users', { name: 'Z', role: 'chief' }, { name: 'Z', role: 'gip', roleId: 'zam' }, users, 'z'), null);
 });
+
+test('4.92: a project is never deleted — the archive instead; the trash gives back what an older version put there', () => {
+  table = {};
+  const p = { id: 'p', name: 'P', gipId: 'g' }, ps = [p];
+  for (const u of [dir, gip]) {
+    assert.match(A.checkWrite(u, 'projects', p, null, users, 'p', ps) || '', /нельзя удалить/, `${u.role}: delete`);
+    assert.match(A.checkWrite(u, 'projects', p, { ...p, deletedAt: '2026-12-17T00:00:00Z' }, users, 'p', ps) || '', /архив/, `${u.role}: to the trash`);
+    assert.equal(A.checkWrite(u, 'projects', p, { ...p, archived: true }, users, 'p', ps), null, `${u.role}: to the archive`);
+    assert.equal(A.checkWrite(u, 'projects', { ...p, archived: true }, { ...p, archived: false }, users, 'p', ps), null, `${u.role}: back from the archive`);
+    assert.equal(A.checkWrite(u, 'projects', { ...p, deletedAt: '2026-01-01' }, { ...p, deletedAt: null, archived: true }, users, 'p', ps), null, `${u.role}: out of the trash`);
+  }
+  assert.equal(A.checkWrite(gip, 'projects', null, p, users, 'p', ps), null, 'a new project');
+});

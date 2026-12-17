@@ -1,6 +1,6 @@
 'use strict';
 // 3.5: timeline questionnaire, assignments by the tech card (subtasks, links, wave dates), task card without the
-// mark grid, volume numbering, the tech card window, «Удалить все проекты».
+// mark grid, volume numbering, the tech card window; 4.92: no «Удалить все проекты».
 const electron = require('electron');
 const { app } = electron;
 const fs = require('node:fs');
@@ -182,15 +182,13 @@ app.on('browser-window-created', (_e, win) => {
         await shot('35-06-card-section');
       });
 
-      await step('delete all projects', async () => {
+      await step('4.92: there is no «Удалить все проекты»', async () => {
+        await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'data'; document.body.append(b); b.click(); b.remove(); })()`); await wait(400);
+        check('not in «Данные и копии»', await js(`!!document.querySelector('.set-sec[data-sec-id="data"]') && !document.querySelector('[data-act="delete-all-projects"]')`));
+        await js(`document.querySelector('.settings-modal [data-m="close"]')?.click()`); await wait(200);
         const n = Object.values(data().projects).filter(p => !p.deletedAt).length;
-        await js(`(() => { const b = document.createElement('button'); b.dataset.act = 'settings'; b.dataset.sec = 'data'; document.body.append(b); b.click(); b.remove(); })()`); await wait(400); await click('.set-sec[data-sec-id="data"] [data-act="delete-all-projects"]'); await wait(300);
-        check('confirm asked', /все проекты/.test(await text('.modal')));
-        await click('.modal [data-m="yes"]'); await wait(900);
-        const d = data();
-        check('all projects and tasks in the trash', Object.values(d.projects).every(p => p.deletedAt) && Object.values(d.tasks).every(t => t.deletedAt), `${n} projects`);
-        await click('[data-act="tab"][data-id="projects"]'); await wait(300);
-        await shot('35-07-after-delete-all');
+        const r = await js(`window.api.write([{ type: 'delete', col: 'projects', id: ${JSON.stringify(pid)} }])`); // a real project (samples are free)
+        check('a write that deletes a project is refused', r && r.ok === false && /архив/.test(r.message || '') && Object.values(data().projects).filter(p => !p.deletedAt).length === n, JSON.stringify(r));
       });
 
     } catch (e) { log.push('[smoke error] ' + (e.stack || e)); }

@@ -1908,8 +1908,7 @@ function dataSectionHtml() {
   return `<section class="set-sec" data-sec-id="data" data-sec-label="Данные и копии"><h3>Данные и копии</h3>
     ${gip ? `<div class="vm-sec"><span class="vm-h">Копии базы</span>${bak?.web ? '' : row('autobackup', 'Автокопия в папку…', auto)}${row('backup-save', 'Сохранить копию…', 'вся база одним файлом — на флешку или для переноса на другой ПК')}${row('backup-restore', 'Восстановить из копии…', 'текущие данные перед заменой сохраняются в папку backups')}</div>
       <div class="vm-sec"><span class="vm-h">Перенос</span>${row('import', 'Импорт из Excel или CSV…', 'проекты и задачи из своей таблицы', ' data-close-set')}</div>` : ''}
-    <div class="vm-sec"><span class="vm-h">История</span>${row('open-journal', 'Журнал действий', 'что создано, перенесено, оплачено — по дням (Ctrl+J)', ' data-close-set')}${row('open-trash', n ? `Корзина (${n})` : 'Корзина', 'удалённое хранится 30 дней', ' data-close-set')}${api.openDataFolder && !setAbout.web ? row('open-data-folder', 'Папка с данными', 'файл базы и ежедневные копии') : ''}</div>
-    ${gip ? `<details class="set-more"><summary>Дополнительно</summary>${row('delete-all-projects', 'Удалить все проекты…', 'проекты и их задачи — в корзину, 30 дней можно восстановить', ' data-close-set')}</details>` : ''}</section>`;
+    <div class="vm-sec"><span class="vm-h">История</span>${row('open-journal', 'Журнал действий', 'что создано, перенесено, оплачено — по дням (Ctrl+J)', ' data-close-set')}${row('open-trash', n ? `Корзина (${n})` : 'Корзина', 'удалённое хранится 30 дней', ' data-close-set')}${api.openDataFolder && !setAbout.web ? row('open-data-folder', 'Папка с данными', 'файл базы и ежедневные копии') : ''}</div></section>`;
 }
 
 onAct({
@@ -12953,7 +12952,7 @@ const ACT_PERM = {
   'new-project': 'catalog', 'new-contractor': 'catalog', 'archive': 'catalog', 'unarchive': 'catalog', 'member-add': 'catalog', 'member-del': 'catalog',
   'let-new': 'catalog',
   'new-user': 'users', 'org-add': 'orgStructure',
-  'import': 'dataTools', 'do-import': 'dataTools', 'backup-save': 'dataTools', 'backup-restore': 'dataTools', 'delete-all-projects': 'dataTools',
+  'import': 'dataTools', 'do-import': 'dataTools', 'backup-save': 'dataTools', 'backup-restore': 'dataTools',
   'cab-publish': 'cabinet', 'cab-unpublish': 'cabinet', 'cab-add': 'cabinet',
 };
 const ACT_SEL = Object.keys(ACT_PERM).map(a => `[data-act="${a}"]`).join(',');
@@ -14321,8 +14320,7 @@ function openProject(id, tab = 'main') {
     footer: `<button class="btn primary" type="submit">${id ? 'Сохранить' : 'Добавить'}</button>
       <button class="btn" data-act="discard" type="button">Отмена</button>
       <span class="spacer"></span>
-      ${id ? `<button class="btn" data-act="${p.archived ? 'unarchive' : 'archive'}" data-id="${esc(id)}" type="button">${p.archived ? 'Вернуть из архива' : 'В архив'}</button>
-        <button class="btn danger" data-act="ask-delete" type="button">В корзину</button>` : ''}`,
+      ${id ? `<button class="btn" data-act="${p.archived ? 'unarchive' : 'archive'}" data-id="${esc(id)}" type="button" title="${p.archived ? 'Проект снова среди рабочих' : 'Проект уйдёт из рабочих списков, сводки и уведомлений; его можно вернуть. Удалить проект нельзя'}">${p.archived ? 'Вернуть из архива' : 'В архив'}</button>` : ''}`,
   });
   if (id) { renderComposition(); renderCustomer(); renderCabinetBox(); if (cab?.configured) loadCabCustomers(true); $('#dform').classList.toggle('full', ptab === 'comp'); }
   customerHint();
@@ -14436,10 +14434,8 @@ function askDelete() {
   const { kind, id } = state.drawer;
   let text, blocked = false;
   if (kind === 'task') text = 'Переместить задачу в корзину? Её можно будет восстановить в течение 30 дней.';
-  else if (kind === 'project') {
-    const n = [...state.tasks.values()].filter(t => t.projectId === id).length;
-    text = n ? `Переместить проект и его задачи (${n}) в корзину? Восстановить можно в течение 30 дней.` : 'Переместить проект в корзину?';
-  } else if (kind === 'org') {
+  else if (kind === 'project') return; // 4.92: a project is not deleted — «В архив»
+  else if (kind === 'org') {
     if ((state.orgs.get(id)?.contacts || []).some(k => k.cabinetId && cabCustomer(k.cabinetId) && !cabCustomer(k.cabinetId).disabled)) { blocked = true; text = 'У контактных лиц организации открыт вход в кабинет заказчика. Сначала закройте вход (в карточке, «Кабинет заказчика»).'; }
   } else if (kind === 'user') {
     // 4.54: the person's current cards and specialists are handed on in one window, then the person goes.
@@ -14527,16 +14523,14 @@ async function doDelete() {
   const at = new Date().toISOString();
   let ops;
   if (kind === 'task') ops = [op.update('tasks', id, { deletedAt: at })];
-  else if (kind === 'project') {
-    ops = [...state.tasks.values()].filter(t => t.projectId === id).map(t => op.update('tasks', t.id, { deletedAt: at, deletedWith: id }));
-    ops.push(op.update('projects', id, { deletedAt: at }));
-  } else if (kind === 'user') ops = [op.update('users', id, { deletedAt: at })];
+  else if (kind === 'project') return; // 4.92: a project is not deleted — «В архив»
+  else if (kind === 'user') ops = [op.update('users', id, { deletedAt: at })];
   else if (kind === 'org') ops = [op.update('orgs', id, { deletedAt: at })];
   else ops = [op.update('contractors', id, { deletedAt: at })];
   const what = kind === 'task' ? 'Задача' : kind === 'project' ? 'Проект' : kind === 'user' ? 'Сотрудник' : kind === 'org' ? 'Контрагент' : 'Исполнитель';
   if (await write(ops, null, { undoLabel: `${what} — в корзину` })) {
     closeDrawer();
-    toast(kind === 'user' ? 'Сотрудник удалён из команды' : `${what}${kind === 'project' && ops.length > 1 ? ` и задачи (${ops.length - 1})` : ''} — в корзине`, false, { label: 'Отменить', run: () => restoreItem(kind === 'task' ? 'tasks' : kind + 's', id) });
+    toast(kind === 'user' ? 'Сотрудник удалён из команды' : `${what} — в корзине`, false, { label: 'Отменить', run: () => restoreItem(kind === 'task' ? 'tasks' : kind + 's', id) });
   }
 }
 
@@ -14549,7 +14543,12 @@ function openTrash() {
 function renderTrash() {
   const box = $('#trash-box');
   if (!box) return;
-  const item = (col, x, title, sub) => `<div class="tr-row">
+  // 4.92: a project (put here by an older version) is not erased: back among the working ones or into the archive.
+  const item = (col, x, title, sub) => col === 'projects' ? `<div class="tr-row">
+    <div class="tr-main"><b>${title}</b><span class="hint">${sub} · удалено ${fmtDate(String(x.deletedAt).slice(0, 10))} · проекты не стираются</span></div>
+    <button class="btn sm" data-act="restore" data-col="projects" data-id="${esc(x.id)}" type="button">Восстановить</button>
+    <button class="btn sm" data-act="restore-archive" data-id="${esc(x.id)}" type="button">В архив</button>
+  </div>` : `<div class="tr-row">
     <div class="tr-main"><b>${title}</b><span class="hint">${sub} · удалено ${fmtDate(String(x.deletedAt).slice(0, 10))} · исчезнет через ${trashLeft(x.deletedAt)} дн.</span></div>
     <button class="btn sm" data-act="restore" data-col="${col}" data-id="${esc(x.id)}" type="button">Восстановить</button>
     <button class="btn ghostbtn sm danger" data-act="purge" data-col="${col}" data-id="${esc(x.id)}" type="button">Удалить навсегда</button>
@@ -14559,12 +14558,12 @@ function renderTrash() {
     .concat(state.trash.orgs.map(o => item('orgs', o, esc(o.name), `контрагент${A.orgRoles(o).length ? ' · ' + A.orgRoles(o).map(r => A.ORG_ROLES[r].toLowerCase()).join(', ') : ''}`)));
   const cards = state.trash.tasks.filter(t => !t.deletedWith).map(t => item('tasks', t, esc(marksText(t)), `задача · ${esc(state.projects.get(t.projectId)?.name || 'проект удалён')}`));
   const all = [...projs, ...people, ...cards];
-  box.innerHTML = all.length ? `<p class="hint">Удалённое хранится ${TRASH_DAYS} дней, затем стирается при запуске программы.</p><div class="tr-list">${all.join('')}</div>`
+  box.innerHTML = all.length ? `<p class="hint">Удалённое хранится ${TRASH_DAYS} дней, затем стирается при запуске программы. Проекты не удаляются — только в архив.</p><div class="tr-list">${all.join('')}</div>`
     : '<div class="none">Корзина пуста.</div>';
 }
-async function restoreItem(col, id) {
+async function restoreItem(col, id, archived = false) {
   const clear = { deletedAt: null, deletedWith: null };
-  const ops = [op.update(col, id, clear)];
+  const ops = [op.update(col, id, archived ? { ...clear, archived: true } : clear)];
   if (col === 'projects') {
     for (const t of state.trash.tasks) if (t.deletedWith === id) ops.push(op.update('tasks', t.id, clear));
   }
@@ -14574,9 +14573,10 @@ async function restoreItem(col, id) {
     const p = t && state.trash.projects.find(x => x.id === t.projectId);
     if (p) ops.push(op.update('projects', p.id, clear));
   }
-  await write(ops, 'Восстановлено');
+  await write(ops, archived ? 'Проект — в архиве' : 'Восстановлено');
 }
 async function purgeItem(col, id, btn) {
+  if (col === 'projects') return; // 4.92: never
   if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'Точно удалить?'; return; }
   const ops = [op.del(col, id)];
   if (col === 'projects') for (const t of state.trash.tasks) if (t.deletedWith === id) ops.push(op.del('tasks', t.id));
@@ -14601,8 +14601,10 @@ async function delPayment(pid) {
 
 /* ---------- archive & folders ---------- */
 async function setArchived(id, on) {
-  if (await write(op.update('projects', id, { archived: on }), on ? 'Проект перенесён в архив' : 'Проект возвращён из архива')) {
+  const name = state.projects.get(id)?.name || 'Проект';
+  if (await write(op.update('projects', id, { archived: on }), null)) {
     if (state.drawer?.kind === 'project') closeDrawer();
+    toast(on ? `«${name}» — в архиве. вернуть — «Проекты» → «Показать архив»` : `«${name}» возвращён из архива`, false, { label: 'Отменить', run: () => setArchived(id, !on) });
   }
 }
 async function openFolder(id) {
@@ -14614,26 +14616,8 @@ async function pickFolder() {
   if (res?.path) $('#pr-folder').value = res.path;
 }
 
-// «Удалить все проекты» (GIP): every project with its cards goes to the trash in one batch.
-async function deleteAllProjects() {
-  setFileMenu(false);
-  const list = [...state.projects.values()];
-  if (!list.length) return toast('Проектов нет');
-  const n = [...state.tasks.values()].filter(t => state.projects.has(t.projectId)).length;
-  const sure = await confirmBox(`Переместить в корзину все проекты (${list.length}) и их задачи (${n})? 30 дней их можно восстановить из корзины.`, 'Удалить все');
-  if (!sure) return;
-  const at = new Date().toISOString(), ops = [];
-  for (const p of list) {
-    for (const t of state.tasks.values()) if (t.projectId === p.id) ops.push(op.update('tasks', t.id, { deletedAt: at, deletedWith: p.id }));
-    ops.push(op.update('projects', p.id, { deletedAt: at }));
-  }
-  state.openProjectId = null;
-  await write(ops, `В корзину: проектов ${list.length}, задач ${n}`);
-}
-
 /* ---------- buttons and links of this part: data-act → handler (dispatched in 38-events.js) ---------- */
 onAct({
-  'delete-all-projects': () => { deleteAllProjects(); },
   'open-project-cust': ({ id }) => { openProject(id, 'cust'); },
   'open-project': ({ id }) => { openProject(id); },
   'open-project-tab': ({ el, id }) => { openProject(id, el.dataset.tab); },
@@ -14649,6 +14633,7 @@ onAct({
   'add-payment': () => { addPayment(); },
   'del-payment': ({ el }) => { delPayment(el.dataset.pid); },
   'restore': ({ el, id }) => { restoreItem(el.dataset.col, id); },
+  'restore-archive': ({ id }) => { restoreItem('projects', id, true); },
   'purge': ({ el, id }) => { purgeItem(el.dataset.col, id, el); },
 });
 /* ---------- file menu: reports & import ---------- */

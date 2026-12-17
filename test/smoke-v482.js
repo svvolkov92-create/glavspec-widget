@@ -60,7 +60,7 @@ app.on('browser-window-created', (_e, win) => {
         await act('settings', { sec: 'data' }); await wait(500);
         const t = await txt('.set-sec[data-sec-id="data"]');
         check('copies, import, journal, trash', ['Автокопия', 'Сохранить копию', 'Восстановить', 'Импорт', 'Журнал', 'Корзина'].every(w => t.includes(w)), t.slice(0, 200));
-        check('«Удалить все проекты» under «Дополнительно»', await js(`!!document.querySelector('.set-sec[data-sec-id="data"] details.set-more [data-act="delete-all-projects"]')`));
+        check('4.92: no «Удалить все проекты»', await js(`!document.querySelector('[data-act="delete-all-projects"]')`));
         check('in the menu of the settings under «Система»', /Данные и копии/.test(await txt('#set-nav')));
         await shot('v482-03-data');
         await click('.set-sec[data-sec-id="data"] [data-act="open-journal"]'); await wait(700);

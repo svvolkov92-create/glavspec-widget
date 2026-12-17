@@ -42,17 +42,20 @@ app.on('browser-window-created', (_e, win) => {
 
       await js(`window.api.write([{ type: 'set', col: 'tasks', id: 'v41-as', data: { projectId: 'demo-p1', kind: 'assign', parentId: 'demo-t1', sections: ['ЭОМ'], title: 'Нагрузки для ОВ', status: 'in_progress', start: '${new Date().toISOString().slice(0, 10)}', finish: '${new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10)}', contractorId: 'demo-c1', createdAt: new Date().toISOString() } }], { action: 'test' })`); await wait(500);
 
-      await step('23 → 4.3: project to the trash at once, undo plate readable in «Тандем»', async () => {
+      await step('23 → 4.3 → 4.92: a project goes to the archive (no «В корзину»), the undo plate is readable in «Тандем»', async () => {
         await js(`window.api.setTheme('tandem')`); await wait(300);
         await click('[data-act="tab"][data-id="projects"]'); await wait(300);
         await js(`document.querySelector('[data-act="project-back"]')?.click()`); await wait(150);
         await click('[data-act="open-project"][data-id="demo-p2"]'); await wait(400);
-        await click('[data-act="ask-delete"]'); await wait(400);
+        check('the project card has no «В корзину»', await js(`!document.querySelector('#dform [data-act="ask-delete"]') && !!document.querySelector('#dform [data-act="archive"]')`));
+        await click('#dform [data-act="archive"]'); await wait(400);
+        check('in the archive', data().projects['demo-p2'].archived === true && !data().projects['demo-p2'].deletedAt);
         const c = await js(`(() => { const t = document.querySelector('#toast'), b = t.querySelector('button'); const s = getComputedStyle(b), ts = getComputedStyle(t); return ts.backgroundColor + '|' + s.color + '|' + b.textContent + '|' + t.hidden; })()`);
         const [bg, fg, txt, hidden] = c.split('|');
         check('undo plate: readable «Отменить»', hidden === 'false' && bg !== fg && txt.includes('Отменить'), c);
         await shot('41-01-delete');
         await click('#toast button'); await wait(400);
+        check('«Отменить» brings it back', !data().projects['demo-p2'].archived);
         await click('[data-act="open-project"][data-id="demo-p2"]'); await wait(400); // step 16 works in this card
       });
 
